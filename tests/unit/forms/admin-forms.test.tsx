@@ -10,6 +10,8 @@ import userEvent from '@testing-library/user-event'
 import { widgetState, widgetStateSuccessAll } from '../../stubs/next-cloudinary'
 import { uploadMock } from '../../stubs/vercel-blob'
 import { last, present } from '../support/assert'
+import type { BannerWithIncludes } from '@/types/prisma'
+import type { Brand, Category } from '@/generated/prisma/client'
 
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
@@ -34,6 +36,52 @@ vi.mock('react-hot-toast', () => ({
 /* Radix locks body pointer-events while a select is open, which jsdom cannot
    recompute; the pointer-events check is disabled for these interactions. */
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
+
+/**
+ * Complete fixtures for the three forms.
+ *
+ * These used to be three fields and an `as never`, which compiled because the
+ * cast switched checking off. The cast hid a real mismatch: a `CategoryForm`
+ * needs every column the database row has, and a partial object only worked
+ * because React read the fields it happened to contain. Spelling the whole row
+ * out means adding a column to the schema breaks these at the right place.
+ */
+const categoryRow = (over: Partial<Category> = {}): Category => ({
+   id: 'c1',
+   title: 'Shoes',
+   description: null,
+   image: null,
+   parentId: null,
+   sortOrder: 0,
+   isActive: true,
+   createdAt: new Date('2026-01-01T00:00:00Z'),
+   updatedAt: new Date('2026-01-01T00:00:00Z'),
+   ...over,
+})
+
+const bannerRow = (over: Partial<BannerWithIncludes> = {}): BannerWithIncludes => ({
+   id: 'b1',
+   label: 'Sale',
+   image: 'https://cdn/x.png',
+   mobileImage: null,
+   linkUrl: null,
+   isActive: true,
+   sortOrder: 0,
+   categories: [],
+   createdAt: new Date('2026-01-01T00:00:00Z'),
+   updatedAt: new Date('2026-01-01T00:00:00Z'),
+   ...over,
+})
+
+const brandRow = (over: Partial<Brand> = {}): Brand => ({
+   id: 'br1',
+   title: 'Acme',
+   description: 'Shoes',
+   logo: 'https://cdn/logo.png',
+   ...over,
+})
+
+
 
 /** The one file input the Blob branch renders; throws if it is missing. */
 const blobFileInput = (): HTMLInputElement => {
@@ -109,7 +157,7 @@ describe('admin BannerForm', () => {
       render(
          <BannerForm
             initialData={
-               { id: 'b1', label: 'Sale', image: 'https://cdn/x.png' }
+               bannerRow()
             }
          />
       )
@@ -135,7 +183,7 @@ describe('admin BannerForm', () => {
       render(
          <BannerForm
             initialData={
-               { id: 'b1', label: 'Sale', image: 'https://cdn/x.png' }
+               bannerRow()
             }
          />
       )
@@ -179,7 +227,7 @@ describe('admin BannerForm', () => {
       render(
          <BannerForm
             initialData={
-               { id: 'b1', label: 'Sale', image: 'https://cdn/x.png' }
+               bannerRow()
             }
          />
       )
@@ -275,12 +323,7 @@ describe('admin BrandForm', () => {
 
       render(
          <BrandForm
-            initialData={{
-               id: 'br1',
-               title: 'Acme',
-               description: 'Shoes',
-               logo: 'https://cdn/logo.png',
-            }}
+            initialData={brandRow()}
          />
       )
 
@@ -411,7 +454,7 @@ describe('admin CategoryForm', () => {
       render(
          <CategoryForm
             initialData={
-               { id: 'c1', title: 'Shoes', description: null }
+               categoryRow()
             }
          />
       )
@@ -426,7 +469,7 @@ describe('admin CategoryForm', () => {
       render(
          <CategoryForm
             initialData={
-               { id: 'c1', title: 'Shoes', description: 'b1' }
+               categoryRow({ description: 'b1' })
             }
          />
       )
@@ -451,7 +494,7 @@ describe('admin CategoryForm', () => {
       render(
          <CategoryForm
             initialData={
-               { id: 'c1', title: 'Shoes', description: 'b1' }
+               categoryRow({ description: 'b1' })
             }
          />
       )
@@ -550,14 +593,11 @@ describe('admin CategoryForm', () => {
       render(
          <CategoryForm
             initialData={
-               {
-                  id: 'c1',
+               categoryRow({
                   title: 'والد',
                   description: 'd',
                   parentId: 'r1',
-                  sortOrder: 0,
-                  isActive: true,
-               }
+               })
             }
             tree={tree as never}
          />
@@ -728,7 +768,7 @@ describe('admin CategoryForm', () => {
       render(
          <CategoryForm
             initialData={
-               { id: 'c1', title: 'Shoes', description: 'b1' }
+               categoryRow({ description: 'b1' })
             }
          />
       )
