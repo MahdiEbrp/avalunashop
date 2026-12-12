@@ -88,6 +88,19 @@ jobs:
       # The job log lives in blob storage that some networks cannot reach, and a
       # one-line "exit code 1" is not enough to act on. The summary is written
       # from the local output so a failure names the test, not the job.
+      # The summary above is for a human reading the PR; this artifact is for
+      # the one case the summary cannot serve — a network that cannot open the
+      # job log at all. `gh run download` gets the report either way.
+      - name: Upload the unit report
+        if: failure() && steps.unit.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unit-report
+          path: |
+            vitest-report.txt
+            coverage/
+          retention-days: 3
+
       - name: Surface failing tests
         if: failure() && steps.unit.outcome == 'failure'
         run: |
