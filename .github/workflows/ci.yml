@@ -88,19 +88,6 @@ jobs:
       # The job log lives in blob storage that some networks cannot reach, and a
       # one-line "exit code 1" is not enough to act on. The summary is written
       # from the local output so a failure names the test, not the job.
-      # The summary above is for a human reading the PR; this artifact is for
-      # the one case the summary cannot serve — a network that cannot open the
-      # job log at all. `gh run download` gets the report either way.
-      - name: Upload the unit report
-        if: failure() && steps.unit.outcome == 'failure'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: unit-report
-          path: |
-            vitest-report.txt
-            coverage/
-          retention-days: 3
-
       - name: Surface failing tests
         if: failure() && steps.unit.outcome == 'failure'
         run: |
@@ -118,7 +105,24 @@ jobs:
               | grep -vE '\|\s+100\s*\|\s+100\s*\|\s+100\s*\|\s+100' | head -30 \
               || echo 'every file at 100'
             echo '```'
+            echo
+            echo '### Uncovered lines'
+            echo '```'
+            grep -E 'Uncovered Line|ERROR: Coverage' vitest-report.txt 2>/dev/null | head -30 \
+              || echo 'no per-line list in the report'
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+          # The network that owns this repo cannot open the job log or an
+          # artifact (both live on the same blob host), but it can read
+          # annotations. One `::error::` per short file takes the place of a
+          # link nobody here can follow.
+          grep -E '^\s*[A-Za-z0-9_./-]+\.(ts|tsx)\s*\|' vitest-report.txt 2>/dev/null \
+            | grep -vE '\|\s+100\s*\|\s+100\s*\|\s+100\s*\|\s+100' \
+            | head -20 \
+            | while IFS= read -r line; do
+                echo "::error title=Under 100% coverage::$line"
+              done
 
   # The unit suite runs against hand-written Prisma doubles, so it cannot catch
   # a schema that no longer matches the queries or a page that only fails when
