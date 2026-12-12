@@ -45,6 +45,13 @@ afterEach(() => {
    delete process.env.APP_SETTINGS_ENCRYPTION_KEY
 })
 
+/**
+ * The route answers with a small, known shape, so a typed read is honest here.
+ * The support `bodyOf` returns `never` (it exists for `toMatchObject`, which
+ * accepts that), and reading `.message` off `never` is a compile error.
+ */
+const body = async <T>(response: Response) => (await bodyOf(response)) as T
+
 const request = (
    method: 'POST' | 'PATCH' | 'DELETE',
    body: unknown,
@@ -59,7 +66,7 @@ const request = (
 describe('GET /api/admin/settings/keys', () => {
    it('lists every declared key even when the table is empty', async () => {
       const response = await GET(get(ADMIN))
-      const payload = await bodyOf(response)
+      const payload = await body<{ message: string; removed: number }>(response)
 
       expect(response.status).toBe(200)
       const rows = (payload as unknown as { settings: { key: string }[] })
@@ -211,7 +218,7 @@ describe('POST /api/admin/settings/keys', () => {
       )
 
       expect(response.status).toBe(409)
-      const payload = await bodyOf(response)
+      const payload = await body<{ message: string; removed: number }>(response)
       expect(payload.message).toBe('SYSTEM_KEY_EXISTS')
    })
 
@@ -239,7 +246,7 @@ describe('POST /api/admin/settings/keys', () => {
       )
 
       expect(response.status).toBe(503)
-      const payload = await bodyOf(response)
+      const payload = await body<{ message: string; removed: number }>(response)
       expect(payload.message).toBe('ENCRYPTION_KEY_NOT_CONFIGURED')
    })
 
@@ -336,7 +343,7 @@ describe('PATCH /api/admin/settings/keys', () => {
       )
 
       expect(response.status).toBe(404)
-      const payload = await bodyOf(response)
+      const payload = await body<{ message: string; removed: number }>(response)
       expect(payload.message).toBe('NOT_FOUND')
    })
 
@@ -383,7 +390,7 @@ describe('DELETE /api/admin/settings/keys', () => {
       const response = await DELETE(request('DELETE', { key: 'mine' }))
 
       expect(response.status).toBe(200)
-      const payload = await bodyOf(response)
+      const payload = await body<{ removed: number }>(response)
       expect(payload.removed).toBe(1)
       expect(prismaMock.appSetting.deleteMany).toHaveBeenCalledWith({
          where: { key: 'mine', isSystem: false },
@@ -396,7 +403,7 @@ describe('DELETE /api/admin/settings/keys', () => {
       )
 
       expect(response.status).toBe(409)
-      const payload = await bodyOf(response)
+      const payload = await body<{ message: string; removed: number }>(response)
       expect(payload.message).toBe('SYSTEM_KEY_PROTECTED')
       expect(prismaMock.appSetting.deleteMany).not.toHaveBeenCalled()
    })

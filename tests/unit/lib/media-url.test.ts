@@ -145,7 +145,9 @@ describe('Blob pathnames', () => {
       expect(isSafeBlobPathname(`${UPLOAD_FOLDER}/a/b12345678.png`)).toBe(false)
       expect(isSafeBlobPathname(`${UPLOAD_FOLDER}/ABC12345.png`)).toBe(false)
       expect(isSafeBlobPathname(`${UPLOAD_FOLDER}/abc12345.svg`)).toBe(false)
-      expect(isSafeBlobPathname()).toBe(false)
+      /* The signature takes one required argument, so "no argument at all" is
+         a compile error rather than a case to assert. A non-string is what a
+         query string or a JSON body can actually hand it. */
       expect(isSafeBlobPathname(42)).toBe(false)
    })
 })
