@@ -680,16 +680,11 @@ describe('admin CategoryForm', () => {
 
       render(
          <CategoryForm
-            initialData={
-               {
-                  id: 'c1',
-                  title: 'فرزند',
-                  description: 'd',
-                  parentId: 'r1',
-                  sortOrder: 0,
-                  isActive: true,
-               }
-            }
+            initialData={categoryRow({
+               title: 'فرزند',
+               description: 'd',
+               parentId: 'r1',
+            })}
             tree={tree as never}
          />
       )
@@ -733,16 +728,11 @@ describe('admin CategoryForm', () => {
 
       render(
          <CategoryForm
-            initialData={
-               {
-                  id: 'c1',
-                  title: 'Shoes',
-                  description: 'b1',
-                  parentId: null,
-                  sortOrder: 0,
-                  isActive: true,
-               }
-            }
+            initialData={categoryRow({
+               title: 'Shoes',
+               description: 'b1',
+               parentId: null,
+            })}
          />
       )
 
@@ -770,16 +760,11 @@ describe('admin CategoryForm', () => {
 
       render(
          <CategoryForm
-            initialData={
-               {
-                  id: 'c1',
-                  title: 'Shoes',
-                  description: 'b1',
-                  parentId: null,
-                  sortOrder: 0,
-                  isActive: true,
-               }
-            }
+            initialData={categoryRow({
+               title: 'Shoes',
+               description: 'b1',
+               parentId: null,
+            })}
          />
       )
 
