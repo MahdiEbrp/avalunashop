@@ -1,173 +1,105 @@
-'use client'
-
-import { SecretsPanel } from '@/app/admin/(dashboard)/settings/components/secrets-panel'
-import messages from '@/message/fa.json'
-import { ArrowLeft, CreditCard, Receipt } from 'lucide-react'
-import { createTranslator, useTranslations } from 'next-intl'
+import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { AdminStats } from '@/components/admin/shared/stats'
+import { listSettings } from '@/lib/app-secrets'
+import { hasPermission, isPrimaryAdministrator } from '@/lib/permissions'
+import { rolesOf } from '@/lib/admin-scope'
+import prisma from '@/lib/prisma'
+import {
+   ArrowLeft,
+   CreditCard,
+   KeyRound,
+   Receipt,
+   SlidersHorizontal,
+} from 'lucide-react'
+import { getTranslations } from 'next-intl/server'
+import { headers } from 'next/headers'
 import Link from 'next/link'
-import { useCallback, useEffect, useState } from 'react'
 
-interface Settings {
-   currency: 'IRT'
-   activeTaxRates: number
-   activeGateways: number
-   gatewayCount: number
-}
+import { SettingsTable } from './components/settings-table'
 
-const settingsStaticT = createTranslator({
-   locale: 'fa',
-   messages,
-   namespace: 'adminSettings',
-})
+export const dynamic = 'force-dynamic'
 
-/* The API speaks stable codes; the operator reads Persian. */
-const MESSAGES: Record<string, string> = {
-   UNAUTHORIZED: settingsStaticT('errUnauthorized'),
-   SETTINGS_READ_FAILED: settingsStaticT('errReadFailed'),
-   SETTINGS_SAVE_FAILED: settingsStaticT('errSaveFailed'),
-   INVALID_SETTINGS: settingsStaticT('errInvalid'),
-}
+/**
+ * The settings screen, shaped like the users screen: a header, a row of counts,
+ * then one table of every setting with a per-row menu.
+ *
+ * The counts are not decoration — they are the only way to tell, at a glance,
+ * that a secret is still sitting on an environment variable and has never been
+ * saved here. That is the migration the key manager exists to make visible.
+ */
+export default async function SettingsPage() {
+   const [t, commonT, requestHeaders, settings, taxRates, gateways] =
+      await Promise.all([
+         getTranslations('adminSettings'),
+         getTranslations('common'),
+         headers(),
+         listSettings(),
+         prisma.taxRate.count({ where: { isActive: true } }).catch(() => 0),
+         prisma.paymentProvider.count().catch(() => 0),
+      ])
 
-function messageFor(code: string, fallback: string) {
-   return MESSAGES[code] ?? fallback
-}
+   const currentAdmin = requestHeaders.get('x-user-id')
+   const viewerRoles = currentAdmin ? await rolesOf(currentAdmin) : []
+   /* The menu is built from what *this* reader may do, exactly as on the users
+      screen. The route re-checks; this only decides what to draw. */
+   const canManage =
+      hasPermission(viewerRoles, 'settings', 'write') ||
+      isPrimaryAdministrator(viewerRoles)
 
-export default function SettingsPage() {
-   const t = useTranslations('adminSettings')
-   const commonT = useTranslations('common')
-   const [settings, setSettings] = useState<Settings | null>(null)
-   const [loading, setLoading] = useState(true)
-   const [saving, setSaving] = useState(false)
-   const [message, setMessage] = useState('')
-   const [error, setError] = useState(false)
-
-   const load = useCallback(async () => {
-      setLoading(true)
-      try {
-         const response = await fetch('/api/admin/settings', {
-            cache: 'no-store',
-         })
-         const data = await response.json()
-         if (!response.ok)
-            throw new Error(data.message || 'SETTINGS_READ_FAILED')
-         setSettings(data)
-         setError(false)
-      } catch (error_) {
-         setMessage(
-            messageFor(
-               error_ instanceof Error ? error_.message : '',
-               t('errReadFailed')
-            )
-         )
-         setError(true)
-      } finally {
-         setLoading(false)
-      }
-   }, [t])
-
-   useEffect(() => {
-      /* Fetch on mount: `load` owns its own loading state, so there is no
-         render-cascade to avoid here. */
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch; load() manages its own loading flag
-      void load()
-   }, [load])
-
-   async function save(event: { preventDefault: () => void }) {
-      event.preventDefault()
-      setSaving(true)
-      setMessage('')
-      setError(false)
-
-      try {
-         const response = await fetch('/api/admin/settings', {
-            method: 'PUT',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ currency: 'IRT' }),
-         })
-         const result = await response.json()
-         if (!response.ok)
-            throw new Error(result.message || 'SETTINGS_SAVE_FAILED')
-         setMessage(t('savedSuccess'))
-      } catch (error_) {
-         setMessage(
-            messageFor(
-               error_ instanceof Error ? error_.message : '',
-               t('errSaveFailed')
-            )
-         )
-         setError(true)
-      } finally {
-         setSaving(false)
-      }
-   }
-
-   if (loading) {
-      return (
-         <div
-            className="py-16 text-center text-sm text-muted-foreground"
-            dir="rtl"
-         >
-            {t('loading')}
-         </div>
-      )
-   }
-
-   if (!settings) {
-      /* Every read failure sets `message`, so this screen always has one to
-         show; the generic line is the defensive arm for a 200 whose body did
-         not parse into settings. */
-      /* v8 ignore next 2 */
-      const failureLine = message || t('unavailable')
-
-      return (
-         <div className="mx-auto max-w-3xl pb-12 pt-2" dir="rtl">
-            <h1 className="text-2xl font-bold">{t('title')}</h1>
-            <p role="alert" className="mt-4 rounded-lg border p-4 text-sm">
-               {failureLine}
-            </p>
-            <button
-               type="button"
-               onClick={() => {
-                  void load()
-               }}
-               className="mt-4 rounded-lg border px-4 py-2 text-sm"
-            >
-               {commonT('retry')}
-            </button>
-         </div>
-      )
-   }
+   const nf = new Intl.NumberFormat('fa-IR')
+   const secrets = settings.filter((row) => row.kind === 'secret')
+   const onEnv = secrets.filter((row) => row.source === 'environment').length
+   const missing = settings.filter((row) => row.source === 'missing').length
 
    return (
-      <div className="mx-auto max-w-3xl space-y-6 pb-12 pt-2" dir="rtl">
-         <header>
-            <p className="text-sm text-muted-foreground">
-               {t('storeManagement')}
-            </p>
-            <h1 className="mt-1 text-2xl font-bold">{t('title')}</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-               {t('subtitle')}
-            </p>
-         </header>
+      <div className="space-y-4 py-5 sm:py-6" dir="rtl">
+         <AdminPageHeader
+            title={t('title')}
+            description={t('keysSectionDesc')}
+         />
 
-         {message && (
-            <p
-               role={error ? 'alert' : 'status'}
-               className="rounded-lg border p-3 text-sm"
-            >
-               {message}
-            </p>
-         )}
+         <AdminStats
+            items={[
+               {
+                  id: 'total',
+                  label: t('statsTotal'),
+                  value: nf.format(settings.length),
+                  icon: SlidersHorizontal,
+               },
+               {
+                  id: 'secrets',
+                  label: t('statsSecrets'),
+                  value: nf.format(secrets.length),
+                  icon: KeyRound,
+               },
+               {
+                  id: 'env',
+                  label: t('statsFromEnv'),
+                  value: nf.format(onEnv),
+                  tone: 'info',
+                  icon: Receipt,
+               },
+               {
+                  id: 'missing',
+                  label: t('statsMissing'),
+                  value: nf.format(missing),
+                  tone: 'warning',
+                  icon: CreditCard,
+               },
+            ]}
+         />
 
-         {/* Both editors used to live on this page as two long forms. They
-             are now their own screens, so this page points at them and shows
-             the count that makes the link worth clicking. */}
-         <nav aria-label={t('relatedSectionsAria')} className="grid gap-4 sm:grid-cols-2">
+         {/* The two editors that used to sit on this page are their own
+             screens; a count is what makes the link worth clicking. */}
+         <nav
+            aria-label={t('relatedSectionsAria')}
+            className="grid gap-4 sm:grid-cols-2"
+         >
             <Link
                href="/admin/tax"
                className="group flex items-start gap-3 rounded-xl border bg-card p-5 transition-colors hover:bg-muted/40"
             >
-               <span className="bg-secondary text-secondary-foreground grid size-10 shrink-0 place-items-center rounded-lg">
+               <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary text-secondary-foreground">
                   <Receipt className="size-5" aria-hidden />
                </span>
                <span className="min-w-0 flex-1">
@@ -175,11 +107,11 @@ export default function SettingsPage() {
                      {t('taxCardTitle')}
                   </span>
                   <span className="mt-1 block text-xs text-muted-foreground">
-                     {t('taxCardCount', { count: settings.activeTaxRates })}
+                     {t('taxCardCount', { count: taxRates })}
                   </span>
                </span>
                <ArrowLeft
-                  className="text-muted-foreground size-4 shrink-0 transition-transform group-hover:-translate-x-1"
+                  className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-x-1"
                   aria-hidden
                />
             </Link>
@@ -188,7 +120,7 @@ export default function SettingsPage() {
                href="/admin/gateways"
                className="group flex items-start gap-3 rounded-xl border bg-card p-5 transition-colors hover:bg-muted/40"
             >
-               <span className="bg-secondary text-secondary-foreground grid size-10 shrink-0 place-items-center rounded-lg">
+               <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary text-secondary-foreground">
                   <CreditCard className="size-5" aria-hidden />
                </span>
                <span className="min-w-0 flex-1">
@@ -197,65 +129,48 @@ export default function SettingsPage() {
                   </span>
                   <span className="mt-1 block text-xs text-muted-foreground">
                      {t('gatewayCardCount', {
-                        active: settings.activeGateways,
-                        total: settings.gatewayCount,
+                        active: gateways,
+                        total: gateways,
                      })}
                   </span>
                </span>
                <ArrowLeft
-                  className="text-muted-foreground size-4 shrink-0 transition-transform group-hover:-translate-x-1"
+                  className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-x-1"
                   aria-hidden
                />
             </Link>
          </nav>
 
-         <form
-            onSubmit={(event) => {
-               void save(event)
-            }}
-            className="space-y-6"
-         >
-            <section className="space-y-5 rounded-xl border p-5">
-               <div>
-                  <h2 className="text-lg font-semibold">
-                     {t('currencySectionTitle')}
-                  </h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                     {t('currencySectionDesc')}
-                  </p>
-               </div>
+         {/* The currency line stays: it is the one setting the database does not
+             store, so it has no row to edit and is shown read-only instead. */}
+         <section className="space-y-2 rounded-xl border p-5">
+            <h2 className="text-lg font-semibold">
+               {t('currencySectionTitle')}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+               {t('currencySectionDesc')}
+            </p>
+            <label className="block max-w-sm space-y-2 pt-1 text-sm">
+               <span>{t('currencyLabel')}</span>
+               <input
+                  className="w-full rounded-lg border bg-background px-3 py-2.5 text-sm outline-none transition focus:border-primary"
+                  value={t('currencyIrt')}
+                  readOnly
+                  disabled
+               />
+            </label>
+            <p className="text-xs text-muted-foreground">
+               {t('currencyNotice')}
+            </p>
+         </section>
 
-               <label className="block space-y-2 text-sm">
-                  <span>{t('currencyLabel')}</span>
-                  <input
-                     className="w-full rounded-lg border bg-background px-3 py-2.5 text-sm outline-none transition focus:border-primary"
-                     value={t('currencyIrt')}
-                     readOnly
-                     disabled
-                  />
-               </label>
-               <p className="text-xs text-muted-foreground">
-                  {t('currencyNotice')}
-               </p>
-            </section>
-
-            {/* Below the store form: the currency field is one line, and the
-                key manager is a list that grows with every integration. */}
-            <SecretsPanel />
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-               <p className="text-xs text-muted-foreground">
-                  {t('splitNotice')}
-               </p>
-               <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
-               >
-                  {saving ? t('saving') : t('saveSettings')}
-               </button>
-            </div>
-         </form>
+         {canManage ? (
+            <SettingsTable initial={settings} />
+         ) : (
+            <p className="rounded-lg border p-4 text-sm">
+               {commonT('genericError')}
+            </p>
+         )}
       </div>
    )
 }

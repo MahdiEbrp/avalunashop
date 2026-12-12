@@ -222,26 +222,53 @@ model MailSetting {
 /// The value is sealed with `APP_SETTINGS_ENCRYPTION_KEY` and bound to this row
 /// and column, so a copy-pasted ciphertext fails to open anywhere else. Reading
 /// a secret is a server-only operation; no admin API returns the plaintext.
-model AppSecret {
-   id             String   @id @default(cuid())
-   /// Stable identifier the code looks up, e.g. `tabapay-merchant-key`.
-   key            String   @unique
-   /// Human label for the settings screen; falls back to `key` when empty.
+/// An operator-managed setting or secret: the setting screen's storage.
+///
+/// Two kinds share one table because they differ only in how the value is
+/// stored, and a second table would mean a second screen, a second API and two
+/// places to get the access rules subtly different.
+///
+/// - `Setting` is plain text. It is readable from the screen and is what an
+///   operator expects to see again: a store name, a support number, a feature
+///   switch.
+/// - `Secret` is sealed with `APP_SETTINGS_ENCRYPTION_KEY`, bound to this row
+///   and column. It is *write-only* from the screen: the list shows that it
+///   exists and where it came from, never the value.
+///
+/// A key with `isSystem = true` is declared in code (`src/lib/app-secrets.ts`)
+/// with a reader behind it; an operator may change its value but may not delete
+/// it out from under the module that reads it. Everything else an operator adds
+/// here is theirs to edit and remove.
+model AppSetting {
+   id             String         @id @default(cuid())
+   /// Stable lookup name, e.g. `tabapay-merchant-key` or `store-name`.
+   key            String         @unique
+   /// Human label; falls back to `key` when empty.
    label          String?
-   /// Optional grouping, e.g. `payment` or `mail`, for the screen's sections.
-   group          String   @default("general")
-   /// Sealed value. Never expose through a read API.
-   valueEncrypted String   @db.Text
-   valueUpdatedAt DateTime @default(now())
-   /// Whether the module that owns this key can read it today. A disabled
-   /// secret stays sealed and visible in the list, but lookups skip it.
-   isActive       Boolean  @default(true)
+   /// Free-form grouping shown as a section heading, e.g. `payment`.
+   group          String         @default("general")
+   kind           AppSettingKind @default(Setting)
+   /// Plain value for `Setting`. Null for `Secret`, which uses `valueEncrypted`.
+   value          String?        @db.Text
+   /// Sealed value for `Secret`. Never expose through a read API.
+   valueEncrypted String?        @db.Text
+   valueUpdatedAt DateTime       @default(now())
+   /// A disabled key stays visible but the module that reads it treats it as
+   /// unset, so an operator can switch an integration off without deleting it.
+   isActive       Boolean        @default(true)
+   /// Declared in code with a reader; cannot be deleted from the screen.
+   isSystem       Boolean        @default(false)
    /// Who set it last, for the audit line on the screen.
    updatedBy      String?
-   createdAt      DateTime @default(now())
-   updatedAt      DateTime @updatedAt
+   createdAt      DateTime       @default(now())
+   updatedAt      DateTime       @updatedAt
 
    @@index([group])
+}
+
+enum AppSettingKind {
+   Setting
+   Secret
 }
 
 model SmsSetting {

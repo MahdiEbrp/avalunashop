@@ -1,4 +1,4 @@
-import { sealSecretValue } from '@/lib/app-secrets'
+import { sealValue } from '@/lib/app-secrets'
 
 import { handleUploadMock, resetBlobStub } from '../../stubs/vercel-blob'
 import {
@@ -66,16 +66,17 @@ describe('POST /api/admin/uploads/blob', () => {
    })
 
    it('uses a token saved in the panel when the variable is absent', async () => {
-      /* The key manager seals values with the encryption key; this test writes
-         the row the way `PUT /api/admin/secrets` does. */
+      /* The screen seals values with the encryption key; this test writes the
+         row the way `PATCH /api/admin/settings/keys` does. */
       process.env.APP_SETTINGS_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString(
          'base64'
       )
       vi.stubEnv('BLOB_READ_WRITE_TOKEN', '')
-      prismaMock.appSecret.findUnique.mockResolvedValue({
+      prismaMock.appSetting.findUnique.mockResolvedValue({
          key: 'blob-read-write-token',
+         kind: 'Secret',
          isActive: true,
-         valueEncrypted: sealSecretValue(
+         valueEncrypted: sealValue(
             'blob-read-write-token',
             'token-from-the-panel'
          ),
@@ -89,7 +90,7 @@ describe('POST /api/admin/uploads/blob', () => {
    })
 
    it('still trades on the variable when the secret table is unreadable', async () => {
-      prismaMock.appSecret.findUnique.mockRejectedValue(
+      prismaMock.appSetting.findUnique.mockRejectedValue(
          new Error('relation does not exist')
       )
       vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')

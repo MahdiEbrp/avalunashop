@@ -109,7 +109,7 @@ const TABLES = [
    'smsSetting',
    'capturedMessage',
    'auditLog',
-   'appSecret',
+   'appSetting',
 ]
 
 const CRUD = [

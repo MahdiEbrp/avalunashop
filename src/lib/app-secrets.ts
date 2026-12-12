@@ -6,54 +6,80 @@ import {
 } from '@/lib/settings-crypto'
 
 /**
- * Secrets an operator can enter in the admin panel instead of a `.env` file.
+ * The settings screen's data layer: one table, two kinds of row.
  *
- * The point is the deploy loop: a gateway key or SMTP password used to require
- * a Vercel environment edit and a redeploy. Here it is a row, sealed with the
- * same key the payment credentials use, and a module reads it by name.
+ * A **setting** is plain text an operator can read back — a store name, a
+ * support number. A **secret** is sealed with `APP_SETTINGS_ENCRYPTION_KEY` and
+ * is write-only from the screen: the list says it exists, never what it is.
  *
- * Environment variables did not go away. Each registered key declares the
- * variable it falls back to, so an existing deployment that has `.env` set
- * keeps working with no database row at all — and the panel shows which of the
- * two answered.
+ * `SECRET_DEFINITIONS` is different in kind. Those keys are declared in code
+ * with a module reading them, so they cannot be deleted from the screen even
+ * though their value is editable. Everything else is the operator's own.
  */
 
-/** Marks the value's source, so the screen can say where a secret came from. */
-export type SecretSource = 'database' | 'environment' | 'missing'
+export type SettingKind = 'setting' | 'secret'
 
+/** Marks where a value came from, which is the only thing a secret reveals. */
+export type ValueSource = 'database' | 'environment' | 'missing'
+
+/** A key the code knows and reads. Editing its value is ordinary; deleting it
+ *  would leave a caller with nothing to fall back to, so it is refused. */
 export interface SecretDefinition {
-   /** The lookup name. Stable: module code imports the constant, not the string. */
    key: string
-   /** Persian label for the screen. */
    label: string
-   /** The section it renders under. */
-   group: 'payment' | 'mail' | 'sms' | 'storage'
-   /**
-    * The environment variable consulted when no row (or no active row) exists.
-    *
-    * `null` for a key that has no variable: a secret that only ever comes from
-    * the panel, so the screen does not promise a fallback that is not there.
-    */
+   group: string
+   /** The environment variable consulted when no active row exists. */
    env: string | null
-   /** One line of guidance: where the operator finds this value. */
    hint: string
+   /** `setting` keys are readable from the screen; `secret` keys are not. */
+   kind: SettingKind
+   /** A sane starting value for a key the operator has not set yet. */
+   defaultValue?: string
 }
 
 /**
- * Every secret the panel offers.
+ * Every key the code reads.
  *
- * A key that is not on this list cannot be written through the API. That is
- * deliberate: an open key/value store on the internet is a place to hide
- * things, and the list is small enough that adding one is a code change with a
- * reader attached.
+ * This list is not a permission list — an operator may add any key of their own
+ * through the screen. It is the set of keys with a *reader*: the ones where a
+ * wrong value breaks something, and where a deletion would break it silently.
  */
 export const SECRET_DEFINITIONS: readonly SecretDefinition[] = [
+   /* Readable settings, so an operator can see what is configured. */
+   {
+      key: 'store-name',
+      label: 'نام فروشگاه',
+      group: 'store',
+      env: null,
+      hint: 'در سربرگ فروشگاه و فاکتورها استفاده می‌شود.',
+      kind: 'setting',
+      defaultValue: 'فروشگاه من',
+   },
+   {
+      key: 'store-support-phone',
+      label: 'شمارهٔ پشتیبانی',
+      group: 'store',
+      env: null,
+      hint: 'شماره‌ای که مشتری برای پیگیری تماس می‌گیرد.',
+      kind: 'setting',
+   },
+   {
+      key: 'orders-auto-approve',
+      label: 'تأیید خودکار سفارش',
+      group: 'orders',
+      env: null,
+      hint: 'روشن یا خاموش؛ به‌صورت متن ذخیره می‌شود.',
+      kind: 'setting',
+      defaultValue: 'false',
+   },
+   /* Write-only secrets. */
    {
       key: 'tabapay-merchant-key',
       label: 'کلید مرچنت تاباپی',
       group: 'payment',
       env: 'TABAPAY_MERCHANT_KEY',
       hint: 'در پنل تاباپی، بخش درگاه پرداخت.',
+      kind: 'secret',
    },
    {
       key: 'tabapay-cluster',
@@ -61,6 +87,7 @@ export const SECRET_DEFINITIONS: readonly SecretDefinition[] = [
       group: 'payment',
       env: null,
       hint: 'برای پرداخت‌های چندمرحله‌ای؛ اگر نمی‌دانی، خالی بگذار.',
+      kind: 'secret',
    },
    {
       key: 'smtp-password',
@@ -68,6 +95,7 @@ export const SECRET_DEFINITIONS: readonly SecretDefinition[] = [
       group: 'mail',
       env: 'MAIL_SMTP_PASS',
       hint: 'گذرواژهٔ صندوق ایمیلی که کد ورود و فاکتور را می‌فرستد.',
+      kind: 'secret',
    },
    {
       key: 'sms-api-key',
@@ -75,6 +103,7 @@ export const SECRET_DEFINITIONS: readonly SecretDefinition[] = [
       group: 'sms',
       env: 'SMS_API_KEY',
       hint: 'از پنل sms.ir، بخش وب‌سرویس.',
+      kind: 'secret',
    },
    {
       key: 'blob-read-write-token',
@@ -82,141 +111,207 @@ export const SECRET_DEFINITIONS: readonly SecretDefinition[] = [
       group: 'storage',
       env: 'BLOB_READ_WRITE_TOKEN',
       hint: 'از Vercel → Storage → Blob؛ معمولاً خودکار تزریق می‌شود.',
+      kind: 'secret',
    },
 ] as const
 
 const BY_KEY = new Map(SECRET_DEFINITIONS.map((definition) => [definition.key, definition]))
 
-export function isKnownSecretKey(key: string): boolean {
+export function isSystemKey(key: string): boolean {
    return BY_KEY.has(key)
 }
 
-export function secretDefinition(key: string): SecretDefinition {
-   const definition = BY_KEY.get(key)
-   if (!definition) throw new Error('UNKNOWN_SECRET_KEY')
-
-   return definition
+export function secretDefinition(key: string): SecretDefinition | null {
+   return BY_KEY.get(key) ?? null
 }
 
-/** The AAD that binds a ciphertext to one row of `AppSecret`. */
+/** The AAD that binds a ciphertext to one row of `AppSetting`. */
 function purposeFor(key: string): SettingSecretPurpose {
    return {
-      table: 'AppSecret',
+      table: 'AppSetting',
       idColumn: 'key',
       id: key,
       column: 'valueEncrypted',
    }
 }
 
-export function sealSecretValue(key: string, value: string): string {
+export function sealValue(key: string, value: string): string {
    return encryptSettingSecret(value, purposeFor(key))
 }
 
-export function unsealSecretValue(key: string, blob: string): string {
+export function unsealValue(key: string, blob: string): string {
    return decryptSettingSecret(blob, purposeFor(key))
 }
 
 /**
- * Reads one secret, preferring the sealed row and falling back to the variable.
+ * Reads one key, whatever its kind.
  *
- * `null` means "nobody has set it", which is different from an empty string: a
- * caller should disable the feature it needs rather than send a blank header.
- * A row that exists but cannot be decrypted (the encryption key changed without
- * keeping the old one) also reports `null` instead of throwing on a page load.
+ * Order: an active row first, then the environment variable for a declared key,
+ * then `null`. `null` means "nobody set it", which is different from `''` — a
+ * caller should switch its feature off rather than send a blank header.
+ *
+ * A row sealed under a key this deployment no longer has is reported as
+ * `null` (or the variable) instead of throwing: a page load must not die
+ * because an operator rotated the encryption key.
  */
-export async function readSecret(key: string): Promise<string | null> {
+export async function readValue(key: string): Promise<string | null> {
    const definition = secretDefinition(key)
 
    try {
-      const row = await prisma.appSecret.findUnique({ where: { key } })
+      const row = await prisma.appSetting.findUnique({ where: { key } })
       if (row?.isActive) {
-         try {
-            return unsealSecretValue(key, row.valueEncrypted)
-         } catch (error) {
-            /* Sealed under a key this deployment no longer has. Report the
-               variable if one exists; the row stays for an operator to fix. */
-            console.error('[APP_SECRET_UNSEAL]', key, error)
+         if (row.kind === 'Secret') {
+            try {
+               return unsealValue(key, row.valueEncrypted ?? '')
+            } catch (error) {
+               console.error('[APP_SETTING_UNSEAL]', key, error)
+            }
+         } else if (typeof row.value === 'string') {
+            return row.value
          }
       }
    } catch (error) {
       /* The table may not exist yet on a database whose migration has not run;
-         a variable is still a valid answer. */
-      console.error('[APP_SECRET_READ]', key, error)
+         an environment variable is still a valid answer. */
+      console.error('[APP_SETTING_READ]', key, error)
    }
 
-   /* A key with no variable is panel-only; there is nothing to fall back to. */
-   if (!definition.env) return null
+   if (!definition?.env) return null
 
    /* An empty variable is "not set": `''` would look configured to a caller
       that only checks for null, and send a blank header. */
    return process.env[definition.env]?.trim() || null
 }
 
-export interface SecretSummary {
+/** A readable setting's value, with the declared default as the last resort. */
+export async function readSetting(key: string): Promise<string | null> {
+   const value = await readValue(key)
+   if (value !== null) return value
+
+   return secretDefinition(key)?.defaultValue ?? null
+}
+
+/** Kept as the name the payment and upload code already import. */
+export const readSecret = readValue
+
+export interface SettingRow {
+   id: string
    key: string
    label: string
-   group: SecretDefinition['group']
+   group: string
+   kind: SettingKind
    hint: string
-   /** Whether the module can read a value today, and where it comes from. */
-   source: SecretSource
-   /** Set when a row exists, whatever its state. */
+   /** Plain value for a setting. Null for a secret, always. */
+   value: string | null
+   source: ValueSource
    isActive: boolean
-   /** The tail of the sealed value's last update, never the value itself. */
+   isSystem: boolean
    updatedAt: string | null
    updatedBy: string | null
 }
 
 /**
- * The list the panel renders: one entry per registered key, never a plaintext.
+ * The list the screen renders.
  *
- * `source` is the only thing that reveals whether a value is set. That is
- * enough to answer "why is the gateway failing" without handing the operator a
- * page of secrets to photograph.
+ * A secret's `value` is always null here, and that is not a formatting choice:
+ * the route that serves this list never unseals anything, so a bug in the
+ * component cannot print a credential.
  */
-export async function listSecrets(): Promise<SecretSummary[]> {
+export async function listSettings(): Promise<SettingRow[]> {
    let rows: {
+      id: string
       key: string
-      isActive: boolean
+      label: string | null
+      group: string
+      kind: string
+      value: string | null
       valueUpdatedAt: Date
+      isActive: boolean
+      isSystem: boolean
       updatedBy: string | null
    }[] = []
 
    try {
-      rows = await prisma.appSecret.findMany({
+      rows = await prisma.appSetting.findMany({
          select: {
+            id: true,
             key: true,
-            isActive: true,
+            label: true,
+            group: true,
+            kind: true,
+            value: true,
             valueUpdatedAt: true,
+            isActive: true,
+            isSystem: true,
             updatedBy: true,
          },
       })
    } catch (error) {
-      console.error('[APP_SECRET_LIST]', error)
+      console.error('[APP_SETTING_LIST]', error)
    }
 
    const byKey = new Map(rows.map((row) => [row.key, row]))
 
-   return SECRET_DEFINITIONS.map((definition) => {
+   const fromRow = (row: (typeof rows)[number]): SettingRow => {
+      const kind: SettingKind = row.kind === 'Secret' ? 'secret' : 'setting'
+      const definition = secretDefinition(row.key)
+
+      let source: ValueSource = 'missing'
+      if (row.isActive) source = 'database'
+      else if (definition?.env && process.env[definition.env]?.trim()) {
+         source = 'environment'
+      }
+
+      return {
+         id: row.id,
+         key: row.key,
+         label: row.label || definition?.label || row.key,
+         group: row.group,
+         kind,
+         hint: definition?.hint ?? '',
+         /* A secret is never readable, even by the owner of the screen. */
+         value: kind === 'secret' ? null : row.value,
+         source,
+         isActive: row.isActive,
+         isSystem: row.isSystem,
+         updatedAt: row.valueUpdatedAt.toISOString(),
+         updatedBy: row.updatedBy,
+      }
+   }
+
+   /* Declared keys first, in their declared order, so the screen has a stable
+      shape; operator-added keys follow, newest last. */
+   const declared = SECRET_DEFINITIONS.flatMap((definition) => {
       const row = byKey.get(definition.key)
+      if (row) return [fromRow(row)]
+
+      /* A declared key with no row yet still gets a line: that is what tells
+         the operator it exists to be set. */
       const hasEnv = Boolean(
          definition.env && process.env[definition.env]?.trim()
       )
 
-      let source: SecretSource = 'missing'
-      if (row?.isActive) source = 'database'
-      else if (hasEnv) source = 'environment'
-
-      return {
-         key: definition.key,
-         label: definition.label,
-         group: definition.group,
-         hint: definition.hint,
-         source,
-         /* An active row that cannot be unsealed still counts as present: the
-            operator needs to see it to replace it. */
-         isActive: row?.isActive ?? false,
-         updatedAt: row?.valueUpdatedAt.toISOString() ?? null,
-         updatedBy: row?.updatedBy ?? null,
-      }
+      return [
+         {
+            id: `declared:${definition.key}`,
+            key: definition.key,
+            label: definition.label,
+            group: definition.group,
+            kind: definition.kind,
+            hint: definition.hint,
+            value: definition.kind === 'setting' ? (definition.defaultValue ?? null) : null,
+            source: (hasEnv ? 'environment' : 'missing') as ValueSource,
+            isActive: false,
+            isSystem: true,
+            updatedAt: null,
+            updatedBy: null,
+         } satisfies SettingRow,
+      ]
    })
+
+   const extra = rows
+      .filter((row) => !isSystemKey(row.key))
+      .map((row) => fromRow(row))
+
+   return [...declared, ...extra]
 }

@@ -1,0 +1,335 @@
+import prisma from '@/lib/prisma'
+import { adminActor, forbidden } from '@/lib/require-permission'
+import { isPrimaryAdministrator } from '@/lib/permissions'
+import {
+   isSystemKey,
+   listSettings,
+   sealValue,
+   secretDefinition,
+} from '@/lib/app-secrets'
+import { recordAudit } from '@/lib/audit'
+import { NextResponse } from 'next/server'
+import { ZodError, z } from 'zod'
+
+/**
+ * The settings screen's endpoint.
+ *
+ * Owner only, for the same reason `/admin/gateways` is: these rows are the
+ * credentials the store runs on, and a plain `'settings', 'write'` grant would
+ * hand them to every administrator.
+ *
+ * Read once, then three writes: `POST` creates, `PATCH` changes, `DELETE`
+ * removes. A secret's value never leaves the server — `GET` reports that a row
+ * exists and where it came from, and that is all.
+ */
+async function isAdminRequest(req: Request) {
+   const actor = await adminActor(req)
+   return actor !== null && isPrimaryAdministrator(actor.roles)
+}
+
+/** `store-name`, `my_key`, `api.v2` — a name a module can look up. */
+const KEY_PATTERN = /^[a-z0-9][a-z0-9._-]{1,63}$/
+
+const keySchema = z
+   .string()
+   .trim()
+   .regex(KEY_PATTERN, 'INVALID_KEY')
+
+const createSchema = z.object({
+   key: keySchema,
+   label: z.string().trim().max(80).optional(),
+   group: z.string().trim().max(40).optional(),
+   kind: z.enum(['setting', 'secret']),
+   value: z.string().min(1).max(4096),
+   isActive: z.boolean().optional(),
+})
+
+const updateSchema = z.object({
+   key: keySchema,
+   label: z.string().trim().max(80).optional(),
+   group: z.string().trim().max(40).optional(),
+   /* Absent means "leave the value alone", which is the only way to rename a
+     setting or switch one off without retyping a secret. */
+   value: z.string().min(1).max(4096).optional(),
+   isActive: z.boolean().optional(),
+})
+
+const deleteSchema = z.object({ key: keySchema })
+
+type UpdateInput = z.infer<typeof updateSchema>
+
+function actorIdOf(req: Request): string | null {
+   return req.headers.get('X-USER-ID')
+}
+
+/** What an update of an existing row writes.
+ *
+ * Separated from the handler because the value arm is the only place a secret
+ * is ever sealed, and it must run *only* when a new value was typed: sealing
+ * eagerly for a save that did not touch a secret throws on a deployment with no
+ * encryption key, for a request that should have been a plain rename.
+ */
+function updateData(input: UpdateInput, isSecret: boolean, actorId: string | null) {
+   const value = () => {
+      if (input.value === undefined) return {}
+
+      const stamped = { valueUpdatedAt: new Date() }
+      /* The only place a secret is sealed, and it runs only when a new value
+         was actually typed. */
+      return isSecret
+         ? { ...stamped, valueEncrypted: sealValue(input.key, input.value) }
+         : { ...stamped, value: input.value }
+   }
+
+   return {
+      ...(input.label === undefined ? {} : { label: input.label || null }),
+      ...(input.group === undefined ? {} : { group: input.group || 'general' }),
+      ...(input.isActive === undefined ? {} : { isActive: input.isActive }),
+      ...value(),
+      updatedBy: actorId,
+   }
+}
+
+/** The row created on the first save of a declared key. */
+function createData(
+   input: UpdateInput,
+   definition: NonNullable<ReturnType<typeof secretDefinition>>,
+   value: string,
+   actorId: string | null
+) {
+   const isSecret = definition.kind === 'secret'
+
+   return {
+      key: input.key,
+      label: input.label || definition.label,
+      group: input.group || definition.group,
+      kind: isSecret ? ('Secret' as const) : ('Setting' as const),
+      value: isSecret ? null : value,
+      valueEncrypted: isSecret ? sealValue(input.key, value) : null,
+      isActive: input.isActive ?? true,
+      isSystem: true,
+      updatedBy: actorId,
+   }
+}
+
+function invalid(message = 'INVALID_SETTING', issues?: unknown) {
+   return NextResponse.json(
+      { message, ...(issues ? { issues } : {}) },
+      { status: 400 }
+   )
+}
+
+export async function GET(req: Request) {
+   if (!(await isAdminRequest(req))) return forbidden()
+
+   try {
+      return NextResponse.json(
+         { settings: await listSettings() },
+         { headers: { 'Cache-Control': 'no-store' } }
+      )
+   } catch (error) {
+      console.error('[ADMIN_SETTINGS_LIST_GET]', error)
+      return NextResponse.json(
+         { message: 'SETTINGS_READ_FAILED' },
+         { status: 500 }
+      )
+   }
+}
+
+export async function POST(req: Request) {
+   const actor = await adminActor(req)
+   if (!actor || !isPrimaryAdministrator(actor.roles)) return forbidden()
+
+   try {
+      const input = createSchema.parse(await req.json())
+
+      /* A declared key already has a line on the screen; creating it again
+         would be a second row for one lookup. Editing is the way in. */
+      if (isSystemKey(input.key)) {
+         return NextResponse.json(
+            { message: 'SYSTEM_KEY_EXISTS' },
+            { status: 409 }
+         )
+      }
+
+      const existing = await prisma.appSetting.findUnique({
+         where: { key: input.key },
+         select: { id: true },
+      })
+      if (existing) {
+         return NextResponse.json({ message: 'KEY_EXISTS' }, { status: 409 })
+      }
+
+      const isSecret = input.kind === 'secret'
+      const row = await prisma.appSetting.create({
+         data: {
+            key: input.key,
+            label: input.label || null,
+            group: input.group || 'general',
+            kind: isSecret ? 'Secret' : 'Setting',
+            /* A secret goes only into the sealed column and a setting only
+               into the readable one; the migration's CHECK enforces the same
+               rule in the database. */
+            value: isSecret ? null : input.value,
+            valueEncrypted: isSecret ? sealValue(input.key, input.value) : null,
+            isActive: input.isActive ?? true,
+            updatedBy: actorIdOf(req),
+         },
+         select: { key: true, kind: true },
+      })
+
+      await prisma.$transaction((tx) =>
+         recordAudit(tx, {
+            actorId: actorIdOf(req) ?? 'system',
+            actorRole: 'admin',
+            action: 'SECRET_SET',
+            entityType: 'AppSetting',
+            entityId: row.key,
+            metadata: { key: row.key, kind: input.kind, created: true },
+         })
+      )
+
+      return NextResponse.json(
+         { created: true, key: row.key },
+         { status: 201 }
+      )
+   } catch (error) {
+      return handleWriteError(error, '[ADMIN_SETTINGS_POST]')
+   }
+}
+
+export async function PATCH(req: Request) {
+   const actor = await adminActor(req)
+   if (!actor || !isPrimaryAdministrator(actor.roles)) return forbidden()
+
+   try {
+      const input = updateSchema.parse(await req.json())
+
+      const current = await prisma.appSetting.findUnique({
+         where: { key: input.key },
+         select: { kind: true },
+      })
+
+      /* A declared key is rendered before anyone has set it, so the first
+         `PATCH` on it creates the row. Any other missing key is a 404: the
+         screen never offers a line it did not read from here. */
+      const definition = secretDefinition(input.key)
+
+      if (current) {
+         await prisma.appSetting.update({
+            where: { key: input.key },
+            data: updateData(
+               input,
+               current.kind === 'Secret',
+               actorIdOf(req)
+            ),
+         })
+      } else {
+         /* Reaching here without a definition is the 404 case; the guard is
+            written as a `return` so TypeScript narrows `definition` for the
+            rest of this branch, with no assertion to silence. */
+         if (!definition) {
+            return NextResponse.json({ message: 'NOT_FOUND' }, { status: 404 })
+         }
+
+         if (input.value === undefined) {
+            /* The row does not exist, so there is nothing to keep: a save with
+               no value would have to write an empty secret. */
+            return NextResponse.json(
+               { message: 'VALUE_REQUIRED' },
+               { status: 400 }
+            )
+         }
+
+         await prisma.appSetting.create({
+            data: createData(input, definition, input.value, actorIdOf(req)),
+         })
+      }
+
+      await prisma.$transaction((tx) =>
+         recordAudit(tx, {
+            actorId: actorIdOf(req) ?? 'system',
+            actorRole: 'admin',
+            action: 'SECRET_SET',
+            entityType: 'AppSetting',
+            entityId: input.key,
+            metadata: { key: input.key, isActive: input.isActive },
+         })
+      )
+
+      return NextResponse.json({ saved: true, key: input.key })
+   } catch (error) {
+      return handleWriteError(error, '[ADMIN_SETTINGS_PATCH]')
+   }
+}
+
+export async function DELETE(req: Request) {
+   const actor = await adminActor(req)
+   if (!actor || !isPrimaryAdministrator(actor.roles)) return forbidden()
+
+   try {
+      const input = deleteSchema.parse(await req.json())
+
+      /* A key the code reads keeps its row. Removing it would leave the module
+         with nothing to fall back to, and the failure would show up somewhere
+         else entirely — in a payment that silently does not go through. */
+      if (isSystemKey(input.key)) {
+         return NextResponse.json(
+            { message: 'SYSTEM_KEY_PROTECTED' },
+            { status: 409 }
+         )
+      }
+
+      /* `deleteMany` rather than `delete`: removing a key that has no row is
+         what the operator asked for, not a 500. */
+      const removed = await prisma.appSetting.deleteMany({
+         where: { key: input.key, isSystem: false },
+      })
+
+      if (removed.count > 0) {
+         await prisma.$transaction((tx) =>
+            recordAudit(tx, {
+               actorId: actorIdOf(req) ?? 'system',
+               actorRole: 'admin',
+               action: 'SECRET_DELETE',
+               entityType: 'AppSetting',
+               entityId: input.key,
+               metadata: { key: input.key },
+            })
+         )
+      }
+
+      return NextResponse.json({ removed: removed.count })
+   } catch (error) {
+      if (error instanceof SyntaxError || error instanceof ZodError) {
+         return invalid()
+      }
+      console.error('[ADMIN_SETTINGS_DELETE]', error)
+      return NextResponse.json(
+         { message: 'SETTINGS_DELETE_FAILED' },
+         { status: 500 }
+      )
+   }
+}
+
+/** The shared tail of `POST` and `PATCH`: a body problem is 400, a missing
+ *  encryption key is a deployment problem and says so, anything else is 500. */
+function handleWriteError(error: unknown, label: string) {
+   if (error instanceof SyntaxError) return invalid()
+   if (error instanceof ZodError) return invalid('INVALID_SETTING', error.issues)
+
+   /* Sealing needs `APP_SETTINGS_ENCRYPTION_KEY`. Naming that is the difference
+      between a five-minute fix and a silent one. */
+   if (
+      error instanceof Error &&
+      error.message.includes('APP_SETTINGS_ENCRYPTION_KEY')
+   ) {
+      return NextResponse.json(
+         { message: 'ENCRYPTION_KEY_NOT_CONFIGURED' },
+         { status: 503 }
+      )
+   }
+
+   console.error(label, error)
+   return NextResponse.json({ message: 'SETTINGS_SAVE_FAILED' }, { status: 500 })
+}
