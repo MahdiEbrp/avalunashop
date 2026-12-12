@@ -98,6 +98,13 @@ jobs:
               || echo 'no report captured'
             echo '```'
             tail -60 vitest-report.txt 2>/dev/null
+            echo
+            echo '### Files under the coverage threshold'
+            echo '```'
+            grep -E '^\s*(All files|[A-Za-z0-9_./-]+\.(ts|tsx))\s*\|' vitest-report.txt 2>/dev/null \
+              | grep -vE '\|\s+100\s*\|\s+100\s*\|\s+100\s*\|\s+100' | head -30 \
+              || echo 'every file at 100'
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
   # The unit suite runs against hand-written Prisma doubles, so it cannot catch
