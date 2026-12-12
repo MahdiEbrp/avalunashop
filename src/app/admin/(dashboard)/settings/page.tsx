@@ -76,7 +76,7 @@ export default async function SettingsPage() {
                   id: 'env',
                   label: t('statsFromEnv'),
                   value: nf.format(onEnv),
-                  tone: 'info',
+                  tone: 'success',
                   icon: Receipt,
                },
                {

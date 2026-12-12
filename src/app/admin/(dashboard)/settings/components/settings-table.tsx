@@ -12,7 +12,7 @@ import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import {
    StatusBadge,
-   type StatusTone,
+   type Status,
 } from '@/components/admin/ui/status-badge'
 import {
    EyeIcon,
@@ -67,7 +67,7 @@ const EMPTY_DRAFT: SettingDraft = {
    value: '',
 }
 
-const SOURCE_TONE: Record<SettingRowView['source'], StatusTone> = {
+const SOURCE_TONE: Record<SettingRowView['source'], Status> = {
    database: 'success',
    environment: 'info',
    missing: 'warning',
