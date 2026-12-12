@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { widgetState, widgetStateSuccessAll } from '../../stubs/next-cloudinary'
 import { uploadMock } from '../../stubs/vercel-blob'
 import { last, present } from '../support/assert'
-import type { BannerWithIncludes } from '@/types/prisma'
+import type { BannerWithIncludes, ProductWizardData } from '@/types/prisma'
 import type { Brand, Category } from '@/generated/prisma/client'
 
 vi.mock('next/navigation', async (importOriginal) => {
@@ -73,11 +73,43 @@ const bannerRow = (over: Partial<BannerWithIncludes> = {}): BannerWithIncludes =
    ...over,
 })
 
+/* `ProductWizardData` is the shape the product page loads: the row plus its
+   brand, categories, options, variants and attribute values. A hand-written
+   literal here was missing most of that and carried a `categoryId` that does
+   not exist — `Product` has no such column, categories are many-to-many. */
 const brandRow = (over: Partial<Brand> = {}): Brand => ({
    id: 'br1',
    title: 'Acme',
    description: 'Shoes',
    logo: 'https://cdn/logo.png',
+   ...over,
+})
+
+const productRow = (
+   over: Partial<ProductWizardData> = {}
+): ProductWizardData => ({
+   id: 'p1',
+   title: 'Runner',
+   description: 'Fast',
+   images: [],
+   keywords: [],
+   metadata: null,
+   price: 20,
+   discount: 0,
+   stock: 3,
+   status: 'PUBLISHED',
+   isPhysical: true,
+   isAvailable: true,
+   isFeatured: false,
+   isFastDelivery: false,
+   brandId: 'br1',
+   brand: brandRow(),
+   categories: [],
+   options: [],
+   variants: [],
+   attributeValues: [],
+   createdAt: new Date('2026-01-01T00:00:00Z'),
+   updatedAt: new Date('2026-01-01T00:00:00Z'),
    ...over,
 })
 
@@ -795,8 +827,10 @@ describe('admin CategoryForm', () => {
 })
 
 describe('admin ProductForm', () => {
-   const categories = [{ id: 'c1', title: 'Shoes' }]
-   const brands = [{ id: 'br1', title: 'Acme' }]
+   /* Typed rows, not `as never`: the picker reads `title` and `id`, and a
+      partial object only worked because the cast turned checking off. */
+   const categories = [categoryRow()]
+   const brands = [brandRow()]
 
    it('creates a product', async () => {
       const fetchMock = fetchSpy()
@@ -804,8 +838,8 @@ describe('admin ProductForm', () => {
 
       render(
          <ProductForm
-            categories={categories as never}
-            brands={brands as never}
+            categories={categories}
+            brands={brands}
             initialData={null}
          />
       )
@@ -849,21 +883,9 @@ describe('admin ProductForm', () => {
    it('renders an empty description when the product stores null', () => {
       render(
          <ProductForm
-            categories={categories as never}
-            brands={brands as never}
-            initialData={
-               {
-                  id: 'p1',
-                  title: 'Runner',
-                  description: null,
-                  images: [],
-                  categories: [{ id: 'c1', title: 'Shoes' }],
-                  brandId: 'br1',
-                  price: 10,
-                  discount: 0,
-                  stock: 1,
-               }
-            }
+            categories={categories}
+            brands={brands}
+            initialData={productRow({ description: null, images: [] })}
          />
       )
 
@@ -876,24 +898,12 @@ describe('admin ProductForm', () => {
 
       render(
          <ProductForm
-            categories={categories as never}
-            brands={brands as never}
-            initialData={
-               {
-                  id: 'p1',
-                  title: 'Runner',
-                  description: 'Fast',
-                  price: 20,
-                  discount: 0,
-                  stock: 3,
-                  images: ['https://cdn/p.png'],
-                  categories,
-                  categoryId: 'c1',
-                  brandId: 'br1',
-                  isAvailable: true,
-                  isFeatured: false,
-               }
-            }
+            categories={categories}
+            brands={brands}
+            initialData={productRow({
+               images: ['https://cdn/p.png'],
+               categories: [categoryRow()],
+            })}
          />
       )
 
@@ -949,24 +959,9 @@ describe('admin ProductForm', () => {
 
       render(
          <ProductForm
-            categories={categories as never}
-            brands={brands as never}
-            initialData={
-               {
-                  id: 'p1',
-                  title: 'Runner',
-                  description: 'Fast',
-                  price: 20,
-                  discount: 0,
-                  stock: 3,
-                  images: [],
-                  categories: [],
-                  categoryId: 'c1',
-                  brandId: 'br1',
-                  isAvailable: true,
-                  isFeatured: false,
-               }
-            }
+            categories={categories}
+            brands={brands}
+            initialData={productRow({ categories: [] })}
          />
       )
 
@@ -1065,24 +1060,9 @@ describe('admin ProductForm', () => {
 
       render(
          <ProductForm
-            categories={categories as never}
-            brands={brands as never}
-            initialData={
-               {
-                  id: 'p1',
-                  title: 'Runner',
-                  description: 'Fast',
-                  price: 20,
-                  discount: 0,
-                  stock: 3,
-                  images: [],
-                  categories,
-                  categoryId: 'c1',
-                  brandId: 'br1',
-                  isAvailable: true,
-                  isFeatured: false,
-               }
-            }
+            categories={categories}
+            brands={brands}
+            initialData={productRow({ categories: [categoryRow()] })}
          />
       )
 
