@@ -7,7 +7,10 @@
  * form prefilled from the list — and that a declared key (one a module reads)
  * has no delete option while an operator's own key does.
  */
-import { SettingsTable } from '@/app/admin/(dashboard)/settings/components/settings-table'
+import {
+   SettingsTable,
+   type SettingRowView,
+} from '@/app/admin/(dashboard)/settings/components/settings-table'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -75,7 +78,16 @@ const ROWS = [
 /* Synchronous on purpose: `render` is too, and `await`-ing a plain value is
    what the lint rule is warning about. Call sites `await` the user-event calls
    they actually make, and those are the async part. */
-const setup = (rows = ROWS) => {
+/** The first row, narrowed: `ROWS` is an array of literals, so `ROWS[0]` is a
+ *  union and cannot be spread into another member's shape. */
+const firstRow = () => {
+   const row = ROWS[0]
+   if (!row) throw new Error('fixture is empty')
+
+   return row
+}
+
+const setup = (rows: SettingRowView[] = ROWS) => {
    const user = userEvent.setup()
    render(<SettingsTable initial={rows} />)
    return user
@@ -347,13 +359,13 @@ describe('settings table', () => {
    it('draws a dash for a date that cannot be parsed', () => {
       /* A row whose timestamp is garbage must not blank the cell — the reader
          needs to see that the row did not record when it changed. */
-      setup([{ ...ROWS[0], updatedAt: 'not-a-date' }])
+      setup([{ ...firstRow(), updatedAt: 'not-a-date' }])
 
       expect(screen.getByTestId('setting-store-name').textContent).toContain('—')
    })
 
    it('draws a dash for an empty setting value', async () => {
-      const user = setup([{ ...ROWS[0], value: '' }])
+      const user = setup([{ ...firstRow(), value: '' }])
 
       await user.click(screen.getByRole('button', { name: 'نمایش مقدار' }))
 
@@ -599,7 +611,7 @@ describe('settings table', () => {
    it('treats a setting with no stored value as empty, not as undefined', () => {
       /* The CHECK forbids this row, but a pre-migration database can still
          hold one; the cell must read as empty rather than print "undefined". */
-      setup([{ ...ROWS[0], value: null }])
+      setup([{ ...firstRow(), value: null }])
 
       expect(screen.getByTestId('setting-store-name').textContent).not.toContain(
          'undefined'
@@ -607,7 +619,7 @@ describe('settings table', () => {
    })
 
    it('opens an empty value field when editing a setting with no value', async () => {
-      const user = setup([{ ...ROWS[0], value: null }])
+      const user = setup([{ ...firstRow(), value: null }])
 
       await openMenu(user, 'store-name')
       await user.click(await screen.findByRole('menuitem', { name: /ویرایش/ }))
