@@ -2,22 +2,23 @@ import { Badge } from '@/components/admin/ui/badge'
 import type { TicketStatus } from '@/generated/prisma/client'
 import { useTranslations } from 'next-intl'
 
-/* Keys, not a mapped record: `TicketStatus` and the message catalogue are both
-   open unions, and indexing a literal-keyed record with one is what makes the
-   two fail to line up. A key map plus a typed lookup holds in both. */
-const STATUS_KEYS = {
+/* Fully-typed maps rather than `as const`: the value is a translation key and
+   a badge tone, and a mapped type indexes with the status directly instead of
+   needing an assertion at every use. */
+const STATUS_KEYS: Record<TicketStatus, string> = {
    OPEN: 'statusOPEN',
    PENDING: 'statusPENDING',
    RESOLVED: 'statusRESOLVED',
    CLOSED: 'statusCLOSED',
-} as const satisfies Record<TicketStatus, string>
+}
 
-const STATUS_TONE = {
-   OPEN: 'danger',
-   PENDING: 'warning',
-   RESOLVED: 'success',
-   CLOSED: 'neutral',
-} as const
+const STATUS_TONE: Record<TicketStatus, 'danger' | 'warning' | 'success' | 'neutral'> =
+   {
+      OPEN: 'danger',
+      PENDING: 'warning',
+      RESOLVED: 'success',
+      CLOSED: 'neutral',
+   }
 
 /**
  * One status pill for both sides of the desk.
@@ -36,8 +37,5 @@ export function TicketStatusBadge({
 }>) {
    const t = useTranslations(namespace)
 
-   const key = status as keyof typeof STATUS_KEYS
-   const tone = status as keyof typeof STATUS_TONE
-
-   return <Badge tone={STATUS_TONE[tone]}>{t(STATUS_KEYS[key])}</Badge>
+   return <Badge tone={STATUS_TONE[status]}>{t(STATUS_KEYS[status])}</Badge>
 }

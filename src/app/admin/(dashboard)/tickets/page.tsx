@@ -14,7 +14,7 @@ import { InboxIcon, MessageSquareIcon, TicketIcon } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 
 import { TicketFilters } from './components/filters'
-import { TicketsTable, type TicketRow } from './components/table'
+import { TicketsTable } from './components/table'
 
 export const dynamic = 'force-dynamic'
 
@@ -138,7 +138,7 @@ export default async function TicketsPage({
          <TicketFilters />
 
          <TicketsTable
-            tickets={tickets as TicketRow[]}
+            tickets={tickets}
             hasActiveFilters={Boolean(query.q || query.status || query.priority)}
          />
 

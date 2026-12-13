@@ -28,35 +28,39 @@ export interface TicketRow {
    _count: { messages: number }
 }
 
-/* Keys rather than a mapped record: see `ticket-status-badge.tsx` — a literal
-   map indexed by an open union is what stops the two lining up. */
-const STATUS_KEYS = {
+/* `Record<…, string>` rather than `as const`: the value is used as a
+   translation key and as a badge tone, neither of which wants a literal
+   union, and a mapped type indexes with the status directly — no cast. */
+const STATUS_KEYS: Record<TicketStatus, string> = {
    OPEN: 'statusOPEN',
    PENDING: 'statusPENDING',
    RESOLVED: 'statusRESOLVED',
    CLOSED: 'statusCLOSED',
-} as const satisfies Record<TicketStatus, string>
+}
 
-const STATUS_TONE = {
+const STATUS_TONE: Record<TicketStatus, 'danger' | 'warning' | 'success' | 'neutral'> = {
    OPEN: 'danger',
    PENDING: 'warning',
    RESOLVED: 'success',
    CLOSED: 'neutral',
-} as const
+}
 
-const PRIORITY_KEYS = {
+const PRIORITY_KEYS: Record<TicketPriority, string> = {
    LOW: 'priorityLOW',
    NORMAL: 'priorityNORMAL',
    HIGH: 'priorityHIGH',
    URGENT: 'priorityURGENT',
-} as const satisfies Record<TicketPriority, string>
+}
 
-const PRIORITY_TONE = {
+const PRIORITY_TONE: Record<
+   TicketPriority,
+   'neutral' | 'info' | 'warning' | 'danger'
+> = {
    LOW: 'neutral',
    NORMAL: 'info',
    HIGH: 'warning',
    URGENT: 'danger',
-} as const
+}
 
 const nf = new Intl.NumberFormat('fa-IR')
 const dateFormat = new Intl.DateTimeFormat('fa-IR', {
@@ -142,31 +146,19 @@ export function TicketsTable({
                            {customerLabel ?? '—'}
                         </TableCell>
                         <TableCell>
-                           <Badge
-                              tone={
-                                 STATUS_TONE[ticket.status as keyof typeof STATUS_TONE]
-                              }
-                           >
-                              {t(STATUS_KEYS[ticket.status as keyof typeof STATUS_KEYS])}
+                           <Badge tone={STATUS_TONE[ticket.status]}>
+                              {t(STATUS_KEYS[ticket.status])}
                            </Badge>
                         </TableCell>
                         <TableCell>
                            <Badge
-                              tone={
-                                 PRIORITY_TONE[
-                                    ticket.priority as keyof typeof PRIORITY_TONE
-                                 ]
-                              }
+                              tone={PRIORITY_TONE[ticket.priority]}
                               className={cn(
                                  ticket.priority === 'LOW' &&
                                     'text-muted-foreground'
                               )}
                            >
-                              {t(
-                                 PRIORITY_KEYS[
-                                    ticket.priority as keyof typeof PRIORITY_KEYS
-                                 ]
-                              )}
+                              {t(PRIORITY_KEYS[ticket.priority])}
                            </Badge>
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground">
