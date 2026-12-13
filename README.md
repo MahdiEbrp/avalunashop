@@ -165,6 +165,7 @@ The app reads these from `.env` at the repository root:
 | `OTP_PEPPER`                                              | ✅       | Random 32+ char string; keys the HMAC of login codes — no OTP without it   |
 | `APP_SETTINGS_ENCRYPTION_KEY`                             | ✅       | 32 bytes (base64 or hex); encrypts the stored gateway credentials          |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`     | ✅       | Shared session store + rate limiter — **required in production** (below)   |
+| `KV_REST_API_URL` / `KV_REST_API_TOKEN`                   | ✅       | The same store under the names Vercel's Upstash integration injects        |
 | `NEXT_PUBLIC_URL`                                         | ✅       | Public base URL of the app                                                 |
 | `BLOB_READ_WRITE_TOKEN`                                   | ➖/✅    | Vercel Blob store; injected by the integration, preferred for uploads      |
 | `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`                       | ➖       | Second upload destination, kept for existing installs                     |

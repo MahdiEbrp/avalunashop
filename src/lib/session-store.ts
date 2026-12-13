@@ -1,4 +1,5 @@
 import { type SessionRole } from '@/lib/jwt'
+import { redisCredentials } from '@/lib/redis-credentials'
 import { Redis } from '@upstash/redis'
 
 /**
@@ -147,9 +148,7 @@ let activeBackend: SessionStateBackend | undefined
 
 /** Whether this deployment has a shared store for session state. */
 export function isSharedSessionStoreConfigured(): boolean {
-   return Boolean(
-      process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-   )
+   return redisCredentials() !== undefined
 }
 
 /**
@@ -167,7 +166,8 @@ export function assertSessionStoreConfiguration(): void {
    if (isSharedSessionStoreConfigured()) return
 
    const message =
-      'UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are not set: session ' +
+      'No shared Redis is configured (UPSTASH_REDIS_REST_URL/TOKEN or the ' +
+      'KV_REST_API_URL/TOKEN names Vercel injects): session ' +
       'revocation and refresh-token rotation are using per-instance memory, so a ' +
       'multi-instance deployment logs every customer out after one hour and a ' +
       'logout affects only the instance that served it.'
@@ -194,15 +194,14 @@ function backend(): SessionStateBackend {
 
    assertSessionStoreConfiguration()
 
-   const url = process.env.UPSTASH_REDIS_REST_URL
-   const token = process.env.UPSTASH_REDIS_REST_TOKEN
+   const credentials = redisCredentials()
 
    activeBackend =
-      url && token
+      credentials
          ? createRedisSessionBackend(
               /* Upstash's client is generic over its command result types; the
                  narrow structural interface is what this module actually uses. */
-              new Redis({ url, token }) as unknown as SessionRedisLike
+              new Redis(credentials) as unknown as SessionRedisLike
            )
          : createMemorySessionBackend(Date.now, sharedMemoryEntries())
 

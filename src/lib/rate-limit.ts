@@ -1,3 +1,4 @@
+import { redisCredentials } from '@/lib/redis-credentials'
 import { Redis } from '@upstash/redis'
 import { NextResponse } from 'next/server'
 
@@ -5,7 +6,9 @@ import { NextResponse } from 'next/server'
  * Fixed-window rate limiter with atomic Redis execution and hardened memory fallback.
  *
  * Production uses Upstash Redis (`UPSTASH_REDIS_REST_URL` and
- * `UPSTASH_REDIS_REST_TOKEN`) with a single atomic Lua script so no counter can
+ * `UPSTASH_REDIS_REST_TOKEN`, or the `KV_REST_API_URL` / `KV_REST_API_TOKEN`
+ * names Vercel's Upstash integration injects) with a single atomic Lua script so
+ * no counter can
  * ever be created without a TTL. When `REQUIRE_REDIS_RATE_LIMIT=true` is set,
  * missing Redis credentials fail closed instead of falling back to memory.
  */
@@ -145,11 +148,12 @@ let activeStore: LimitStore | undefined
 export function assertRateLimitConfiguration(): void {
    if (
       process.env.REQUIRE_REDIS_RATE_LIMIT === 'true' &&
-      (!process.env.UPSTASH_REDIS_REST_URL ||
-         !process.env.UPSTASH_REDIS_REST_TOKEN)
+      !redisCredentials()
    ) {
       throw new Error(
-         'UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required when REQUIRE_REDIS_RATE_LIMIT=true'
+         'A shared Redis is required when REQUIRE_REDIS_RATE_LIMIT=true: set ' +
+            'UPSTASH_REDIS_REST_URL/TOKEN or the KV_REST_API_URL/TOKEN pair ' +
+            'Vercel injects when you connect an Upstash store.'
       )
    }
 }
@@ -159,14 +163,13 @@ function store(): LimitStore {
 
    assertRateLimitConfiguration()
 
-   const url = process.env.UPSTASH_REDIS_REST_URL
-   const token = process.env.UPSTASH_REDIS_REST_TOKEN
+   const credentials = redisCredentials()
 
-   if (url && token) {
-      activeStore = createRedisStore(new Redis({ url, token }))
+   if (credentials) {
+      activeStore = createRedisStore(new Redis(credentials))
    } else {
       console.warn(
-         '[RATE_LIMIT] UPSTASH_REDIS_REST_URL/TOKEN not set; using per-instance memory'
+         '[RATE_LIMIT] no shared Redis configured; using per-instance memory'
       )
       activeStore = createMemoryStore()
    }

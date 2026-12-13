@@ -30,6 +30,8 @@ describe('register', () => {
       vi.stubEnv('NODE_ENV', 'production')
       delete process.env.UPSTASH_REDIS_REST_URL
       delete process.env.UPSTASH_REDIS_REST_TOKEN
+      delete process.env.KV_REST_API_URL
+      delete process.env.KV_REST_API_TOKEN
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {
          /* captured by the spy */
       })
@@ -45,7 +47,7 @@ describe('register', () => {
 
       /* An operator who wants the hard contract gets it. */
       vi.stubEnv('REQUIRE_REDIS_SESSION_STORE', 'true')
-      await expect(register()).rejects.toThrow(/UPSTASH_REDIS_REST_URL/)
+      await expect(register()).rejects.toThrow(/No shared Redis is configured/)
 
       warn.mockRestore()
    })
@@ -55,6 +57,8 @@ describe('register', () => {
       vi.stubEnv('NODE_ENV', 'development')
       delete process.env.UPSTASH_REDIS_REST_URL
       delete process.env.UPSTASH_REDIS_REST_TOKEN
+      delete process.env.KV_REST_API_URL
+      delete process.env.KV_REST_API_TOKEN
 
       await expect(register()).resolves.toBeUndefined()
    })
