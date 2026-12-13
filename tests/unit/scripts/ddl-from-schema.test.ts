@@ -25,11 +25,11 @@ describe('ddl from schema', () => {
 
       /* A regression here would silently drop a table from the local database
          rather than fail loudly, so the counts are pinned to the schema. */
-      /* 42 models as of AppSetting (the settings screen); 8 enums once it
-         added `AppSettingKind`. Pinned so a parser regression drops a table
-         loudly instead of silently. */
-      expect(models.size).toBe(42)
-      expect(enums.size).toBe(8)
+      /* 44 models and 10 enums as of the support tickets (`Ticket`,
+         `TicketMessage`, `TicketStatus`, `TicketPriority`). Pinned so a parser
+         regression drops a table loudly instead of silently. */
+      expect(models.size).toBe(44)
+      expect(enums.size).toBe(10)
    })
 
    it('reads a nested default without stopping at the inner parenthesis', () => {

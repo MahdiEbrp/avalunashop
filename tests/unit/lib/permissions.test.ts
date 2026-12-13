@@ -50,6 +50,8 @@ describe('section list', () => {
          'tax-rates',
          'payment-providers',
          'settings',
+         /* The support desk, matching `src/app/api/admin/tickets/`. */
+         'tickets',
       ])
    })
 

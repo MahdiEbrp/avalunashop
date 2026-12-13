@@ -10,6 +10,9 @@ test('the menu is grouped by intent, with the dashboard standing alone first', (
    expect(ADMIN_NAV_ROUTES.map((route) => route.key)).toEqual([
       'dashboard',
       'orders',
+      /* Between orders and payments: a ticket is usually about an order, and
+         the queue belongs with the things a sale produces. */
+      'tickets',
       'payments',
       'products',
       'categories',

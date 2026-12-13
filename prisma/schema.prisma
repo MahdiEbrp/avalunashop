@@ -76,6 +76,8 @@ model User {
   productReviews ProductReview[]
   errors         Error[]
   files          File[]
+  tickets        Ticket[]
+  ticketMessages TicketMessage[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -686,6 +688,11 @@ model Order {
   orderItems OrderItem[]
   refund     Refund?
 
+  /// Support tickets opened about this order. `SetNull` on the ticket side, so
+  /// removing an order from the panel detaches the conversation instead of
+  /// deleting the customer's question about it.
+  tickets Ticket[]
+
   shippingMethod    ShippingMethod?  @relation(fields: [shippingMethodId], references: [id], onDelete: SetNull)
   shippingMethodId  String?
   shippingCarrier   ShippingCarrier? @relation(fields: [shippingCarrierId], references: [id], onDelete: SetNull)
@@ -1064,4 +1071,110 @@ model AuditLog {
   @@index([entityType, entityId, createdAt])
   @@index([actorId, createdAt])
   @@index([action, createdAt])
+}
+
+/// One support conversation. The customer writes the first message; every reply
+/// after it — from either side — is a `TicketMessage`.
+///
+/// `Ticket` and `TicketMessage` are separate tables rather than one thread table
+/// with a `parentId`, because the two questions asked of this data are different:
+/// the customer's screen asks "my tickets, newest activity first", and a ticket's
+/// page asks "this thread, in order". A self-referential table would need a
+/// recursive query for the first and would still need a status column on every
+/// row to answer it, so the status would live in as many places as there are
+/// messages.
+model Ticket {
+  id String @id @default(cuid())
+
+  /// Human-facing number for "تیکت #۱۲۳" in both panels. A support agent and a
+  /// customer discussing a case on the phone need a short id; the cuid is not
+  /// one. Assigned by the database sequence created in the migration file, so
+  /// it is monotonic and does not leak a count the way `count + 1` would.
+  number Int @unique @default(autoincrement())
+
+  subject String
+  status  TicketStatus   @default(OPEN)
+  priority TicketPriority @default(NORMAL)
+
+  /// Who opened it. Nullable-free on purpose: tickets are only for signed-in
+  /// accounts, so there is always a customer to reply to and to show the ticket
+  /// to. A guest form would have to email a tracking code instead, which is a
+  /// different product.
+  customer   User   @relation(fields: [customerId], references: [id])
+  customerId String
+
+  /// The order this is about, when it is about one. Set by the customer from
+  /// their own orders or by an agent reading the message, so it is a hint for
+  /// the agent, not an authorisation: the ticket is readable by `customerId`
+  /// regardless.
+  order   Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  orderId String?
+
+  messages TicketMessage[]
+
+  /// Denormalised so "my tickets, newest activity" is one index scan. Bumped on
+  /// every reply in the same transaction that inserts the reply.
+  lastMessageAt DateTime @default(now())
+
+  /// Who closed it and when — an agent closing from the panel, or the customer
+  /// marking their own question resolved. Null while open.
+  closedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([customerId, lastMessageAt])
+  @@index([status, lastMessageAt])
+  @@index([status, priority, lastMessageAt])
+}
+
+/// One message in a ticket thread, from the customer or from an agent.
+model TicketMessage {
+  id String @id @default(cuid())
+
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId String
+
+  body String @db.Text
+
+  /// The author. Kept even if the account is later deleted is *not* what this
+  /// does: `authorId` is required and cascades nothing, so a ticket's history
+  /// stays whole only while both accounts exist. Deleting through the panel is a
+  /// ban, which keeps the row — see `User.isActive`.
+  author   User   @relation(fields: [authorId], references: [id])
+  authorId String
+
+  /// True when an administrator wrote it. Denormalised from the author's roles
+  /// because a role can be revoked later and the message must keep saying who
+  /// spoke as an agent: "the shop answered on the 4th" is a fact about the
+  /// conversation, not about the account's current permissions.
+  fromStaff Boolean @default(false)
+
+  /// Set when the other side has read it. Drives the unread badge in both
+  /// panels without a second table.
+  readAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+/// Where a ticket is in its life.
+enum TicketStatus {
+  /// Waiting for an agent.
+  OPEN
+  /// An agent asked something and is waiting for the customer.
+  PENDING
+  /// Answered and quiet: neither side is blocked.
+  RESOLVED
+  /// Closed by either side. Reopening moves it back to `OPEN`.
+  CLOSED
+}
+
+/// How soon it needs attention. Drives the sort in the panel's queue.
+enum TicketPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
 }

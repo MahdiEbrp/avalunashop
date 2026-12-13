@@ -52,6 +52,12 @@ export type AuditAction =
       the screen only ever writes the key's name. */
    | 'SECRET_SET'
    | 'SECRET_DELETE'
+   /* The support desk. A status change is a separate action from a reply
+      because "who said what" and "who closed it" are different questions, and
+      the message body is in the thread rather than in the trail. */
+   | 'TICKET_REPLY'
+   | 'TICKET_STATUS_CHANGE'
+   | 'TICKET_PRIORITY_CHANGE'
 
 /** The entity an action applies to. */
 export type AuditEntityType =
@@ -60,6 +66,7 @@ export type AuditEntityType =
    | 'Refund'
    | 'User'
    | 'AppSetting'
+   | 'Ticket'
 
 /**
  * Field names that must never reach the trail, lowercased for comparison.

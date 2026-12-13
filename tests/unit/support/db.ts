@@ -111,6 +111,8 @@ const TABLES = [
    'capturedMessage',
    'auditLog',
    'appSetting',
+   'ticket',
+   'ticketMessage',
 ]
 
 const CRUD = [
