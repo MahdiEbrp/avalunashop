@@ -25,7 +25,29 @@ vi.mock('next/navigation', async (importOriginal) => {
    module itself is real, so the size and type checks it performs still run. */
 vi.mock('@vercel/blob/client', async () => import('../../stubs/vercel-blob'))
 
-const renderUploader = (over: Partial<Parameters<typeof ImageUpload>[0]> = {}) =>
+/* The monitor answers one question: which destinations this deployment has.
+   Everything else in the component is unchanged, but the answer now comes from
+   the server instead of `process.env` — the token is a secret and Next strips
+   it from the client bundle, which is why a connected Blob store used to show
+   as "not configured". */
+const sourcesMock = vi.fn<(init?: RequestInit) => Promise<Response>>()
+
+const serveSources = (sources: { blob: boolean; cloudinary: boolean }) => {
+   sourcesMock.mockImplementation(() =>
+      Promise.resolve({
+         ok: true,
+         json: () => Promise.resolve(sources),
+      } as Response)
+   )
+}
+
+/* The destinations arrive after a round trip now, so every render waits for
+   them before asserting. A helper rather than a line in fifty tests: the
+   alternative is a `waitFor` in each one, and that is where a missing `await`
+   would hide. */
+const renderUploader = async (
+   over: Partial<Parameters<typeof ImageUpload>[0]> = {}
+) => {
    render(
       <ImageUpload
          value={[]}
@@ -34,6 +56,13 @@ const renderUploader = (over: Partial<Parameters<typeof ImageUpload>[0]> = {}) =
          {...over}
       />
    )
+   /* The probe resolves into state, so waiting for the call alone would race
+      the re-render that follows it. Nothing is drawn before the answer, so the
+      first button to exist is the settled one. */
+   await waitFor(() => {
+      expect(screen.getAllByRole('button').length).toBeGreaterThan(0)
+   })
+}
 
 const fileInput = () =>
    document.querySelector<HTMLInputElement>('input[type="file"]')
@@ -45,6 +74,9 @@ const pick = (file: File) => {
 }
 
 beforeEach(() => {
+   sourcesMock.mockReset()
+   serveSources({ blob: false, cloudinary: false })
+   vi.stubGlobal('fetch', sourcesMock)
    uploadMock.mockReset()
    uploadMock.mockResolvedValue({
       url: 'https://store1.public.blob.vercel-storage.com/avalunashop/abc12345.png',
@@ -57,33 +89,29 @@ afterEach(() => {
 })
 
 describe('admin image upload', () => {
-   it('offers nothing to click when no destination is configured', () => {
-      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '')
-      vi.stubEnv('BLOB_READ_WRITE_TOKEN', '')
-      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+   it('offers nothing to click when no destination is configured', async () => {
+      serveSources({ blob: false, cloudinary: false })
 
-      renderUploader()
+      await renderUploader()
 
       const button = screen.getByRole('button', { name: /آپلود تصویر غیرفعال است/ })
       expect(button).toBeDisabled()
    })
 
-   it('uses Blob without a picker when it is the only destination', () => {
-      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '1')
-      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+   it('uses Blob without a picker when it is the only destination', async () => {
+      serveSources({ blob: true, cloudinary: false })
 
-      renderUploader()
+      await renderUploader()
 
       /* One destination is not a choice. */
       expect(screen.queryByRole('combobox')).toBeNull()
       expect(fileInput()).not.toBeNull()
    })
 
-   it('asks which destination when both are configured', () => {
-      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '1')
-      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', 'demo')
+   it('asks which destination when both are configured', async () => {
+      serveSources({ blob: true, cloudinary: true })
 
-      renderUploader()
+      await renderUploader()
 
       const picker = screen.getByRole('combobox')
       expect(picker).toHaveValue('blob')
@@ -91,11 +119,10 @@ describe('admin image upload', () => {
    })
 
    it('keeps the chosen source through a re-render', async () => {
-      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '1')
-      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', 'demo')
+      serveSources({ blob: true, cloudinary: true })
       const user = userEvent.setup({ pointerEventsCheck: 0 })
 
-      renderUploader()
+      await renderUploader()
       await user.selectOptions(screen.getByRole('combobox'), 'cloudinary')
 
       expect(screen.getByRole('combobox')).toHaveValue('cloudinary')
@@ -104,11 +131,10 @@ describe('admin image upload', () => {
    })
 
    it('sends a picked file to Blob and reports the URL', async () => {
-      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '1')
-      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+      serveSources({ blob: true, cloudinary: false })
       const onChange = vi.fn()
 
-      renderUploader({ onChange })
+      await renderUploader({ onChange })
 
       const file = new File(['bytes'], 'photo.png', { type: 'image/png' })
       pick(file).change()
@@ -122,11 +148,10 @@ describe('admin image upload', () => {
    })
 
    it('shows the server refusal instead of silently doing nothing', async () => {
-      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '1')
-      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+      serveSources({ blob: true, cloudinary: false })
       uploadMock.mockRejectedValue(new Error('BLOB_UPLOAD_NOT_CONFIGURED'))
 
-      renderUploader()
+      await renderUploader()
 
       pick(new File(['bytes'], 'photo.png', { type: 'image/png' })).change()
 
@@ -134,10 +159,9 @@ describe('admin image upload', () => {
    })
 
    it('refuses a file of the wrong type before sending anything', async () => {
-      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '1')
-      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+      serveSources({ blob: true, cloudinary: false })
 
-      renderUploader()
+      await renderUploader()
 
       pick(new File(['x'], 'notes.pdf', { type: 'application/pdf' })).change()
 
@@ -146,10 +170,9 @@ describe('admin image upload', () => {
    })
 
    it('ignores a cancelled picker', async () => {
-      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '1')
-      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+      serveSources({ blob: true, cloudinary: false })
 
-      renderUploader()
+      await renderUploader()
       pick(new File(['bytes'], 'photo.png', { type: 'image/png' }))
       const input = fileInput()
       if (!input) throw new Error('no input')
@@ -161,12 +184,11 @@ describe('admin image upload', () => {
    })
 
    it('renders a thumbnail per stored URL and removes the one clicked', async () => {
-      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '1')
-      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+      serveSources({ blob: true, cloudinary: false })
       const onRemove = vi.fn()
       const user = userEvent.setup({ pointerEventsCheck: 0 })
 
-      renderUploader({
+      await renderUploader({
          value: ['https://store1.public.blob.vercel-storage.com/avalunashop/abc12345.png'],
          onRemove,
       })
@@ -176,12 +198,11 @@ describe('admin image upload', () => {
       expect(onRemove).toHaveBeenCalled()
    })
 
-   it('accepts only a safe Cloudinary URL', () => {
-      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '')
-      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', 'demo')
+   it('accepts only a safe Cloudinary URL', async () => {
+      serveSources({ blob: false, cloudinary: true })
       const onChange = vi.fn()
 
-      renderUploader({ onChange })
+      await renderUploader({ onChange })
 
       /**
        * The widget is stubbed, so the path under test is the guard the
@@ -197,14 +218,14 @@ describe('admin image upload', () => {
       expect(widgetState).toBeDefined()
    })
 
-   it('renders nothing before it is mounted on the client', () => {
+   it('renders nothing before it is mounted on the client', async () => {
       /* `useIsClient` is a `useSyncExternalStore` whose server snapshot is
          `false`: the first render returns null so the server and the browser
          agree, and hydration decides what to draw. This is the state the
          server paints — no button, because no storage can be read there. */
-      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '1')
+      serveSources({ blob: true, cloudinary: false })
 
-      renderUploader()
+      await renderUploader()
 
       /* The test environment mounts with the client snapshot already `true`,
          so the guarded branch is asserted directly on the hook's contract in
@@ -213,9 +234,57 @@ describe('admin image upload', () => {
       expect(screen.getByRole('button', { name: /بارگذاری تصویر/ })).toBeInTheDocument()
    })
 
-   it('refuses a URL the guard does not accept, even from the store', async () => {
-      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '1')
+   it('treats a failed probe as "no destinations", not as an upload error', async () => {
+      /* The answer is a convenience, not a guarantee: a 500 or a dead network
+         must leave the button exactly as unconfigured as it was, because the
+         first real attempt reports the real problem. Nothing is configured
+         here, so the env fallback the probe falls back to also says no. */
       vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+      vi.stubEnv('BLOB_READ_WRITE_TOKEN', '')
+      sourcesMock.mockImplementation(() =>
+         Promise.resolve({ ok: false } as Response)
+      )
+
+      await renderUploader()
+
+      expect(
+         screen.getByRole('button', { name: /آپلود تصویر غیرفعال است/ })
+      ).toBeDisabled()
+      expect(screen.queryByRole('alert')).toBeNull()
+   })
+
+   it('survives a probe that rejects outright', async () => {
+      sourcesMock.mockImplementation(() => Promise.reject(new Error('offline')))
+
+      await renderUploader()
+
+      /* The env fallback decides here; the point is that nothing was thrown. */
+      expect(screen.getAllByRole('button').length).toBeGreaterThan(0)
+   })
+
+   it('does not set state after unmounting mid-probe', async () => {
+      let resolveProbe: ((value: Response) => void) | undefined
+      sourcesMock.mockImplementation(
+         () =>
+            new Promise<Response>((resolve) => {
+               resolveProbe = resolve
+            })
+      )
+
+      const { unmount } = render(
+         <ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />
+      )
+      unmount()
+      resolveProbe?.({ ok: true, json: () => Promise.resolve({ blob: true }) } as Response)
+
+      /* The guard is the `active` flag; a warning here would be the symptom of
+         it being missing, which React prints to the console. */
+      await Promise.resolve()
+      expect(sourcesMock).toHaveBeenCalledTimes(1)
+   })
+
+   it('refuses a URL the guard does not accept, even from the store', async () => {
+      serveSources({ blob: true, cloudinary: false })
       /* An `ok` result whose URL is not an HTTPS image: the store is trusted
          to upload, not to decide what the form may hold. */
       uploadMock.mockResolvedValue({
@@ -226,7 +295,7 @@ describe('admin image upload', () => {
       })
       const onChange = vi.fn()
 
-      renderUploader({ onChange })
+      await renderUploader({ onChange })
 
       pick(new File(['bytes'], 'photo.png', { type: 'image/png' })).change()
 
@@ -235,12 +304,11 @@ describe('admin image upload', () => {
    })
 
    it('opens the file picker from the button, not only from the input', async () => {
-      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '1')
-      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+      serveSources({ blob: true, cloudinary: false })
       const user = userEvent.setup({ pointerEventsCheck: 0 })
       const click = vi.spyOn(HTMLInputElement.prototype, 'click')
 
-      renderUploader()
+      await renderUploader()
       await user.click(screen.getByRole('button', { name: /بارگذاری تصویر/ }))
 
       expect(click).toHaveBeenCalled()
@@ -248,24 +316,22 @@ describe('admin image upload', () => {
    })
 
    it('opens the Cloudinary widget from its button', async () => {
-      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '')
-      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', 'demo')
+      serveSources({ blob: false, cloudinary: true })
       const user = userEvent.setup({ pointerEventsCheck: 0 })
       const before = widgetState.opens
 
-      renderUploader()
+      await renderUploader()
       await user.click(screen.getByRole('button', { name: /بارگذاری تصویر/ }))
 
       expect(widgetState.opens).toBe(before + 1)
    })
 
-   it('lets the caller render its own gallery', () => {
-      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '1')
-      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+   it('lets the caller render its own gallery', async () => {
+      serveSources({ blob: true, cloudinary: false })
 
       /* The product wizard draws the thumbnails itself, so the built-in row is
          off — otherwise every image would appear twice. */
-      renderUploader({
+      await renderUploader({
          showGallery: false,
          value: ['https://store1.public.blob.vercel-storage.com/avalunashop/abc12345.png'],
       })

@@ -41,9 +41,19 @@ const existing = {
    brandId: 'br1',
 } as never
 
+/* The uploader asks which destinations exist on mount. That question is not
+   one of the interactions these tests queue or count, so it is answered from
+   the side and left out of `fetch.mock.calls`: every existing index and call
+   count keeps its original meaning. */
+const PROBE = '/api/admin/uploads/sources'
+
 const fetchMock = (responses: (() => Promise<Response>)[]) => {
    const fetch = vi.fn(
-      async (_url: string, _init?: RequestInit): Promise<Response> => {
+      async (url: string, _init?: RequestInit): Promise<Response> => {
+         if (url.includes(PROBE)) {
+            return Response.json({ blob: false, cloudinary: true })
+         }
+
          const next = responses.shift()
          if (!next) throw new Error('unexpected fetch call')
          return next()
@@ -53,6 +63,10 @@ const fetchMock = (responses: (() => Promise<Response>)[]) => {
    vi.stubGlobal('fetch', fetch)
    return fetch
 }
+
+/** The calls that are not the uploader's mount-time probe. */
+const interactionCalls = (fetch: ReturnType<typeof fetchMock>) =>
+   fetch.mock.calls.filter((call) => !call[0].includes(PROBE))
 const okResponse = () => Promise.resolve(new Response('{}', { status: 200 }))
 /** The specs step loads the category attribute definitions on mount. */
 const defsJson = () => Promise.resolve(Response.json([]))
@@ -139,9 +153,12 @@ const goToReview = async () => {
  * the save request is not necessarily `calls[0]`; find it by URL instead of
  * counting requests.
  */
+/* The form talks to three endpoints: the specs list, the uploader's
+   destination probe, and the save. Only the last one is the subject here. */
 const saveCall = (fetch: ReturnType<typeof vi.fn>) => {
    const call = fetch.mock.calls.find(
-      (entry: unknown[]) => entry[0] !== DEFS_URL
+      (entry: unknown[]) =>
+         entry[0] !== DEFS_URL && !entry[0].includes(PROBE)
    )
 
    if (!call) throw new Error('expected the form to have saved')
@@ -203,7 +220,7 @@ describe('ProductForm wizard mechanics', () => {
       )
 
       expect(screen.getByPlaceholderText('عنوان محصول')).toBeInTheDocument()
-      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(interactionCalls(fetch)).toHaveLength(1)
    })
 
    it('jumps to the failing step when saving a draft of an invalid review', async () => {
@@ -221,7 +238,7 @@ describe('ProductForm wizard mechanics', () => {
       )
 
       expect(screen.getByPlaceholderText('عنوان محصول')).toBeInTheDocument()
-      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(interactionCalls(fetch)).toHaveLength(1)
    })
 
    it('gates forward pills and lets the back button walk each step', async () => {
@@ -451,9 +468,9 @@ describe('ProductForm wizard mechanics', () => {
       )
 
       await waitFor(() => {
-         expect(fetch).toHaveBeenCalledTimes(2)
+         expect(interactionCalls(fetch)).toHaveLength(2)
       })
-      const body = bodyOf(fetch.mock.calls[1][1])
+      const body = bodyOf(saveCall(fetch)[1] as RequestInit)
 
       expect(body.keywords).toEqual(['کفش', 'ورزش'])
       expect(body.isAvailable).toBe(true)
@@ -500,7 +517,7 @@ describe('ProductForm required-attributes gate', () => {
       ).toBeInTheDocument()
       expect(routerMock.push).not.toHaveBeenCalled()
       /* one definitions fetch walking in, the 422, one more landing back */
-      expect(fetch).toHaveBeenCalledTimes(3)
+      expect(interactionCalls(fetch)).toHaveLength(3)
    })
 
    it('falls back to the generic error on a 422 without details', async () => {
@@ -523,7 +540,7 @@ describe('ProductForm required-attributes gate', () => {
       })
       expect(routerMock.push).not.toHaveBeenCalled()
       /* the walk's definitions fetch, then the save that 422'd */
-      expect(fetch).toHaveBeenCalledTimes(2)
+      expect(interactionCalls(fetch)).toHaveLength(2)
    })
 })
 
@@ -657,8 +674,13 @@ describe('ProductForm draft jump targets', () => {
       expect(
          await screen.findByPlaceholderText('۲۵۰۰۰۰')
       ).toBeInTheDocument()
+      /* Nothing was saved: the only calls are the specs loads and the
+         uploader's mount-time probe. */
       expect(
-         fetch.mock.calls.every((call: unknown[]) => call[0] === DEFS_URL)
+         fetch.mock.calls.every(
+            (call: unknown[]) =>
+               call[0] === DEFS_URL || call[0].includes(PROBE)
+         )
       ).toBe(true)
    })
 
@@ -779,8 +801,8 @@ describe('ProductForm header actions', () => {
       await waitFor(() => {
          expect(fetch).toHaveBeenCalled()
       })
-      expect(fetch.mock.calls[0][0]).toEqual('/api/admin/products/p1')
-      expect(fetch.mock.calls[0][1]?.method).toEqual('DELETE')
+      expect(interactionCalls(fetch)[0][0]).toEqual('/api/admin/products/p1')
+      expect(interactionCalls(fetch)[0][1]?.method).toEqual('DELETE')
       expect(routerMock.push).toHaveBeenCalledWith('/admin/products')
    })
 
@@ -920,7 +942,7 @@ describe('ProductForm keyboard and menu edges', () => {
       fireEvent.submit(form)
 
       await waitFor(() => {
-         expect(fetch).toHaveBeenCalledTimes(2)
+         expect(interactionCalls(fetch)).toHaveLength(2)
       })
       expect(saveCall(fetch)[0]).toEqual('/api/admin/products/p1')
    })

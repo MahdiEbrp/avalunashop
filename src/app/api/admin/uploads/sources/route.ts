@@ -1,0 +1,30 @@
+import { isCloudinaryUploadConfigured, isBlobUploadConfigured } from '@/lib/media-url'
+import { adminId } from '@/lib/require-admin'
+import { forbidden } from '@/lib/require-permission'
+import { NextResponse } from 'next/server'
+
+/**
+ * Which upload destinations this deployment actually has.
+ *
+ * The panel used to decide this by reading `process.env` inside a client
+ * component, where Next.js strips every variable without a `NEXT_PUBLIC_`
+ * prefix. `BLOB_READ_WRITE_TOKEN` is a server secret and was therefore always
+ * undefined in the browser, so a project with a connected Blob store still
+ * showed "آپلود تصویر غیرفعال است" unless an operator also set a second,
+ * public copy of the switch. Asking the server keeps the token where it
+ * belongs and makes the answer the truth about what the server can do.
+ *
+ * `no-store`: the answer changes only on redeploy, and caching it in a
+ * service worker would outlive a token rotation.
+ */
+export function GET(req: Request) {
+   if (!adminId(req)) return forbidden()
+
+   return NextResponse.json(
+      {
+         blob: isBlobUploadConfigured(),
+         cloudinary: isCloudinaryUploadConfigured(),
+      },
+      { headers: { 'Cache-Control': 'no-store' } }
+   )
+}

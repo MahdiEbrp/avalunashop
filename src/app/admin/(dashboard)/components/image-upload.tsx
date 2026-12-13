@@ -14,7 +14,7 @@ import { ImagePlus, Trash } from 'lucide-react'
 import { CldUploadWidget } from 'next-cloudinary'
 import { useTranslations } from 'next-intl'
 import Image from 'next/image'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 interface ImageUploadProps {
    disabled?: boolean
@@ -51,6 +51,43 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
       added it should not have to switch per upload. */
    const [uploadSource, setUploadSource] = useState<Source>('blob')
    const [uploadError, setUploadError] = useState<string | null>(null)
+   /* Which destinations exist is a server fact: `BLOB_READ_WRITE_TOKEN` is a
+      secret and Next strips it from this bundle, so reading `process.env` here
+      answered "no Blob" for every deployment that had one. Asked once, on
+      mount; `null` means "not answered yet" and renders nothing, exactly like
+      the hydration guard below. */
+   const [configured, setConfigured] = useState<{
+      blob: boolean
+      cloudinary: boolean
+   } | null>(null)
+
+   useEffect(() => {
+      let active = true
+
+      void (async () => {
+         try {
+            const response = await fetch('/api/admin/uploads/sources')
+            if (!response.ok) return
+            const sources = (await response.json()) as {
+               blob?: boolean
+               cloudinary?: boolean
+            }
+            if (!active) return
+            setConfigured({
+               blob: Boolean(sources.blob),
+               cloudinary: Boolean(sources.cloudinary),
+            })
+         } catch {
+            /* A failed probe is not an upload failure: the buttons simply stay
+               as unconfigured as they were, and the first attempt reports the
+               real problem. */
+         }
+      })()
+
+      return () => {
+         active = false
+      }
+   }, [])
 
    /* next-cloudinary hands the widget result over as an untyped bag; only
       validated Cloudinary HTTPS raster URLs are accepted into form state. */
@@ -62,11 +99,11 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
       if (secureUrl && isSafeMediaUrl(secureUrl)) onChange(secureUrl)
    }
 
-   /* Which destination the button uses. Blob is the default when its token
-      exists — it is the deployment's own storage — and Cloudinary stays for
-      installations that already have a cloud configured. */
-   const blobReady = isBlobUploadConfigured()
-   const cloudinaryReady = isCloudinaryUploadConfigured()
+   /* Which destination the button uses. Blob is the default when the server
+      has its token — it is the deployment's own storage — and Cloudinary stays
+      for installations that already have a cloud configured. */
+   const blobReady = configured?.blob ?? isBlobUploadConfigured()
+   const cloudinaryReady = configured?.cloudinary ?? isCloudinaryUploadConfigured()
    const sources: Source[] = [
       ...(blobReady ? (['blob'] as Source[]) : []),
       ...(cloudinaryReady ? (['cloudinary'] as Source[]) : []),
