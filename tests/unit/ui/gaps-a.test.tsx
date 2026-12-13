@@ -248,6 +248,18 @@ describe('product form image field', () => {
                      },
                   ],
                   brandId: 'b1',
+                  /* The page loads these with `include`, so the prop type has
+                     them. Empty is the honest value for a product nobody has
+                     given options, variants or specifications yet. */
+                  brand: {
+                     id: 'b1',
+                     title: 'Acme',
+                     description: null,
+                     logo: null,
+                  },
+                  options: [],
+                  variants: [],
+                  attributeValues: [],
                   isAvailable: true,
                   isFeatured: false,
                   createdAt: new Date('2026-01-01'),
