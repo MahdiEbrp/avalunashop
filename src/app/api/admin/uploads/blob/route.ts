@@ -65,9 +65,11 @@ export async function POST(req: Request) {
    /* A token saved in the panel wins over the variable, which is the whole
       point of the key manager: rotate it without a redeploy. `blobUploadConfigured`
       still gates the UI, so the two read the same two places. */
-   const extraToken = await readSecret('blob-read-write-token').catch(
-      () => null
-   )
+   /* No `.catch` here: `readSecret` already answers a broken table or an
+      unopenable ciphertext with `null` (or the variable). A catch on top would
+      be a branch no input can reach — the tests would have to invent a
+      rejection the function cannot produce. */
+   const extraToken = await readSecret('blob-read-write-token')
    const token = extraToken ?? process.env.BLOB_READ_WRITE_TOKEN
 
    if (!isTokenRequest) {
