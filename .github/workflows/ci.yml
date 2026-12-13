@@ -115,13 +115,19 @@ jobs:
 
           # The network that owns this repo cannot open the job log or an
           # artifact (both live on the same blob host), but it can read
-          # annotations. One `::error::` per short file takes the place of a
-          # link nobody here can follow.
+          # annotations. One `::error::` per under-covered file takes the place
+          # of a link nobody here can follow.
+          #
+          # The message is the file name and the whole "uncovered lines"
+          # column: an annotation body is truncated by the API, so the head of
+          # that column is what survives — which is where the reader starts.
           grep -E '^\s*[A-Za-z0-9_./-]+\.(ts|tsx)\s*\|' vitest-report.txt 2>/dev/null \
             | grep -vE '\|\s+100\s*\|\s+100\s*\|\s+100\s*\|\s+100' \
             | head -20 \
-            | while IFS= read -r line; do
-                echo "::error title=Under 100% coverage::$line"
+            | while IFS= read -r row; do
+                file=$(echo "$row" | awk -F'|' '{gsub(/^ +| +$/,"",$1); print $1}')
+                missing=$(echo "$row" | awk -F'|' '{print $NF}')
+                echo "::error title=Under 100% coverage: $file::missing lines: $missing"
               done
 
   # The unit suite runs against hand-written Prisma doubles, so it cannot catch

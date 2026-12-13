@@ -78,6 +78,11 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
          ? uploadSource
          : sources[0]
 
+   /* The server has no storage to inspect, so the first paint is nothing at
+      all and hydration decides; `useIsClient`'s contract is covered by
+      `tests/unit/hooks/hooks.test.tsx`. Rendering a disabled button here would
+      flash "unavailable" on every page that has an uploader. */
+   /* v8 ignore next 3 */
    if (!isMounted) {
       return null
    }

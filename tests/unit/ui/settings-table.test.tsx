@@ -94,6 +94,14 @@ const callWithMethod = (
          init.method === method
    )
 
+/** The dialog's first text field is always the key. */
+const keyInput = (dialog: HTMLElement) => {
+   const found = dialog.querySelector('input')
+   if (!found) throw new Error('dialog has no key input')
+
+   return found
+}
+
 const openMenu = async (user: ReturnType<typeof userEvent.setup>, key: string) => {
    const row = screen.getByTestId(`setting-${key}`)
    /* The last labelled button in the row is the menu trigger: a readable
@@ -327,6 +335,373 @@ describe('settings table', () => {
 
       expect(
          await screen.findByText(/APP_SETTINGS_ENCRYPTION_KEY/)
+      ).toBeInTheDocument()
+   })
+
+   it('says "not set" in the empty state when there is nothing to list', () => {
+      setup([])
+
+      expect(screen.getByText(/هنوز چیزی اینجا نیست/)).toBeInTheDocument()
+   })
+
+   it('draws a dash for a date that cannot be parsed', () => {
+      /* A row whose timestamp is garbage must not blank the cell — the reader
+         needs to see that the row did not record when it changed. */
+      setup([{ ...ROWS[0], updatedAt: 'not-a-date' }])
+
+      expect(screen.getByTestId('setting-store-name').textContent).toContain('—')
+   })
+
+   it('draws a dash for an empty setting value', async () => {
+      const user = setup([{ ...ROWS[0], value: '' }])
+
+      await user.click(screen.getByRole('button', { name: 'نمایش مقدار' }))
+
+      expect(screen.getByTestId('setting-store-name').textContent).toContain('—')
+   })
+
+   it('closes the value again when the hide button is used', async () => {
+      const user = setup()
+
+      await user.click(screen.getByRole('button', { name: 'نمایش مقدار' }))
+      await user.click(screen.getByRole('button', { name: /پنهان/ }))
+
+      expect(screen.queryByText('فروشگاه نمونه')).toBeNull()
+   })
+
+   it('re-reads the list and drops the whole row on a successful delete', async () => {
+      const fetchMock = withFetch([
+         { json: { removed: 1 } },
+         { json: { settings: ROWS.filter((r) => r.key !== 'my-own-key') } },
+      ])
+      const user = setup()
+
+      await openMenu(user, 'my-own-key')
+      await user.click(await screen.findByRole('menuitem', { name: /حذف/ }))
+      await user.click(await screen.findByRole('button', { name: 'حذف کن' }))
+
+      await waitFor(() => {
+         expect(screen.queryByTestId('setting-my-own-key')).toBeNull()
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+   })
+
+   it('closes the dialog when the operator cancels', async () => {
+      const user = setup()
+
+      await user.click(screen.getByRole('button', { name: /افزودن/ }))
+      expect(await screen.findByRole('dialog')).toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'انصراف' }))
+
+      await waitFor(() => {
+         expect(screen.queryByRole('dialog')).toBeNull()
+      })
+   })
+
+   it('lets a blank key be an ordinary setting save, not a create', async () => {
+      /* `creating` is "the key is new"; a save on an existing row whose key
+         field the operator did not touch is an update, and the empty-value
+         arm of `saveBody` is the setting branch. */
+      const fetchMock = withFetch([
+         { json: { saved: true } },
+         { json: { settings: ROWS } },
+      ])
+      const user = setup()
+
+      await openMenu(user, 'store-name')
+      await user.click(await screen.findByRole('menuitem', { name: /ویرایش/ }))
+      const dialog = await screen.findByRole('dialog')
+      const value = dialog.querySelectorAll('input')[3]
+      await user.clear(value)
+      await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+
+      await waitFor(() => {
+         expect(
+            fetchBody(fetchMock, callWithMethod(fetchMock, 'PATCH')).value
+         ).toBe('')
+      })
+   })
+
+   it('falls back to the generic line for a refusal it does not name', async () => {
+      withFetch([{ json: { message: 'SOMETHING_NEW' }, status: 409 }])
+      const user = setup()
+
+      await openMenu(user, 'store-name')
+      await user.click(await screen.findByRole('menuitem', { name: /ویرایش/ }))
+      await user.click(await screen.findByRole('button', { name: 'ذخیره تغییرات' }))
+
+      expect(
+         await screen.findByText('ذخیره تنظیمات ناموفق بود.')
+      ).toBeInTheDocument()
+   })
+
+   it('keeps the delete dialog open when the removal fails', async () => {
+      withFetch([{ json: { message: 'SYSTEM_KEY_PROTECTED' }, status: 409 }])
+      const user = setup()
+
+      await openMenu(user, 'my-own-key')
+      await user.click(await screen.findByRole('menuitem', { name: /حذف/ }))
+      await user.click(await screen.findByRole('button', { name: 'حذف کن' }))
+
+      expect(
+         await screen.findByText('کلید سیستمی حذف نمی‌شود.')
+      ).toBeInTheDocument()
+   })
+
+   it('names the key in the delete dialog even when it has no label', async () => {
+      const user = setup([{ ...ROWS[3], label: '' }])
+
+      await openMenu(user, 'my-own-key')
+      await user.click(await screen.findByRole('menuitem', { name: /حذف/ }))
+
+      const dialog = await screen.findByRole('dialog')
+      /* Neither a label nor an id would leave "« »" in the question; the key
+         is the name of last resort. */
+      expect(dialog.textContent).toContain('my-own-key')
+   })
+
+   it('says the save failed when the network rejects it', async () => {
+      withFetch([{ reject: new Error('offline') }])
+      const user = setup()
+
+      await openMenu(user, 'store-name')
+      await user.click(await screen.findByRole('menuitem', { name: /ویرایش/ }))
+      await user.click(await screen.findByRole('button', { name: 'ذخیره تغییرات' }))
+
+      /* A rejection has no code, so the generic line stands in — the dialog
+         must not close on it. */
+      expect(
+         await screen.findByText('ذخیره تنظیمات ناموفق بود.')
+      ).toBeInTheDocument()
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+   })
+
+   it('says the delete failed when the network rejects it', async () => {
+      withFetch([{ reject: new Error('offline') }])
+      const user = setup()
+
+      await openMenu(user, 'my-own-key')
+      await user.click(await screen.findByRole('menuitem', { name: /حذف/ }))
+      await user.click(await screen.findByRole('button', { name: 'حذف کن' }))
+
+      expect(
+         await screen.findByText('ذخیره تنظیمات ناموفق بود.')
+      ).toBeInTheDocument()
+      /* The confirm closes and the table shows the line: there is nothing
+         left to confirm. */
+      expect(screen.queryByRole('dialog')).toBeNull()
+   })
+
+   it('carries the label and group the operator typed into the create', async () => {
+      const fetchMock = withFetch([
+         { json: { created: true }, status: 201 },
+         { json: { settings: ROWS } },
+      ])
+      const user = setup()
+
+      await user.click(screen.getByRole('button', { name: /افزودن/ }))
+      const dialog = await screen.findByRole('dialog')
+      const inputs = dialog.querySelectorAll('input')
+      await user.type(inputs[0], 'new-key')
+      await user.type(inputs[1], 'برچسب تازه')
+      /* The group field starts as `general` (the default), so this replaces
+         it rather than appending — which is what an operator does too. */
+      await user.clear(inputs[2])
+      await user.type(inputs[2], 'custom-group')
+      /* A create needs a value: without one the route answers 400 and the
+         dialog stays open, which is a different test. */
+      await user.type(inputs[3], 'v')
+      await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+
+      await waitFor(() => {
+         expect(
+            fetchBody(fetchMock, callWithMethod(fetchMock, 'POST'))
+         ).toMatchObject({ key: 'new-key' })
+         expect(
+            fetchBody(fetchMock, callWithMethod(fetchMock, 'POST'))
+         ).toMatchObject({
+            label: 'برچسب تازه',
+            group: 'custom-group',
+            kind: 'setting',
+         })
+      })
+   })
+
+   it('creates a secret when the kind is switched', async () => {
+      const fetchMock = withFetch([
+         { json: { created: true }, status: 201 },
+         { json: { settings: ROWS } },
+      ])
+      const user = setup()
+
+      await user.click(screen.getByRole('button', { name: /افزودن/ }))
+      const dialog = await screen.findByRole('dialog')
+      await user.type(keyInput(dialog), 'new-secret')
+      const kind = dialog.querySelector('select')
+      if (!kind) throw new Error('dialog has no kind select')
+      await user.selectOptions(kind, 'secret')
+      /* The field turns into a password box once the kind says secret. */
+      const secretInput = dialog.querySelector('input[type="password"]')
+      if (!secretInput) throw new Error('value field did not become a password box')
+      await user.type(secretInput, 'sk-live')
+      await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+
+      await waitFor(() => {
+         expect(
+            fetchBody(fetchMock, callWithMethod(fetchMock, 'POST'))
+         ).toMatchObject({ kind: 'secret', value: 'sk-live' })
+      })
+   })
+
+   it('names an existing key rather than calling the save failed', async () => {
+      withFetch([{ json: { message: 'KEY_EXISTS' }, status: 409 }])
+      const user = setup()
+
+      await user.click(screen.getByRole('button', { name: /افزودن/ }))
+      const dialog = await screen.findByRole('dialog')
+      await user.type(keyInput(dialog), 'taken-key')
+      await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+
+      expect(
+         await screen.findByText('این کلید از قبل هست.')
+      ).toBeInTheDocument()
+   })
+
+   it('names an unusable key shape', async () => {
+      withFetch([{ json: { message: 'INVALID_KEY' }, status: 400 }])
+      const user = setup()
+
+      await user.click(screen.getByRole('button', { name: /افزودن/ }))
+      const dialog = await screen.findByRole('dialog')
+      await user.type(keyInput(dialog), 'BAD KEY')
+      await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+
+      expect(
+         await screen.findByText(/کلید معتبر نیست/)
+      ).toBeInTheDocument()
+   })
+
+   it('closes the delete dialog on the dialog own close control', async () => {
+      const user = setup()
+
+      await openMenu(user, 'my-own-key')
+      await user.click(await screen.findByRole('menuitem', { name: /حذف/ }))
+      await screen.findByRole('dialog')
+
+      await user.click(screen.getByRole('button', { name: 'بستن' }))
+
+      await waitFor(() => {
+         expect(screen.queryByRole('dialog')).toBeNull()
+      })
+   })
+
+   it('treats a setting with no stored value as empty, not as undefined', () => {
+      /* The CHECK forbids this row, but a pre-migration database can still
+         hold one; the cell must read as empty rather than print "undefined". */
+      setup([{ ...ROWS[0], value: null }])
+
+      expect(screen.getByTestId('setting-store-name').textContent).not.toContain(
+         'undefined'
+      )
+   })
+
+   it('opens an empty value field when editing a setting with no value', async () => {
+      const user = setup([{ ...ROWS[0], value: null }])
+
+      await openMenu(user, 'store-name')
+      await user.click(await screen.findByRole('menuitem', { name: /ویرایش/ }))
+
+      const dialog = await screen.findByRole('dialog')
+      expect(dialog.querySelectorAll('input')[3]).toHaveValue('')
+   })
+
+   it('keeps the old rows when the re-read fails', async () => {
+      const fetchMock = withFetch([
+         { json: { saved: true } },
+         /* 200 with no `settings` key: a shape the route never sends, but a
+            proxy can. The table must not empty itself over it. */
+         { json: {} },
+      ])
+      const user = setup()
+
+      await openMenu(user, 'store-name')
+      await user.click(await screen.findByRole('menuitem', { name: /ویرایش/ }))
+      await user.click(await screen.findByRole('button', { name: 'ذخیره تغییرات' }))
+
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledTimes(2)
+      })
+      expect(screen.getByTestId('setting-store-name')).toBeInTheDocument()
+   })
+
+   it('names a key the screen already shows', async () => {
+      withFetch([{ json: { message: 'SYSTEM_KEY_EXISTS' }, status: 409 }])
+      const user = setup()
+
+      await user.click(screen.getByRole('button', { name: /افزودن/ }))
+      const dialog = await screen.findByRole('dialog')
+      await user.type(keyInput(dialog), 'smtp-password')
+      await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+
+      expect(
+         await screen.findByText(/کلید سیستمی است/)
+      ).toBeInTheDocument()
+   })
+
+   it('still reports a refusal whose body carries no message', async () => {
+      /* A proxy or a 500 page can answer non-OK with no `message`; the dialog
+         must fall back rather than read `undefined` as the code. */
+      withFetch([{ json: {}, status: 500 }])
+      const user = setup()
+
+      await openMenu(user, 'store-name')
+      await user.click(await screen.findByRole('menuitem', { name: /ویرایش/ }))
+      await user.click(await screen.findByRole('button', { name: 'ذخیره تغییرات' }))
+
+      expect(
+         await screen.findByText('ذخیره تنظیمات ناموفق بود.')
+      ).toBeInTheDocument()
+   })
+
+   it('reports a delete refusal whose body carries no message', async () => {
+      withFetch([{ json: {}, status: 500 }])
+      const user = setup()
+
+      await openMenu(user, 'my-own-key')
+      await user.click(await screen.findByRole('menuitem', { name: /حذف/ }))
+      await user.click(await screen.findByRole('button', { name: 'حذف کن' }))
+
+      expect(
+         await screen.findByText('ذخیره تنظیمات ناموفق بود.')
+      ).toBeInTheDocument()
+   })
+
+   it('reports a rejection that is not an Error at all', async () => {
+      /* `fetch` can reject with a plain value (an aborted request, a browser
+         stub); the catch must not read `.message` off a string. */
+      withFetch([{ reject: 'connection reset' }])
+      const user = setup()
+
+      await openMenu(user, 'store-name')
+      await user.click(await screen.findByRole('menuitem', { name: /ویرایش/ }))
+      await user.click(await screen.findByRole('button', { name: 'ذخیره تغییرات' }))
+
+      expect(
+         await screen.findByText('ذخیره تنظیمات ناموفق بود.')
+      ).toBeInTheDocument()
+   })
+
+   it('reports a delete rejection that is not an Error at all', async () => {
+      withFetch([{ reject: { status: 0 } }])
+      const user = setup()
+
+      await openMenu(user, 'my-own-key')
+      await user.click(await screen.findByRole('menuitem', { name: /حذف/ }))
+      await user.click(await screen.findByRole('button', { name: 'حذف کن' }))
+
+      expect(
+         await screen.findByText('ذخیره تنظیمات ناموفق بود.')
       ).toBeInTheDocument()
    })
 })

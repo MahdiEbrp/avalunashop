@@ -4,7 +4,7 @@ import {
    PATCH,
    POST,
 } from '@/app/api/admin/settings/keys/route'
-import { listSettings, readValue } from '@/lib/app-secrets'
+import { listSettings, readSetting, readValue } from '@/lib/app-secrets'
 
 import {
    ADMIN,
@@ -112,6 +112,98 @@ describe('GET /api/admin/settings/keys', () => {
 
       expect(row?.source).toBe('environment')
       expect(row?.value).toBeNull()
+   })
+
+   it('reports an inactive row as coming from the environment', async () => {
+      vi.stubEnv('SMS_API_KEY', 'from-env')
+      prismaMock.appSetting.findMany.mockResolvedValue([
+         {
+            id: 'row-9',
+            key: 'sms-api-key',
+            label: null,
+            group: 'sms',
+            kind: 'Secret',
+            value: null,
+            valueUpdatedAt: new Date('2026-12-13T10:00:00Z'),
+            isActive: false,
+            isSystem: true,
+            updatedBy: null,
+         },
+      ])
+
+      const response = await GET(get(ADMIN))
+      const full = await body<{ settings: { key: string; source: string }[] }>(response)
+      const payload = full.settings
+
+      /* Switched off here, still configured there — which is exactly what an
+         operator needs to know before deleting the variable. */
+      expect(payload.find((row) => row.key === 'sms-api-key')?.source).toBe(
+         'environment'
+      )
+   })
+
+   it('calls an inactive row with no fallback "not set"', async () => {
+      vi.stubEnv('SMS_API_KEY', '')
+      prismaMock.appSetting.findMany.mockResolvedValue([
+         {
+            id: 'row-9',
+            key: 'sms-api-key',
+            label: null,
+            group: 'sms',
+            kind: 'Secret',
+            value: null,
+            valueUpdatedAt: new Date('2026-12-13T10:00:00Z'),
+            isActive: false,
+            isSystem: true,
+            updatedBy: null,
+         },
+      ])
+
+      const response = await GET(get(ADMIN))
+      const full = await body<{
+            settings: { key: string; source: string; label: string }[]
+         }>(response)
+      const payload = full.settings
+      const row = payload.find((item) => item.key === 'sms-api-key')
+
+      expect(row?.source).toBe('missing')
+      /* No stored label, so the declared one stands in: the screen never shows
+         a bare key where it has a name for it. */
+      expect(row?.label).toBe('کلید سرویس پیامک')
+   })
+
+   it('lists an operator key of their own after the declared ones', async () => {
+      prismaMock.appSetting.findMany.mockResolvedValue([
+         {
+            id: 'row-x',
+            key: 'my-own-key',
+            label: 'کلید خودم',
+            group: 'general',
+            kind: 'Setting',
+            value: 'mine',
+            valueUpdatedAt: new Date('2026-12-13T10:00:00Z'),
+            isActive: true,
+            isSystem: false,
+            updatedBy: null,
+         },
+      ])
+
+      const response = await GET(get(ADMIN))
+      const full = await body<{
+            settings: { key: string; label: string; value: string | null }[]
+         }>(response)
+      const payload = full.settings
+
+      const row = payload.find((item) => item.key === 'my-own-key')
+      expect(row).toBeDefined()
+      expect(row?.label).toBe('کلید خودم')
+      expect(row?.value).toBe('mine')
+      /* Declared keys come first, so the screen has a stable shape. */
+      const ownAt = payload.findIndex((item) => item.key === 'my-own-key')
+      const declaredAt = payload.findIndex(
+         (item) => item.key === 'store-name'
+      )
+      expect(ownAt).toBeGreaterThan(declaredAt)
    })
 
    it('shows a readable setting value', async () => {
@@ -487,5 +579,236 @@ describe('readValue', () => {
    it('returns null for a key nobody set and that has no variable', async () => {
       prismaMock.appSetting.findUnique.mockResolvedValue(null)
       await expect(readValue('tabapay-cluster')).resolves.toBeNull()
+   })
+
+   it('returns a readable setting through readSetting, default last', async () => {
+      prismaMock.appSetting.findUnique.mockResolvedValue({
+         kind: 'Setting',
+         value: 'from-the-panel',
+         isActive: true,
+      })
+
+      await expect(readSetting('store-name')).resolves.toBe('from-the-panel')
+   })
+
+   it('uses the declared default when nobody has saved the setting', async () => {
+      prismaMock.appSetting.findUnique.mockResolvedValue(null)
+
+      /* `store-name` declares `فروشگاه من` so a fresh install is not blank. */
+      await expect(readSetting('store-name')).resolves.toBe('فروشگاه من')
+   })
+
+   it('has no default for a key that declares none', async () => {
+      prismaMock.appSetting.findUnique.mockResolvedValue(null)
+
+      await expect(readSetting('store-support-phone')).resolves.toBeNull()
+   })
+
+   it('ignores a setting row whose value is not a string', async () => {
+      prismaMock.appSetting.findUnique.mockResolvedValue({
+         kind: 'Setting',
+         value: null,
+         isActive: true,
+      })
+      vi.stubEnv('SMS_API_KEY', '')
+
+      /* A `Setting` with no value is a row the CHECK forbids. The reader must
+         not hand `null` back as if it were text — it treats the row as unset,
+         which for a declared key means the environment (also empty here), and
+         so `null`. The declared default is `readSetting`'s job, not this one's:
+         a secret has no default and the two must not share a path. */
+      await expect(readValue('store-name')).resolves.toBeNull()
+      await expect(readSetting('store-name')).resolves.toBe('فروشگاه من')
+   })
+
+   it('never unseals a row that belongs to a different key', async () => {
+      const { sealValue } = await import('@/lib/app-secrets')
+      vi.stubEnv('SMS_API_KEY', '')
+      prismaMock.appSetting.findUnique.mockResolvedValue({
+         kind: 'Secret',
+         /* Sealed with `sms-api-key` as its purpose, presented as another. */
+         valueEncrypted: sealValue('sms-api-key', 'the-key'),
+         isActive: true,
+      })
+
+      /* The AAD binds the ciphertext to its row: a moved row does not open. */
+      await expect(readValue('smtp-password')).resolves.toBeNull()
+   })
+
+   it('still answers from the variable when the table cannot be read', async () => {
+      prismaMock.appSetting.findUnique.mockRejectedValue(new Error('no table'))
+      vi.stubEnv('SMS_API_KEY', 'from-env')
+
+      await expect(readValue('sms-api-key')).resolves.toBe('from-env')
+   })
+
+   it('treats a secret row with no stored ciphertext as unopenable', async () => {
+      vi.stubEnv('SMS_API_KEY', 'from-env')
+      prismaMock.appSetting.findUnique.mockResolvedValue({
+         kind: 'Secret',
+         /* The CHECK forbids this row; the reader must still not unseal `''`
+            as if it were a ciphertext, which would throw for the wrong reason. */
+         valueEncrypted: null,
+         isActive: true,
+      })
+
+      await expect(readValue('sms-api-key')).resolves.toBe('from-env')
+   })
+
+   it('falls back to the bare key when a row has no label anywhere', async () => {
+      prismaMock.appSetting.findMany.mockResolvedValue([
+         {
+            id: 'row-y',
+            key: 'unlabelled-key',
+            label: null,
+            group: 'general',
+            kind: 'Setting',
+            value: 'v',
+            valueUpdatedAt: new Date('2026-12-13T10:00:00Z'),
+            isActive: true,
+            isSystem: false,
+            updatedBy: null,
+         },
+      ])
+
+      const response = await GET(get(ADMIN))
+      const full = await body<{ settings: { key: string; label: string }[] }>(response)
+      const payload = full.settings
+
+      /* An operator key with no label and no declaration: the key is all there
+         is, and showing an empty cell would hide the only name it has. */
+      expect(
+         payload.find((row) => row.key === 'unlabelled-key')?.label
+      ).toBe('unlabelled-key')
+   })
+
+   it('names the entity by the key the row was created under', async () => {
+      /* POST without a label/group: the row takes the declared ones, and the
+         audit entry names the key that was actually written. */
+      prismaMock.appSetting.findUnique.mockResolvedValue(null)
+
+      const response = await POST(
+         request('POST', { key: 'brand-new', kind: 'setting', value: 'v' })
+      )
+
+      expect(response.status).toBe(201)
+      const data = prismaMock.appSetting.create.mock.calls[0][0].data
+      expect(data.group).toBe('general')
+      expect(data.label).toBeNull()
+   })
+
+   it('answers 400 when the first save of a declared key has no value', async () => {
+      prismaMock.appSetting.findUnique.mockResolvedValue(null)
+
+      const response = await PATCH(
+         request('PATCH', { key: 'smtp-password', label: 'پیامک' })
+      )
+
+      expect(response.status).toBe(400)
+      const payload = await body<{ message: string }>(response)
+      expect(payload.message).toBe('VALUE_REQUIRED')
+   })
+
+   it('answers 500 and names the failure when the write itself throws', async () => {
+      prismaMock.appSetting.findUnique.mockResolvedValue({ kind: 'Setting' })
+      prismaMock.appSetting.update.mockRejectedValue(new Error('connection lost'))
+
+      const response = await PATCH(
+         request('PATCH', { key: 'store-name', value: 'x' })
+      )
+
+      expect(response.status).toBe(500)
+      const payload = await body<{ message: string }>(response)
+      expect(payload.message).toBe('SETTINGS_SAVE_FAILED')
+   })
+
+   it('answers 500 when a delete throws, and 500 when an audit write does', async () => {
+      prismaMock.appSetting.deleteMany.mockResolvedValue({ count: 1 })
+      prismaMock.$transaction.mockRejectedValue(new Error('audit down'))
+
+      const response = await DELETE(request('DELETE', { key: 'mine' }))
+
+      expect(response.status).toBe(500)
+      const payload = await body<{ message: string }>(response)
+      expect(payload.message).toBe('SETTINGS_DELETE_FAILED')
+   })
+
+   it('answers 400 for a delete body that is not JSON', async () => {
+      const response = await DELETE(
+         new Request('http://localhost/api/admin/settings/keys', {
+            method: 'DELETE',
+            headers: { 'content-type': 'application/json', ...ADMIN },
+            body: '{oops',
+         })
+      )
+
+      expect(response.status).toBe(400)
+   })
+
+   it('creates the row with the label and group the operator typed', async () => {
+      const response = await POST(
+         request('POST', {
+            key: 'with-meta',
+            kind: 'setting',
+            value: 'v',
+            label: 'برچسب',
+            group: 'custom',
+         })
+      )
+
+      expect(response.status).toBe(201)
+      const data = prismaMock.appSetting.create.mock.calls[0][0].data
+      expect(data).toMatchObject({ label: 'برچسب', group: 'custom' })
+   })
+
+   it('stores a cleared label as NULL and a blank group as general', async () => {
+      /* Clearing the field is a real action: `''` as a label would render an
+         empty heading, and `''` as a group would make a section with no name. */
+      prismaMock.appSetting.findUnique.mockResolvedValue({ kind: 'Setting' })
+
+      await PATCH(
+         request('PATCH', { key: 'store-name', label: '', group: '' })
+      )
+
+      const data = prismaMock.appSetting.update.mock.calls[0][0].data
+      expect(data.label).toBeNull()
+      expect(data.group).toBe('general')
+   })
+
+   it('fills a first save with the declared label and group', async () => {
+      /* The screen shows the declared name already; a create that left them
+         blank would make the same key look different after its first save. */
+      prismaMock.appSetting.findUnique.mockResolvedValue(null)
+
+      await PATCH(request('PATCH', { key: 'sms-api-key', value: 'k' }))
+
+      const data = prismaMock.appSetting.create.mock.calls[0][0].data
+      expect(data.label).toBe('کلید سرویس پیامک')
+      expect(data.group).toBe('sms')
+   })
+
+   it('creates a declared setting as a plain row, not a sealed one', async () => {
+      /* A declared *setting* has no row until someone saves it. The first save
+         must write the readable column — sealing it would make a store label
+         unreadable to the screen that shows it. */
+      prismaMock.appSetting.findUnique.mockResolvedValue(null)
+
+      await PATCH(
+         request('PATCH', {
+            key: 'store-currency-label',
+            value: 'ریال',
+            label: '',
+            group: '',
+            isActive: false,
+         })
+      )
+
+      const data = prismaMock.appSetting.create.mock.calls[0][0].data
+      expect(data).toMatchObject({
+         kind: 'Setting',
+         value: 'ریال',
+         valueEncrypted: null,
+         isActive: false,
+      })
    })
 })

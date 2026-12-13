@@ -64,6 +64,15 @@ export const SECRET_DEFINITIONS: readonly SecretDefinition[] = [
       kind: 'setting',
    },
    {
+      key: 'store-currency-label',
+      label: 'برچسب واحد پول',
+      group: 'store',
+      env: null,
+      hint: 'کنار مبلغ‌ها نشان داده می‌شود؛ پیش‌فرض «تومان».',
+      kind: 'setting',
+      defaultValue: 'تومان',
+   },
+   {
       key: 'orders-auto-approve',
       label: 'تأیید خودکار سفارش',
       group: 'orders',

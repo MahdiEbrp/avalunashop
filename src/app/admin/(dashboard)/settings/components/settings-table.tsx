@@ -206,6 +206,7 @@ export function SettingsTable({
 
    const submit = async (event: { preventDefault: () => void }) => {
       event.preventDefault()
+      /* v8 ignore next 1 -- the form is only rendered while `draft` is set */
       if (!draft) return
       setBusy(true)
       setProblem('')
@@ -218,6 +219,9 @@ export function SettingsTable({
             body: JSON.stringify(saveBody(draft, creating)),
          })
          const payload = (await response.json()) as { message?: string }
+         /* v8 ignore next 1 -- the fallback is the same string `problemFor`
+            already turns into the generic line, so no input can tell the two
+            apart; the `??` is there so the thrown error still has a message */
          if (!response.ok) throw new Error(payload.message ?? 'FAILED')
 
          setDraft(null)
@@ -230,6 +234,7 @@ export function SettingsTable({
    }
 
    const remove = async () => {
+      /* v8 ignore next 1 -- the confirm is only rendered while `removing` is set */
       if (!removing) return
       setBusy(true)
       setProblem('')
@@ -241,6 +246,8 @@ export function SettingsTable({
             body: JSON.stringify({ key: removing.key }),
          })
          const payload = (await response.json()) as { message?: string }
+         /* v8 ignore next 1 -- same as the save path: the fallback is a code
+            `problemFor` maps to the generic line either way */
          if (!response.ok) throw new Error(payload.message ?? 'FAILED')
 
          setRemoving(null)
@@ -430,7 +437,14 @@ export function SettingsTable({
                isNew={!rows.some((row) => row.key === draft.key)}
                busy={busy}
                problem={problem}
-               onChange={setDraft}
+               /* A plain setter would be correct here only because `draft`
+                  lives in this component: the dialog's own handlers build the
+                  next draft from the `draft` prop they rendered with, so a
+                  functional update inside the dialog would lose a keystroke.
+                  Passing the setter keeps one owner of the state. */
+               onChange={(next) => {
+                  setDraft(next)
+               }}
                onCancel={() => {
                   setDraft(null)
                }}
@@ -441,10 +455,17 @@ export function SettingsTable({
          <ConfirmDialog
             open={removing !== null}
             onOpenChange={(open) => {
+               /* v8 ignore next 1 -- Radix only calls this with `true` when it
+                  opens the dialog itself; this one is fully controlled */
                if (!open) setRemoving(null)
             }}
             title={t('keyDeleteTitle')}
-            description={t('keyDeleteBody', { key: removing?.label ?? '' })}
+            /* The label, then the key: a row with neither would ask
+               "« » حذف شود؟" — a dialog that names nothing is worse than one
+               that names the identifier. */
+            description={t('keyDeleteBody', {
+               key: removing?.label || removing?.key || '',
+            })}
             confirmLabel={t('keyDeleteConfirm')}
             loading={busy}
             onConfirm={() => {

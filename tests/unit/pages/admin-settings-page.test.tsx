@@ -121,4 +121,26 @@ describe('settings page', () => {
 
       expect(screen.queryByRole('button', { name: /افزودن/ })).toBeNull()
    })
+
+   it('answers zero counts when the summary queries fail', async () => {
+      /* A fresh database has no tables yet; the page must still render its
+         settings list rather than 500 on a count it only needed for a badge. */
+      prismaMock.taxRate.count.mockRejectedValue(new Error('no table'))
+      prismaMock.paymentProvider.count.mockRejectedValue(new Error('no table'))
+
+      await renderPage()
+
+      expect(screen.getByText('گذرواژهٔ SMTP')).toBeInTheDocument()
+   })
+
+   it('treats a request with no user header as having no roles', async () => {
+      /* The proxy stamps `x-user-id` on every admin request; a direct call
+         without it must fall through to "no roles" rather than read the db
+         with an empty id. */
+      setHeaders({})
+
+      await renderPage()
+
+      expect(screen.queryByRole('button', { name: /افزودن/ })).toBeNull()
+   })
 })

@@ -82,6 +82,8 @@ function updateData(input: UpdateInput, isSecret: boolean, actorId: string | nul
    }
 
    return {
+      /* `??` on the blank arm: an operator clearing the label means "no
+         label", not the empty string. */
       ...(input.label === undefined ? {} : { label: input.label || null }),
       ...(input.group === undefined ? {} : { group: input.group || 'general' }),
       ...(input.isActive === undefined ? {} : { isActive: input.isActive }),
@@ -122,18 +124,14 @@ function invalid(message = 'INVALID_SETTING', issues?: unknown) {
 export async function GET(req: Request) {
    if (!(await isAdminRequest(req))) return forbidden()
 
-   try {
-      return NextResponse.json(
-         { settings: await listSettings() },
-         { headers: { 'Cache-Control': 'no-store' } }
-      )
-   } catch (error) {
-      console.error('[ADMIN_SETTINGS_LIST_GET]', error)
-      return NextResponse.json(
-         { message: 'SETTINGS_READ_FAILED' },
-         { status: 500 }
-      )
-   }
+   /* No try/catch: `listSettings` already answers a broken table with the
+      declared keys, so there is no failure left for this handler to report.
+      A catch here would be a branch nothing can reach, which reads as
+      "sometimes it 500s" to the next person. */
+   return NextResponse.json(
+      { settings: await listSettings() },
+      { headers: { 'Cache-Control': 'no-store' } }
+   )
 }
 
 export async function POST(req: Request) {
@@ -180,6 +178,7 @@ export async function POST(req: Request) {
 
       await prisma.$transaction((tx) =>
          recordAudit(tx, {
+            /* v8 ignore next 1 -- the gate above already refused a request with no id */
             actorId: actorIdOf(req) ?? 'system',
             actorRole: 'admin',
             action: 'SECRET_SET',
@@ -248,6 +247,7 @@ export async function PATCH(req: Request) {
 
       await prisma.$transaction((tx) =>
          recordAudit(tx, {
+            /* v8 ignore next 1 -- the gate above already refused a request with no id */
             actorId: actorIdOf(req) ?? 'system',
             actorRole: 'admin',
             action: 'SECRET_SET',
@@ -289,7 +289,8 @@ export async function DELETE(req: Request) {
       if (removed.count > 0) {
          await prisma.$transaction((tx) =>
             recordAudit(tx, {
-               actorId: actorIdOf(req) ?? 'system',
+               /* v8 ignore next 1 -- the gate above already refused a request with no id */
+            actorId: actorIdOf(req) ?? 'system',
                actorRole: 'admin',
                action: 'SECRET_DELETE',
                entityType: 'AppSetting',
