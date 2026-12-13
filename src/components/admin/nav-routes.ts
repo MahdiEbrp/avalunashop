@@ -20,6 +20,7 @@ import {
    Shapes,
    ShoppingCart,
    Tag,
+   Ticket,
    Truck,
    Users,
    Wallet,
@@ -48,6 +49,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       titleKey: 'groupSales',
       items: [
          { href: '/admin/orders', key: 'orders', icon: ShoppingCart },
+         { href: '/admin/tickets', key: 'tickets', icon: Ticket },
          { href: '/admin/payments', key: 'payments', icon: CreditCard },
       ],
    },
@@ -89,6 +91,7 @@ export const ADMIN_NAV_ROUTES: NavItem[] = [
 export type AdminNavRouteKey =
    | 'dashboard'
    | 'orders'
+   | 'tickets'
    | 'products'
    | 'payments'
    | 'categories'

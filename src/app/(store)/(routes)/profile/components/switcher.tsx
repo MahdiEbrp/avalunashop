@@ -35,6 +35,11 @@ export function UserCombobox({
          description: t('switcherOrdersDesc'),
          value: '/profile/orders',
       },
+      {
+         title: t('switcherTickets'),
+         description: t('switcherTicketsDesc'),
+         value: '/profile/tickets',
+      },
    ]
 
    function getCategoryTitle() {

@@ -32,6 +32,10 @@ export const SECTIONS = [
    'tax-rates',
    'payment-providers',
    'settings',
+   /* The support desk. Its own section rather than part of `orders`, because a
+      support agent answers questions and a sales agent edits orders; granting one
+      should not grant the other. */
+   'tickets',
 ] as const
 
 export type Section = (typeof SECTIONS)[number]
@@ -82,6 +86,7 @@ export const ROLE_MATRIX: Readonly<
    support: {
       orders: 'read',
       users: 'read',
+      tickets: 'write',
    },
 }
 

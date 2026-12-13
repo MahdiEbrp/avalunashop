@@ -165,6 +165,15 @@
       is `auto` rather than fixed so it shrinks before the cards do. */
    --grid-listing: 16rem minmax(0, 1fr);
 
+   /* A support thread: the conversation column, with a 16rem sidebar for the
+      ticket's state and the customer. Same shape as `--grid-listing`, only
+      mirrored, so the side panel sits at the inline-start in RTL. */
+   --grid-thread: minmax(0, 1fr) 16rem;
+
+   /* A chat bubble may not fill the column: at 100% two messages in a row read
+      as one block. 85% leaves the other speaker's indent visible. */
+   --container-chat: 85%;
+
    /* Cinematic section/hero ratios (16/9 is the built-in aspect-video) */
    --aspect-wide: 16 / 10;
    --aspect-ultrawide: 21 / 9;
