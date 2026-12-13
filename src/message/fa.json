@@ -2380,6 +2380,7 @@
     "ticketNumber": "تیکت #{number}",
     "orderNumber": "سفارش #{number}",
     "reopen": "بازگشایی",
+    "close": "بستن تیکت",
     "you": "شما",
     "supportName": "پشتیبانی",
     "replyPlaceholder": "پیام خود را بنویسید…",

@@ -99,15 +99,17 @@ export default function TicketThreadPage() {
       }
    }
 
-   async function reopen() {
+   /* The customer owns two moves: close their own question, and reopen it. An
+      agent decides when it is *resolved*; the customer only says "done". */
+   async function setStatus(status: 'OPEN' | 'CLOSED') {
       const response = await fetch(`/api/tickets/${ticketId}`, {
          method: 'PATCH',
          headers: { 'Content-Type': 'application/json' },
-         body: JSON.stringify({ status: 'OPEN' }),
+         body: JSON.stringify({ status }),
       })
 
       if (response.ok && ticket) {
-         setTicket({ ...ticket, status: 'OPEN' })
+         setTicket({ ...ticket, status })
       }
    }
 
@@ -146,10 +148,22 @@ export default function TicketThreadPage() {
             <div className="flex items-center gap-2">
                <TicketStatusBadge status={ticket.status} namespace="profileTickets" />
                {ticket.status === 'CLOSED' ? (
-                  <Button variant="outline" size="sm" onClick={() => void reopen()}>
+                  <Button
+                     variant="outline"
+                     size="sm"
+                     onClick={() => void setStatus('OPEN')}
+                  >
                      {t('reopen')}
                   </Button>
-               ) : null}
+               ) : (
+                  <Button
+                     variant="outline"
+                     size="sm"
+                     onClick={() => void setStatus('CLOSED')}
+                  >
+                     {t('close')}
+                  </Button>
+               )}
             </div>
          </div>
 

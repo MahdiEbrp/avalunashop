@@ -304,6 +304,33 @@ describe('one ticket, as the customer sees it', () => {
       expect(await screen.findByText('تیکت پیدا نشد')).toBeInTheDocument()
    })
 
+   it('closes an open ticket from the customer’s side', async () => {
+      const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+         if (init?.method === 'PATCH') return jsonResponse({ status: 'CLOSED' })
+         return jsonResponse(thread)
+      })
+      vi.stubGlobal('fetch', fetchMock)
+
+      render(<TicketThreadPage />)
+
+      const user = userEvent.setup()
+      await user.click(await screen.findByRole('button', { name: 'بستن تیکت' }))
+
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledWith(
+            '/api/tickets/ticket-1',
+            expect.objectContaining({
+               method: 'PATCH',
+               body: JSON.stringify({ status: 'CLOSED' }),
+            })
+         )
+      })
+      /* The badge follows the move: the button is now «بازگشایی». */
+      expect(
+         await screen.findByRole('button', { name: 'بازگشایی' })
+      ).toBeInTheDocument()
+   })
+
    it('reopens a closed ticket', async () => {
       const fetchMock = vi.fn((url: string, init?: RequestInit) => {
          if (init?.method === 'PATCH') return jsonResponse({ status: 'OPEN' })
