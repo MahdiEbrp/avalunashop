@@ -526,6 +526,8 @@ describe('session-store, session cookies, and user-guard', () => {
       vi.stubEnv('NODE_ENV', 'production')
       delete process.env.UPSTASH_REDIS_REST_URL
       delete process.env.UPSTASH_REDIS_REST_TOKEN
+      delete process.env.KV_REST_API_URL
+      delete process.env.KV_REST_API_TOKEN
       vi.resetModules()
       const store = await import('@/lib/session-store')
       const warn = vi.spyOn(console, 'warn').mockImplementation(noop)
@@ -556,13 +558,36 @@ describe('session-store, session cookies, and user-guard', () => {
       expect(() => {
          store.assertSessionStoreConfiguration()
       }).toThrow(
-         /UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are not set/
+         /No shared Redis is configured/
       )
 
       /* ...as is an explicit opt-out. */
       vi.stubEnv('NODE_ENV', 'production')
       vi.stubEnv('REQUIRE_REDIS_SESSION_STORE', 'false')
       warn.mockClear()
+      expect(() => {
+         store.assertSessionStoreConfiguration()
+      }).not.toThrow()
+      expect(warn).not.toHaveBeenCalled()
+
+      warn.mockRestore()
+      store.resetSessionStoreForTests()
+   })
+
+   it('treats the KV names as a configured shared store', async () => {
+      vi.stubEnv('NODE_ENV', 'production')
+      delete process.env.UPSTASH_REDIS_REST_URL
+      delete process.env.UPSTASH_REDIS_REST_TOKEN
+      vi.stubEnv('KV_REST_API_URL', 'https://kv.example')
+      vi.stubEnv('KV_REST_API_TOKEN', 'kv-token')
+      vi.resetModules()
+      const store = await import('@/lib/session-store')
+      const warn = vi.spyOn(console, 'warn').mockImplementation(noop)
+
+      /* This is the shape Vercel's Upstash integration actually produces. Before
+         the store was read under both names, this deployment logged
+         `session_store_not_shared` on every boot despite having a working Redis. */
+      expect(store.isSharedSessionStoreConfigured()).toBe(true)
       expect(() => {
          store.assertSessionStoreConfiguration()
       }).not.toThrow()

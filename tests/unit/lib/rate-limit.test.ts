@@ -180,6 +180,8 @@ describe('consume, forget, and production Redis policy', () => {
    it('allows up to the limit and then reports the wait', async () => {
       vi.stubEnv('UPSTASH_REDIS_REST_URL', '')
       vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '')
+      vi.stubEnv('KV_REST_API_URL', '')
+      vi.stubEnv('KV_REST_API_TOKEN', '')
       const limiter = await import('@/lib/rate-limit')
 
       const one = await limiter.consume('c1', policy)
@@ -203,6 +205,8 @@ describe('consume, forget, and production Redis policy', () => {
    it('lets a cleared key start over', async () => {
       vi.stubEnv('UPSTASH_REDIS_REST_URL', '')
       vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '')
+      vi.stubEnv('KV_REST_API_URL', '')
+      vi.stubEnv('KV_REST_API_TOKEN', '')
       const limiter = await import('@/lib/rate-limit')
 
       await limiter.consume('c2', policy)
@@ -217,6 +221,8 @@ describe('consume, forget, and production Redis policy', () => {
    it('warns once and uses memory when Upstash is not configured', async () => {
       vi.stubEnv('UPSTASH_REDIS_REST_URL', '')
       vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '')
+      vi.stubEnv('KV_REST_API_URL', '')
+      vi.stubEnv('KV_REST_API_TOKEN', '')
       const limiter = await import('@/lib/rate-limit')
 
       await limiter.consume('c3', AUTH_SEND_POLICY)
@@ -231,6 +237,8 @@ describe('consume, forget, and production Redis policy', () => {
    it('fails closed when REQUIRE_REDIS_RATE_LIMIT=true and Upstash is missing', async () => {
       vi.stubEnv('UPSTASH_REDIS_REST_URL', '')
       vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '')
+      vi.stubEnv('KV_REST_API_URL', '')
+      vi.stubEnv('KV_REST_API_TOKEN', '')
       vi.stubEnv('REQUIRE_REDIS_RATE_LIMIT', 'true')
       const limiter = await import('@/lib/rate-limit')
 

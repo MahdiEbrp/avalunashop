@@ -130,16 +130,43 @@ const pickFile = (name = 'photo.png', type = 'image/png') => {
    return file
 }
 
+/* The wizard's specs step loads attribute definitions — that endpoint answers
+   with an array, the uploader's probe with its destinations, every other form
+   with {}. A form with an image field cannot be submitted without one, so the
+   default probe answer describes the deployment these tests were written
+   against: Cloudinary configured. */
+function spyResponse(url: string, ok: boolean): Response {
+   if (url.includes('/api/admin/attributes')) return Response.json([])
+   if (url.includes('/api/admin/uploads/sources')) {
+      return Response.json({ blob: false, cloudinary: true })
+   }
+
+   return new Response('{}', { status: ok ? 200 : 500 })
+}
+
 const fetchSpy = (ok = true) =>
    vi.fn((url: string, _init?: RequestInit) =>
+      Promise.resolve(spyResponse(url, ok))
+   )
+
+/* A deployment with a Blob store: the panel must show the Blob buttons. */
+const fetchWithBlobSpy = (cloudinary = false) =>
+   vi.fn((url: string, init?: RequestInit) =>
       Promise.resolve(
-         /* The wizard's specs step loads attribute definitions — that
-            endpoint answers with an array, every other form with {}. */
-         url.includes('/api/admin/attributes')
-            ? Response.json([])
-            : new Response('{}', { status: ok ? 200 : 500 })
+         url.includes('/api/admin/uploads/sources')
+            ? Response.json({ blob: true, cloudinary })
+            : fetchSpy()(url, init)
       )
    )
+
+/* The uploader asks the server which destinations exist before it draws a
+   button, so a test that renders it must wait for that answer to land. */
+const waitForUploader = () =>
+   waitFor(() => {
+      expect(
+         screen.getAllByRole('button', { name: /بارگذاری تصویر/ }).length
+      ).toBeGreaterThan(0)
+   })
 
 beforeEach(() => {
    widgetState.opens = 0
@@ -176,7 +203,9 @@ describe('admin BannerForm', () => {
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalled()
       })
-      expect(fetchMock.mock.calls[0][0]).toBe('/api/admin/banners')
+      expect(fetchMock.mock.calls.map((call) => call[0])).toContain(
+         '/api/admin/banners'
+      )
       expect(toast.success).toHaveBeenCalledWith('بنر ایجاد شد.')
       vi.unstubAllGlobals()
    })
@@ -306,7 +335,9 @@ describe('admin BrandForm', () => {
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalled()
       })
-      expect(fetchMock.mock.calls[0][0]).toBe('/api/admin/brands')
+      expect(fetchMock.mock.calls.map((call) => call[0])).toContain(
+         '/api/admin/brands'
+      )
       vi.unstubAllGlobals()
    })
 
@@ -470,9 +501,12 @@ describe('admin CategoryForm', () => {
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalled()
       })
-      expect(fetchMock.mock.calls[0][0]).toBe('/api/admin/categories')
+      const save = fetchMock.mock.calls.find(
+         (call) => call[0] === '/api/admin/categories'
+      )
+      expect(save).toBeDefined()
       expect(
-         JSON.parse(present(fetchMock.mock.calls[0][1]).body as string)
+         JSON.parse(present(present(save)[1]).body as string)
       ).toMatchObject({
          title: 'Shoes',
          description: 'Everyday shoes',
@@ -711,10 +745,11 @@ describe('admin CategoryForm', () => {
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalled()
       })
-      expect(
-         JSON.parse(present(fetchMock.mock.calls[0][1]).body as string)
-            .parentId
-      ).toBeNull()
+      const save = fetchMock.mock.calls.find(
+         (call) => call[0] === '/api/admin/categories/c1'
+      )
+      expect(save).toBeDefined()
+      expect(JSON.parse(present(present(save)[1]).body as string).parentId).toBeNull()
       vi.unstubAllGlobals()
    })
 
@@ -916,9 +951,7 @@ describe('admin ProductForm', () => {
 
    it('handles non-OK save/delete and archived product deletion on ProductForm', async () => {
       const { toast } = await import('react-hot-toast')
-      vi.stubGlobal(
-         'fetch',
-         vi
+      const queued = vi
             .fn()
             /* 1 — brand quick-create */
             .mockResolvedValueOnce(
@@ -939,7 +972,16 @@ describe('admin ProductForm', () => {
             .mockResolvedValueOnce(
                Response.json({ archived: true }, { status: 200 })
             )
+      /* The uploader's own probe is not one of the numbered steps above; it
+         answers from the side so the queue keeps its original meaning. */
+      const fetchMock = vi.fn((url: string, init?: RequestInit) =>
+         url.includes('/api/admin/uploads/sources')
+            ? Promise.resolve(
+                 Response.json({ blob: false, cloudinary: true })
+              )
+            : queued(url, init)
       )
+      vi.stubGlobal('fetch', fetchMock)
 
       render(
          <ProductForm
@@ -1088,13 +1130,20 @@ describe('ImageUpload widgets', () => {
       return Promise.resolve()
    })
 
-   it('opens the widget and forwards a safe Cloudinary upload while ignoring unsafe hosts/SVGs', () => {
+   it('opens the widget and forwards a safe Cloudinary upload while ignoring unsafe hosts/SVGs', async () => {
       const onChange = vi.fn()
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() =>
+            Promise.resolve(Response.json({ blob: false, cloudinary: true }))
+         )
+      )
 
       render(
          <ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
       )
 
+      await waitForUploader()
       fireEvent.click(screen.getByRole('button', { name: /بارگذاری تصویر/i }))
       expect(widgetState.opens).toBe(1)
 
@@ -1112,12 +1161,20 @@ describe('ImageUpload widgets', () => {
       )
    })
 
-   it('ignores a result without a secure url', () => {
+   it('ignores a result without a secure url', async () => {
       const onChange = vi.fn()
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() =>
+            Promise.resolve(Response.json({ blob: false, cloudinary: true }))
+         )
+      )
 
       render(
          <ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
       )
+
+      await waitForUploader()
 
       widgetState.onSuccess?.({ info: {} })
       widgetState.onSuccess?.()
@@ -1130,15 +1187,20 @@ describe('ImageUpload widgets', () => {
       ['storefront', ImageUpload],
    ])(
       'renders a disabled button instead of crashing when no store is configured (%s widget)',
-      (_label, Widget) => {
-         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
-         vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '')
-         vi.stubEnv('BLOB_READ_WRITE_TOKEN', '')
+      async (_label, Widget) => {
+         vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+               Promise.resolve(
+                  Response.json({ blob: false, cloudinary: false })
+               )
+            )
+         )
 
          try {
             render(<Widget value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
 
-            const fallback = screen.getByRole('button', {
+            const fallback = await screen.findByRole('button', {
                name: /آپلود تصویر غیرفعال/,
             })
             expect(fallback).toBeDisabled()
@@ -1162,12 +1224,12 @@ describe('ImageUpload widgets', () => {
       })
 
       it('offers Blob when its token exists, even with no Cloudinary cloud', async () => {
-         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
-         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         vi.stubGlobal('fetch', fetchWithBlobSpy())
          uploadMock.mockResolvedValue({ url: blobUrl })
 
          const onChange = vi.fn()
          render(<ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
+         await waitForUploader()
 
          pickFile()
 
@@ -1186,19 +1248,23 @@ describe('ImageUpload widgets', () => {
          })
       })
 
-      it('shows a picker when both destinations exist, and Blob is the default', () => {
-         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+      it('shows a picker when both destinations exist, and Blob is the default', async () => {
+         vi.stubGlobal('fetch', fetchWithBlobSpy(true))
 
          render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         await waitForUploader()
 
          expect(screen.getByLabelText('مقصد آپلود')).toBeInTheDocument()
          expect(document.querySelector('input[type="file"]')).not.toBeNull()
       })
 
-      it('switches to Cloudinary from the picker', () => {
-         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+      it('switches to Cloudinary from the picker', async () => {
+         vi.stubGlobal('fetch', fetchWithBlobSpy(true))
 
          render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         await waitForUploader()
 
          fireEvent.change(screen.getByLabelText('مقصد آپلود'), {
             target: { value: 'cloudinary' },
@@ -1211,13 +1277,14 @@ describe('ImageUpload widgets', () => {
       })
 
       it('reports a refusal from the route instead of silently doing nothing', async () => {
-         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
-         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         vi.stubGlobal('fetch', fetchWithBlobSpy())
          uploadMock.mockRejectedValue(
             new Error('BLOB_CREDENTIALS_NOT_CONFIGURED')
          )
 
          render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         await waitForUploader()
 
          pickFile()
 
@@ -1227,10 +1294,11 @@ describe('ImageUpload widgets', () => {
       })
 
       it('refuses a file that is too large before any request', async () => {
-         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
-         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         vi.stubGlobal('fetch', fetchWithBlobSpy())
 
          render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         await waitForUploader()
 
          const big = new File(['x'], 'big.png', { type: 'image/png' })
          Object.defineProperty(big, 'size', { value: 6 * 1024 * 1024 })
@@ -1243,11 +1311,12 @@ describe('ImageUpload widgets', () => {
       })
 
       it('reports a generic failure when the SDK throws something opaque', async () => {
-         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
-         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         vi.stubGlobal('fetch', fetchWithBlobSpy())
          uploadMock.mockRejectedValue('not an Error')
 
          render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         await waitForUploader()
 
          pickFile()
 
@@ -1257,11 +1326,12 @@ describe('ImageUpload widgets', () => {
       })
 
       it('reports the unsupported-format refusal from the route', async () => {
-         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
-         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         vi.stubGlobal('fetch', fetchWithBlobSpy())
          uploadMock.mockRejectedValue(new Error('UNSUPPORTED_IMAGE_FORMAT'))
 
          render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         await waitForUploader()
 
          pickFile()
 
@@ -1270,11 +1340,12 @@ describe('ImageUpload widgets', () => {
          )
       })
 
-      it('opens the file picker from the button', () => {
-         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
-         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+      it('opens the file picker from the button', async () => {
+         vi.stubGlobal('fetch', fetchWithBlobSpy())
 
          render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         await waitForUploader()
 
          const click = vi.spyOn(blobFileInput(), 'click')
 
@@ -1284,13 +1355,14 @@ describe('ImageUpload widgets', () => {
       })
 
       it('sends no contentType when the browser typed the file as empty', async () => {
-         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
-         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         vi.stubGlobal('fetch', fetchWithBlobSpy())
          uploadMock.mockResolvedValue({
             url: 'https://store1.public.blob.vercel-storage.com/avalunashop/abc12345.png',
          })
 
          render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         await waitForUploader()
 
          pickFile('photo.png', '')
 
@@ -1301,11 +1373,12 @@ describe('ImageUpload widgets', () => {
          expect(options).toMatchObject({ contentType: undefined })
       })
 
-      it('ignores a cancelled picker, which fires change with no file', () => {
-         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
-         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+      it('ignores a cancelled picker, which fires change with no file', async () => {
+         vi.stubGlobal('fetch', fetchWithBlobSpy())
 
          render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         await waitForUploader()
 
          fireEvent.change(blobFileInput(), { target: { files: [] } })
 
@@ -1314,12 +1387,12 @@ describe('ImageUpload widgets', () => {
       })
 
       it('refuses an unsafe URL the store hands back', async () => {
-         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
-         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         vi.stubGlobal('fetch', fetchWithBlobSpy())
          uploadMock.mockResolvedValue({ url: 'https://evil.test/a.png' })
 
          const onChange = vi.fn()
          render(<ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
+         await waitForUploader()
 
          pickFile()
 
@@ -1328,9 +1401,17 @@ describe('ImageUpload widgets', () => {
       })
    })
 
-   it('the storefront widget behaves the same way', () => {
+   it('the storefront widget behaves the same way', async () => {
       const onChange = vi.fn()
       const onRemove = vi.fn()
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json({ blob: false, cloudinary: true })
+            )
+         )
+      )
 
       render(
          <ImageUpload
@@ -1340,6 +1421,7 @@ describe('ImageUpload widgets', () => {
          />
       )
 
+      await waitForUploader()
       fireEvent.click(last(screen.getAllByRole('button')))
       expect(widgetState.opens).toBe(1)
       widgetState.onSuccess?.({ info: { secure_url: 'https://cdn/store.svg' } })

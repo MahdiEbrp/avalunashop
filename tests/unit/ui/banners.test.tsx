@@ -51,7 +51,13 @@ const failResponse = (status = 500) =>
 
 const fetchMock = (responses: (() => Promise<Response>)[]) => {
    const fetch = vi.fn(
-      async (_url: string, _init?: RequestInit): Promise<Response> => {
+      async (url: string, _init?: RequestInit): Promise<Response> => {
+         /* The uploader's own probe is not one of the queued interactions:
+            it answers from the side so the queue keeps its original meaning. */
+         if (url.includes('/api/admin/uploads/sources')) {
+            return Response.json({ blob: false, cloudinary: true })
+         }
+
          const next = responses.shift()
          if (!next) throw new Error('unexpected fetch call')
          return next()
@@ -64,6 +70,13 @@ const fetchMock = (responses: (() => Promise<Response>)[]) => {
 
 const bodyOf = (init: RequestInit | undefined) =>
    JSON.parse((init?.body ?? 'null') as string)
+
+/* Every call except the uploader's mount-time probe, which is not one of the
+   interactions these tests queue or assert on. */
+const interactionCalls = (fetch: ReturnType<typeof fetchMock>) =>
+   fetch.mock.calls.filter(
+      (call) => !call[0].includes('/api/admin/uploads/sources')
+   )
 
 beforeEach(() => {
    routerMock.push.mockClear()
@@ -149,8 +162,8 @@ describe('BannerForm dialog mode', () => {
          expect(onOpenChange).toHaveBeenCalledWith(false)
       })
       expect(onSaved).toHaveBeenCalled()
-      expect(fetch.mock.calls[0][1]?.method).toEqual('PATCH')
-      expect(bodyOf(fetch.mock.calls[0][1])).toMatchObject({
+      expect(interactionCalls(fetch)[0][1]?.method).toEqual('PATCH')
+      expect(bodyOf(interactionCalls(fetch)[0][1])).toMatchObject({
          label: 'حراج',
          linkUrl: 'https://example.com/sale',
          categoryIds: ['c1'],
@@ -224,7 +237,7 @@ describe('BannerForm dialog mode', () => {
       })
       expect(toast.success).toHaveBeenCalledWith('بنر حذف شد.')
       expect(onDeleted).toHaveBeenCalled()
-      expect(fetch.mock.calls[0][1]?.method).toEqual('DELETE')
+      expect(interactionCalls(fetch)[0][1]?.method).toEqual('DELETE')
    })
 
    it('reports a failed save', async () => {
@@ -339,7 +352,7 @@ describe('BannerFormFields interactions', () => {
       await waitFor(() => {
          expect(fetch).toHaveBeenCalled()
       })
-      expect(bodyOf(fetch.mock.calls[0][1]).mobileImage).toBeNull()
+      expect(bodyOf(interactionCalls(fetch)[0][1]).mobileImage).toBeNull()
    })
 
    it('checks and unchecks categories including child prefixes', async () => {
@@ -365,7 +378,7 @@ describe('BannerFormFields interactions', () => {
       await waitFor(() => {
          expect(fetch).toHaveBeenCalled()
       })
-      expect(bodyOf(fetch.mock.calls[0][1]).categoryIds).toEqual([])
+      expect(bodyOf(interactionCalls(fetch)[0][1]).categoryIds).toEqual([])
    })
 
    it('sends a null linkUrl when the input is whitespace', async () => {
@@ -388,6 +401,6 @@ describe('BannerFormFields interactions', () => {
       await waitFor(() => {
          expect(fetch).toHaveBeenCalled()
       })
-      expect(bodyOf(fetch.mock.calls[0][1]).linkUrl).toBeNull()
+      expect(bodyOf(interactionCalls(fetch)[0][1]).linkUrl).toBeNull()
    })
 })
