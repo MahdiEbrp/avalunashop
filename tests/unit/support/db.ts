@@ -59,6 +59,7 @@ export interface PrismaMock {
    smsSetting: TableMock
    capturedMessage: TableMock
    auditLog: TableMock
+   appSetting: TableMock
    $queryRaw: MockFn
    $executeRaw: MockFn
    $transaction: MockFn
@@ -109,6 +110,7 @@ const TABLES = [
    'smsSetting',
    'capturedMessage',
    'auditLog',
+   'appSetting',
 ]
 
 const CRUD = [

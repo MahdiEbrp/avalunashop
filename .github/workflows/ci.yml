@@ -43,11 +43,35 @@ jobs:
       - name: Generate Prisma client
         run: npm run db:generate
 
+      # `| tee` plus a summary: the job log lives in blob storage that some
+      # networks cannot reach, and "exit code 2" from `tsc` says nothing about
+      # which file or which type. The summary is written from the local output
+      # so a failure names the error, not the job — the same treatment the
+      # unit tests below already get, for the same reason.
       - name: Typecheck application
-        run: npm run typecheck
+        id: typecheck
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run typecheck 2>&1 | tee typecheck.txt
 
       - name: Typecheck tests
-        run: npm run typecheck:tests
+        id: typecheck_tests
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run typecheck:tests 2>&1 | tee typecheck-tests.txt
+
+      - name: Surface type errors
+        if: failure() && (steps.typecheck.outcome == 'failure' || steps.typecheck_tests.outcome == 'failure')
+        run: |
+          {
+            echo '### Type errors'
+            echo '```'
+            cat typecheck.txt typecheck-tests.txt 2>/dev/null | grep 'error TS' | head -60 \
+              || echo 'no typecheck output captured'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Lint repository
         run: npm run lint
@@ -74,7 +98,39 @@ jobs:
               || echo 'no report captured'
             echo '```'
             tail -60 vitest-report.txt 2>/dev/null
+            echo
+            echo '### Files under the coverage threshold'
+            echo '```'
+            grep -E '^\s*(All files|[A-Za-z0-9_./-]+\.(ts|tsx))\s*\|' vitest-report.txt 2>/dev/null \
+              | grep -vE '\|\s+100\s*\|\s+100\s*\|\s+100\s*\|\s+100' | head -30 \
+              || echo 'every file at 100'
+            echo '```'
+            echo
+            echo '### Uncovered lines'
+            echo '```'
+            grep -E 'Uncovered Line|ERROR: Coverage' vitest-report.txt 2>/dev/null | head -30 \
+              || echo 'no per-line list in the report'
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+          # The network that owns this repo cannot open the job log or an
+          # artifact (both live on the same blob host), but it can read
+          # annotations. One `::error::` per under-covered file takes the place
+          # of a link nobody here can follow.
+          #
+          # The message is the file name and the whole "uncovered lines"
+          # column: an annotation body is truncated by the API, so the head of
+          # that column is what survives — which is where the reader starts.
+          grep -E '^\s*[A-Za-z0-9_./-]+\.(ts|tsx)\s*\|' vitest-report.txt 2>/dev/null \
+            | grep -vE '\|\s+100\s*\|\s+100\s*\|\s+100\s*\|\s+100' \
+            | head -20 \
+            | while IFS= read -r row; do
+                file=$(echo "$row" | awk -F'|' '{gsub(/^ +| +$/,"",$1); print $1}')
+                # $NF is the empty cell after the trailing pipe; the uncovered
+                # lines are the field before it.
+                missing=$(echo "$row" | awk -F'|' '{gsub(/^ +| +$/,"",$(NF-1)); print $(NF-1)}')
+                echo "::error title=Under 100% coverage: $file::missing lines: $missing"
+              done
 
   # The unit suite runs against hand-written Prisma doubles, so it cannot catch
   # a schema that no longer matches the queries or a page that only fails when

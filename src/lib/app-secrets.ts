@@ -1,0 +1,326 @@
+import prisma from '@/lib/prisma'
+import {
+   decryptSettingSecret,
+   encryptSettingSecret,
+   type SettingSecretPurpose,
+} from '@/lib/settings-crypto'
+
+/**
+ * The settings screen's data layer: one table, two kinds of row.
+ *
+ * A **setting** is plain text an operator can read back — a store name, a
+ * support number. A **secret** is sealed with `APP_SETTINGS_ENCRYPTION_KEY` and
+ * is write-only from the screen: the list says it exists, never what it is.
+ *
+ * `SECRET_DEFINITIONS` is different in kind. Those keys are declared in code
+ * with a module reading them, so they cannot be deleted from the screen even
+ * though their value is editable. Everything else is the operator's own.
+ */
+
+export type SettingKind = 'setting' | 'secret'
+
+/** Marks where a value came from, which is the only thing a secret reveals. */
+export type ValueSource = 'database' | 'environment' | 'missing'
+
+/** A key the code knows and reads. Editing its value is ordinary; deleting it
+ *  would leave a caller with nothing to fall back to, so it is refused. */
+export interface SecretDefinition {
+   key: string
+   label: string
+   group: string
+   /** The environment variable consulted when no active row exists. */
+   env: string | null
+   hint: string
+   /** `setting` keys are readable from the screen; `secret` keys are not. */
+   kind: SettingKind
+   /** A sane starting value for a key the operator has not set yet. */
+   defaultValue?: string
+}
+
+/**
+ * Every key the code reads.
+ *
+ * This list is not a permission list — an operator may add any key of their own
+ * through the screen. It is the set of keys with a *reader*: the ones where a
+ * wrong value breaks something, and where a deletion would break it silently.
+ */
+export const SECRET_DEFINITIONS: readonly SecretDefinition[] = [
+   /* Readable settings, so an operator can see what is configured. */
+   {
+      key: 'store-name',
+      label: 'نام فروشگاه',
+      group: 'store',
+      env: null,
+      hint: 'در سربرگ فروشگاه و فاکتورها استفاده می‌شود.',
+      kind: 'setting',
+      defaultValue: 'فروشگاه من',
+   },
+   {
+      key: 'store-support-phone',
+      label: 'شمارهٔ پشتیبانی',
+      group: 'store',
+      env: null,
+      hint: 'شماره‌ای که مشتری برای پیگیری تماس می‌گیرد.',
+      kind: 'setting',
+   },
+   {
+      key: 'store-currency-label',
+      label: 'برچسب واحد پول',
+      group: 'store',
+      env: null,
+      hint: 'کنار مبلغ‌ها نشان داده می‌شود؛ پیش‌فرض «تومان».',
+      kind: 'setting',
+      defaultValue: 'تومان',
+   },
+   {
+      key: 'orders-auto-approve',
+      label: 'تأیید خودکار سفارش',
+      group: 'orders',
+      env: null,
+      hint: 'روشن یا خاموش؛ به‌صورت متن ذخیره می‌شود.',
+      kind: 'setting',
+      defaultValue: 'false',
+   },
+   /* Write-only secrets. */
+   {
+      key: 'tabapay-merchant-key',
+      label: 'کلید مرچنت تاباپی',
+      group: 'payment',
+      env: 'TABAPAY_MERCHANT_KEY',
+      hint: 'در پنل تاباپی، بخش درگاه پرداخت.',
+      kind: 'secret',
+   },
+   {
+      key: 'tabapay-cluster',
+      label: 'شناسهٔ خوشهٔ تاباپی',
+      group: 'payment',
+      env: null,
+      hint: 'برای پرداخت‌های چندمرحله‌ای؛ اگر نمی‌دانی، خالی بگذار.',
+      kind: 'secret',
+   },
+   {
+      key: 'smtp-password',
+      label: 'گذرواژهٔ SMTP',
+      group: 'mail',
+      env: 'MAIL_SMTP_PASS',
+      hint: 'گذرواژهٔ صندوق ایمیلی که کد ورود و فاکتور را می‌فرستد.',
+      kind: 'secret',
+   },
+   {
+      key: 'sms-api-key',
+      label: 'کلید سرویس پیامک',
+      group: 'sms',
+      env: 'SMS_API_KEY',
+      hint: 'از پنل sms.ir، بخش وب‌سرویس.',
+      kind: 'secret',
+   },
+   {
+      key: 'blob-read-write-token',
+      label: 'توکن ذخیره‌سازی Blob',
+      group: 'storage',
+      env: 'BLOB_READ_WRITE_TOKEN',
+      hint: 'از Vercel → Storage → Blob؛ معمولاً خودکار تزریق می‌شود.',
+      kind: 'secret',
+   },
+] as const
+
+const BY_KEY = new Map(SECRET_DEFINITIONS.map((definition) => [definition.key, definition]))
+
+export function isSystemKey(key: string): boolean {
+   return BY_KEY.has(key)
+}
+
+export function secretDefinition(key: string): SecretDefinition | null {
+   return BY_KEY.get(key) ?? null
+}
+
+/** The AAD that binds a ciphertext to one row of `AppSetting`. */
+function purposeFor(key: string): SettingSecretPurpose {
+   return {
+      table: 'AppSetting',
+      idColumn: 'key',
+      id: key,
+      column: 'valueEncrypted',
+   }
+}
+
+export function sealValue(key: string, value: string): string {
+   return encryptSettingSecret(value, purposeFor(key))
+}
+
+export function unsealValue(key: string, blob: string): string {
+   return decryptSettingSecret(blob, purposeFor(key))
+}
+
+/**
+ * Reads one key, whatever its kind.
+ *
+ * Order: an active row first, then the environment variable for a declared key,
+ * then `null`. `null` means "nobody set it", which is different from `''` — a
+ * caller should switch its feature off rather than send a blank header.
+ *
+ * A row sealed under a key this deployment no longer has is reported as
+ * `null` (or the variable) instead of throwing: a page load must not die
+ * because an operator rotated the encryption key.
+ */
+export async function readValue(key: string): Promise<string | null> {
+   const definition = secretDefinition(key)
+
+   try {
+      const row = await prisma.appSetting.findUnique({ where: { key } })
+      if (row?.isActive) {
+         if (row.kind === 'Secret') {
+            try {
+               return unsealValue(key, row.valueEncrypted ?? '')
+            } catch (error) {
+               console.error('[APP_SETTING_UNSEAL]', key, error)
+            }
+         } else if (typeof row.value === 'string') {
+            return row.value
+         }
+      }
+   } catch (error) {
+      /* The table may not exist yet on a database whose migration has not run;
+         an environment variable is still a valid answer. */
+      console.error('[APP_SETTING_READ]', key, error)
+   }
+
+   if (!definition?.env) return null
+
+   /* An empty variable is "not set": `''` would look configured to a caller
+      that only checks for null, and send a blank header. */
+   return process.env[definition.env]?.trim() || null
+}
+
+/** A readable setting's value, with the declared default as the last resort. */
+export async function readSetting(key: string): Promise<string | null> {
+   const value = await readValue(key)
+   if (value !== null) return value
+
+   return secretDefinition(key)?.defaultValue ?? null
+}
+
+/** Kept as the name the payment and upload code already import. */
+export const readSecret = readValue
+
+export interface SettingRow {
+   id: string
+   key: string
+   label: string
+   group: string
+   kind: SettingKind
+   hint: string
+   /** Plain value for a setting. Null for a secret, always. */
+   value: string | null
+   source: ValueSource
+   isActive: boolean
+   isSystem: boolean
+   updatedAt: string | null
+   updatedBy: string | null
+}
+
+/**
+ * The list the screen renders.
+ *
+ * A secret's `value` is always null here, and that is not a formatting choice:
+ * the route that serves this list never unseals anything, so a bug in the
+ * component cannot print a credential.
+ */
+export async function listSettings(): Promise<SettingRow[]> {
+   let rows: {
+      id: string
+      key: string
+      label: string | null
+      group: string
+      kind: string
+      value: string | null
+      valueUpdatedAt: Date
+      isActive: boolean
+      isSystem: boolean
+      updatedBy: string | null
+   }[] = []
+
+   try {
+      rows = await prisma.appSetting.findMany({
+         select: {
+            id: true,
+            key: true,
+            label: true,
+            group: true,
+            kind: true,
+            value: true,
+            valueUpdatedAt: true,
+            isActive: true,
+            isSystem: true,
+            updatedBy: true,
+         },
+      })
+   } catch (error) {
+      console.error('[APP_SETTING_LIST]', error)
+   }
+
+   const byKey = new Map(rows.map((row) => [row.key, row]))
+
+   const fromRow = (row: (typeof rows)[number]): SettingRow => {
+      const kind: SettingKind = row.kind === 'Secret' ? 'secret' : 'setting'
+      const definition = secretDefinition(row.key)
+
+      let source: ValueSource = 'missing'
+      if (row.isActive) source = 'database'
+      else if (definition?.env && process.env[definition.env]?.trim()) {
+         source = 'environment'
+      }
+
+      return {
+         id: row.id,
+         key: row.key,
+         label: row.label || definition?.label || row.key,
+         group: row.group,
+         kind,
+         hint: definition?.hint ?? '',
+         /* A secret is never readable, even by the owner of the screen. */
+         value: kind === 'secret' ? null : row.value,
+         source,
+         isActive: row.isActive,
+         isSystem: row.isSystem,
+         updatedAt: row.valueUpdatedAt.toISOString(),
+         updatedBy: row.updatedBy,
+      }
+   }
+
+   /* Declared keys first, in their declared order, so the screen has a stable
+      shape; operator-added keys follow, newest last. */
+   const declared = SECRET_DEFINITIONS.flatMap((definition) => {
+      const row = byKey.get(definition.key)
+      if (row) return [fromRow(row)]
+
+      /* A declared key with no row yet still gets a line: that is what tells
+         the operator it exists to be set. */
+      const hasEnv = Boolean(
+         definition.env && process.env[definition.env]?.trim()
+      )
+
+      return [
+         {
+            id: `declared:${definition.key}`,
+            key: definition.key,
+            label: definition.label,
+            group: definition.group,
+            kind: definition.kind,
+            hint: definition.hint,
+            value: definition.kind === 'setting' ? (definition.defaultValue ?? null) : null,
+            source: (hasEnv ? 'environment' : 'missing') as ValueSource,
+            isActive: false,
+            isSystem: true,
+            updatedAt: null,
+            updatedBy: null,
+         } satisfies SettingRow,
+      ]
+   })
+
+   const extra = rows
+      .filter((row) => !isSystemKey(row.key))
+      .map((row) => fromRow(row))
+
+   return [...declared, ...extra]
+}

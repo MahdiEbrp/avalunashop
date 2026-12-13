@@ -6,7 +6,7 @@ import {
 } from '@/app/(store)/(routes)/products/components/options'
 import { NumericFacets } from '@/app/(store)/(routes)/products/components/numeric-facets'
 import { DataTable as AdminDataTable } from '@/components/admin/ui/data-table'
-import StoreImageUpload from '@/components/native/image-upload'
+import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
 import { DataTable } from '@/components/ui/data-table'
 import { useIsClient } from '@/hooks/use-is-client'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
@@ -440,7 +440,7 @@ describe('storefront image upload remove', () => {
       const onRemove = vi.fn()
 
       render(
-         <StoreImageUpload
+         <ImageUpload
             value={['https://cdn/a.png']}
             onChange={vi.fn()}
             onRemove={onRemove}
@@ -457,7 +457,7 @@ describe('storefront image upload remove', () => {
       const onChange = vi.fn()
 
       render(
-         <StoreImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
+         <ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
       )
 
       act(() => {
@@ -478,7 +478,7 @@ describe('storefront image upload remove', () => {
       const onChange = vi.fn()
 
       render(
-         <StoreImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
+         <ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
       )
 
       act(() => {

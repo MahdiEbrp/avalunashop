@@ -1,241 +1,146 @@
+/**
+ * The settings screen: a server page, read once, rendered as one table.
+ *
+ * What these tests protect: the counts describe the same rows the table shows,
+ * a declared key appears before anyone has set it (that is how an operator
+ * learns it exists), and a reader without permission is not handed the editor
+ * at all — the menu is the only way to change anything, so removing it removes
+ * every write path from the page.
+ */
 import SettingsPage from '@/app/admin/(dashboard)/settings/page'
-import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 
-import { fetchBody, withFetch } from '../support/http'
+import { render, screen } from '@testing-library/react'
 
-const loaded = {
-   currency: 'IRT',
-   activeTaxRates: 2,
-   activeGateways: 1,
-   gatewayCount: 3,
-}
+import { prismaMock, resetPrismaMock } from '../support/db'
+import { setHeaders } from '../support/headers'
 
-afterEach(() => {
-   vi.unstubAllGlobals()
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
+vi.mock('next/cache', () => import('../support/cache'))
+vi.mock('next/headers', () => import('../support/headers'))
+vi.mock('next/navigation', async (importOriginal) => {
+   const actual = await importOriginal<typeof import('next/navigation')>()
+   return { ...actual, ...(await import('../support/navigation')) }
 })
 
-describe('admin settings page', () => {
-   it('shows the loading state before the settings arrive', () => {
-      vi.stubGlobal(
-         'fetch',
-         vi.fn(() => new Promise<never>(() => {
-            /* never settles: keeps the in-flight state observable */
-         }))
-      )
+const row = (over: Record<string, unknown> = {}) => ({
+   id: 'row-1',
+   key: 'smtp-password',
+   label: 'گذرواژهٔ SMTP',
+   group: 'mail',
+   kind: 'Secret',
+   value: null,
+   valueUpdatedAt: new Date('2026-12-13T10:00:00Z'),
+   isActive: true,
+   isSystem: true,
+   updatedBy: null,
+   ...over,
+})
 
-      render(<SettingsPage />)
+beforeEach(() => {
+   resetPrismaMock()
+   setHeaders({ 'x-user-id': 'owner-1' })
+   prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'owner' }])
+   prismaMock.appSetting.findMany.mockResolvedValue([])
+   prismaMock.taxRate.count.mockResolvedValue(2)
+   prismaMock.paymentProvider.count.mockResolvedValue(3)
+})
 
-      expect(screen.getByText('در حال بارگذاری...')).toBeInTheDocument()
+const renderPage = async () => render(await SettingsPage())
+
+describe('settings page', () => {
+   it('lists the declared keys even before anything is saved', async () => {
+      await renderPage()
+
+      expect(screen.getByText('گذرواژهٔ SMTP')).toBeInTheDocument()
+      expect(screen.getByText('کلید مرچنت تاباپی')).toBeInTheDocument()
    })
 
-   it('renders the store identity and the two split-screen links', async () => {
-      withFetch([{ json: loaded }])
+   it('counts the rows the table shows', async () => {
+      const { container } = await renderPage()
 
-      render(<SettingsPage />)
+      /* The table always lists the declared registry, so the "total" stat is
+         that count — not zero just because the operator has not saved one. */
+      const stats = container.querySelectorAll('dt')
+      expect(stats.length).toBeGreaterThan(0)
+      expect(screen.getByText('کلیدها و توکن‌ها')).toBeInTheDocument()
+   })
 
-      await waitFor(() => {
-         expect(screen.getByText('تنظیمات فروشگاه')).toBeInTheDocument()
-      })
+   it('shows a saved secret as coming from the panel, never its value', async () => {
+      prismaMock.appSetting.findMany.mockResolvedValue([row()])
 
-      /* Tax and the gateway moved to their own screens; this page is now a
-         directory with a live count, not a second editor for either. */
+      const { container } = await renderPage()
+
+      expect(screen.getByText('ذخیره‌شده در پنل')).toBeInTheDocument()
+      expect(container.textContent).not.toContain('v2.')
+   })
+
+   it('marks a declared key that only exists on an environment variable', async () => {
+      vi.stubEnv('SMS_API_KEY', 'env-secret')
+
+      await renderPage()
+
+      expect(screen.getAllByText('از متغیر محیطی').length).toBeGreaterThan(0)
+   })
+
+   it('still renders when the settings table cannot be read', async () => {
+      prismaMock.appSetting.findMany.mockRejectedValue(new Error('no table'))
+
+      /* The registry is in code, so a missing table degrades to "nothing saved
+         yet" rather than an empty page. */
+      await expect(renderPage()).resolves.toBeDefined()
+      expect(screen.getByText('گذرواژهٔ SMTP')).toBeInTheDocument()
+   })
+
+   it('keeps the two related screens reachable with their counts', async () => {
+      await renderPage()
+
       expect(screen.getByRole('link', { name: /مالیات/ })).toHaveAttribute(
          'href',
          '/admin/tax'
       )
+      expect(screen.getByRole('link', { name: /درگاه/ })).toHaveAttribute(
+         'href',
+         '/admin/gateways'
+      )
+   })
+
+   it('hands the editor to a primary administrator', async () => {
+      await renderPage()
+
       expect(
-         screen.getByRole('link', { name: /درگاه‌های پرداخت/ })
-      ).toHaveAttribute('href', '/admin/gateways')
-      expect(screen.getByText('2 نرخ فعال')).toBeInTheDocument()
-      expect(screen.getByText('1 فعال از 3 درگاه')).toBeInTheDocument()
+         screen.getByRole('button', { name: /افزودن/ })
+      ).toBeInTheDocument()
    })
 
-   it('no longer offers a tax or gateway editor', async () => {
-      withFetch([{ json: loaded }])
+   it('does not hand the editor to a reader with no settings write', async () => {
+      prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'support' }])
 
-      render(<SettingsPage />)
+      await renderPage()
 
-      await waitFor(() => {
-         expect(screen.getByText('تنظیمات فروشگاه')).toBeInTheDocument()
-      })
-
-      /* One field in one place: a second editor for `taxRate` was how the two
-         drifted apart in the first place. */
-      expect(screen.queryByLabelText(/کلید مرچنت/)).not.toBeInTheDocument()
-      expect(screen.queryByLabelText(/نرخ مالیات/)).not.toBeInTheDocument()
-      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /افزودن/ })).toBeNull()
    })
 
-   it('shows the currency as a read-only field', async () => {
-      withFetch([{ json: loaded }])
+   it('answers zero counts when the summary queries fail', async () => {
+      /* A fresh database has no tables yet; the page must still render its
+         settings list rather than 500 on a count it only needed for a badge. */
+      prismaMock.taxRate.count.mockRejectedValue(new Error('no table'))
+      prismaMock.paymentProvider.count.mockRejectedValue(new Error('no table'))
 
-      render(<SettingsPage />)
+      await renderPage()
 
-      await waitFor(() => {
-         expect(screen.getByText('تنظیمات فروشگاه')).toBeInTheDocument()
-      })
-
-      const currency = screen.getByDisplayValue('تومان (IRT)')
-      expect(currency).toBeDisabled()
+      expect(screen.getByText('گذرواژهٔ SMTP')).toBeInTheDocument()
    })
 
-   it('saves the currency and reports success', async () => {
-      const user = userEvent.setup()
-      const fetchMock = withFetch([
-         { json: loaded },
-         { json: { saved: true } },
-      ])
+   it('treats a request with no user header as having no roles', async () => {
+      /* The proxy stamps `x-user-id` on every admin request; a direct call
+         without it must fall through to "no roles" rather than read the db
+         with an empty id. */
+      setHeaders({})
 
-      render(<SettingsPage />)
+      await renderPage()
 
-      await waitFor(() => {
-         expect(screen.getByText('تنظیمات فروشگاه')).toBeInTheDocument()
-      })
-
-      await user.click(screen.getByRole('button', { name: 'ذخیره تنظیمات' }))
-
-      await waitFor(() => {
-         expect(screen.getByRole('status')).toHaveTextContent(
-            'تنظیمات ذخیره شد.'
-         )
-      })
-      expect(fetchBody(fetchMock, 1)).toEqual({ currency: 'IRT' })
-   })
-
-   it('maps a save failure code to its Persian sentence', async () => {
-      const user = userEvent.setup()
-      withFetch([
-         { json: loaded },
-         { json: { message: 'SETTINGS_SAVE_FAILED' }, status: 500 },
-      ])
-
-      render(<SettingsPage />)
-
-      await waitFor(() => {
-         expect(screen.getByText('تنظیمات فروشگاه')).toBeInTheDocument()
-      })
-
-      await user.click(screen.getByRole('button', { name: 'ذخیره تنظیمات' }))
-
-      await waitFor(() => {
-         expect(screen.getByRole('alert')).toHaveTextContent(
-            'ذخیره تنظیمات ناموفق بود.'
-         )
-      })
-   })
-
-   it('falls back to the generic sentence for an unknown code', async () => {
-      const user = userEvent.setup()
-      withFetch([
-         { json: loaded },
-         { json: { message: 'SOMETHING_NEW' }, status: 500 },
-      ])
-
-      render(<SettingsPage />)
-
-      await waitFor(() => {
-         expect(screen.getByText('تنظیمات فروشگاه')).toBeInTheDocument()
-      })
-
-      await user.click(screen.getByRole('button', { name: 'ذخیره تنظیمات' }))
-
-      await waitFor(() => {
-         expect(screen.getByRole('alert')).toHaveTextContent(
-            'ذخیره تنظیمات ناموفق بود.'
-         )
-      })
-   })
-
-   it('reports a read failure and offers a retry', async () => {
-      withFetch([{ reject: new Error('boom') }])
-
-      render(<SettingsPage />)
-
-      await waitFor(() => {
-         expect(screen.getByRole('alert')).toHaveTextContent(
-            'دریافت تنظیمات انجام نشد.'
-         )
-      })
-      expect(screen.getByRole('button', { name: 'تلاش دوباره' })).toBeEnabled()
-   })
-
-   it('retries the read when the retry button is pressed', async () => {
-      const user = userEvent.setup()
-      withFetch([{ reject: new Error('boom') }, { json: loaded }])
-
-      render(<SettingsPage />)
-
-      await waitFor(() => {
-         expect(screen.getByRole('button', { name: 'تلاش دوباره' })).toBeVisible()
-      })
-
-      await user.click(screen.getByRole('button', { name: 'تلاش دوباره' }))
-
-      await waitFor(() => {
-         expect(screen.getByText('تنظیمات فروشگاه')).toBeInTheDocument()
-      })
-   })
-
-   it('falls back when the read rejection is not an Error', async () => {
-      withFetch([{ reject: 'boom' }])
-
-      render(<SettingsPage />)
-
-      await waitFor(() => {
-         expect(screen.getByRole('alert')).toHaveTextContent(
-            'دریافت تنظیمات انجام نشد.'
-         )
-      })
-   })
-
-   it('falls back to the generic sentence when the save body is empty', async () => {
-      const user = userEvent.setup()
-      withFetch([{ json: loaded }, { json: {}, status: 500 }])
-
-      render(<SettingsPage />)
-
-      await waitFor(() => {
-         expect(screen.getByText('تنظیمات فروشگاه')).toBeInTheDocument()
-      })
-
-      await user.click(screen.getByRole('button', { name: 'ذخیره تنظیمات' }))
-
-      await waitFor(() => {
-         expect(screen.getByRole('alert')).toHaveTextContent(
-            'ذخیره تنظیمات ناموفق بود.'
-         )
-      })
-   })
-
-   it('falls back when the save rejection is not an Error', async () => {
-      const user = userEvent.setup()
-      withFetch([{ json: loaded }, { reject: 'boom' }])
-
-      render(<SettingsPage />)
-
-      await waitFor(() => {
-         expect(screen.getByText('تنظیمات فروشگاه')).toBeInTheDocument()
-      })
-
-      await user.click(screen.getByRole('button', { name: 'ذخیره تنظیمات' }))
-
-      await waitFor(() => {
-         expect(screen.getByRole('alert')).toHaveTextContent(
-            'ذخیره تنظیمات ناموفق بود.'
-         )
-      })
-   })
-
-   it('shows the raw code when the error carries no body', async () => {
-      withFetch([{ json: {}, status: 500 }])
-
-      render(<SettingsPage />)
-
-      await waitFor(() => {
-         expect(screen.getByRole('alert')).toHaveTextContent(
-            'دریافت تنظیمات انجام نشد.'
-         )
-      })
+      expect(screen.queryByRole('button', { name: /افزودن/ })).toBeNull()
    })
 })

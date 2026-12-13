@@ -1,7 +1,6 @@
 import { Item } from '@/app/(store)/(routes)/cart/components/item'
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
-import AdminImageUpload from '@/components/admin/ui/image-upload'
-import StoreImageUpload from '@/components/native/image-upload'
+import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -230,11 +229,42 @@ describe('product form image field', () => {
                   discount: 0,
                   stock: 3,
                   images: [],
-                  categories: [{ id: 'c1', title: 'Shoes' }],
+                  keywords: [],
+                  metadata: null,
+                  status: 'PUBLISHED',
+                  isPhysical: true,
+                  isFastDelivery: false,
+                  categories: [
+                     {
+                        id: 'c1',
+                        title: 'Shoes',
+                        description: null,
+                        image: null,
+                        parentId: null,
+                        sortOrder: 0,
+                        isActive: true,
+                        createdAt: new Date('2026-01-01'),
+                        updatedAt: new Date('2026-01-01'),
+                     },
+                  ],
                   brandId: 'b1',
+                  /* The page loads these with `include`, so the prop type has
+                     them. Empty is the honest value for a product nobody has
+                     given options, variants or specifications yet. */
+                  brand: {
+                     id: 'b1',
+                     title: 'Acme',
+                     description: null,
+                     logo: null,
+                  },
+                  options: [],
+                  variants: [],
+                  attributeValues: [],
                   isAvailable: true,
                   isFeatured: false,
-               } as never
+                  createdAt: new Date('2026-01-01'),
+                  updatedAt: new Date('2026-01-01'),
+               }
             }
          />
       )
@@ -300,7 +330,7 @@ describe('product form image field', () => {
 describe('image upload chrome', () => {
    it('disables the admin upload button while saving', () => {
       render(
-         <AdminImageUpload
+         <ImageUpload
             disabled
             value={[]}
             onChange={vi.fn()}
@@ -317,7 +347,7 @@ describe('image upload chrome', () => {
       const onRemove = vi.fn()
 
       render(
-         <StoreImageUpload
+         <ImageUpload
             value={['https://cdn/a.png']}
             onChange={vi.fn()}
             onRemove={onRemove}

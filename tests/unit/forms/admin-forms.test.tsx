@@ -2,13 +2,15 @@ import { BannerForm } from '@/app/admin/(dashboard)/banners/components/banner-fo
 import { BrandForm } from '@/app/admin/(dashboard)/brands/[brandId]/components/brand-form'
 import { CategoryForm } from '@/app/admin/(dashboard)/categories/[categoryId]/components/category-form'
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
-import AdminImageUpload from '@/components/admin/ui/image-upload'
-import StoreImageUpload from '@/components/native/image-upload'
+import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { widgetState, widgetStateSuccessAll } from '../../stubs/next-cloudinary'
+import { uploadMock } from '../../stubs/vercel-blob'
 import { last, present } from '../support/assert'
+import type { BannerWithIncludes, ProductWizardData } from '@/types/prisma'
+import type { Brand, Category } from '@/generated/prisma/client'
 
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
@@ -33,6 +35,100 @@ vi.mock('react-hot-toast', () => ({
 /* Radix locks body pointer-events while a select is open, which jsdom cannot
    recompute; the pointer-events check is disabled for these interactions. */
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
+
+/**
+ * Complete fixtures for the three forms.
+ *
+ * These used to be three fields and an `as never`, which compiled because the
+ * cast switched checking off. The cast hid a real mismatch: a `CategoryForm`
+ * needs every column the database row has, and a partial object only worked
+ * because React read the fields it happened to contain. Spelling the whole row
+ * out means adding a column to the schema breaks these at the right place.
+ */
+const categoryRow = (over: Partial<Category> = {}): Category => ({
+   id: 'c1',
+   title: 'Shoes',
+   description: null,
+   image: null,
+   parentId: null,
+   sortOrder: 0,
+   isActive: true,
+   createdAt: new Date('2026-01-01T00:00:00Z'),
+   updatedAt: new Date('2026-01-01T00:00:00Z'),
+   ...over,
+})
+
+const bannerRow = (over: Partial<BannerWithIncludes> = {}): BannerWithIncludes => ({
+   id: 'b1',
+   label: 'Sale',
+   image: 'https://cdn/x.png',
+   mobileImage: null,
+   linkUrl: null,
+   isActive: true,
+   sortOrder: 0,
+   categories: [],
+   createdAt: new Date('2026-01-01T00:00:00Z'),
+   updatedAt: new Date('2026-01-01T00:00:00Z'),
+   ...over,
+})
+
+/* `ProductWizardData` is the shape the product page loads: the row plus its
+   brand, categories, options, variants and attribute values. A hand-written
+   literal here was missing most of that and carried a `categoryId` that does
+   not exist — `Product` has no such column, categories are many-to-many. */
+const brandRow = (over: Partial<Brand> = {}): Brand => ({
+   id: 'br1',
+   title: 'Acme',
+   description: 'Shoes',
+   logo: 'https://cdn/logo.png',
+   ...over,
+})
+
+const productRow = (
+   over: Partial<ProductWizardData> = {}
+): ProductWizardData => ({
+   id: 'p1',
+   title: 'Runner',
+   description: 'Fast',
+   images: [],
+   keywords: [],
+   metadata: null,
+   price: 20,
+   discount: 0,
+   stock: 3,
+   status: 'PUBLISHED',
+   isPhysical: true,
+   isAvailable: true,
+   isFeatured: false,
+   isFastDelivery: false,
+   brandId: 'br1',
+   brand: brandRow(),
+   categories: [],
+   options: [],
+   variants: [],
+   attributeValues: [],
+   createdAt: new Date('2026-01-01T00:00:00Z'),
+   updatedAt: new Date('2026-01-01T00:00:00Z'),
+   ...over,
+})
+
+
+
+/** The one file input the Blob branch renders; throws if it is missing. */
+const blobFileInput = (): HTMLInputElement => {
+   const found = document.querySelector<HTMLInputElement>('input[type="file"]')
+   if (!found) throw new Error('no file input rendered')
+
+   return found
+}
+
+/** Picks a file in that input, the way the browser does. */
+const pickFile = (name = 'photo.png', type = 'image/png') => {
+   const file = new File(['bytes'], name, { type })
+   fireEvent.change(blobFileInput(), { target: { files: [file] } })
+
+   return file
+}
 
 const fetchSpy = (ok = true) =>
    vi.fn((url: string, _init?: RequestInit) =>
@@ -92,7 +188,7 @@ describe('admin BannerForm', () => {
       render(
          <BannerForm
             initialData={
-               { id: 'b1', label: 'Sale', image: 'https://cdn/x.png' } as never
+               bannerRow()
             }
          />
       )
@@ -118,7 +214,7 @@ describe('admin BannerForm', () => {
       render(
          <BannerForm
             initialData={
-               { id: 'b1', label: 'Sale', image: 'https://cdn/x.png' } as never
+               bannerRow()
             }
          />
       )
@@ -162,7 +258,7 @@ describe('admin BannerForm', () => {
       render(
          <BannerForm
             initialData={
-               { id: 'b1', label: 'Sale', image: 'https://cdn/x.png' } as never
+               bannerRow()
             }
          />
       )
@@ -258,12 +354,7 @@ describe('admin BrandForm', () => {
 
       render(
          <BrandForm
-            initialData={{
-               id: 'br1',
-               title: 'Acme',
-               description: 'Shoes',
-               logo: 'https://cdn/logo.png',
-            }}
+            initialData={brandRow()}
          />
       )
 
@@ -394,7 +485,7 @@ describe('admin CategoryForm', () => {
       render(
          <CategoryForm
             initialData={
-               { id: 'c1', title: 'Shoes', description: null } as never
+               categoryRow()
             }
          />
       )
@@ -409,7 +500,7 @@ describe('admin CategoryForm', () => {
       render(
          <CategoryForm
             initialData={
-               { id: 'c1', title: 'Shoes', description: 'b1' } as never
+               categoryRow({ description: 'b1' })
             }
          />
       )
@@ -434,7 +525,7 @@ describe('admin CategoryForm', () => {
       render(
          <CategoryForm
             initialData={
-               { id: 'c1', title: 'Shoes', description: 'b1' } as never
+               categoryRow({ description: 'b1' })
             }
          />
       )
@@ -533,14 +624,11 @@ describe('admin CategoryForm', () => {
       render(
          <CategoryForm
             initialData={
-               {
-                  id: 'c1',
+               categoryRow({
                   title: 'والد',
                   description: 'd',
                   parentId: 'r1',
-                  sortOrder: 0,
-                  isActive: true,
-               } as never
+               })
             }
             tree={tree as never}
          />
@@ -591,16 +679,11 @@ describe('admin CategoryForm', () => {
 
       render(
          <CategoryForm
-            initialData={
-               {
-                  id: 'c1',
-                  title: 'فرزند',
-                  description: 'd',
-                  parentId: 'r1',
-                  sortOrder: 0,
-                  isActive: true,
-               } as never
-            }
+            initialData={categoryRow({
+               title: 'فرزند',
+               description: 'd',
+               parentId: 'r1',
+            })}
             tree={tree as never}
          />
       )
@@ -644,16 +727,11 @@ describe('admin CategoryForm', () => {
 
       render(
          <CategoryForm
-            initialData={
-               {
-                  id: 'c1',
-                  title: 'Shoes',
-                  description: 'b1',
-                  parentId: null,
-                  sortOrder: 0,
-                  isActive: true,
-               } as never
-            }
+            initialData={categoryRow({
+               title: 'Shoes',
+               description: 'b1',
+               parentId: null,
+            })}
          />
       )
 
@@ -681,16 +759,11 @@ describe('admin CategoryForm', () => {
 
       render(
          <CategoryForm
-            initialData={
-               {
-                  id: 'c1',
-                  title: 'Shoes',
-                  description: 'b1',
-                  parentId: null,
-                  sortOrder: 0,
-                  isActive: true,
-               } as never
-            }
+            initialData={categoryRow({
+               title: 'Shoes',
+               description: 'b1',
+               parentId: null,
+            })}
          />
       )
 
@@ -711,7 +784,7 @@ describe('admin CategoryForm', () => {
       render(
          <CategoryForm
             initialData={
-               { id: 'c1', title: 'Shoes', description: 'b1' } as never
+               categoryRow({ description: 'b1' })
             }
          />
       )
@@ -738,8 +811,10 @@ describe('admin CategoryForm', () => {
 })
 
 describe('admin ProductForm', () => {
-   const categories = [{ id: 'c1', title: 'Shoes' }]
-   const brands = [{ id: 'br1', title: 'Acme' }]
+   /* Typed rows, not `as never`: the picker reads `title` and `id`, and a
+      partial object only worked because the cast turned checking off. */
+   const categories = [categoryRow()]
+   const brands = [brandRow()]
 
    it('creates a product', async () => {
       const fetchMock = fetchSpy()
@@ -747,8 +822,8 @@ describe('admin ProductForm', () => {
 
       render(
          <ProductForm
-            categories={categories as never}
-            brands={brands as never}
+            categories={categories}
+            brands={brands}
             initialData={null}
          />
       )
@@ -792,21 +867,9 @@ describe('admin ProductForm', () => {
    it('renders an empty description when the product stores null', () => {
       render(
          <ProductForm
-            categories={categories as never}
-            brands={brands as never}
-            initialData={
-               {
-                  id: 'p1',
-                  title: 'Runner',
-                  description: null,
-                  images: [],
-                  categories: [{ id: 'c1', title: 'Shoes' }],
-                  brandId: 'br1',
-                  price: 10,
-                  discount: 0,
-                  stock: 1,
-               } as never
-            }
+            categories={categories}
+            brands={brands}
+            initialData={productRow({ description: null, images: [] })}
          />
       )
 
@@ -819,24 +882,12 @@ describe('admin ProductForm', () => {
 
       render(
          <ProductForm
-            categories={categories as never}
-            brands={brands as never}
-            initialData={
-               {
-                  id: 'p1',
-                  title: 'Runner',
-                  description: 'Fast',
-                  price: 20,
-                  discount: 0,
-                  stock: 3,
-                  images: ['https://cdn/p.png'],
-                  categories,
-                  categoryId: 'c1',
-                  brandId: 'br1',
-                  isAvailable: true,
-                  isFeatured: false,
-               } as never
-            }
+            categories={categories}
+            brands={brands}
+            initialData={productRow({
+               images: ['https://cdn/p.png'],
+               categories: [categoryRow()],
+            })}
          />
       )
 
@@ -892,24 +943,9 @@ describe('admin ProductForm', () => {
 
       render(
          <ProductForm
-            categories={categories as never}
-            brands={brands as never}
-            initialData={
-               {
-                  id: 'p1',
-                  title: 'Runner',
-                  description: 'Fast',
-                  price: 20,
-                  discount: 0,
-                  stock: 3,
-                  images: [],
-                  categories: [],
-                  categoryId: 'c1',
-                  brandId: 'br1',
-                  isAvailable: true,
-                  isFeatured: false,
-               } as never
-            }
+            categories={categories}
+            brands={brands}
+            initialData={productRow({ categories: [] })}
          />
       )
 
@@ -1008,24 +1044,9 @@ describe('admin ProductForm', () => {
 
       render(
          <ProductForm
-            categories={categories as never}
-            brands={brands as never}
-            initialData={
-               {
-                  id: 'p1',
-                  title: 'Runner',
-                  description: 'Fast',
-                  price: 20,
-                  discount: 0,
-                  stock: 3,
-                  images: [],
-                  categories,
-                  categoryId: 'c1',
-                  brandId: 'br1',
-                  isAvailable: true,
-                  isFeatured: false,
-               } as never
-            }
+            categories={categories}
+            brands={brands}
+            initialData={productRow({ categories: [categoryRow()] })}
          />
       )
 
@@ -1054,7 +1075,7 @@ describe('ImageUpload widgets', () => {
       const onRemove = vi.fn()
 
       render(
-         <AdminImageUpload
+         <ImageUpload
             value={['https://cdn/a.png']}
             onChange={vi.fn()}
             onRemove={onRemove}
@@ -1071,7 +1092,7 @@ describe('ImageUpload widgets', () => {
       const onChange = vi.fn()
 
       render(
-         <AdminImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
+         <ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
       )
 
       fireEvent.click(screen.getByRole('button', { name: /بارگذاری تصویر/i }))
@@ -1095,7 +1116,7 @@ describe('ImageUpload widgets', () => {
       const onChange = vi.fn()
 
       render(
-         <AdminImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
+         <ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
       )
 
       widgetState.onSuccess?.({ info: {} })
@@ -1105,12 +1126,14 @@ describe('ImageUpload widgets', () => {
    })
 
    it.each([
-      ['admin', AdminImageUpload],
-      ['storefront', StoreImageUpload],
+      ['admin', ImageUpload],
+      ['storefront', ImageUpload],
    ])(
-      'renders a disabled button instead of crashing when Cloudinary is not configured (%s widget)',
+      'renders a disabled button instead of crashing when no store is configured (%s widget)',
       (_label, Widget) => {
          vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '')
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', '')
 
          try {
             render(<Widget value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
@@ -1121,7 +1144,7 @@ describe('ImageUpload widgets', () => {
             expect(fallback).toBeDisabled()
             expect(fallback).toHaveAttribute(
                'title',
-               'NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME'
+               'BLOB_READ_WRITE_TOKEN | NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME'
             )
             expect(widgetState.opens).toBe(0)
          } finally {
@@ -1130,12 +1153,187 @@ describe('ImageUpload widgets', () => {
       }
    )
 
+   describe('Vercel Blob', () => {
+      const blobUrl =
+         'https://store1.public.blob.vercel-storage.com/avalunashop/abc12345.png'
+
+      afterEach(() => {
+         vi.unstubAllEnvs()
+      })
+
+      it('offers Blob when its token exists, even with no Cloudinary cloud', async () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         uploadMock.mockResolvedValue({ url: blobUrl })
+
+         const onChange = vi.fn()
+         render(<ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
+
+         pickFile()
+
+         await waitFor(() => {
+            expect(onChange).toHaveBeenCalledWith(blobUrl)
+         })
+         expect(uploadMock).toHaveBeenCalledTimes(1)
+         /* The key was built in the browser and sent whole-file, not base64. */
+         const [pathname, file, options] = uploadMock.mock.calls[0]
+         expect(String(pathname).startsWith('avalunashop/')).toBe(true)
+         expect(String(pathname).endsWith('.png')).toBe(true)
+         expect(file).toBeInstanceOf(File)
+         expect(options).toMatchObject({
+            access: 'public',
+            handleUploadUrl: '/api/admin/uploads/blob',
+         })
+      })
+
+      it('shows a picker when both destinations exist, and Blob is the default', () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         expect(screen.getByLabelText('مقصد آپلود')).toBeInTheDocument()
+         expect(document.querySelector('input[type="file"]')).not.toBeNull()
+      })
+
+      it('switches to Cloudinary from the picker', () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         fireEvent.change(screen.getByLabelText('مقصد آپلود'), {
+            target: { value: 'cloudinary' },
+         })
+
+         /* The Blob file input is gone; the widget's button is what remains. */
+         expect(document.querySelector('input[type="file"]')).toBeNull()
+         fireEvent.click(screen.getByRole('button', { name: /بارگذاری تصویر/ }))
+         expect(widgetState.opens).toBe(1)
+      })
+
+      it('reports a refusal from the route instead of silently doing nothing', async () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         uploadMock.mockRejectedValue(
+            new Error('BLOB_CREDENTIALS_NOT_CONFIGURED')
+         )
+
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         pickFile()
+
+         expect(
+            await screen.findByRole('alert')
+         ).toHaveTextContent('Blob هنوز به این پروژه وصل نشده است')
+      })
+
+      it('refuses a file that is too large before any request', async () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         const big = new File(['x'], 'big.png', { type: 'image/png' })
+         Object.defineProperty(big, 'size', { value: 6 * 1024 * 1024 })
+         fireEvent.change(blobFileInput(), { target: { files: [big] } })
+
+         expect(await screen.findByRole('alert')).toHaveTextContent(
+            'حجم تصویر بیشتر از حد مجاز است'
+         )
+         expect(uploadMock).not.toHaveBeenCalled()
+      })
+
+      it('reports a generic failure when the SDK throws something opaque', async () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         uploadMock.mockRejectedValue('not an Error')
+
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         pickFile()
+
+         expect(await screen.findByRole('alert')).toHaveTextContent(
+            'آپلود انجام نشد'
+         )
+      })
+
+      it('reports the unsupported-format refusal from the route', async () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         uploadMock.mockRejectedValue(new Error('UNSUPPORTED_IMAGE_FORMAT'))
+
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         pickFile()
+
+         expect(await screen.findByRole('alert')).toHaveTextContent(
+            'فرمت این تصویر پشتیبانی نمی‌شود'
+         )
+      })
+
+      it('opens the file picker from the button', () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         const click = vi.spyOn(blobFileInput(), 'click')
+
+         fireEvent.click(screen.getByRole('button', { name: /بارگذاری تصویر/ }))
+
+         expect(click).toHaveBeenCalledTimes(1)
+      })
+
+      it('sends no contentType when the browser typed the file as empty', async () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         uploadMock.mockResolvedValue({
+            url: 'https://store1.public.blob.vercel-storage.com/avalunashop/abc12345.png',
+         })
+
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         pickFile('photo.png', '')
+
+         await waitFor(() => {
+            expect(uploadMock).toHaveBeenCalledTimes(1)
+         })
+         const options = uploadMock.mock.calls[0][2]
+         expect(options).toMatchObject({ contentType: undefined })
+      })
+
+      it('ignores a cancelled picker, which fires change with no file', () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         fireEvent.change(blobFileInput(), { target: { files: [] } })
+
+         expect(uploadMock).not.toHaveBeenCalled()
+         expect(screen.queryByRole('alert')).toBeNull()
+      })
+
+      it('refuses an unsafe URL the store hands back', async () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         uploadMock.mockResolvedValue({ url: 'https://evil.test/a.png' })
+
+         const onChange = vi.fn()
+         render(<ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
+
+         pickFile()
+
+         expect(await screen.findByRole('alert')).toBeInTheDocument()
+         expect(onChange).not.toHaveBeenCalled()
+      })
+   })
+
    it('the storefront widget behaves the same way', () => {
       const onChange = vi.fn()
       const onRemove = vi.fn()
 
       render(
-         <StoreImageUpload
+         <ImageUpload
             value={['https://res.cloudinary.com/demo/image/upload/v1/a.png']}
             onChange={onChange}
             onRemove={onRemove}

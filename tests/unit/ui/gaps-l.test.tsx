@@ -1,5 +1,5 @@
 import EditProfilePage from '@/app/(store)/(routes)/profile/edit/page'
-import AdminImageUpload from '@/components/admin/ui/image-upload'
+import AdminImageUpload from '@/app/admin/(dashboard)/components/image-upload'
 import { act, render, screen, waitFor } from '@testing-library/react'
 
 import { setCookie } from '../support/cookies'

@@ -8,7 +8,7 @@ import {
    FormLabel,
    FormMessage,
 } from '@/components/admin/ui/form'
-import ImageUpload from '@/components/admin/ui/image-upload'
+import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
 import { Badge } from '@/components/admin/ui/badge'
 import messages from '@/message/fa.json'
 import { ArrowDownIcon, ArrowUpIcon, Trash } from 'lucide-react'
