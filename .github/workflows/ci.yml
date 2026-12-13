@@ -73,9 +73,6 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Lint repository
-        run: npm run lint
-
       - name: Unit tests with 100% coverage
         id: unit
         shell: bash
@@ -132,6 +129,84 @@ jobs:
                 echo "::error title=Under 100% coverage: $file::missing lines: $missing"
               done
 
+  # Lint used to be the middle step of `quality`, where it ran for a little over
+  # two minutes while nothing else happened. It shares no inputs with the type
+  # or test steps — no Prisma client, no build cache — so it gets its own runner
+  # and the two run at the same time. A failure still blocks the merge; it just
+  # no longer costs the length of the slower job.
+  # The coverage gate is the slowest honest thing here: one vitest process over
+  # 267 files, because a percentage means nothing when it is computed per
+  # project. Split across two runners it stops being one long serial wait, and
+  # neither half decides the gate — `quality` still runs the single full pass
+  # that measures it. What the split buys is that a failing test is named in
+  # about a minute instead of six, while the gate finishes in the background.
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [server, client]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npm run db:generate
+
+      - name: Unit tests (${{ matrix.project }})
+        shell: bash
+        run: |
+          set -o pipefail
+          npx vitest run --project=${{ matrix.project }} 2>&1 | tee unit-report.txt
+
+      - name: Surface failing tests
+        if: failure()
+        run: |
+          {
+            echo "### Failed tests (${{ matrix.project }})"
+            echo '```'
+            grep -E '^\s*(FAIL|×|✗)' unit-report.txt 2>/dev/null | head -40 \
+              || echo 'no report captured'
+            echo '```'
+            tail -40 unit-report.txt 2>/dev/null
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          grep -E '^\s*(FAIL|×)' unit-report.txt 2>/dev/null | head -10 \
+            | while IFS= read -r row; do
+                echo "::error title=Failed test (${{ matrix.project }})::$row"
+              done
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The step name is what a check run is called, so it stays the sentence a
+      # reader already recognises on the pull request.
+      - name: Lint repository
+        run: npm run lint
+
   # The unit suite runs against hand-written Prisma doubles, so it cannot catch
   # a schema that no longer matches the queries or a page that only fails when
   # it really talks to PostgreSQL. This job builds the app against a live
@@ -139,7 +214,7 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: quality
+    needs: [quality, lint]
 
     services:
       postgres:

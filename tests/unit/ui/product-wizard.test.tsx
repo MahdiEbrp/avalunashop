@@ -158,7 +158,7 @@ const goToReview = async () => {
 const saveCall = (fetch: ReturnType<typeof vi.fn>) => {
    const call = fetch.mock.calls.find(
       (entry: unknown[]) =>
-         entry[0] !== DEFS_URL && !entry[0].includes(PROBE)
+         entry[0] !== DEFS_URL && !String(entry[0]).includes(PROBE)
    )
 
    if (!call) throw new Error('expected the form to have saved')
@@ -679,7 +679,7 @@ describe('ProductForm draft jump targets', () => {
       expect(
          fetch.mock.calls.every(
             (call: unknown[]) =>
-               call[0] === DEFS_URL || call[0].includes(PROBE)
+               call[0] === DEFS_URL || String(call[0]).includes(PROBE)
          )
       ).toBe(true)
    })
