@@ -60,6 +60,8 @@ export interface PrismaMock {
    capturedMessage: TableMock
    auditLog: TableMock
    appSetting: TableMock
+   ticket: TableMock
+   ticketMessage: TableMock
    $queryRaw: MockFn
    $executeRaw: MockFn
    $transaction: MockFn
