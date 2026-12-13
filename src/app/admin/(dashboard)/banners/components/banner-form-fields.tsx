@@ -10,7 +10,7 @@ import {
    FormLabel,
    FormMessage,
 } from '@/components/admin/ui/form'
-import ImageUpload from '@/components/admin/ui/image-upload'
+import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
 import { Input } from '@/components/admin/ui/input'
 import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'

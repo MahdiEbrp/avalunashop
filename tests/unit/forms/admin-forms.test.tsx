@@ -2,8 +2,7 @@ import { BannerForm } from '@/app/admin/(dashboard)/banners/components/banner-fo
 import { BrandForm } from '@/app/admin/(dashboard)/brands/[brandId]/components/brand-form'
 import { CategoryForm } from '@/app/admin/(dashboard)/categories/[categoryId]/components/category-form'
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
-import AdminImageUpload from '@/components/admin/ui/image-upload'
-import StoreImageUpload from '@/components/native/image-upload'
+import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -1076,7 +1075,7 @@ describe('ImageUpload widgets', () => {
       const onRemove = vi.fn()
 
       render(
-         <AdminImageUpload
+         <ImageUpload
             value={['https://cdn/a.png']}
             onChange={vi.fn()}
             onRemove={onRemove}
@@ -1093,7 +1092,7 @@ describe('ImageUpload widgets', () => {
       const onChange = vi.fn()
 
       render(
-         <AdminImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
+         <ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
       )
 
       fireEvent.click(screen.getByRole('button', { name: /بارگذاری تصویر/i }))
@@ -1117,7 +1116,7 @@ describe('ImageUpload widgets', () => {
       const onChange = vi.fn()
 
       render(
-         <AdminImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
+         <ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
       )
 
       widgetState.onSuccess?.({ info: {} })
@@ -1127,8 +1126,8 @@ describe('ImageUpload widgets', () => {
    })
 
    it.each([
-      ['admin', AdminImageUpload],
-      ['storefront', StoreImageUpload],
+      ['admin', ImageUpload],
+      ['storefront', ImageUpload],
    ])(
       'renders a disabled button instead of crashing when no store is configured (%s widget)',
       (_label, Widget) => {
@@ -1168,7 +1167,7 @@ describe('ImageUpload widgets', () => {
          uploadMock.mockResolvedValue({ url: blobUrl })
 
          const onChange = vi.fn()
-         render(<AdminImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
+         render(<ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
 
          pickFile()
 
@@ -1190,7 +1189,7 @@ describe('ImageUpload widgets', () => {
       it('shows a picker when both destinations exist, and Blob is the default', () => {
          vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
 
-         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
 
          expect(screen.getByLabelText('مقصد آپلود')).toBeInTheDocument()
          expect(document.querySelector('input[type="file"]')).not.toBeNull()
@@ -1199,7 +1198,7 @@ describe('ImageUpload widgets', () => {
       it('switches to Cloudinary from the picker', () => {
          vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
 
-         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
 
          fireEvent.change(screen.getByLabelText('مقصد آپلود'), {
             target: { value: 'cloudinary' },
@@ -1218,7 +1217,7 @@ describe('ImageUpload widgets', () => {
             new Error('BLOB_CREDENTIALS_NOT_CONFIGURED')
          )
 
-         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
 
          pickFile()
 
@@ -1231,7 +1230,7 @@ describe('ImageUpload widgets', () => {
          vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
          vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
 
-         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
 
          const big = new File(['x'], 'big.png', { type: 'image/png' })
          Object.defineProperty(big, 'size', { value: 6 * 1024 * 1024 })
@@ -1248,7 +1247,7 @@ describe('ImageUpload widgets', () => {
          vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
          uploadMock.mockRejectedValue('not an Error')
 
-         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
 
          pickFile()
 
@@ -1262,7 +1261,7 @@ describe('ImageUpload widgets', () => {
          vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
          uploadMock.mockRejectedValue(new Error('UNSUPPORTED_IMAGE_FORMAT'))
 
-         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
 
          pickFile()
 
@@ -1275,7 +1274,7 @@ describe('ImageUpload widgets', () => {
          vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
          vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
 
-         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
 
          const click = vi.spyOn(blobFileInput(), 'click')
 
@@ -1291,7 +1290,7 @@ describe('ImageUpload widgets', () => {
             url: 'https://store1.public.blob.vercel-storage.com/avalunashop/abc12345.png',
          })
 
-         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
 
          pickFile('photo.png', '')
 
@@ -1306,7 +1305,7 @@ describe('ImageUpload widgets', () => {
          vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
          vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
 
-         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
 
          fireEvent.change(blobFileInput(), { target: { files: [] } })
 
@@ -1320,7 +1319,7 @@ describe('ImageUpload widgets', () => {
          uploadMock.mockResolvedValue({ url: 'https://evil.test/a.png' })
 
          const onChange = vi.fn()
-         render(<AdminImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
+         render(<ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
 
          pickFile()
 
@@ -1334,7 +1333,7 @@ describe('ImageUpload widgets', () => {
       const onRemove = vi.fn()
 
       render(
-         <StoreImageUpload
+         <ImageUpload
             value={['https://res.cloudinary.com/demo/image/upload/v1/a.png']}
             onChange={onChange}
             onRemove={onRemove}

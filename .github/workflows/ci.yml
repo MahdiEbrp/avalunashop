@@ -126,7 +126,9 @@ jobs:
             | head -20 \
             | while IFS= read -r row; do
                 file=$(echo "$row" | awk -F'|' '{gsub(/^ +| +$/,"",$1); print $1}')
-                missing=$(echo "$row" | awk -F'|' '{print $NF}')
+                # $NF is the empty cell after the trailing pipe; the uncovered
+                # lines are the field before it.
+                missing=$(echo "$row" | awk -F'|' '{gsub(/^ +| +$/,"",$(NF-1)); print $(NF-1)}')
                 echo "::error title=Under 100% coverage: $file::missing lines: $missing"
               done
 

@@ -1,11 +1,10 @@
 import { AlertModal as AdminAlertModal } from '@/components/admin/modals/alert-modal'
 import { useFormField as useAdminFormField } from '@/components/admin/ui/form'
-import AdminImageUpload from '@/components/admin/ui/image-upload'
+import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
 import { Modal } from '@/components/admin/ui/modal'
 import { SelectSeparator } from '@/components/admin/ui/select'
 import { Separator as AdminSelectSeparatorTrigger } from '@/components/admin/ui/separator'
 import { AlertModal as StoreAlertModal } from '@/components/modals/alert-modal'
-import StoreImageUpload from '@/components/native/image-upload'
 import {
    DropdownMenu,
    DropdownMenuCheckboxItem,
@@ -110,13 +109,13 @@ describe('client-only guards before hydration', () => {
                onConfirm={vi.fn()}
                loading={false}
             />
-            <AdminImageUpload
+            <ImageUpload
                disabled={false}
                value={[]}
                onChange={vi.fn()}
                onRemove={vi.fn()}
             />
-            <StoreImageUpload
+            <ImageUpload
                value={[]}
                onChange={vi.fn()}
                onRemove={vi.fn()}
@@ -138,7 +137,7 @@ describe('client-only guards before hydration', () => {
                onConfirm={vi.fn()}
                loading={false}
             />
-            <AdminImageUpload
+            <ImageUpload
                disabled={false}
                value={[]}
                onChange={vi.fn()}
