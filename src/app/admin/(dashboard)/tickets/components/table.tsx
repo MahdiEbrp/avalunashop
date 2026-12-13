@@ -28,39 +28,43 @@ export interface TicketRow {
    _count: { messages: number }
 }
 
-/* `Record<…, string>` rather than `as const`: the value is used as a
-   translation key and as a badge tone, neither of which wants a literal
-   union, and a mapped type indexes with the status directly — no cast. */
-const STATUS_KEYS: Record<TicketStatus, string> = {
+/*
+ * `as const satisfies Record<Status, …>` is the shape that satisfies both
+ * readers: `satisfies` proves every status has an entry, and `as const` keeps
+ * the values as literal types — which is what `t()` needs, since it only
+ * accepts keys that exist in the catalogue. The map has exactly the enum's
+ * keys, so `STATUS_KEYS[ticket.status]` type-checks without an assertion.
+ */
+const STATUS_KEYS = {
    OPEN: 'statusOPEN',
    PENDING: 'statusPENDING',
    RESOLVED: 'statusRESOLVED',
    CLOSED: 'statusCLOSED',
-}
+} as const satisfies Record<TicketStatus, string>
 
-const STATUS_TONE: Record<TicketStatus, 'danger' | 'warning' | 'success' | 'neutral'> = {
+const STATUS_TONE = {
    OPEN: 'danger',
    PENDING: 'warning',
    RESOLVED: 'success',
    CLOSED: 'neutral',
-}
+} as const satisfies Record<TicketStatus, 'danger' | 'warning' | 'success' | 'neutral'>
 
-const PRIORITY_KEYS: Record<TicketPriority, string> = {
+const PRIORITY_KEYS = {
    LOW: 'priorityLOW',
    NORMAL: 'priorityNORMAL',
    HIGH: 'priorityHIGH',
    URGENT: 'priorityURGENT',
-}
+} as const satisfies Record<TicketPriority, string>
 
-const PRIORITY_TONE: Record<
-   TicketPriority,
-   'neutral' | 'info' | 'warning' | 'danger'
-> = {
+const PRIORITY_TONE = {
    LOW: 'neutral',
    NORMAL: 'info',
    HIGH: 'warning',
    URGENT: 'danger',
-}
+} as const satisfies Record<
+   TicketPriority,
+   'neutral' | 'info' | 'warning' | 'danger'
+>
 
 const nf = new Intl.NumberFormat('fa-IR')
 const dateFormat = new Intl.DateTimeFormat('fa-IR', {

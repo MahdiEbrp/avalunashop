@@ -2,23 +2,25 @@ import { Badge } from '@/components/admin/ui/badge'
 import type { TicketStatus } from '@/generated/prisma/client'
 import { useTranslations } from 'next-intl'
 
-/* Fully-typed maps rather than `as const`: the value is a translation key and
-   a badge tone, and a mapped type indexes with the status directly instead of
-   needing an assertion at every use. */
-const STATUS_KEYS: Record<TicketStatus, string> = {
+/* `satisfies` proves every status has an entry; `as const` keeps the values
+   literal, which is what `t()` requires. The map's keys are exactly the enum's,
+   so it indexes with `status` directly — no assertion. */
+const STATUS_KEYS = {
    OPEN: 'statusOPEN',
    PENDING: 'statusPENDING',
    RESOLVED: 'statusRESOLVED',
    CLOSED: 'statusCLOSED',
-}
+} as const satisfies Record<TicketStatus, string>
 
-const STATUS_TONE: Record<TicketStatus, 'danger' | 'warning' | 'success' | 'neutral'> =
-   {
-      OPEN: 'danger',
-      PENDING: 'warning',
-      RESOLVED: 'success',
-      CLOSED: 'neutral',
-   }
+const STATUS_TONE = {
+   OPEN: 'danger',
+   PENDING: 'warning',
+   RESOLVED: 'success',
+   CLOSED: 'neutral',
+} as const satisfies Record<
+   TicketStatus,
+   'danger' | 'warning' | 'success' | 'neutral'
+>
 
 /**
  * One status pill for both sides of the desk.
