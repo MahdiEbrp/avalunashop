@@ -559,3 +559,25 @@ describe('clearing the search box', () => {
       })
    })
 })
+
+it('keeps consecutive choices made before the server navigation finishes', async () => {
+   const user = userEvent.setup()
+   renderFilters('sort=priceValue&dir=asc&per=50&page=3')
+   await user.click(screen.getByRole('button', { name: /فیلترها/ }))
+   await user.click(within(screen.getByRole('group', { name: 'دسته‌بندی' })).getByRole('button', { name: 'کفش' }))
+   await user.click(within(screen.getByRole('group', { name: 'برند' })).getByRole('button', { name: 'آدیداس' }))
+   const last = routerMock.push.mock.calls.at(-1)?.[0] as string
+   const params = new URL(last, 'https://example.test').searchParams
+   expect(params.get('category')).toBe('c1')
+   expect(params.get('brand')).toBe('b1')
+   expect(params.get('sort')).toBe('priceValue')
+   expect(params.get('per')).toBe('50')
+   expect(params.has('page')).toBe(false)
+})
+
+it('marks the discount choice selected when its URL filter is active', async () => {
+   const user = userEvent.setup()
+   renderFilters('discount=1')
+   await user.click(screen.getByRole('button', { name: /فیلترها/ }))
+   expect(within(screen.getByRole('group', { name: 'تخفیف' })).getByRole('button', { name: 'فقط تخفیف‌دار' })).toHaveAttribute('aria-pressed', 'true')
+})

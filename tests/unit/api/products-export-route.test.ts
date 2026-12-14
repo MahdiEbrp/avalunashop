@@ -53,7 +53,7 @@ describe('products CSV export', () => {
          list rather than a page of it. */
       expect(prismaMock.product.findMany).toHaveBeenCalledWith(
          expect.objectContaining({
-            where: { categories: { some: { id: 'c1' } } },
+            where: { categories: { some: { id: { in: ['c1'] } } } },
             take: 5000,
          })
       )

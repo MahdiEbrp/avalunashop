@@ -556,7 +556,15 @@ export async function DELETE(req: Request, context: RouteContext) {
          }),
       ])
 
-      if (mustArchiveProduct({ orders, reviews })) {
+      const permanent = new URL(req.url).searchParams.get('permanent') === '1'
+      if (permanent && orders > 0) {
+         return NextResponse.json(
+            { message: 'PRODUCT_HAS_ORDERS' },
+            { status: 409 }
+         )
+      }
+
+      if (!permanent && mustArchiveProduct({ orders, reviews })) {
          const product = await prisma.$transaction(async (tx) => {
             const archived = await tx.product.update({
                where: { id: productId },
@@ -622,6 +630,8 @@ export async function DELETE(req: Request, context: RouteContext) {
                })
             )
          )
+         if (permanent)
+            await tx.productReview.deleteMany({ where: { productId } })
          await tx.product.delete({ where: { id: productId } })
          await recordAudit(tx, {
             actorId: admin.id,
@@ -632,6 +642,7 @@ export async function DELETE(req: Request, context: RouteContext) {
             metadata: {
                title: existing.title,
                removedIntent: { cartItems, wishlists },
+               removedReviews: permanent ? reviews : 0,
             },
          })
       })

@@ -67,8 +67,7 @@ export function CategoriesManager({
          if (nested) return nested
       }
       return null
-   },
-   [])
+   }, [])
 
    const totalProducts = flat.reduce((sum, item) => sum + item.productCount, 0)
    const inactive = flat.filter((item) => !item.isActive).length
@@ -148,6 +147,8 @@ export function CategoriesManager({
          />
 
          <QuickEditDialog
+            key={quickEdit?.id ?? 'closed'}
+            categories={flat}
             target={quickEdit}
             onOpenChange={(open) => {
                /* v8 ignore next -- radix only emits close events for a controlled dialog */
@@ -156,6 +157,8 @@ export function CategoriesManager({
             onSaved={refresh}
          />
          <AddCategoryDialog
+            key={`${addOpen}-${addParentId ?? 'root'}`}
+            categories={flat}
             isOpen={addOpen}
             parentId={addParentId}
             parentTitle={addParentTitle}

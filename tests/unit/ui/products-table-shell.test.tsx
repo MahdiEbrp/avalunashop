@@ -1,3 +1,9 @@
+vi.mock('next/navigation', async (importOriginal) => {
+   const actual = await importOriginal<typeof import('next/navigation')>()
+   const navigation = await import('../support/navigation')
+   return { ...actual, ...navigation }
+})
+
 import { ProductsTableShell } from '@/app/admin/(dashboard)/products/components/table-shell'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'

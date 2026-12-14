@@ -9,7 +9,12 @@ import {
 } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
-import { CheckIcon, SearchIcon, SlidersHorizontalIcon, XIcon } from 'lucide-react'
+import {
+   CheckIcon,
+   SearchIcon,
+   SlidersHorizontalIcon,
+   XIcon,
+} from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import { useRouter, useSearchParams } from 'next/navigation'
 import * as React from 'react'
@@ -67,11 +72,7 @@ function FilterRow({
          <span className="text-muted-foreground text-xs font-medium">
             {label}
          </span>
-         <div
-            role="group"
-            aria-label={label}
-            className="flex flex-wrap gap-1"
-         >
+         <div role="group" aria-label={label} className="flex flex-wrap gap-1">
             {options.map((option) => {
                const active = option.value === value
                return (
@@ -129,6 +130,11 @@ export function ProductsFilters({
    const [query, setQuery] = React.useState(urlQuery)
    const [filtersOpen, setFiltersOpen] = React.useState(false)
    const lastPushed = React.useRef(urlQuery)
+   const pendingParams = React.useRef(searchParams.toString())
+   const urlParams = searchParams.toString()
+   React.useEffect(() => {
+      pendingParams.current = urlParams
+   }, [urlParams])
 
    const category = searchParams.get('category') ?? ALL
    const brand = searchParams.get('brand') ?? ALL
@@ -149,15 +155,17 @@ export function ProductsFilters({
 
    const push = React.useCallback(
       (next: Record<string, string | undefined>) => {
-         const merged = { ...current, ...next }
-         const params = new URLSearchParams()
-         for (const [key, value] of Object.entries(merged)) {
+         const params = new URLSearchParams(pendingParams.current)
+         params.delete('page')
+         for (const [key, value] of Object.entries(next)) {
             if (value) params.set(key, value)
+            else params.delete(key)
          }
+         pendingParams.current = params.toString()
          const qs = params.toString()
          router.push(qs ? `/admin/products?${qs}` : '/admin/products')
       },
-      [current, router]
+      [router]
    )
 
    /* Debounce the search. `lastPushed` keeps the sync effect below from
@@ -240,6 +248,7 @@ export function ProductsFilters({
    const clearAll = () => {
       lastPushed.current = ''
       setQuery('')
+      pendingParams.current = ''
       router.push('/admin/products')
    }
 
@@ -291,7 +300,7 @@ export function ProductsFilters({
                      ) : null}
                   </Button>
                </PopoverTrigger>
-               <PopoverContent align="start" tone="panel">
+               <PopoverContent align="start" tone="panel" className="max-h-dialog overflow-y-auto">
                   <div className="flex flex-col gap-4">
                      <FilterRow
                         label={productsT('filterCategory')}
@@ -328,8 +337,7 @@ export function ProductsFilters({
                         value={availability}
                         onChange={(value) => {
                            push({
-                              availability:
-                                 value === ALL ? undefined : value,
+                              availability: value === ALL ? undefined : value,
                            })
                         }}
                         options={[
@@ -364,7 +372,7 @@ export function ProductsFilters({
                      />
                      <FilterRow
                         label={productsT('filterDiscount')}
-                        value={current.discount ?? ALL}
+                        value={current.discount ? 'discounted' : ALL}
                         onChange={(value) => {
                            push({
                               discount: value === ALL ? undefined : '1',

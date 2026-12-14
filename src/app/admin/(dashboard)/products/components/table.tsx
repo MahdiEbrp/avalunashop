@@ -20,8 +20,8 @@ import { cn, formatter } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import {
    ArrowDownIcon,
-   ArrowUpIcon,
    ArrowUpDownIcon,
+   ArrowUpIcon,
    EllipsisVerticalIcon,
    ExternalLinkIcon,
    PackageOpenIcon,
@@ -37,6 +37,7 @@ import * as React from 'react'
 
 import { type BulkAction, BulkBar, useBulkSelection } from './bulk-bar'
 import { LOW_STOCK_THRESHOLD } from './constants'
+import { ProductDeleteAction } from './product-delete-action'
 
 export interface ProductColumn {
    id: string
@@ -287,6 +288,7 @@ function RowActions({ id }: Readonly<{ id: string }>) {
                </DropdownMenuItem>
             </DropdownMenuContent>
          </DropdownMenu>
+         <ProductDeleteAction id={id} />
       </div>
    )
 }
@@ -370,7 +372,10 @@ function ariaSortValue(
  * remounts it on every keystroke and the icon flickers.
  */
 function sortArrow(active: boolean, dir: SortDirection | undefined) {
-   const className = cn('size-3.5 shrink-0', active ? 'opacity-100' : 'opacity-40')
+   const className = cn(
+      'size-3.5 shrink-0',
+      active ? 'opacity-100' : 'opacity-40'
+   )
    if (!active) {
       return <ArrowUpDownIcon className={className} aria-hidden="true" />
    }
@@ -448,7 +453,8 @@ export function ProductsTable({
    const bulk = useBulkSelection()
    const selectable = Boolean(onBulkAction)
    const pageIds = React.useMemo(() => data.map((item) => item.id), [data])
-   const allSelected = pageIds.length > 0 && bulk.selected.size === pageIds.length
+   const allSelected =
+      pageIds.length > 0 && bulk.selected.size === pageIds.length
 
    /* A selection that outlives its rows is a ghost action: after a filter
       change or a page turn, «۳ انتخاب شد» can refer to products no longer on
@@ -470,7 +476,10 @@ export function ProductsTable({
       Guarding inside this function instead would be a branch nothing can
       reach, and the coverage floor here is 100% for exactly that reason: an
       unreachable guard reads like a safety net while covering nothing. */
-   async function runBulk(handler: NonNullable<typeof onBulkAction>, action: BulkAction) {
+   async function runBulk(
+      handler: NonNullable<typeof onBulkAction>,
+      action: BulkAction
+   ) {
       bulk.setBusy(true)
       try {
          await handler([...bulk.selected], action)
@@ -594,8 +603,8 @@ export function ProductsTable({
                                  checked={bulk.selected.has(item.id)}
                                  aria-label={`${productsT('selectRow')}: ${item.title}`}
                                  onCheckedChange={() => {
-                                 bulk.toggle(item.id)
-                              }}
+                                    bulk.toggle(item.id)
+                                 }}
                               />
                            </td>
                         )}
@@ -673,8 +682,8 @@ export function ProductsTable({
                         className="mt-1.5"
                         aria-label={`${productsT('selectRow')}: ${item.title}`}
                         onCheckedChange={() => {
-                                 bulk.toggle(item.id)
-                              }}
+                           bulk.toggle(item.id)
+                        }}
                      />
                   )}
                   <Thumb item={item} />
