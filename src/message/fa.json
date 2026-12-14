@@ -227,6 +227,7 @@
     "aboutUs": "درباره ما",
     "contactUs": "تماس با ما",
     "support": "پشتیبانی",
+    "supportTickets": "تیکت‌های پشتیبانی",
     "trackOrder": "پیگیری سفارش",
     "shippingPolicy": "شرایط ارسال",
     "returnsPolicy": "بازگشت کالا و وجه",
@@ -412,6 +413,11 @@
     "wishlistUpdateFailed": "ذخیره تغییرات علاقه‌مندی انجام نشد؛ دوباره تلاش کنید."
   },
   "profile": {
+    "accountTitle": "حساب کاربری",
+    "accountNavigation": "بخش‌های حساب کاربری",
+    "signInToContinue": "برای ادامه وارد حساب شوید",
+    "loadFailed": "دریافت اطلاعات حساب انجام نشد. دوباره تلاش کنید.",
+    "loadingProfile": "در حال دریافت اطلاعات حساب",
     "switcherAddresses": "نشانی‌ها",
     "switcherAddressesDesc": "مشاهده نشانی‌های ثبت‌شده.",
     "switcherEdit": "ویرایش پروفایل",

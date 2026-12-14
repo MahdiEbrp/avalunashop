@@ -45,6 +45,7 @@ export default function Footer() {
          title: t('support'),
          links: [
             { title: t('trackOrder'), href: '/profile/orders' },
+            { title: t('supportTickets'), href: '/profile/tickets' },
             { title: t('wishlist'), href: '/wishlist' },
             { title: t('myAddresses'), href: '/profile/addresses' },
          ],

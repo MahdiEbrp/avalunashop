@@ -1,67 +1,113 @@
 'use client'
 
+import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader } from '@/components/ui/loader'
 import { useAuthenticated } from '@/hooks/useAuthentication'
+import { useTranslations } from 'next-intl'
+import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { z } from 'zod'
 
 import { UserCombobox } from '../components/switcher'
 import { UserForm } from './components/user-form'
 
+const profileSchema = z.object({
+   name: z.string().nullable(),
+   email: z.string().nullable(),
+   phone: z.string().nullable(),
+})
+type ProfileData = z.infer<typeof profileSchema>
+type ProfileState =
+   | { status: 'loading' }
+   | { status: 'error' }
+   | { status: 'ready'; user: ProfileData }
+
 export default function UserPage() {
    const { authenticated } = useAuthenticated()
-   const [user, setUser] = useState(null)
+   // Remount on the observed session transition: old account data must not linger.
+   return (
+      <ProfileEditor
+         key={String(authenticated)}
+         authenticated={authenticated}
+      />
+   )
+}
+
+function ProfileEditor({
+   authenticated,
+}: Readonly<{ authenticated: boolean }>) {
+   const t = useTranslations('profile')
+   const common = useTranslations('common')
    const pathname = usePathname()
+   const [state, setState] = useState<ProfileState>({ status: 'loading' })
+   const [attempt, setAttempt] = useState(0)
 
    useEffect(() => {
-      async function getUser() {
+      if (!authenticated) return
+      const controller = new AbortController()
+      async function load() {
          try {
-            const response = await fetch(`/api/profile`, {
+            const response = await fetch('/api/profile', {
                cache: 'no-store',
+               signal: controller.signal,
             })
-
-            const json = await response.json()
-
-            setUser(json)
-         } catch (error) {
-            console.error({ error })
+            if (!response.ok) throw new Error('PROFILE_READ_FAILED')
+            const user = profileSchema.parse(await response.json())
+            if (!controller.signal.aborted) setState({ status: 'ready', user })
+         } catch {
+            if (controller.signal.aborted) return
+            console.error('[PROFILE_READ] unable to load profile')
+            setState({ status: 'error' })
          }
       }
+      void load()
+      return () => {
+         controller.abort()
+      }
+   }, [authenticated, attempt])
 
-      if (authenticated) void getUser()
-   }, [authenticated])
-
-   function UserCard() {
-      return (
-         <Card variant="muted" className="my-4">
-            <CardContent className="py-6">
-               <UserForm initialData={user} />
-            </CardContent>
-         </Card>
+   let content: React.ReactNode
+   if (!authenticated)
+      content = <Link href="/login">{t('signInToContinue')}</Link>
+   else if (state.status === 'ready')
+      content = <UserForm initialData={state.user} />
+   else if (state.status === 'error')
+      content = (
+         <div role="alert" className="space-y-3">
+            <p>{t('loadFailed')}</p>
+            <Button
+               onClick={() => {
+                  setState({ status: 'loading' })
+                  setAttempt((value) => value + 1)
+               }}
+            >
+               {common('retry')}
+            </Button>
+         </div>
       )
-   }
+   else
+      content = (
+         <div
+            role="status"
+            aria-label={t('loadingProfile')}
+            className="flex min-h-40 items-center justify-center"
+         >
+            <Loader />
+         </div>
+      )
 
    return (
-      <div className="flex-col">
-         <div className="flex-1 ">
-            <div className="flex items-center justify-between">
-               <UserCombobox initialValue={pathname} />
-            </div>
-            {user ? (
-               UserCard()
-            ) : (
-               <Card variant="muted" className="my-4">
-                  <CardContent>
-                     <div className="h-[20vh]">
-                        <div className="h-full my-4 flex items-center justify-center">
-                           <Loader />
-                        </div>
-                     </div>
-                  </CardContent>
-               </Card>
-            )}
-         </div>
-      </div>
+      <section aria-label={t('switcherEdit')}>
+         <UserCombobox initialValue={pathname} />
+         <h1 className="mt-4 text-xl font-bold">{t('switcherEdit')}</h1>
+         <p className="mt-2 text-sm text-muted-foreground">
+            {t('switcherEditDesc')}
+         </p>
+         <Card variant="muted" className="my-4">
+            <CardContent className="py-6">{content}</CardContent>
+         </Card>
+      </section>
    )
 }
