@@ -52,3 +52,42 @@ are not production database or gateway integration proof.
 Require green current-commit CI with generated Prisma types. No production
 transactions, schema changes, deployment or financial audit are implied.
 Rollback by reverting these UI/test changes; no data migration is required.
+
+## Follow-up — cart mutation failure recovery
+
+PR #150 subsequently passed lint, quality, server/client unit jobs, e2e and
+Vercel. Those results validate that PR, not this follow-up.
+
+Cart item requests now check HTTP success before using product/cart JSON.
+Product lookup failures propagate to the shared error handler instead of adding
+an undefined product snapshot. Network, HTTP, JSON and storage failures expose
+a translated inline alert; quantity controls unlock for manual retry and clear
+the alert when retry starts. The loading control has an accessible name. Raw
+caught errors are no longer printed by this component. No automatic mutation
+retry or payment/inventory/reservation changes were introduced.
+
+Evidence:
+
+- 114 tests / 4 files pass (cart UI, receipt, checkout, payment SQL invariants).
+- All four suites importing cart Item pass: 76 tests, with **100% all four
+  coverage metrics for item.tsx**. These runs overlap; do not add their counts.
+- Legacy error tests now assert the visible alert rather than console output.
+  HTTP failure/retry tests cover both member cart and guest product requests.
+- No-cache lint passes for item.tsx, cart-ui, gaps-a and gaps-d. Modified
+  final-gaps still reports two pre-existing unrelated admin-form assertions
+  in this environment; they were not removed based on unresolved Prisma types.
+- Final full local lint fails: **38 errors, zero warnings**, including missing
+  generated-type fallout, unrelated assertions and other existing diagnostics.
+  The new void-callback lint error found during this pass was fixed.
+- Application typecheck fails with missing generated Prisma client and cascading
+  diagnostics. Dependencies were installed without generation scripts; the
+  previously recorded schema-engine download restriction is unresolved.
+- An initial cart-ui-only coverage run failed the unchanged 100% thresholds;
+  the final four-importer run above covers the missing paths. No exclusions or
+  thresholds were changed. `git diff --check` passes.
+
+Still pending: success-payload runtime schema validation, cross-line mutation
+coordination, checkout address recovery, current-follow-up CI and real-browser /
+staging acceptance. A successful mutation followed by a storage error is not
+rolled back on the server; the alert does not claim it was. Rollback remains a
+code-only revert. No commit, PR or deployment was performed for this follow-up.

@@ -345,6 +345,8 @@
     "increaseQty": "افزایش تعداد",
     "summaryTitle": "خلاصه سبد خرید",
     "loadingCart": "در حال دریافت سبد خرید",
+    "updatingCart": "در حال به‌روزرسانی سبد خرید",
+    "updateFailed": "سبد خرید به‌روزرسانی نشد. دوباره تلاش کنید.",
     "itemsSubtotal": "جمع کالاها",
     "productsDiscount": "تخفیف محصولات",
     "subtotalAfterDiscount": "جمع کالاها پس از تخفیف",

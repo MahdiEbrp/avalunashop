@@ -174,7 +174,7 @@ describe('authenticated cart mutations', () => {
       expect(dispatched.items[0].productId).toBe('other')
    })
 
-   it('logs a failed authenticated add', async () => {
+   it('announces a failed authenticated add', async () => {
       authState.authenticated = true
       cartValue.cart = { items: [] } as never
       vi.stubGlobal(
@@ -183,9 +183,6 @@ describe('authenticated cart mutations', () => {
             return Promise.reject(new Error('offline'))
          })
       )
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
-         /* noop */
-      })
 
       render(<Item cartItem={{ productId: 'p1', product, count: 0 }} />)
       await act(() => {
@@ -196,10 +193,9 @@ describe('authenticated cart mutations', () => {
       })
 
       await waitFor(() => {
-         expect(errorSpy).toHaveBeenCalled()
+         expect(screen.getByRole('alert')).toHaveTextContent('سبد خرید به‌روزرسانی نشد')
       })
       vi.unstubAllGlobals()
-      errorSpy.mockRestore()
    })
 })
 

@@ -101,16 +101,13 @@ describe('guest cart line APIs', () => {
       vi.unstubAllGlobals()
    })
 
-   it('swallows a failing product lookup', async () => {
+   it('announces a failing product lookup without dispatching a broken line', async () => {
       vi.stubGlobal(
          'fetch',
          vi.fn(() => {
             return Promise.reject(new Error('offline'))
          })
       )
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
-         /* noop */
-      })
 
       render(<Item cartItem={{ productId: 'p1', product, count: 0 }} />)
       await act(() => {
@@ -121,10 +118,10 @@ describe('guest cart line APIs', () => {
       })
 
       await waitFor(() => {
-         expect(errorSpy).toHaveBeenCalled()
+         expect(screen.getByRole('alert')).toHaveTextContent('سبد خرید به‌روزرسانی نشد')
+         expect(cartValue.dispatchCart).not.toHaveBeenCalled()
       })
       vi.unstubAllGlobals()
-      errorSpy.mockRestore()
    })
 
    it('renders a stored line whose product payload is gone', () => {
