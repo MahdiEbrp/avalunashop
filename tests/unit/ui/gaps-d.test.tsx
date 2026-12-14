@@ -369,10 +369,7 @@ describe('modals and separators', () => {
 
 
 describe('cart item storage failures', () => {
-   it('logs when localStorage refuses the write', async () => {
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
-         /* noop */
-      })
+   it('announces when localStorage refuses the write', async () => {
       const setItem = vi
          .spyOn(Storage.prototype, 'setItem')
          .mockImplementation(() => {
@@ -393,10 +390,9 @@ describe('cart item storage failures', () => {
       await user().click(last(screen.getAllByRole('button')))
 
       await waitFor(() => {
-         expect(errorSpy).toHaveBeenCalled()
+         expect(screen.getByRole('alert')).toHaveTextContent('سبد خرید به‌روزرسانی نشد')
       })
       setItem.mockRestore()
-      errorSpy.mockRestore()
    })
 })
 

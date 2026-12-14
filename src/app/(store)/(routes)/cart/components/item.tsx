@@ -34,28 +34,27 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
    const { authenticated } = useAuthenticated()
    const { cart, dispatchCart } = useCartContext()
    const [fetchingCart, setFetchingCart] = useState(false)
+   const [updateFailed, setUpdateFailed] = useState(false)
    const { product, productId, variant, variantId } = cartItem
 
    const formatPrice = (value: number) =>
       commonT('toman', { amount: toman.format(value) })
 
    async function getProduct() {
-      try {
-         const response = await fetch('/api/product', {
-            method: 'POST',
-            body: JSON.stringify({ productId }),
-            cache: 'no-store',
-            headers: { 'Content-Type': 'application/json' },
-         })
-         return await response.json()
-      } catch (error) {
-         console.error({ error })
-      }
+      const response = await fetch('/api/product', {
+         method: 'POST',
+         body: JSON.stringify({ productId }),
+         cache: 'no-store',
+         headers: { 'Content-Type': 'application/json' },
+      })
+      if (!response.ok) throw new Error('Product request failed')
+      return await response.json()
    }
 
    async function updateCart(delta: number) {
       try {
          setFetchingCart(true)
+         setUpdateFailed(false)
          const count = getCountInCart({
             cartItems: cart?.items,
             productId,
@@ -74,6 +73,7 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
                cache: 'no-store',
                headers: { 'Content-Type': 'application/json' },
             })
+            if (!response.ok) throw new Error('Cart update failed')
             dispatchCart(await response.json())
          } else {
             const localCart = getLocalCart()
@@ -100,8 +100,8 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
             }
             dispatchCart(localCart)
          }
-      } catch (error) {
-         console.error({ error })
+      } catch {
+         setUpdateFailed(true)
       } finally {
          setFetchingCart(false)
       }
@@ -129,7 +129,7 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
    function renderControls() {
       if (fetchingCart) {
          return (
-            <Button disabled>
+            <Button disabled aria-label={t('updatingCart')}>
                <Spinner />
             </Button>
          )
@@ -224,6 +224,11 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
                   )}
                </div>
                {renderControls()}
+               {updateFailed ? (
+                  <p role="alert" className="text-sm text-destructive">
+                     {t('updateFailed')}
+                  </p>
+               ) : null}
             </div>
          </CardContent>
       </Card>

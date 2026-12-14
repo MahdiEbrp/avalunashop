@@ -76,7 +76,9 @@ describe('cart Receipt', () => {
    })
 
    it('links guests with items to login with a checkout return path', () => {
-      cartValue.cart = { items: [{ product, productId: 'p1', count: 1 }] } as never
+      cartValue.cart = {
+         items: [{ product, productId: 'p1', count: 1 }],
+      } as never
       render(<Receipt />)
 
       expect(screen.getByRole('link')).toHaveAttribute(
@@ -213,10 +215,7 @@ describe('CartSkeleton', () => {
 })
 
 describe('cart removal request failures', () => {
-   it('logs a rejected removal on the cart page', async () => {
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
-         /* noop */
-      })
+   it('announces a rejected removal and leaves the cart unchanged', async () => {
       authValue.authenticated = true
       cartValue.cart = {
          items: [{ productId: 'p1', product, count: 1 }],
@@ -236,11 +235,57 @@ describe('cart removal request failures', () => {
       })
 
       await waitFor(() => {
-         expect(errorSpy).toHaveBeenCalled()
+         expect(screen.getByRole('alert')).toHaveTextContent(
+            'سبد خرید به‌روزرسانی نشد'
+         )
+         expect(cartValue.dispatchCart).not.toHaveBeenCalled()
       })
       vi.unstubAllGlobals()
-      errorSpy.mockRestore()
    })
+})
+
+describe('cart HTTP failure recovery', () => {
+   it.each([true, false])(
+      'keeps the cart intact on HTTP failure (member=%s)',
+      async (member) => {
+         authValue.authenticated = member
+         cartValue.cart = {
+            items: member ? [{ productId: 'p1', product, count: 1 }] : [],
+         } as never
+         const fetchMock = vi
+            .fn()
+            .mockResolvedValueOnce(
+               Response.json({ message: 'unavailable' }, { status: 503 })
+            )
+            .mockResolvedValueOnce(
+               Response.json(member ? { items: [] } : product)
+            )
+         vi.stubGlobal('fetch', fetchMock)
+         render(
+            <Item
+               cartItem={{ productId: 'p1', product, count: member ? 1 : 0 }}
+            />
+         )
+         const clickControl = () => {
+            fireEvent.click(
+               screen.getByRole('button', {
+                  name: member ? 'کاهش تعداد' : 'افزودن به سبد خرید',
+               })
+            )
+         }
+         clickControl()
+         expect(await screen.findByRole('alert')).toHaveTextContent(
+            'سبد خرید به‌روزرسانی نشد'
+         )
+         expect(cartValue.dispatchCart).not.toHaveBeenCalled()
+         clickControl()
+         await waitFor(() => {
+            expect(cartValue.dispatchCart).toHaveBeenCalledTimes(1)
+         })
+         expect(screen.queryByRole('alert')).toBeNull()
+         vi.unstubAllGlobals()
+      }
+   )
 })
 
 describe('cart — variant lines', () => {
@@ -437,25 +482,38 @@ describe('cart — variant lines', () => {
    })
 })
 
-it.each([true, false])('renders a genuinely disabled checkout control for an empty cart (member=%s)', (authenticated) => {
-   authValue.authenticated = authenticated
-   cartValue.cart = { items: [] } as never
-   render(<Receipt />)
-   const label = authenticated ? 'ادامه و انتخاب روش ارسال' : 'ورود برای ادامه خرید'
-   expect(screen.getByRole('button', { name: label })).toBeDisabled()
-   expect(screen.queryByRole('link', { name: label })).not.toBeInTheDocument()
-})
+it.each([true, false])(
+   'renders a genuinely disabled checkout control for an empty cart (member=%s)',
+   (authenticated) => {
+      authValue.authenticated = authenticated
+      cartValue.cart = { items: [] } as never
+      render(<Receipt />)
+      const label = authenticated
+         ? 'ادامه و انتخاب روش ارسال'
+         : 'ورود برای ادامه خرید'
+      expect(screen.getByRole('button', { name: label })).toBeDisabled()
+      expect(
+         screen.queryByRole('link', { name: label })
+      ).not.toBeInTheDocument()
+   }
+)
 
 it('cannot follow a stale populated receipt link while the cart is refreshing', () => {
    cartValue.cart = { items: [{ product, productId: 'p1', count: 1 }] } as never
    ;(cartValue as { loading?: boolean }).loading = true
    render(<Receipt />)
-   expect(screen.getByRole('button', { name: 'ورود برای ادامه خرید' })).toBeDisabled()
+   expect(
+      screen.getByRole('button', { name: 'ورود برای ادامه خرید' })
+   ).toBeDisabled()
    expect(screen.queryByRole('link')).not.toBeInTheDocument()
 })
 
 it('exposes a named loading status while cart skeletons are displayed', () => {
    render(<CartGrid />)
-   expect(screen.getByRole('status')).toHaveTextContent('در حال دریافت سبد خرید')
-   expect(screen.getByRole('status').closest('[aria-busy="true"]')).not.toBeNull()
+   expect(screen.getByRole('status')).toHaveTextContent(
+      'در حال دریافت سبد خرید'
+   )
+   expect(
+      screen.getByRole('status').closest('[aria-busy="true"]')
+   ).not.toBeNull()
 })
