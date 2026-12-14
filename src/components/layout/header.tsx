@@ -26,7 +26,7 @@ export default function Header({
    className?: string
 }>) {
    const t = useTranslations('storeNav')
-   const { toggle } = useMobileMenu()
+   const { toggle, isOpen } = useMobileMenu()
 
    return (
       <>
@@ -43,12 +43,13 @@ export default function Header({
                   onClick={toggle}
                   aria-label={t('openMenu')}
                   aria-haspopup="dialog"
+                  aria-expanded={isOpen}
                   className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-foreground transition hover:bg-secondary lg:hidden"
                >
                   <MenuIcon className="h-6 w-6" aria-hidden="true" />
                </button>
 
-               <Logo className="shrink-0" />
+               <Logo className="shrink-0" compactOnMobile />
 
                <SearchBar className="min-w-0 flex-1" />
 
@@ -63,10 +64,12 @@ export default function Header({
             data-slot="storefront-navigation"
             className="relative z-30 hidden border-b border-border bg-card lg:block"
          >
-            <div className="mx-auto flex h-11 max-w-screen-2xl items-center gap-3 px-10 xl:px-16 2xl:px-24">
-               <CategoryMegaMenu categories={categories} />
-               <MainNavLinks />
-               <LocationSelector className="ms-auto shrink-0" />
+            <div className="mx-auto flex h-11 max-w-screen-2xl items-center gap-3 px-3 lg:px-10 xl:px-16 2xl:px-24">
+               <div className="hidden items-center gap-3 lg:flex">
+                  <CategoryMegaMenu categories={categories} />
+                  <MainNavLinks />
+               </div>
+               <LocationSelector className="ms-auto min-w-0 max-w-full" />
             </div>
          </div>
       </>

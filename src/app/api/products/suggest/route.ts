@@ -11,6 +11,8 @@ import { NextResponse } from 'next/server'
 
 export const dynamic = 'force-dynamic'
 
+const RESPONSE_HEADERS = { 'Cache-Control': 'no-store' }
+
 /**
  * Search autocomplete for the header. Returns up to 8 available products
  * whose title/brand matches the query (same variant expansion as /products),
@@ -43,7 +45,10 @@ export async function GET(req: Request) {
    const query = normalizeSearchInput(raw).slice(0, 80).trim()
 
    if (query.length < 2) {
-      return NextResponse.json({ products: [], suggestions: [] })
+      return NextResponse.json(
+         { products: [], suggestions: [] },
+         { headers: RESPONSE_HEADERS }
+      )
    }
 
    try {
@@ -98,13 +103,14 @@ export async function GET(req: Request) {
             suggestions,
          },
          {
-            headers: {
-               'cache-control': 'private, max-age=15',
-            },
+            headers: RESPONSE_HEADERS,
          }
       )
    } catch (error) {
       console.error('[SUGGEST]', error)
-      return NextResponse.json({ products: [], suggestions: [] })
+      return NextResponse.json(
+         { products: [], suggestions: [] },
+         { headers: RESPONSE_HEADERS }
+      )
    }
 }

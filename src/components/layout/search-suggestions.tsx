@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils'
-import { Loader2Icon, SearchIcon, ArrowLeftIcon } from 'lucide-react'
+import { ArrowLeftIcon, Loader2Icon, SearchIcon } from 'lucide-react'
 import Image from 'next/image'
 
 export interface SuggestProduct {
@@ -17,8 +17,8 @@ export interface SuggestResults {
 /**
  * The combobox listbox rendered under the search input (and inside the mobile
  * overlay). Keyboard state (`activeIndex`) is owned by the parent so input
- * and list share one state machine; pointer users get onMouseDown selection
- * (preventing input blur) and hover-to-activate.
+ * and list share one state machine; pointer and keyboard users share click activation. Mouse down prevents
+ * input blur; hover updates the active row.
  */
 export function SearchSuggestions({
    query,
@@ -72,7 +72,10 @@ export function SearchSuggestions({
       >
          {loading ? (
             <div className="flex items-center justify-center gap-2 p-6 text-xs text-muted-foreground">
-               <Loader2Icon className="h-4 w-4 animate-spin" aria-hidden="true" />
+               <Loader2Icon
+                  className="h-4 w-4 animate-spin"
+                  aria-hidden="true"
+               />
                در حال جستجو…
             </div>
          ) : null}
@@ -85,13 +88,18 @@ export function SearchSuggestions({
 
          {!loading && suggestions.length > 0 ? (
             <div className="mb-1 flex flex-wrap items-center gap-1.5 border-b border-border pb-2">
-               <SearchIcon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+               <SearchIcon
+                  className="h-3.5 w-3.5 text-muted-foreground"
+                  aria-hidden="true"
+               />
                {suggestions.map((suggestion) => (
                   <button
                      key={suggestion}
                      type="button"
                      onMouseDown={(event) => {
                         event.preventDefault()
+                     }}
+                     onClick={() => {
                         onSelectSuggestion(suggestion)
                      }}
                      className="rounded-full bg-secondary px-2.5 py-1 text-2xs font-medium text-foreground transition hover:bg-digikala-soft hover:text-digikala"
@@ -113,6 +121,8 @@ export function SearchSuggestions({
                   type="button"
                   onMouseDown={(event) => {
                      event.preventDefault()
+                  }}
+                  onClick={() => {
                      onSelectProduct(product)
                   }}
                   onMouseEnter={() => {
@@ -150,20 +160,24 @@ export function SearchSuggestions({
 
          {!loading && trimmed.length >= 2 ? (
             <button
+               onClick={() => {
+                  onSelectQuery()
+               }}
                id={optionId(showAllIndex)}
                type="button"
                role="option"
                aria-selected={activeIndex === showAllIndex}
                onMouseDown={(event) => {
                   event.preventDefault()
-                  onSelectQuery()
                }}
                onMouseEnter={() => {
                   onHover(showAllIndex)
                }}
                className={cn(
                   'mt-1 flex w-full items-center justify-between gap-2 rounded-xl border-t border-border p-2.5 text-xs font-bold text-digikala transition-colors',
-                  activeIndex === showAllIndex ? 'bg-digikala-soft' : 'hover:bg-secondary'
+                  activeIndex === showAllIndex
+                     ? 'bg-digikala-soft'
+                     : 'hover:bg-secondary'
                )}
             >
                <span className="line-clamp-1">
