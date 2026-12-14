@@ -15,7 +15,7 @@ vi.mock('@/lib/prisma', () =>
 )
 
 describe('storefront homepage discovery', () => {
-   it('loads available featured products, relevant categories and published banners', async () => {
+   it('loads published available arrivals, relevant categories and active ordered banners', async () => {
       prismaMock.product.findMany.mockResolvedValue([
          {
             id: 'p1',
@@ -106,7 +106,21 @@ describe('storefront homepage discovery', () => {
          })
       )
       expect(prismaMock.banner.findMany).toHaveBeenCalledWith(
-         expect.objectContaining({ take: 5 })
+         expect.objectContaining({
+            where: { isActive: true },
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+            take: 5,
+         })
+      )
+      expect(prismaMock.product.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({ orderBy: { createdAt: 'desc' }, take: 10 })
+      )
+      expect(prismaMock.category.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({
+            select: expect.objectContaining({
+               _count: { select: { products: { where: { status: 'PUBLISHED', isAvailable: true } } } },
+            }),
+         })
       )
       expect(prismaMock.blog.findMany).toHaveBeenCalledWith(
          expect.objectContaining({ take: 4 })
@@ -178,9 +192,11 @@ describe('storefront homepage discovery', () => {
       render(await HomePage())
 
       const region = screen.getByRole('region', { name: 'پیشنهاد شگفت‌انگیز' })
+      expect(within(region).queryByRole('timer')).not.toBeInTheDocument()
+      expect(within(region).queryByText('زمان باقی‌مانده')).not.toBeInTheDocument()
       expect(
          within(region).getByRole('link', { name: /High Deal/ })
-      ).toHaveAttribute('href', '/products/d-high')
+      ).toHaveAttribute('href', '/product/d-high/high-deal')
       expect(
          within(region).getByRole('link', { name: /Low Deal/ })
       ).toBeInTheDocument()
