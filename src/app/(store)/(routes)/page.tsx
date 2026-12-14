@@ -8,6 +8,7 @@ import { PromoBannerGrid } from '@/components/home/promo-banner-grid'
 import { SeoTextBlock } from '@/components/home/seo-text-block'
 import { ShortcutIcons } from '@/components/home/shortcut-icons'
 import { buildAmazingOffers } from '@/lib/amazing-offers'
+import { bannerHref } from '@/lib/banner-link'
 import { soldPercent } from '@/lib/price'
 import prisma from '@/lib/prisma'
 import { VARIANT_CARD_INCLUDE, toProductSummary } from '@/lib/product-mapper'
@@ -86,6 +87,8 @@ export default async function Index() {
                id: true,
                label: true,
                image: true,
+               linkUrl: true,
+               mobileImage: true,
                categories: { select: { title: true } },
             },
             orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
@@ -132,18 +135,16 @@ export default async function Index() {
       id: banner.id,
       label: banner.label,
       image: banner.image,
-      href: banner.categories[0]?.title
-         ? `/products?category=${encodeURIComponent(banner.categories[0].title)}`
-         : '/products',
+      mobileImage: banner.mobileImage,
+      href: bannerHref(banner.linkUrl, banner.categories[0]?.title),
    }))
 
    const promoBanners: PromoBanner[] = banners.slice(0, 4).map((banner) => ({
       id: banner.id,
       label: banner.label,
       image: banner.image,
-      href: banner.categories[0]?.title
-         ? `/products?category=${encodeURIComponent(banner.categories[0].title)}`
-         : '/products',
+      mobileImage: banner.mobileImage,
+      href: bannerHref(banner.linkUrl, banner.categories[0]?.title),
    }))
 
    const categoryTiles: CategoryTile[] = categories.map((category) => ({

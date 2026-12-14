@@ -41,12 +41,15 @@ describe('storefront homepage discovery', () => {
             id: 'b1',
             image: '/banner-1.png',
             label: 'فروش ویژه',
+            linkUrl: '/products?brand=Acme',
+            mobileImage: '/mobile-banner.png',
             categories: [{ title: 'کیف' }],
          },
          {
             id: 'b2',
             image: '/banner-2.png',
             label: 'تخفیف فصلی',
+            linkUrl: 'javascript:alert(1)',
             categories: [],
          },
       ])
@@ -74,9 +77,19 @@ describe('storefront homepage discovery', () => {
       /* The strip and the product card both deep-link into the brand filter. */
       for (const link of acmeLinks) {
          expect(link).toHaveAttribute('href', '/products?brand=Acme')
+
       }
       expect(screen.getByText('راهنمای خرید زیورآلات')).toBeInTheDocument()
 
+      // Hero and promo tiles share the configured safe destination/fallback.
+      for (const link of screen.getAllByRole('link', { name: 'فروش ویژه' })) {
+         expect(link).toHaveAttribute('href', '/products?brand=Acme')
+         expect(link.querySelector('source')).toHaveAttribute('media', '(max-width: 639px)')
+         expect(link.querySelector('source')?.getAttribute('srcset')).toContain('mobile-banner.png')
+      }
+      for (const link of screen.getAllByRole('link', { name: 'تخفیف فصلی' })) {
+         expect(link).toHaveAttribute('href', '/products')
+      }
       /* Both banners render inside the hero slider region. */
       expect(
          screen.getByRole('region', { name: 'بنرهای ویژه' })
