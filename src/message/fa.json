@@ -521,6 +521,7 @@
     "errVerifyPayment": "بررسی وضعیت پرداخت انجام نشد.",
     "errFetchAddresses": "دریافت نشانی‌ها انجام نشد.",
     "errFetchAddressesFallback": "خطا در دریافت نشانی‌ها",
+    "retryAddresses": "دریافت دوباره نشانی‌ها",
     "errFetchShippingSettings": "دریافت هزینه ارسال یا تنظیمات مالیات انجام نشد.",
     "errFetchCheckoutSettings": "دریافت تنظیمات خرید انجام نشد.",
     "errSaveAddress": "ذخیره نشانی انجام نشد. اطلاعات را بررسی کنید.",
