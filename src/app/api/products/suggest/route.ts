@@ -1,4 +1,11 @@
 import prisma from '@/lib/prisma'
+import {
+   SEARCH_SUGGEST_POLICY,
+   clientIp,
+   consume,
+   limitKey,
+   tooManyRequests,
+} from '@/lib/rate-limit'
 import { normalizeSearchInput, searchVariants } from '@/lib/search'
 import { NextResponse } from 'next/server'
 
@@ -10,6 +17,27 @@ export const dynamic = 'force-dynamic'
  * plus a cheap in-title suggestion list. GET /api/products/suggest?q=…
  */
 export async function GET(req: Request) {
+   // This public, read-only endpoint deliberately fails open if Redis is down.
+   // Do not extend that policy to checkout, sessions or authenticated writes.
+   try {
+      // Trust edge-specific identity only when this deployment actually uses it.
+      // Cloudflare origins must also block direct, non-Cloudflare ingress.
+      const headers = new Headers(req.headers)
+      if (process.env.VERCEL !== '1') headers.delete('x-vercel-forwarded-for')
+      if (process.env.TRUST_CLOUDFLARE_PROXY !== 'true')
+         headers.delete('cf-connecting-ip')
+      const ip = clientIp(new Request(req.url, { headers }))
+      const verdict = await consume(
+         limitKey('search-suggest', ip, ''),
+         SEARCH_SUGGEST_POLICY
+      )
+      if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
+   } catch {
+      console.error(
+         '[SUGGEST_RATE_LIMIT] limiter unavailable; search is failing open'
+      )
+   }
+
    const { searchParams } = new URL(req.url)
    const raw = searchParams.get('q') ?? ''
    const query = normalizeSearchInput(raw).slice(0, 80).trim()
@@ -22,7 +50,11 @@ export async function GET(req: Request) {
       const variants = searchVariants(query)
       const or = variants.flatMap((variant) => [
          { title: { contains: variant, mode: 'insensitive' as const } },
-         { brand: { title: { contains: variant, mode: 'insensitive' as const } } },
+         {
+            brand: {
+               title: { contains: variant, mode: 'insensitive' as const },
+            },
+         },
       ])
 
       const products = await prisma.product.findMany({
@@ -47,9 +79,9 @@ export async function GET(req: Request) {
                   .filter(
                      (word) =>
                         word.length >= 2 &&
-                        word.toLocaleLowerCase('fa-IR').includes(
-                           query.toLocaleLowerCase('fa-IR')
-                        )
+                        word
+                           .toLocaleLowerCase('fa-IR')
+                           .includes(query.toLocaleLowerCase('fa-IR'))
                   )
             )
          ),

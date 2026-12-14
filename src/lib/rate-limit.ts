@@ -65,6 +65,10 @@ export const AUTH_VERIFY_IP_POLICY: LimitPolicy = {
 export const CHECKOUT_POLICY: LimitPolicy = { limit: 10, windowMs: 60_000 }
 export const ADMIN_WRITE_POLICY: LimitPolicy = { limit: 60, windowMs: 60_000 }
 export const USER_WRITE_POLICY: LimitPolicy = { limit: 40, windowMs: 60_000 }
+export const SEARCH_SUGGEST_POLICY: LimitPolicy = {
+   limit: 60,
+   windowMs: 60_000,
+}
 export const HEALTH_POLICY: LimitPolicy = { limit: 60, windowMs: 60_000 }
 
 const MAX_TRACKED_KEYS = 5000
@@ -146,10 +150,7 @@ export function createRedisStore(redis: RedisLike): LimitStore {
 let activeStore: LimitStore | undefined
 
 export function assertRateLimitConfiguration(): void {
-   if (
-      process.env.REQUIRE_REDIS_RATE_LIMIT === 'true' &&
-      !redisCredentials()
-   ) {
+   if (process.env.REQUIRE_REDIS_RATE_LIMIT === 'true' && !redisCredentials()) {
       throw new Error(
          'A shared Redis is required when REQUIRE_REDIS_RATE_LIMIT=true: set ' +
             'UPSTASH_REDIS_REST_URL/TOKEN or the KV_REST_API_URL/TOKEN pair ' +

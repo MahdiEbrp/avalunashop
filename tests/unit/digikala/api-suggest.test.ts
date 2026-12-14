@@ -1,3 +1,4 @@
+import * as rateLimit from '@/lib/rate-limit'
 import { GET } from '@/app/api/products/suggest/route'
 import { prismaMock } from '../support/db'
 
@@ -77,5 +78,36 @@ describe('suggest route missing query', () => {
       expect(response.status).toBe(200)
       expect(await response.json()).toEqual({ products: [], suggestions: [] })
       expect(prismaMock.product.findMany).not.toHaveBeenCalled()
+   })
+})
+
+
+describe('public autocomplete rate limit', () => {
+   it('permits 60 requests per IP and refuses the remaining 11 of a 71-request burst', async () => {
+      prismaMock.product.findMany.mockResolvedValue([])
+      const statuses: number[] = []
+      for (let i = 0; i < 71; i += 1) {
+         const response = await GET(new Request('https://shop.test/api/products/suggest?q=shoe', { headers: { 'x-forwarded-for': 'search-client' } }))
+         statuses.push(response.status)
+         if (i >= 60) {
+            expect(response.headers.get('cache-control')).toBe('no-store')
+            expect(Number(response.headers.get('retry-after'))).toBeGreaterThan(0)
+         }
+      }
+      expect(statuses.filter((status) => status === 200)).toHaveLength(60)
+      expect(statuses.filter((status) => status === 429)).toHaveLength(11)
+      expect(prismaMock.product.findMany).toHaveBeenCalledTimes(60)
+      const other = await GET(new Request('https://shop.test/api/products/suggest?q=shoe', { headers: { 'x-forwarded-for': 'another-client' } }))
+      expect(other.status).toBe(200)
+   })
+
+   it('logs limiter failure without exposing the backend error and still serves search', async () => {
+      vi.spyOn(rateLimit, 'consume').mockRejectedValue(new Error('private backend details'))
+      const log = vi.spyOn(console, 'error').mockImplementation(() => { /* suppress expected diagnostic */ })
+      prismaMock.product.findMany.mockResolvedValue([])
+      const response = await GET(new Request('https://shop.test/api/products/suggest?q=shoe'))
+      expect(response.status).toBe(200)
+      expect(prismaMock.product.findMany).toHaveBeenCalled()
+      expect(log).toHaveBeenCalledWith('[SUGGEST_RATE_LIMIT] limiter unavailable; search is failing open')
    })
 })

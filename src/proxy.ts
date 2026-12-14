@@ -63,6 +63,9 @@ function isUnder(pathname: string, prefix: string): boolean {
 }
 
 function isPublic(pathname: string, method: string): boolean {
+   // Public autocomplete only; other product endpoints retain their own policy.
+   if (pathname === '/api/products/suggest' && method === 'GET') return true
+
    if (pathname === '/api/subscription/email' && method === 'DELETE') {
       return true
    }
