@@ -9,6 +9,7 @@ import { SeoTextBlock } from '@/components/home/seo-text-block'
 import { ShortcutIcons } from '@/components/home/shortcut-icons'
 import { buildAmazingOffers } from '@/lib/amazing-offers'
 import { bannerHref } from '@/lib/banner-link'
+import { selectHomeDiscounts } from '@/lib/home-discounts'
 import { soldPercent } from '@/lib/price'
 import prisma from '@/lib/prisma'
 import { VARIANT_CARD_INCLUDE, toProductSummary } from '@/lib/product-mapper'
@@ -45,7 +46,7 @@ const SHORTCUT_ICONS: ShortcutItem['icon'][] = [
 export default async function Index() {
    const t = await getTranslations('home')
 
-   const [products, discounted, categories, banners, brands, posts] =
+   const [products, discountCandidates, categories, banners, brands, posts] =
       await Promise.all([
          prisma.product.findMany({
             where: { status: 'PUBLISHED', isAvailable: true },
@@ -57,11 +58,22 @@ export default async function Index() {
             where: {
                status: 'PUBLISHED',
                isAvailable: true,
-               discount: { gt: 0 },
+               OR: [
+                  { discount: { gt: 0 } },
+                  {
+                     variants: {
+                        some: {
+                           isAvailable: true,
+                           stock: { gt: 0 },
+                           discount: { gt: 0 },
+                        },
+                     },
+                  },
+               ],
             },
             include: { brand: true, categories: true, ...VARIANT_CARD_INCLUDE },
-            orderBy: { discount: 'desc' },
-            take: 12,
+            orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+            take: 48,
          }),
          prisma.category.findMany({
             where: {
@@ -94,7 +106,7 @@ export default async function Index() {
                categories: { select: { title: true } },
             },
             orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
-            take: 5,
+            take: 7,
          }),
          prisma.brand.findMany({
             where: {
@@ -117,13 +129,23 @@ export default async function Index() {
          }),
       ])
 
-   const allIds = [...products, ...discounted].map((product) => product.id)
+   // Bounded discovery, not a claim of the largest discounts in the catalogue.
+   const discountRows = selectHomeDiscounts(
+      discountCandidates.map((product) => ({
+         product,
+         sale: toProductSummary(product),
+      }))
+   )
+   const discounted = discountRows.map(({ product }) => product)
+   const allIds = [
+      ...new Set([...products, ...discounted].map((product) => product.id)),
+   ]
    const [ratings, soldCounts] = await Promise.all([
       getRatingSummaries(allIds),
       getSoldCounts(discounted.map((product) => product.id)),
    ])
 
-   /* «پیشنهاد شگفت‌انگیز»: highest discount percent first, six items. */
+   /* Six highest resolved discount percentages in the bounded candidate pool. */
    const offers: AmazingOffer[] = buildAmazingOffers(
       discounted.map((product) => ({
          product,
@@ -133,7 +155,7 @@ export default async function Index() {
       soldPercent
    )
 
-   const heroBanners: HeroBanner[] = banners.map((banner) => ({
+   const heroBanners: HeroBanner[] = banners.slice(0, 3).map((banner) => ({
       id: banner.id,
       label: banner.label,
       image: banner.image,
@@ -141,7 +163,7 @@ export default async function Index() {
       href: bannerHref(banner.linkUrl, banner.categories[0]?.title),
    }))
 
-   const promoBanners: PromoBanner[] = banners.slice(0, 4).map((banner) => ({
+   const promoBanners: PromoBanner[] = banners.slice(3, 7).map((banner) => ({
       id: banner.id,
       label: banner.label,
       image: banner.image,
@@ -191,7 +213,9 @@ export default async function Index() {
 
    return (
       <div className="flex flex-col gap-5 pb-6 md:gap-8" dir="rtl">
-         {heroBanners.length > 0 ? <h1 className="sr-only">{t('heroTitle')}</h1> : null}
+         {heroBanners.length > 0 ? (
+            <h1 className="sr-only">{t('heroTitle')}</h1>
+         ) : null}
          <HeroSlider
             banners={heroBanners}
             ariaLabel={t('heroSliderLabel')}
@@ -223,18 +247,19 @@ export default async function Index() {
             offers={offers}
             title={t('amazingTitle')}
             endsInLabel={t('amazingEndsIn')}
-            seeAllHref="/products?sort=least_expensive"
-            seeAllLabel={t('amazingSeeAll')}
+            seeAllHref="#discounted-products"
+            seeAllLabel={t('discountSelection')}
             soldLabel={t('amazingSold')}
          />
 
-         <ProductCarouselSection
-            title={t('discountedTitle')}
-            products={discountedProducts}
-            actionLabel={t('discountedSeeAll')}
-            actionHref="/products?sort=least_expensive"
-         />
-
+         <div id="discounted-products" className="scroll-mt-20">
+            <ProductCarouselSection
+               title={t('discountedTitle')}
+               products={discountedProducts}
+               actionLabel={t('browseShop')}
+               actionHref="/products"
+            />
+         </div>
          <PromoBannerGrid
             banners={promoBanners}
             ariaLabel={t('promoGridLabel')}

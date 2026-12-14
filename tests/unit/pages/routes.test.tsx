@@ -178,7 +178,7 @@ describe('home page', () => {
          expect.objectContaining({ take: 10 })
       )
       expect(prismaMock.product.findMany).toHaveBeenCalledWith(
-         expect.objectContaining({ take: 12 })
+         expect.objectContaining({ take: 48 })
       )
       /* The magazine rail reads the blog again. */
       expect(prismaMock.blog.findMany).toHaveBeenCalledWith(

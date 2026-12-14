@@ -110,7 +110,7 @@ describe('storefront homepage discovery', () => {
             )
       ).toBe(true)
       /* Products are read in two rails: featured (take 10) and discounted
-         (take 12). */
+         (bounded pool of 48 before resolved selection). */
       expect(prismaMock.product.findMany).toHaveBeenCalledWith(
          expect.objectContaining({
             where: expect.objectContaining({ isAvailable: true }),
@@ -119,15 +119,15 @@ describe('storefront homepage discovery', () => {
       )
       expect(prismaMock.product.findMany).toHaveBeenCalledWith(
          expect.objectContaining({
-            where: expect.objectContaining({ discount: { gt: 0 } }),
-            take: 12,
+            where: expect.objectContaining({ OR: expect.arrayContaining([{ discount: { gt: 0 } }, { variants: { some: { isAvailable: true, stock: { gt: 0 }, discount: { gt: 0 } } } }]) }),
+            take: 48,
          })
       )
       expect(prismaMock.banner.findMany).toHaveBeenCalledWith(
          expect.objectContaining({
             where: { isActive: true },
             orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
-            take: 5,
+            take: 7,
          })
       )
       expect(prismaMock.product.findMany).toHaveBeenCalledWith(
@@ -263,4 +263,43 @@ describe('storefront homepage discovery', () => {
          screen.queryByRole('region', { name: 'پیشنهاد شگفت‌انگیز' })
       ).not.toBeInTheDocument()
    })
+})
+
+it('discovers variant-only discounts and excludes overrides without a resolved discount and zero stock', async () => {
+   const base = { description: '', price: 100, discount: 0, stock: 5, isFastDelivery: false, isAvailable: true, images: [], categories: [], brand: null }
+   prismaMock.product.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([
+      { ...base, id: 'variant', title: 'Variant Deal', variants: [{ price: 200, discount: 50, stock: 4, isAvailable: true }] },
+      { ...base, id: 'override', title: 'No Deal', discount: 50, variants: [{ price: 100, discount: 0, stock: 4, isAvailable: true }] },
+      { ...base, id: 'empty', title: 'Empty Deal', discount: 20, stock: 0 },
+   ])
+   prismaMock.banner.findMany.mockResolvedValue([])
+   prismaMock.category.findMany.mockResolvedValue([])
+   prismaMock.brand.findMany.mockResolvedValue([])
+   prismaMock.blog.findMany.mockResolvedValue([])
+   prismaMock.productReview.groupBy.mockResolvedValue([])
+   prismaMock.orderItem.groupBy.mockResolvedValue([])
+   render(await HomePage())
+   const rail = screen.getByRole('region', { name: 'حراج و تخفیف‌ها' })
+   expect(within(rail).getByText('Variant Deal')).toBeInTheDocument()
+   expect(screen.queryByText('No Deal')).not.toBeInTheDocument()
+   expect(screen.queryByText('Empty Deal')).not.toBeInTheDocument()
+   expect(prismaMock.orderItem.groupBy).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ productId: { in: ['variant'] } }) }))
+   expect(screen.getByRole('link', { name: 'گزیده تخفیف‌ها' })).toHaveAttribute('href', '#discounted-products')
+})
+
+it('allocates ordered admin banners once: three hero slides and four promo tiles', async () => {
+   prismaMock.product.findMany.mockResolvedValue([])
+   prismaMock.category.findMany.mockResolvedValue([])
+   prismaMock.brand.findMany.mockResolvedValue([])
+   prismaMock.blog.findMany.mockResolvedValue([])
+   prismaMock.productReview.groupBy.mockResolvedValue([])
+   prismaMock.orderItem.groupBy.mockResolvedValue([])
+   prismaMock.banner.findMany.mockResolvedValue(Array.from({ length: 7 }, (_, i) => ({ id: `banner-${i}`, label: `Campaign ${i}`, image: `/banner-${i}.png`, categories: [] })))
+   render(await HomePage())
+   const hero = screen.getByRole('region', { name: 'بنرهای ویژه' })
+   for (let i = 0; i < 7; i += 1) {
+      const links = screen.getAllByRole('link', { name: `Campaign ${i}` })
+      expect(links).toHaveLength(1)
+      expect(hero.contains(links[0])).toBe(i < 3)
+   }
 })
