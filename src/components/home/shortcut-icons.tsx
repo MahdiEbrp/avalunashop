@@ -1,17 +1,17 @@
 import { cn } from '@/lib/utils'
 import type { ShortcutItem } from '@/types/home'
 import {
-   HomeIcon,
    CableIcon,
    GiftIcon,
    HeadphonesIcon,
+   HomeIcon,
    LaptopIcon,
+   type LucideIcon,
    PhoneIcon,
    ShirtIcon,
    ShoppingBagIcon,
    SparklesIcon,
    WatchIcon,
-   type LucideIcon,
 } from 'lucide-react'
 import Link from 'next/link'
 
@@ -47,7 +47,7 @@ export function ShortcutIcons({
       <nav
          aria-label={ariaLabel}
          className={cn(
-            'flex gap-4 overflow-x-auto pb-2 pt-1 md:justify-between md:gap-2 md:overflow-visible',
+            'flex gap-4 overflow-x-auto pb-2 pt-1 md:flex-wrap md:justify-between md:gap-2 md:overflow-visible',
             className
          )}
       >
@@ -59,8 +59,11 @@ export function ShortcutIcons({
                   href={item.href}
                   className="group flex w-16 shrink-0 flex-col items-center gap-2 md:w-auto md:min-w-20"
                >
-                  <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-card text-digikala shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-digikala/40 md:h-16 md:w-16">
-                     <Icon className="h-6 w-6 md:h-7 md:w-7" aria-hidden="true" />
+                  <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-card text-digikala shadow-sm transition motion-safe:group-hover:-translate-y-0.5 group-hover:border-digikala/40 md:h-16 md:w-16">
+                     <Icon
+                        className="h-6 w-6 md:h-7 md:w-7"
+                        aria-hidden="true"
+                     />
                   </span>
                   <span className="line-clamp-2 max-w-16 text-center text-xs font-medium leading-4 text-foreground md:max-w-24 md:text-2xs">
                      {item.label}

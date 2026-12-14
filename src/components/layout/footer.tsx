@@ -1,19 +1,21 @@
 import config from '@/config/site'
 import { InstagramLogoIcon } from '@radix-ui/react-icons'
-import {
-   RotateCcwIcon,
-   ShieldCheckIcon,
-   TruckIcon,
-   BadgeCheckIcon,
-} from 'lucide-react'
 import { getYear } from 'date-fns-jalali'
+import {
+   BookOpenIcon,
+   CircleHelpIcon,
+   RotateCcwIcon,
+   TruckIcon,
+} from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import Link from 'next/link'
+
+import { type FooterLinkGroup, FooterLinkGroups } from './footer-link-groups'
 import { Logo } from './logo'
-import { FooterLinkGroups, type FooterLinkGroup } from './footer-link-groups'
 import { NewsletterForm } from './newsletter-form'
 
 /**
- * Digikala-style footer: trust promises, link columns (accordion on mobile),
+ * Digikala-style footer: policy navigation, link columns (accordion on mobile),
  * newsletter and the social row. Server component; interactive islands are
  * client components.
  */
@@ -50,21 +52,22 @@ export default function Footer() {
    ]
 
    const trust = [
-      { icon: ShieldCheckIcon, label: t('trustOriginality') },
-      { icon: RotateCcwIcon, label: t('trustReturns') },
-      { icon: TruckIcon, label: t('trustShipping') },
-      { icon: BadgeCheckIcon, label: t('trustPayment') },
+      { icon: BookOpenIcon, label: t('terms'), href: '/terms' },
+      { icon: RotateCcwIcon, label: t('returnsPolicy'), href: '/returns' },
+      { icon: TruckIcon, label: t('shippingPolicy'), href: '/shipping' },
+      { icon: CircleHelpIcon, label: t('faq'), href: '/faq' },
    ]
 
    return (
       <footer className="mt-12 w-full border-t border-border bg-card" dir="rtl">
-         {/* Trust promises */}
+         {/* Policy navigation */}
          <div className="border-b border-border">
             <div className="mx-auto grid max-w-screen-2xl grid-cols-2 gap-3 px-4 py-5 sm:grid-cols-4 lg:px-24 xl:px-32 2xl:px-48">
-               {trust.map(({ icon: Icon, label }) => (
-                  <div
+               {trust.map(({ icon: Icon, label, href }) => (
+                  <Link
                      key={label}
-                     className="flex items-center gap-2"
+                     href={href}
+                     className="flex items-center gap-2 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                      <span
                         aria-hidden="true"
@@ -75,7 +78,7 @@ export default function Footer() {
                      <span className="text-xs font-bold leading-4 text-foreground md:text-2xs">
                         {label}
                      </span>
-                  </div>
+                  </Link>
                ))}
             </div>
          </div>

@@ -65,11 +65,13 @@ export default async function Index() {
          }),
          prisma.category.findMany({
             where: {
+               isActive: true,
                products: { some: { status: 'PUBLISHED', isAvailable: true } },
             },
             select: {
                id: true,
                title: true,
+               image: true,
                _count: {
                   select: {
                      products: {
@@ -78,7 +80,7 @@ export default async function Index() {
                   },
                },
             },
-            orderBy: { products: { _count: 'desc' } },
+            orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
             take: 12,
          }),
          prisma.banner.findMany({
@@ -151,6 +153,7 @@ export default async function Index() {
       id: category.id,
       title: category.title,
       href: `/products?category=${encodeURIComponent(category.title)}`,
+      image: category.image,
       productCount: category._count.products,
    }))
 
@@ -188,6 +191,7 @@ export default async function Index() {
 
    return (
       <div className="flex flex-col gap-5 pb-6 md:gap-8" dir="rtl">
+         {heroBanners.length > 0 ? <h1 className="sr-only">{t('heroTitle')}</h1> : null}
          <HeroSlider
             banners={heroBanners}
             ariaLabel={t('heroSliderLabel')}

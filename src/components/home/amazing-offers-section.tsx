@@ -1,5 +1,6 @@
 import { DeliveryTag } from '@/components/product/delivery-tag'
 import { DiscountBadge } from '@/components/product/discount-badge'
+import { PriceTag } from '@/components/product/price-tag'
 import { Carousel } from '@/components/ui/carousel'
 import { CountdownTimer } from '@/components/ui/countdown-timer'
 import { getPriceBreakdown } from '@/lib/price'
@@ -102,7 +103,7 @@ export function AmazingOffersSection({
                   <Link
                      key={offer.id}
                      href={productPath(offer.id, offer.title)}
-                     className="flex h-full flex-col gap-2 rounded-xl bg-white p-2 transition-transform hover:-translate-y-0.5"
+                     className="flex h-full flex-col gap-2 rounded-xl bg-white p-2 transition-transform motion-safe:hover:-translate-y-0.5"
                   >
                      <span className="relative block aspect-square overflow-hidden rounded-lg bg-secondary">
                         {offer.image ? (
@@ -135,11 +136,11 @@ export function AmazingOffersSection({
                         {offer.title}
                      </span>
                      <span className="mt-auto flex flex-col gap-1">
-                        <span className="flex items-center justify-between gap-1">
-                           <span className="text-xs font-extrabold tabular-nums text-foreground">
-                              {faDigits.format(breakdown.finalPrice)}
-                           </span>
-                        </span>
+                        <PriceTag
+                           price={offer.price}
+                           discount={offer.discount}
+                           size="sm"
+                        />
                         <span className="flex items-center gap-1.5" dir="rtl">
                            <span
                               className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary"

@@ -1,5 +1,6 @@
 'use client'
 
+import { preferredScrollBehavior } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { useEffect, useRef, useState } from 'react'
 
@@ -18,6 +19,7 @@ export function ProductSectionTabs({
 }>) {
    const [active, setActive] = useState(tabs[0]?.id ?? '')
    const navRef = useRef<HTMLElement>(null)
+   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([])
 
    useEffect(() => {
       if (tabs.length === 0) return
@@ -65,13 +67,32 @@ export function ProductSectionTabs({
          )}
       >
          <div role="tablist" className="flex gap-1 whitespace-nowrap">
-            {tabs.map((tab) => {
+            {tabs.map((tab, index) => {
                const isActive = tab.id === active
                return (
                   <button
                      key={tab.id}
                      role="tab"
                      aria-selected={isActive}
+                     tabIndex={isActive ? 0 : -1}
+                     ref={(node) => {
+                        buttonRefs.current[index] = node
+                     }}
+                     onKeyDown={(event) => {
+                        const movement: Partial<Record<string, number>> = {
+                           ArrowLeft: 1,
+                           ArrowRight: -1,
+                           Home: -index,
+                           End: tabs.length - 1 - index,
+                        }
+                        const delta = movement[event.key]
+                        if (delta === undefined) return
+                        event.preventDefault()
+                        const nextIndex =
+                           (index + delta + tabs.length) % tabs.length
+                        buttonRefs.current[nextIndex]?.focus()
+                        buttonRefs.current[nextIndex]?.click()
+                     }}
                      aria-controls={tab.id}
                      id={`tab-${tab.id}`}
                      onClick={() => {
@@ -79,7 +100,7 @@ export function ProductSectionTabs({
                         document
                            .querySelector(`#${CSS.escape(tab.id)}`)
                            ?.scrollIntoView({
-                              behavior: 'smooth',
+                              behavior: preferredScrollBehavior(),
                               block: 'start',
                            })
                      }}

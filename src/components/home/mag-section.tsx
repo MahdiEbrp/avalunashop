@@ -1,9 +1,9 @@
+import { SectionHeader } from '@/components/ui/section-header'
 import { cn } from '@/lib/utils'
 import type { MagArticle } from '@/types/home'
 import { ArrowLeftIcon } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { SectionHeader } from '@/components/ui/section-header'
 
 const jalaliDate = new Intl.DateTimeFormat('fa-IR', {
    year: 'numeric',
@@ -42,7 +42,7 @@ export function MagSection({
                   key={article.slug}
                   href={article.href}
                   className={cn(
-                     'group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition hover:-translate-y-0.5 hover:shadow-md',
+                     'group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition motion-safe:hover:-translate-y-0.5 hover:shadow-md',
                      index === 0 && 'sm:col-span-2 sm:row-span-2 lg:col-span-2'
                   )}
                >
@@ -61,7 +61,7 @@ export function MagSection({
                               ? '(min-width: 1024px) 50vw, 100vw'
                               : '(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw'
                         }
-                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                        className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
                      />
                   </span>
                   <span className="flex flex-1 flex-col gap-1.5 p-3">
@@ -74,7 +74,9 @@ export function MagSection({
                      <span
                         className={cn(
                            'line-clamp-2 font-bold leading-6 text-foreground',
-                           index === 0 ? 'text-sm md:text-base' : 'text-xs md:text-sm'
+                           index === 0
+                              ? 'text-sm md:text-base'
+                              : 'text-xs md:text-sm'
                         )}
                      >
                         {article.title}

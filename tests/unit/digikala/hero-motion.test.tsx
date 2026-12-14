@@ -103,7 +103,7 @@ it('stops rotation for reduced motion, including live preference changes, withou
       screen.queryByRole('button', { name: /rotation/ })
    ).not.toBeInTheDocument()
    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-   expect(state.next).toHaveBeenCalled()
+   expect(state.next).toHaveBeenCalledWith(true)
    act(() => {
       reduced = false
       change?.()

@@ -124,9 +124,9 @@ export function HeroSlider({
    const scrollTo = useCallback(
       (index: number) => {
          setPaused(true)
-         emblaApi?.scrollTo(index)
+         emblaApi?.scrollTo(index, reducedMotion)
       },
-      [emblaApi]
+      [emblaApi, reducedMotion]
    )
 
    if (banners.length === 0) return null
@@ -193,7 +193,7 @@ export function HeroSlider({
                   aria-label={nextLabel}
                   onClick={() => {
                      setPaused(true)
-                     emblaApi?.scrollNext()
+                     emblaApi?.scrollNext(reducedMotion)
                   }}
                   className="absolute start-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white transition hover:bg-black/55 md:inline-flex"
                >
@@ -204,7 +204,7 @@ export function HeroSlider({
                   aria-label={previousLabel}
                   onClick={() => {
                      setPaused(true)
-                     emblaApi?.scrollPrev()
+                     emblaApi?.scrollPrev(reducedMotion)
                   }}
                   className="absolute end-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white transition hover:bg-black/55 md:inline-flex"
                >

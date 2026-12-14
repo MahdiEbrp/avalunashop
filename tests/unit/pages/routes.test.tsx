@@ -96,6 +96,25 @@ describe('storefront shell', () => {
       expect(screen.getByText('store child')).toBeInTheDocument()
       expect(screen.getByRole('banner')).toBeInTheDocument()
       expect(screen.getByRole('contentinfo')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'رفتن به محتوای اصلی' })).toHaveAttribute('href', '#storefront-main')
+      expect(screen.getByRole('main')).toHaveAttribute('id', 'storefront-main')
+      expect(screen.getByRole('main')).toHaveAttribute('tabindex', '-1')
+   })
+
+   it('keeps draft/unavailable products and inactive categories out of navigation queries', async () => {
+      prismaMock.installationState.findUnique.mockResolvedValue({ completedAt: new Date() })
+      prismaMock.category.findMany.mockResolvedValue([{ id: 'c1', title: 'کیف', _count: { products: 1 } }])
+      prismaMock.product.findMany.mockResolvedValue([])
+      await StoreLayout({ children: <p>child</p> })
+      expect(prismaMock.category.findMany).toHaveBeenCalledWith(expect.objectContaining({
+         where: { isActive: true, products: { some: { status: 'PUBLISHED', isAvailable: true } } },
+         orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
+         select: expect.objectContaining({ _count: { select: { products: { where: { status: 'PUBLISHED', isAvailable: true } } } } }),
+      }))
+      expect(prismaMock.product.findMany).toHaveBeenCalledWith(expect.objectContaining({
+         where: expect.objectContaining({ status: 'PUBLISHED', isAvailable: true }),
+         take: 72,
+      }))
    })
 
    it('sends a not-yet-installed deployment to the wizard', async () => {

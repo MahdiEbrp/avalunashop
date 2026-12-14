@@ -1,7 +1,7 @@
+import { SectionHeader } from '@/components/ui/section-header'
 import type { BrandItem } from '@/types/home'
 import Image from 'next/image'
 import Link from 'next/link'
-import { SectionHeader } from '@/components/ui/section-header'
 
 /**
  * «برندهای محبوب» — brand logos when the admin uploaded them, a monogram
@@ -34,7 +34,7 @@ export function BrandStrip({
                      <span className="relative block h-12 w-20 md:h-14 md:w-24">
                         <Image
                            src={brand.logo}
-                           alt={brand.title}
+                           alt=""
                            fill
                            sizes="96px"
                            className="object-contain"

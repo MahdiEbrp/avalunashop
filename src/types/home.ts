@@ -39,6 +39,8 @@ export interface CategoryTile {
    id: string
    title: string
    href: string
+   /** Admin-managed category artwork; monogram when absent. */
+   image?: string | null
    productCount: number
 }
 
