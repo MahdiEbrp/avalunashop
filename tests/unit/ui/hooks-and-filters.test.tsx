@@ -603,3 +603,12 @@ describe('numeric range controls', () => {
       expect(screen.getByText('۱۲۸ – ۵۱۲')).toBeInTheDocument()
    })
 })
+
+
+it('changing category drops stale facet/range parameters but preserves global discovery filters', async () => {
+   resetParams({ q: 'bag', brand: 'Acme', sort: 'featured', page: '3', 'attr.color': 'red', min_weight: '2', max_weight: '5', facets: 'color' })
+   render(<CategoriesCombobox categories={[{ id: 'c1', title: 'Shoes' }]} />)
+   await user().click(screen.getByRole('combobox', { name: 'فیلتر دسته‌بندی' }))
+   await user().click(await screen.findByText('Shoes'))
+   expect(routerMock.replace).toHaveBeenCalledWith('/products?q=bag&brand=Acme&sort=featured&category=Shoes', { scroll: false })
+})

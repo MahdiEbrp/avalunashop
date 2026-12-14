@@ -371,6 +371,7 @@
     "sortLeastExpensive": "ارزان‌ترین",
     "allCategories": "همه دسته‌ها",
     "allBrands": "همه برندها",
+    "categoryFilterLabel": "فیلتر دسته‌بندی",
     "brandFilterLabel": "فیلتر برند",
     "searchBrandPlaceholder": "جستجوی برند...",
     "noBrandFound": "برندی پیدا نشد.",

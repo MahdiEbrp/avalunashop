@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { useSyncedState } from '@/hooks/use-synced-state'
+import { categoryNavigationParams } from '@/lib/category-navigation'
 import { cn } from '@/lib/utils'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -61,7 +62,11 @@ export function SortBy({
             })
          }}
       >
-         <SelectTrigger className="w-full" dir="rtl">
+         <SelectTrigger
+            className="w-full"
+            dir="rtl"
+            aria-label={t('sortPlaceholder')}
+         >
             <SelectValue placeholder={t('sortPlaceholder')} />
          </SelectTrigger>
          <SelectContent dir="rtl">
@@ -98,10 +103,11 @@ export function CategoriesCombobox({
                variant="outline"
                role="combobox"
                aria-expanded={open}
+               aria-label={t('categoryFilterLabel')}
                className="w-full justify-between"
                dir="rtl"
             >
-               <span>{value || t('allCategories')}</span>
+               <span className="truncate">{value || t('allCategories')}</span>
                <ChevronsUpDown className="me-2 h-4 shrink-0 opacity-50" />
             </Button>
          </PopoverTrigger>
@@ -115,8 +121,8 @@ export function CategoriesCombobox({
                         key={category.id}
                         value={category.title}
                         onSelect={(selected) => {
-                           const current = new URLSearchParams(
-                              searchParams.toString()
+                           const current = categoryNavigationParams(
+                              new URLSearchParams(searchParams.toString())
                            )
                            if (selected === value) {
                               current.delete('category')
@@ -177,7 +183,7 @@ export function BrandsCombobox({
                className="w-full justify-between"
                dir="rtl"
             >
-               <span>{value || t('allBrands')}</span>
+               <span className="truncate">{value || t('allBrands')}</span>
                <ChevronsUpDown className="me-2 h-4 shrink-0 opacity-50" />
             </Button>
          </PopoverTrigger>
