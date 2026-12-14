@@ -1,4 +1,9 @@
-import { productPath, productQuery, productSlug } from '@/lib/product-url'
+import {
+   isCanonicalProductSlug,
+   productPath,
+   productQuery,
+   productSlug,
+} from '@/lib/product-url'
 
 describe('SEO product URLs', () => {
    it('keeps Persian readable when decoded and separates words with hyphens', () => {
@@ -29,5 +34,27 @@ describe('SEO product URLs', () => {
       ).toBe('?variant_id=v1&tag=one&tag=two')
       expect(productQuery({})).toBe('')
       expect(productPath('p1', 'Shoe')).not.toContain('?')
+   })
+})
+
+describe('canonical slug matching', () => {
+   const title = 'جوراب ساقدار فانتزی زنانه طرح پاییز'
+   it('accepts both Unicode and encoded forms of the generated URL', () => {
+      const slug = productSlug(title)
+      expect(isCanonicalProductSlug([slug], title)).toBe(true)
+      expect(isCanonicalProductSlug([encodeURIComponent(slug)], title)).toBe(
+         true
+      )
+   })
+   it('requires one valid canonical segment and decodes only once', () => {
+      const encoded = encodeURIComponent(productSlug(title))
+      expect(isCanonicalProductSlug(undefined, title)).toBe(false)
+      expect(isCanonicalProductSlug([], title)).toBe(false)
+      expect(isCanonicalProductSlug(['old-name'], title)).toBe(false)
+      expect(isCanonicalProductSlug([encoded, 'extra'], title)).toBe(false)
+      expect(isCanonicalProductSlug(['%E0%A4%A'], title)).toBe(false)
+      expect(isCanonicalProductSlug([encodeURIComponent(encoded)], title)).toBe(
+         false
+      )
    })
 })

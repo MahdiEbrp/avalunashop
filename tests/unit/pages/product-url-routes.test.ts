@@ -73,3 +73,20 @@ it('does not redirect missing, draft or archived products to a public URL', asyn
       expect.objectContaining({ where: { id: 'missing', status: 'PUBLISHED' } })
    )
 })
+
+it('serves an encoded Persian canonical slug instead of redirecting back to the same URL', async () => {
+   const title = 'جوراب ساقدار فانتزی زنانه طرح پاییز'
+   prismaMock.product.findFirst.mockResolvedValue({ title })
+   const canonical = productPath('cmxmy22ds000d08lg0isjn3mf', title)
+   const encodedSlug = canonical.split('/').at(-1)
+   if (!encodedSlug) throw new Error('missing canonical slug')
+   expect(
+      await CanonicalProductPage({
+         params: Promise.resolve({
+            productId: 'cmxmy22ds000d08lg0isjn3mf',
+            slug: [encodedSlug],
+         }),
+      })
+   ).toBe('product-content')
+   expect(ProductPage).toHaveBeenCalled()
+})

@@ -1,5 +1,9 @@
 import prisma from '@/lib/prisma'
-import { productPath, productQuery, productSlug } from '@/lib/product-url'
+import {
+   isCanonicalProductSlug,
+   productPath,
+   productQuery,
+} from '@/lib/product-url'
 import { notFound, permanentRedirect } from 'next/navigation'
 
 import ProductPage from '../../../products/[productId]/product-page'
@@ -20,7 +24,7 @@ export default async function CanonicalProductPage({
       select: { title: true },
    })
    if (!product) notFound()
-   if (slug?.length !== 1 || slug[0] !== productSlug(product.title)) {
+   if (!isCanonicalProductSlug(slug, product.title)) {
       permanentRedirect(
          productPath(productId, product.title) +
             productQuery((await searchParams) ?? {})

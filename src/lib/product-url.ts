@@ -12,6 +12,24 @@ export function productSlug(title: string): string {
    return bounded || 'product'
 }
 
+/** Route params can arrive decoded or percent-encoded, depending on the request path.
+ * Compare their decoded value, never an encoded URL against a Unicode title.
+ * Decoding once also avoids treating a double-encoded path as canonical.
+ */
+export function isCanonicalProductSlug(
+   slug: string[] | undefined,
+   title: string
+): boolean {
+   if (slug?.length !== 1) return false
+   const expected = productSlug(title)
+   if (slug[0] === expected) return true
+   try {
+      return decodeURIComponent(slug[0]) === expected
+   } catch {
+      return false
+   }
+}
+
 export function productPath(id: string, title: string): string {
    return `/product/${encodeURIComponent(id)}/${encodeURIComponent(productSlug(title))}`
 }
