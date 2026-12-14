@@ -1,6 +1,6 @@
 import ProductDetailPage, {
    generateMetadata,
-} from '@/app/(store)/(routes)/products/[productId]/page'
+} from '@/app/(store)/(routes)/products/[productId]/product-page'
 import ProductsListPage from '@/app/(store)/(routes)/products/page'
 import AddressPage from '@/app/(store)/(routes)/profile/addresses/[addressId]/page'
 import AddressesPage from '@/app/(store)/(routes)/profile/addresses/page'
@@ -1088,6 +1088,8 @@ describe('storefront product pages', () => {
          searchParams: Promise.resolve({}),
       } as never)
 
+      expect(metadata.alternates?.canonical).toEqual(expect.stringContaining('/product/p1/runner'))
+      expect(metadata.openGraph?.url).toEqual(metadata.alternates?.canonical)
       expect(metadata.title).toBe('Runner')
       expect(metadata.openGraph?.images).toEqual(['/r.png'])
    })

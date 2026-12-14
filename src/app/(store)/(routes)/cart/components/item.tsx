@@ -13,6 +13,7 @@ import {
    getLocalCart,
 } from '@/lib/cart'
 import { lineUnitSale } from '@/lib/mini-cart'
+import { productPath } from '@/lib/product-url'
 import { useCartContext } from '@/state/Cart'
 import { MinusIcon, PlusIcon, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -171,7 +172,9 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
       <Card dir="rtl">
          <CardHeader className="p-0 md:hidden">
             <div className="relative h-32 w-full">
-               <Link href={`/products/${String(product?.id)}`}>
+               <Link
+                  href={productPath(String(product?.id), product?.title ?? '')}
+               >
                   <Image
                      className="rounded-t-lg object-cover"
                      src={image}
@@ -184,7 +187,9 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
          </CardHeader>
          <CardContent className="grid grid-cols-6 gap-4 p-3">
             <div className="relative col-span-2 hidden w-full md:inline-flex">
-               <Link href={`/products/${String(product?.id)}`}>
+               <Link
+                  href={productPath(String(product?.id), product?.title ?? '')}
+               >
                   <Image
                      className="rounded-lg object-cover"
                      src={image}
@@ -194,7 +199,9 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
                </Link>
             </div>
             <div className="col-span-4 block space-y-3 text-right">
-               <Link href={`/products/${String(product?.id)}`}>
+               <Link
+                  href={productPath(String(product?.id), product?.title ?? '')}
+               >
                   <h2 className="font-semibold">{title}</h2>
                </Link>
                {product?.description ? (

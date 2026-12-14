@@ -170,7 +170,7 @@ describe('cart Item', () => {
 
       expect(screen.getAllByRole('link')[0]).toHaveAttribute(
          'href',
-         '/products/p1'
+         '/product/p1/shoe'
       )
    })
 })

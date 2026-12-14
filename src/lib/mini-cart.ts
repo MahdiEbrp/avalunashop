@@ -1,5 +1,5 @@
 import type { LocalCartItem } from '@/lib/cart'
-import type { MiniCartData, MiniCartLine, CartTotals } from '@/types/cart'
+import type { CartTotals, MiniCartData, MiniCartLine } from '@/types/cart'
 
 /**
  * Pure cart math shared by the header badge, the mini cart and the cart page.
@@ -61,6 +61,7 @@ export function buildMiniCart(
 
       lines.push({
          productId: item.productId,
+         productTitle: product.title,
          variantId: item.variantId ?? null,
          title: variant?.title
             ? `${product.title} — ${variant.title}`
@@ -84,9 +85,7 @@ export function buildMiniCart(
    }
 }
 
-export function buildCartTotals(
-   items: readonly LocalCartItem[]
-): CartTotals {
+export function buildCartTotals(items: readonly LocalCartItem[]): CartTotals {
    let itemsCount = 0
    let grossTotal = 0
    let discountTotal = 0

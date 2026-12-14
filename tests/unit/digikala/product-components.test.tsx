@@ -1,3 +1,4 @@
+import { absoluteUrl } from '@/lib/site-url'
 import { Breadcrumb } from '@/components/product/breadcrumb'
 import { BuyBox } from '@/components/product/buy-box'
 import { DeliveryTag } from '@/components/product/delivery-tag'
@@ -565,7 +566,7 @@ describe('mobile product chrome', () => {
 
       await user.click(screen.getByRole('button', { name: 'Share' }))
       expect(await globalThis.navigator.clipboard.readText()).toBe(
-         globalThis.location.href
+         absoluteUrl('/product/p1/shoe')
       )
       expect(screen.getByText('پیوند کپی شد')).toBeInTheDocument()
 
@@ -598,7 +599,7 @@ describe('mobile product chrome', () => {
       await user.click(screen.getByRole('button', { name: 'Share' }))
       expect(share).toHaveBeenCalledWith({
          title: 'Shoe',
-         url: globalThis.location.href,
+         url: absoluteUrl('/product/p1/shoe'),
       })
       Object.defineProperty(globalThis.navigator, 'share', {
          value: originalShare,
@@ -1357,7 +1358,7 @@ describe('mobile product top bar share timer', () => {
       )
    })
 
-   it('shares an empty url when location is unavailable', async () => {
+   it('shares the canonical URL even when location is unavailable', async () => {
       // eslint-disable-next-line unicorn/no-useless-undefined -- stubGlobal requires a value argument
       vi.stubGlobal('location', undefined)
       const user = userEvent.setup()

@@ -1,4 +1,4 @@
-import ProductDetailPage from '@/app/(store)/(routes)/products/[productId]/page'
+import ProductDetailPage from '@/app/(store)/(routes)/products/[productId]/product-page'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 

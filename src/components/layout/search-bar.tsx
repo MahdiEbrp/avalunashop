@@ -1,16 +1,12 @@
 'use client'
 
+import { productPath } from '@/lib/product-url'
 import { cn } from '@/lib/utils'
 import { SearchIcon, XIcon } from 'lucide-react'
-import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import {
-   useCallback,
-   useEffect,
-   useId,
-   useRef,
-   useState,
-} from 'react'
+import { useRouter } from 'next/navigation'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+
 import {
    SearchSuggestions,
    type SuggestProduct,
@@ -69,9 +65,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
             signal: controller.signal,
             cache: 'no-store',
          })
-            .then((response) =>
-               response.ok ? response.json() : EMPTY_RESULTS
-            )
+            .then((response) => (response.ok ? response.json() : EMPTY_RESULTS))
             .then((body: SuggestResults) => {
                setResults({
                   products: Array.isArray(body.products) ? body.products : [],
@@ -148,7 +142,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
       (product: SuggestProduct) => {
          setOpen(false)
          setOverlayOpen(false)
-         router.push(`/products/${product.id}`)
+         router.push(productPath(product.id, product.title))
       },
       [router]
    )
@@ -162,9 +156,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
       }
       if (event.key === 'ArrowUp') {
          event.preventDefault()
-         setActiveIndex(
-            (current) => (current - 1 + optionCount) % optionCount
-         )
+         setActiveIndex((current) => (current - 1 + optionCount) % optionCount)
          return
       }
       if (event.key === 'Enter') {
@@ -218,7 +210,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
    const input = (
       overlay: boolean,
       controlsId: string,
-      activeDescendant: string | undefined,
+      activeDescendant: string | undefined
    ) => (
       <div
          className={cn(
@@ -272,12 +264,18 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
    return (
       <>
          {/* Desktop / tablet bar */}
-         <div ref={rootRef} className={cn('relative hidden h-full items-center md:flex', className)}>
+         <div
+            ref={rootRef}
+            className={cn(
+               'relative hidden h-full items-center md:flex',
+               className
+            )}
+         >
             <div className="relative w-full">
                {input(
                   false,
                   listboxId,
-                  activeIndex >= 0 ? optionId(activeIndex) : undefined,
+                  activeIndex >= 0 ? optionId(activeIndex) : undefined
                )}
                {open && query.trim().length >= 2 ? suggestions : null}
             </div>
@@ -308,7 +306,9 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
                      {input(
                         true,
                         overlayListboxId,
-                        activeIndex >= 0 ? overlayOptionId(activeIndex) : undefined,
+                        activeIndex >= 0
+                           ? overlayOptionId(activeIndex)
+                           : undefined
                      )}
                   </div>
                   <button

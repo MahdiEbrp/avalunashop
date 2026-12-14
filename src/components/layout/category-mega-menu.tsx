@@ -1,5 +1,6 @@
 'use client'
 
+import { productPath } from '@/lib/product-url'
 import { cn } from '@/lib/utils'
 import {
    ChevronDownIcon,
@@ -7,9 +8,9 @@ import {
    LayoutGridIcon,
    PackageIcon,
 } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { useTranslations } from 'next-intl'
 
 export interface MegaMenuCategory {
    id: string
@@ -38,8 +39,12 @@ export function CategoryMegaMenu({
    const [activeId, setActiveId] = useState<string | null>(
       categories[0]?.id ?? null
    )
-   const openTimer = useRef<ReturnType<typeof globalThis.setTimeout> | null>(null)
-   const closeTimer = useRef<ReturnType<typeof globalThis.setTimeout> | null>(null)
+   const openTimer = useRef<ReturnType<typeof globalThis.setTimeout> | null>(
+      null
+   )
+   const closeTimer = useRef<ReturnType<typeof globalThis.setTimeout> | null>(
+      null
+   )
    const rootRef = useRef<HTMLDivElement>(null)
 
    useEffect(
@@ -54,7 +59,10 @@ export function CategoryMegaMenu({
    useEffect(() => {
       if (!open) return
       function onPointerDown(event: PointerEvent) {
-         if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+         if (
+            rootRef.current &&
+            !rootRef.current.contains(event.target as Node)
+         ) {
             setOpen(false)
          }
       }
@@ -108,7 +116,10 @@ export function CategoryMegaMenu({
             onFocus={scheduleOpen}
             className="inline-flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-foreground transition hover:bg-secondary"
          >
-            <LayoutGridIcon className="h-5 w-5 text-digikala" aria-hidden="true" />
+            <LayoutGridIcon
+               className="h-5 w-5 text-digikala"
+               aria-hidden="true"
+            />
             {t('trigger')}
             <ChevronDownIcon
                aria-hidden="true"
@@ -151,10 +162,15 @@ export function CategoryMegaMenu({
                                     : 'text-foreground hover:text-digikala'
                               )}
                            >
-                              <span className="line-clamp-1">{category.title}</span>
+                              <span className="line-clamp-1">
+                                 {category.title}
+                              </span>
                               <span className="flex items-center gap-1 text-xs font-normal tabular-nums text-muted-foreground">
                                  {faCount.format(category.productCount)}
-                                 <ChevronLeftIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                                 <ChevronLeftIcon
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                 />
                               </span>
                            </Link>
                         </li>
@@ -180,14 +196,16 @@ export function CategoryMegaMenu({
                         {active.products.map((product) => (
                            <li key={product.id}>
                               <Link
-                                 href={`/products/${product.id}`}
+                                 href={productPath(product.id, product.title)}
                                  className="flex items-center gap-2 rounded-lg px-2 py-2 text-2xs text-foreground transition hover:bg-secondary hover:text-digikala"
                               >
                                  <PackageIcon
                                     className="h-4 w-4 shrink-0 text-muted-foreground"
                                     aria-hidden="true"
                                  />
-                                 <span className="line-clamp-1">{product.title}</span>
+                                 <span className="line-clamp-1">
+                                    {product.title}
+                                 </span>
                               </Link>
                            </li>
                         ))}

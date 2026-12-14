@@ -1,0 +1,75 @@
+import CanonicalProductPage from '@/app/(store)/(routes)/product/[productId]/[[...slug]]/page'
+import LegacyProductPage from '@/app/(store)/(routes)/products/[productId]/page'
+import ProductPage from '@/app/(store)/(routes)/products/[productId]/product-page'
+import { productPath } from '@/lib/product-url'
+
+import { prismaMock } from '../support/db'
+import { NotFoundError, RedirectError } from '../support/navigation'
+
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
+vi.mock('next/navigation', () => import('../support/navigation'))
+vi.mock('@/app/(store)/(routes)/products/[productId]/product-page', () => ({
+   default: vi.fn(() => 'product-content'),
+   generateMetadata: vi.fn(),
+}))
+
+beforeEach(() => {
+   vi.mocked(ProductPage).mockClear()
+   prismaMock.product.findFirst.mockResolvedValue({ title: 'کفش ورزشی' })
+})
+
+it('permanently redirects a legacy URL while preserving variant selection and attribution', async () => {
+   await expect(
+      LegacyProductPage({
+         params: Promise.resolve({ productId: 'p1' }),
+         searchParams: Promise.resolve({
+            variant_id: 'v2',
+            utm_source: 'mail',
+         }),
+      })
+   ).rejects.toMatchObject({
+      url: productPath('p1', 'کفش ورزشی') + '?variant_id=v2&utm_source=mail',
+   })
+})
+
+it.each([
+   { slug: undefined },
+   { slug: ['old-name'] },
+   { slug: ['extra', 'segments'] },
+])(
+   'redirects missing or stale slugs %j to the current product title',
+   async ({ slug }) => {
+      await expect(
+         CanonicalProductPage({
+            params: Promise.resolve({ productId: 'p1', slug }),
+         })
+      ).rejects.toBeInstanceOf(RedirectError)
+      expect(ProductPage).not.toHaveBeenCalled()
+   }
+)
+
+it('serves the product at its canonical slug', async () => {
+   expect(
+      await CanonicalProductPage({
+         params: Promise.resolve({ productId: 'p1', slug: ['کفش-ورزشی'] }),
+      })
+   ).toBe('product-content')
+   expect(ProductPage).toHaveBeenCalled()
+})
+
+it('does not redirect missing, draft or archived products to a public URL', async () => {
+   prismaMock.product.findFirst.mockResolvedValue(null)
+   await expect(
+      LegacyProductPage({ params: Promise.resolve({ productId: 'missing' }) })
+   ).rejects.toBeInstanceOf(NotFoundError)
+   await expect(
+      CanonicalProductPage({
+         params: Promise.resolve({ productId: 'missing', slug: ['anything'] }),
+      })
+   ).rejects.toBeInstanceOf(NotFoundError)
+   expect(prismaMock.product.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'missing', status: 'PUBLISHED' } })
+   )
+})
