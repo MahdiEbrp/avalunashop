@@ -111,3 +111,23 @@ describe('public autocomplete rate limit', () => {
       expect(log).toHaveBeenCalledWith('[SUGGEST_RATE_LIMIT] limiter unavailable; search is failing open')
    })
 })
+
+it.each([
+   { vercel: '1', cloudflare: 'false', expected: 'vercel-client' },
+   { vercel: '0', cloudflare: 'true', expected: 'cloudflare-client' },
+   { vercel: '0', cloudflare: 'false', expected: 'proxy-client' },
+])('trusts only headers enabled for the deployment: $expected', async ({ vercel, cloudflare, expected }) => {
+   vi.stubEnv('VERCEL', vercel)
+   vi.stubEnv('TRUST_CLOUDFLARE_PROXY', cloudflare)
+   const consume = vi.spyOn(rateLimit, 'consume').mockResolvedValue({ allowed: true, remaining: 59, retryAfterSeconds: 0 })
+   const response = await GET(new Request('https://shop.test/api/products/suggest?q=a', {
+      headers: {
+         'x-vercel-forwarded-for': 'vercel-client',
+         'cf-connecting-ip': 'cloudflare-client',
+         'x-forwarded-for': 'proxy-client',
+      },
+   }))
+   expect(response.status).toBe(200)
+   expect(consume).toHaveBeenCalledWith(`rl:search-suggest:${expected}:`, rateLimit.SEARCH_SUGGEST_POLICY)
+   expect(prismaMock.product.findMany).not.toHaveBeenCalled()
+})

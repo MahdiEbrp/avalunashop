@@ -58,3 +58,8 @@ describe('canonical slug matching', () => {
       )
    })
 })
+
+it('removes a trailing separator when the maximum slug length cuts between words', () => {
+   const title = `${'a'.repeat(119)} b`
+   expect(productSlug(title)).toBe('a'.repeat(119))
+})
