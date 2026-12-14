@@ -55,7 +55,7 @@ export function isCloudinaryUploadConfigured(): boolean {
 export function isBlobUploadConfigured(): boolean {
    return Boolean(
       process.env.NEXT_PUBLIC_BLOB_UPLOAD?.trim() ||
-         process.env.BLOB_READ_WRITE_TOKEN?.trim()
+      process.env.BLOB_READ_WRITE_TOKEN?.trim()
    )
 }
 
@@ -86,10 +86,13 @@ function isSafeBlobUrl(parsed: URL): boolean {
    if (!BLOB_HOST_PATTERN.test(parsed.hostname)) return false
    if (parsed.search || parsed.hash) return false
 
-   /* `decodeURIComponent` cannot throw on the paths a Blob store serves — they
-      are its own keys — and a malformed escape would fail the pattern below
-      anyway, so there is no separate catch here. */
-   const decodedPathname = decodeURIComponent(parsed.pathname)
+   // This validator also sees untrusted form/API input, not only Blob keys.
+   let decodedPathname: string
+   try {
+      decodedPathname = decodeURIComponent(parsed.pathname)
+   } catch {
+      return false
+   }
    if (decodedPathname.includes('..') || decodedPathname.includes('//')) {
       return false
    }
@@ -125,7 +128,7 @@ export function isSafeMediaUrl(value: string): boolean {
       return false
    }
 
-   if (parsed.protocol !== 'https:') return false
+   if (parsed.protocol !== 'https:' || parsed.port) return false
    if (parsed.username || parsed.password) return false
 
    return isSafeCloudinaryUrl(parsed) || isSafeBlobUrl(parsed)

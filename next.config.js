@@ -67,20 +67,28 @@ module.exports = withNextIntl({
    // Traces only the files the server needs, so the runtime image stays small.
    output: 'standalone',
    images: {
-      // AVIF is ~30% smaller than WebP at the same quality; Next negotiates it
+      // Offer AVIF and WebP; actual savings depend on the asset. Next negotiates it
       // from the Accept header and falls back to WebP and then the original.
       formats: ['image/avif', 'image/webp'],
       minimumCacheTTL: 2_678_400,
+      // Uploads are capped at 5 MiB. Bound optimizer buffering to that same
+      // source size and do not follow redirects off an approved media URL.
+      maximumResponseBody: 5 * 1024 * 1024,
+      maximumRedirects: 0,
+      dangerouslyAllowLocalIP: false,
+      dangerouslyAllowSVG: false,
       // Only the two stores the admin uploader writes to. An open wildcard
       // turns the optimizer into a free image proxy for anyone.
       remotePatterns: [
          {
             protocol: 'https',
             hostname: 'res.cloudinary.com',
+            port: '',
          },
          {
             protocol: 'https',
             hostname: '*.public.blob.vercel-storage.com',
+            port: '',
          },
       ],
    },

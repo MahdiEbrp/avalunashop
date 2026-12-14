@@ -2,6 +2,8 @@ import {
    ALLOWED_IMAGE_FORMATS,
    UPLOAD_FOLDER,
    buildBlobPathname,
+   isBlobUploadConfigured,
+   isCloudinaryUploadConfigured,
    isSafeBlobPathname,
    isSafeMediaUrl,
    mediaUrlSchema,
@@ -12,11 +14,10 @@ const BLOB_HOST = 'store1.public.blob.vercel-storage.com'
 const blob = (path: string, host = BLOB_HOST) => `https://${host}/${path}`
 
 describe('Vercel Blob media URLs', () => {
-
    it('accepts a public blob URL inside the app folder', () => {
-      expect(
-         isSafeMediaUrl(blob(`${UPLOAD_FOLDER}/abc123def456.png`))
-      ).toBe(true)
+      expect(isSafeMediaUrl(blob(`${UPLOAD_FOLDER}/abc123def456.png`))).toBe(
+         true
+      )
       expect(isSafeMediaUrl(blob(`${UPLOAD_FOLDER}/a.webp`))).toBe(true)
       expect(isSafeMediaUrl(blob(`${UPLOAD_FOLDER}/a.avif`))).toBe(true)
       expect(isSafeMediaUrl(blob(`${UPLOAD_FOLDER}/a.jpeg`))).toBe(true)
@@ -40,12 +41,18 @@ describe('Vercel Blob media URLs', () => {
    it('rejects a look-alike host', () => {
       expect(
          isSafeMediaUrl(
-            blob(`${UPLOAD_FOLDER}/a.png`, 'store1.public.blob.vercel-storage.com.evil.test')
+            blob(
+               `${UPLOAD_FOLDER}/a.png`,
+               'store1.public.blob.vercel-storage.com.evil.test'
+            )
          )
       ).toBe(false)
       expect(
          isSafeMediaUrl(
-            blob(`${UPLOAD_FOLDER}/a.png`, 'evil-test.public.blob.vercel-storage.com')
+            blob(
+               `${UPLOAD_FOLDER}/a.png`,
+               'evil-test.public.blob.vercel-storage.com'
+            )
          )
       ).toBe(true)
       /* A dot inside the store label would let the suffix check be gamed. */
@@ -54,7 +61,11 @@ describe('Vercel Blob media URLs', () => {
             blob(`${UPLOAD_FOLDER}/a.png`, 'a.b.public.blob.vercel-storage.com')
          )
       ).toBe(false)
-      expect(isSafeMediaUrl(blob(`${UPLOAD_FOLDER}/a.png`, 'blob.vercel-storage.com'))).toBe(false)
+      expect(
+         isSafeMediaUrl(
+            blob(`${UPLOAD_FOLDER}/a.png`, 'blob.vercel-storage.com')
+         )
+      ).toBe(false)
    })
 
    it('rejects a query or hash, which is how a signed URL would leak in', () => {
@@ -80,6 +91,37 @@ describe('Vercel Blob media URLs', () => {
          does not rewrite the very scheme the test is about. */
       const insecure = `http://${BLOB_HOST}/${UPLOAD_FOLDER}/a.png`
       expect(isSafeMediaUrl(insecure)).toBe(false)
+   })
+
+   it.each(['%', '%ZZ', '%E0%A4%A'])(
+      'rejects malformed Blob escapes without throwing: %s',
+      (escape) => {
+         const url = blob(`${UPLOAD_FOLDER}/${escape}.png`)
+         expect(isSafeMediaUrl(url)).toBe(false)
+         expect(mediaUrlSchema.safeParse(url).success).toBe(false)
+      }
+   )
+
+   it.each([
+      `https://${BLOB_HOST}:8443/${UPLOAD_FOLDER}/a.png`,
+      'https://res.cloudinary.com:8443/demo/image/upload/a.png',
+   ])('rejects a nonstandard media port: %s', (url) => {
+      expect(isSafeMediaUrl(url)).toBe(false)
+      expect(mediaUrlSchema.safeParse(url).success).toBe(false)
+   })
+
+   it('accepts explicit default HTTPS ports and ordinary escaped Blob filenames', () => {
+      expect(
+         isSafeMediaUrl(`https://${BLOB_HOST}:443/${UPLOAD_FOLDER}/a.png`)
+      ).toBe(true)
+      expect(
+         isSafeMediaUrl(
+            'https://res.cloudinary.com:443/demo/image/upload/a.png'
+         )
+      ).toBe(true)
+      expect(isSafeMediaUrl(blob(`${UPLOAD_FOLDER}/photo%20one.png`))).toBe(
+         true
+      )
    })
 
    it('leaves the Cloudinary rules untouched', () => {
@@ -149,5 +191,35 @@ describe('Blob pathnames', () => {
          a compile error rather than a case to assert. A non-string is what a
          query string or a JSON body can actually hand it. */
       expect(isSafeBlobPathname(42)).toBe(false)
+   })
+})
+
+describe('optional upload configuration', () => {
+   afterEach(() => vi.unstubAllEnvs())
+
+   it('requires a nonblank Cloudinary cloud name', () => {
+      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+      delete process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+      expect(isCloudinaryUploadConfigured()).toBe(false)
+      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', ' '.repeat(3))
+      expect(isCloudinaryUploadConfigured()).toBe(false)
+      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', ' demo ')
+      expect(isCloudinaryUploadConfigured()).toBe(true)
+   })
+
+   it('accepts either Blob configuration source and rejects blank values', () => {
+      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '')
+      delete process.env.NEXT_PUBLIC_BLOB_UPLOAD
+      vi.stubEnv('BLOB_READ_WRITE_TOKEN', '')
+      delete process.env.BLOB_READ_WRITE_TOKEN
+      expect(isBlobUploadConfigured()).toBe(false)
+      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', ' '.repeat(3))
+      vi.stubEnv('BLOB_READ_WRITE_TOKEN', ' '.repeat(3))
+      expect(isBlobUploadConfigured()).toBe(false)
+      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '1')
+      expect(isBlobUploadConfigured()).toBe(true)
+      vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '')
+      vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'test-placeholder')
+      expect(isBlobUploadConfigured()).toBe(true)
    })
 })
