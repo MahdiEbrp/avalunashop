@@ -16,8 +16,15 @@ export const CartGrid = () => {
 
    if (loading || !isVariableValid(cart) || !isVariableValid(cart.items)) {
       return (
-         <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3" dir="rtl">
+         <div
+            className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3"
+            dir="rtl"
+            aria-busy="true"
+         >
             <div className="space-y-3 md:col-span-2">
+               <p role="status" className="sr-only">
+                  {t('loadingCart')}
+               </p>
                {Array.from({ length: 3 }).map((_, index) => (
                   <Skeleton key={index} />
                ))}
