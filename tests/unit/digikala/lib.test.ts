@@ -112,6 +112,7 @@ describe('sold counts', () => {
                order: {
                   status: {
                      notIn: [
+                        'PendingPayment',
                         'Cancelled',
                         'RefundProcessing',
                         'RefundCompleted',

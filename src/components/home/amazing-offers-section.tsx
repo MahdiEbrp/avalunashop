@@ -14,9 +14,8 @@ import type { CSSProperties } from 'react'
 const faDigits = new Intl.NumberFormat('fa-IR')
 
 /**
- * «پیشنهاد ویژه» — the crimson gradient rail. Countdown targets a real
- * instant (end of local day by default); the sell-through bars are computed
- * from settled orders, never invented.
+ * «پیشنهاد ویژه» — countdown is opt-in: callers must supply a real campaign
+ * deadline. An ordinary discount does not imply an expiry at midnight.
  */
 export function AmazingOffersSection({
    offers,
@@ -29,7 +28,7 @@ export function AmazingOffersSection({
    className,
 }: Readonly<{
    offers: AmazingOffer[]
-   endsAt: string
+   endsAt?: string
    title: string
    endsInLabel: string
    seeAllHref: string
@@ -60,15 +59,19 @@ export function AmazingOffersSection({
                   <h2 className="text-base font-black text-white md:text-xl">
                      {title}
                   </h2>
-                  <p className="text-xs font-medium text-white/85">
-                     {endsInLabel}
-                  </p>
+                  {endsAt ? (
+                     <p className="text-xs font-medium text-white/85">
+                        {endsInLabel}
+                     </p>
+                  ) : null}
                </div>
-               <CountdownTimer
-                  endsAt={endsAt}
-                  ariaLabel={endsInLabel}
-                  className="ms-1 hidden sm:inline-flex"
-               />
+               {endsAt ? (
+                  <CountdownTimer
+                     endsAt={endsAt}
+                     ariaLabel={endsInLabel}
+                     className="ms-1 hidden sm:inline-flex"
+                  />
+               ) : null}
             </div>
             <Link
                href={seeAllHref}
@@ -77,13 +80,15 @@ export function AmazingOffersSection({
                {seeAllLabel}
             </Link>
          </div>
-         <div className="sm:hidden">
-            <CountdownTimer
-               endsAt={endsAt}
-               ariaLabel={endsInLabel}
-               className="mb-2 ms-1"
-            />
-         </div>
+         {endsAt ? (
+            <div className="sm:hidden">
+               <CountdownTimer
+                  endsAt={endsAt}
+                  ariaLabel={endsInLabel}
+                  className="mb-2 ms-1"
+               />
+            </div>
+         ) : null}
 
          <Carousel
             ariaLabel={title}

@@ -184,6 +184,13 @@ const offer = (id: string, price: number, discount: number, image: string | null
 })
 
 describe('home merchandised shelves', () => {
+   it('does not imply an expiry when no real campaign deadline exists', () => {
+      render(<AmazingOffersSection offers={[offer('a', 100, 20, '/a.png')]} title="Offers" endsInLabel="Ends soon" seeAllHref="/products" seeAllLabel="See all" soldLabel="sold" />)
+      expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+      expect(screen.queryByText('Ends soon')).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /Offer a/ })).toBeInTheDocument()
+   })
+
 
    it('renders discounted prices, delivery promises and sold-through bars', () => {
       render(
@@ -206,6 +213,7 @@ describe('home merchandised shelves', () => {
       )
 
       expect(screen.getByRole('region', { name: 'Amazing offers' })).toBeInTheDocument()
+      expect(screen.getAllByRole('timer', { name: 'Ends soon' })).toHaveLength(2)
       expect(screen.getByText('بدون تصویر')).toBeInTheDocument()
       expect(screen.getAllByRole('progressbar', { name: 'sold' })).toHaveLength(2)
       expect(screen.getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/products?sale=1')

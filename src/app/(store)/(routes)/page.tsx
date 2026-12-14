@@ -41,12 +41,6 @@ const SHORTCUT_ICONS: ShortcutItem['icon'][] = [
    'home',
 ]
 
-function endOfLocalDay(): string {
-   const date = new Date()
-   date.setHours(23, 59, 59, 999)
-   return date.toISOString()
-}
-
 export default async function Index() {
    const t = await getTranslations('home')
 
@@ -55,7 +49,7 @@ export default async function Index() {
          prisma.product.findMany({
             where: { status: 'PUBLISHED', isAvailable: true },
             include: { brand: true, categories: true, ...VARIANT_CARD_INCLUDE },
-            orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
+            orderBy: { createdAt: 'desc' },
             take: 10,
          }),
          prisma.product.findMany({
@@ -75,19 +69,26 @@ export default async function Index() {
             select: {
                id: true,
                title: true,
-               _count: { select: { products: true } },
+               _count: {
+                  select: {
+                     products: {
+                        where: { status: 'PUBLISHED', isAvailable: true },
+                     },
+                  },
+               },
             },
             orderBy: { products: { _count: 'desc' } },
             take: 12,
          }),
          prisma.banner.findMany({
+            where: { isActive: true },
             select: {
                id: true,
                label: true,
                image: true,
                categories: { select: { title: true } },
             },
-            orderBy: { createdAt: 'desc' },
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
             take: 5,
          }),
          prisma.brand.findMany({
@@ -215,7 +216,6 @@ export default async function Index() {
 
          <AmazingOffersSection
             offers={offers}
-            endsAt={endOfLocalDay()}
             title={t('amazingTitle')}
             endsInLabel={t('amazingEndsIn')}
             seeAllHref="/products?sort=least_expensive"

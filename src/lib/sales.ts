@@ -1,12 +1,13 @@
 import prisma from '@/lib/prisma'
 
 /**
- * Units sold per product across settled orders (anything not cancelled or
- * refunded). Used by the Amazing Offers sell-through bar — a real number,
+ * Units sold per product across orders excluding unpaid, cancelled, denied or
+ * refunding/refunded orders. Used by the Amazing Offers sell-through bar — a real number,
  * never an invented one.
  */
 
 const EXCLUDED_STATUSES = [
+   'PendingPayment',
    'Cancelled',
    'RefundProcessing',
    'RefundCompleted',
