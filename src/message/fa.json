@@ -406,7 +406,8 @@
     "shippingMethodsNotice": "روش‌های ارسال در مرحله ثبت سفارش نمایش داده می‌شوند.",
     "wishlistNotice": "افزودن به علاقه‌مندی‌ها برای حساب‌های واردشده فعال است.",
     "removeFromWishlist": "حذف از علاقه‌مندی‌ها",
-    "addToWishlist": "افزودن به علاقه‌مندی‌ها"
+    "addToWishlist": "افزودن به علاقه‌مندی‌ها",
+    "wishlistUpdateFailed": "ذخیره تغییرات علاقه‌مندی انجام نشد؛ دوباره تلاش کنید."
   },
   "profile": {
     "switcherAddresses": "نشانی‌ها",
