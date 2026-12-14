@@ -1,7 +1,8 @@
 import { cn } from '@/lib/utils'
 import type { PromoBanner } from '@/types/home'
-import Image from 'next/image'
 import Link from 'next/link'
+
+import { BannerImage } from './banner-image'
 
 /**
  * The promo tiles row — 1 column on phones, 2 on ≥sm, 4 on ≥lg. Fed by the
@@ -32,10 +33,10 @@ export function PromoBannerGrid({
                href={banner.href}
                className="group relative aspect-wide overflow-hidden rounded-2xl bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-               <Image
-                  src={banner.image}
-                  alt={banner.label}
-                  fill
+               <BannerImage
+                  image={banner.image}
+                  mobileImage={banner.mobileImage}
+                  label={banner.label}
                   sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
                   className="object-cover transition-transform duration-500 group-hover:scale-105"
                />

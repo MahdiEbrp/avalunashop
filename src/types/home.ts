@@ -9,6 +9,8 @@ export interface HeroBanner {
    id: string
    label: string
    image: string
+   /** Optional admin-provided artwork for viewports below 640px. */
+   mobileImage?: string | null
    /** Destination when the slide is activated. */
    href: string
 }
@@ -69,6 +71,7 @@ export interface PromoBanner {
    id: string
    label: string
    image: string
+   mobileImage?: string | null
    href: string
 }
 
