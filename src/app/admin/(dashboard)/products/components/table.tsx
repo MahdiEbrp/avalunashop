@@ -16,6 +16,7 @@ import {
    buildProductSortHref,
 } from '@/lib/admin/product-filters'
 import { getPriceBreakdown } from '@/lib/price'
+import { productPath } from '@/lib/product-url'
 import { cn, formatter } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import {
@@ -246,7 +247,7 @@ function PriceCell({ item }: Readonly<{ item: ProductColumn }>) {
  * `/admin/products/new?from=…`, which the new-product page never read, and the
  * second was muted text with no handler.
  */
-function RowActions({ id }: Readonly<{ id: string }>) {
+function RowActions({ id, title }: Readonly<{ id: string; title: string }>) {
    return (
       <div className="flex items-center justify-end gap-1">
          <Button
@@ -278,7 +279,7 @@ function RowActions({ id }: Readonly<{ id: string }>) {
                </DropdownMenuItem>
                <DropdownMenuItem asChild>
                   <Link
-                     href={`/products/${id}`}
+                     href={productPath(id, title)}
                      target="_blank"
                      rel="noreferrer"
                   >
@@ -657,7 +658,7 @@ export function ProductsTable({
                         {/* Pinned so a row is always actionable, however far the
                             table is scrolled sideways. */}
                         <td className="bg-card group-hover:bg-secondary/60 sticky end-0 w-22 min-w-22 border-s border-border px-2 py-2 transition-colors">
-                           <RowActions id={item.id} />
+                           <RowActions id={item.id} title={item.title} />
                         </td>
                      </tr>
                   ))}
@@ -704,7 +705,7 @@ export function ProductsTable({
                      </div>
                      <PriceCell item={item} />
                   </div>
-                  <RowActions id={item.id} />
+                  <RowActions id={item.id} title={item.title} />
                </li>
             ))}
          </ul>

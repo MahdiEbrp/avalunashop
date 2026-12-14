@@ -1,3 +1,4 @@
+import { productPath } from '@/lib/product-url'
 import { cn } from '@/lib/utils'
 import type { MiniCartData } from '@/types/cart'
 import { ArrowLeftIcon, ShoppingBasketIcon, TruckIcon } from 'lucide-react'
@@ -48,9 +49,12 @@ export function MiniCart({
             <>
                <ul className="flex flex-col divide-y divide-border">
                   {data.lines.slice(0, 3).map((line) => (
-                     <li key={line.productId} className="flex items-center gap-2 py-2">
+                     <li
+                        key={line.productId}
+                        className="flex items-center gap-2 py-2"
+                     >
                         <Link
-                           href={`/products/${line.productId}`}
+                           href={productPath(line.productId, line.productTitle ?? line.title)}
                            className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-secondary"
                         >
                            {line.image ? (
@@ -65,7 +69,7 @@ export function MiniCart({
                         </Link>
                         <div className="min-w-0 flex-1">
                            <Link
-                              href={`/products/${line.productId}`}
+                              href={productPath(line.productId, line.productTitle ?? line.title)}
                               className="line-clamp-2 text-2xs font-medium leading-4 text-foreground hover:text-digikala"
                            >
                               {line.title}
@@ -89,9 +93,7 @@ export function MiniCart({
                ) : null}
 
                <div className="mt-2 flex items-center justify-between gap-2 border-t border-border pt-2">
-                  <span className="text-2xs text-muted-foreground">
-                     مجموع
-                  </span>
+                  <span className="text-2xs text-muted-foreground">مجموع</span>
                   <span className="text-sm font-extrabold tabular-nums text-foreground">
                      {toman.format(data.subtotal)}
                      <span className="ms-1 text-xs font-medium text-muted-foreground">
@@ -100,7 +102,10 @@ export function MiniCart({
                   </span>
                </div>
                <p className="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground">
-                  <TruckIcon className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
+                  <TruckIcon
+                     className="h-3.5 w-3.5 shrink-0 text-success"
+                     aria-hidden="true"
+                  />
                   {freeShippingNote}
                </p>
                <div className="mt-2 grid grid-cols-2 gap-2">

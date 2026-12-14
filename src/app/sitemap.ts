@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { productPath } from '@/lib/product-url'
 import { absoluteUrl } from '@/lib/site-url'
 
 export const dynamic = 'force-dynamic'
@@ -9,10 +10,10 @@ export const dynamic = 'force-dynamic'
 export default async function sitemap() {
    const productRows = await prisma.product.findMany({
       where: { status: 'PUBLISHED' },
-      select: { id: true, updatedAt: true },
+      select: { id: true, title: true, updatedAt: true },
    })
-   const products = productRows.map(({ id, updatedAt }) => ({
-      url: absoluteUrl(`/products/${id}`),
+   const products = productRows.map(({ id, title, updatedAt }) => ({
+      url: absoluteUrl(productPath(id, title)),
       lastModified: updatedAt,
    }))
 

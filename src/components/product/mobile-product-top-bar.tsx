@@ -1,7 +1,9 @@
 'use client'
 
-import { cn } from '@/lib/utils'
 import { useAuthenticated } from '@/hooks/useAuthentication'
+import { productPath } from '@/lib/product-url'
+import { absoluteUrl } from '@/lib/site-url'
+import { cn } from '@/lib/utils'
 import { ChevronRightIcon, HeartIcon, Share2Icon } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -79,7 +81,7 @@ export function MobileProductTopBar({
    }
 
    async function share() {
-      const url = globalThis.location?.href ?? ''
+      const url = absoluteUrl(productPath(productId, title))
       try {
          if (typeof navigator !== 'undefined' && navigator.share) {
             await navigator.share({ title, url })

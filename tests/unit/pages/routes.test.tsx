@@ -798,7 +798,7 @@ describe('metadata routes', () => {
 
    it('sitemap lists static, product and blog URLs', async () => {
       prismaMock.product.findMany.mockResolvedValue([
-         { id: 'p1', updatedAt: new Date('2024-01-01') },
+         { id: 'p1', title: 'Runner', updatedAt: new Date('2024-01-01') },
       ])
       prismaMock.blog.findMany.mockResolvedValue([
          { slug: 'post', updatedAt: new Date('2024-02-01') },
@@ -816,7 +816,7 @@ describe('metadata routes', () => {
          `${process.env.NEXT_PUBLIC_URL}/shipping`,
          `${process.env.NEXT_PUBLIC_URL}/returns`,
          `${process.env.NEXT_PUBLIC_URL}/contact`,
-         `${process.env.NEXT_PUBLIC_URL}/products/p1`,
+         `${process.env.NEXT_PUBLIC_URL}/product/p1/runner`,
          `${process.env.NEXT_PUBLIC_URL}/blog/post`,
       ])
    })

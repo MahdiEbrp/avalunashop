@@ -1,14 +1,15 @@
-import type { CSSProperties } from 'react'
+import { DeliveryTag } from '@/components/product/delivery-tag'
+import { DiscountBadge } from '@/components/product/discount-badge'
+import { Carousel } from '@/components/ui/carousel'
+import { CountdownTimer } from '@/components/ui/countdown-timer'
+import { getPriceBreakdown } from '@/lib/price'
+import { productPath } from '@/lib/product-url'
 import { cn } from '@/lib/utils'
 import type { AmazingOffer } from '@/types/home'
-import { getPriceBreakdown } from '@/lib/price'
 import { ZapIcon } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { Carousel } from '@/components/ui/carousel'
-import { CountdownTimer } from '@/components/ui/countdown-timer'
-import { DiscountBadge } from '@/components/product/discount-badge'
-import { DeliveryTag } from '@/components/product/delivery-tag'
+import type { CSSProperties } from 'react'
 
 const faDigits = new Intl.NumberFormat('fa-IR')
 
@@ -77,7 +78,11 @@ export function AmazingOffersSection({
             </Link>
          </div>
          <div className="sm:hidden">
-            <CountdownTimer endsAt={endsAt} ariaLabel={endsInLabel} className="mb-2 ms-1" />
+            <CountdownTimer
+               endsAt={endsAt}
+               ariaLabel={endsInLabel}
+               className="mb-2 ms-1"
+            />
          </div>
 
          <Carousel
@@ -91,7 +96,7 @@ export function AmazingOffersSection({
                return (
                   <Link
                      key={offer.id}
-                     href={`/products/${offer.id}`}
+                     href={productPath(offer.id, offer.title)}
                      className="flex h-full flex-col gap-2 rounded-xl bg-white p-2 transition-transform hover:-translate-y-0.5"
                   >
                      <span className="relative block aspect-square overflow-hidden rounded-lg bg-secondary">
@@ -141,7 +146,11 @@ export function AmazingOffersSection({
                            >
                               <span
                                  className="block h-full w-(--sold) rounded-full bg-digikala transition-all"
-                                 style={{ '--sold': `${offer.soldPercent}%` } as CSSProperties}
+                                 style={
+                                    {
+                                       '--sold': `${offer.soldPercent}%`,
+                                    } as CSSProperties
+                                 }
                               />
                            </span>
                            <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">

@@ -279,7 +279,7 @@ describe('desktop navigation and cart', () => {
             emptyLabel="empty"
          />
       )
-      expect(screen.getAllByRole('link', { name: /Shoe/ })[0]).toHaveAttribute('href', '/products/p1')
+      expect(screen.getAllByRole('link', { name: /Shoe/ })[0]).toHaveAttribute('href', '/product/p1/shoe')
       expect(screen.getByRole('link', { name: 'checkout' })).toHaveAttribute('href', '/checkout')
 
       const { container, rerender } = render(
@@ -603,7 +603,7 @@ describe('search bar keyboard and failure paths', () => {
       await user.keyboard('{ArrowDown}')
       await user.keyboard('{Enter}')
 
-      expect(routerMock.push).toHaveBeenCalledWith('/products/p1')
+      expect(routerMock.push).toHaveBeenCalledWith('/product/p1/shoe')
    })
 
    it('navigates to the show-all row on Enter when it is highlighted', async () => {
@@ -727,7 +727,7 @@ describe('search bar keyboard and failure paths', () => {
       await user.type(input, 'sh')
       const option = await screen.findByRole('option', { name: /Shoe/ })
       fireEvent.mouseDown(option)
-      expect(routerMock.push).toHaveBeenCalledWith('/products/p1')
+      expect(routerMock.push).toHaveBeenCalledWith('/product/p1/shoe')
    })
 
    it('highlights the show-all row on hover and selects it on mouse down', async () => {
@@ -933,7 +933,7 @@ describe('mini cart rendering gaps', () => {
       expect(screen.getByText(/کالا/)).toBeInTheDocument()
       expect(screen.getByRole('link', { name: /Line 1/ })).toHaveAttribute(
          'href',
-         '/products/1'
+         '/product/1/line-1'
       )
    })
 })

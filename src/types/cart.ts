@@ -10,6 +10,8 @@ export interface MiniCartLine {
    /** Set for variant lines (e.g. «مشکی / ۲۵۶GB»); null otherwise. */
    variantId: string | null
    title: string
+   /** Product title without the selected variant, for canonical URLs. */
+   productTitle?: string
    image: string | null
    /** Integer Toman, shelf price before discount. */
    unitPrice: number

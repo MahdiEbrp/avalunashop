@@ -138,7 +138,7 @@ describe('products table rows', () => {
          within(screen.getAllByRole('menu')[0]).getByRole('menuitem', {
             name: 'مشاهده در سایت',
          })
-      ).toHaveAttribute('href', '/products/p1')
+      ).toHaveAttribute('href', '/product/p1/' + encodeURIComponent('کفش-دو'))
    })
 
    it('draws a full red bar for an empty shelf and a short green one below the threshold', () => {

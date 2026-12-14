@@ -1,10 +1,12 @@
 import { getPriceBreakdown } from '@/lib/price'
+import { productPath } from '@/lib/product-url'
 import { cn } from '@/lib/utils'
 import type { ProductSummary } from '@/types/product'
 import Image from 'next/image'
 import Link from 'next/link'
-import { DiscountBadge } from './discount-badge'
+
 import { DeliveryTag } from './delivery-tag'
+import { DiscountBadge } from './discount-badge'
 import { PriceTag } from './price-tag'
 import { RatingStars } from './rating-stars'
 import { WishlistHeart } from './wishlist-heart'
@@ -39,7 +41,7 @@ export function ProductCard({
          )}
       >
          <Link
-            href={`/products/${product.id}`}
+            href={productPath(product.id, product.title)}
             className="relative block aspect-square overflow-hidden bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={product.title}
          >
@@ -84,7 +86,7 @@ export function ProductCard({
                </Link>
             ) : null}
             <Link
-               href={`/products/${product.id}`}
+               href={productPath(product.id, product.title)}
                className="line-clamp-2 min-h-10 text-xs font-medium leading-5 text-card-foreground transition-colors hover:text-digikala md:text-sm"
             >
                {product.title}
