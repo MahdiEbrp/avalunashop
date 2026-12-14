@@ -40,9 +40,7 @@ describe('profile UserForm', () => {
 
       render(
          <UserForm
-            initialData={
-               { name: 'Ada', email: 'a@b.co', phone: '0912' } as never
-            }
+            initialData={{ name: 'Ada', email: 'a@b.co', phone: '0912' }}
          />
       )
 
@@ -70,9 +68,7 @@ describe('profile UserForm', () => {
 
       render(
          <UserForm
-            initialData={
-               { name: 'Ada', email: 'a@b.co', phone: '0912' } as never
-            }
+            initialData={{ name: 'Ada', email: 'a@b.co', phone: '0912' }}
          />
       )
 
@@ -94,11 +90,7 @@ describe('profile UserForm', () => {
    it('leaves the fields blank when the stored row has nulls', () => {
       /* Prisma allows all three to be null; the form must not render "null". */
       render(
-         <UserForm
-            initialData={
-               { name: null, email: null, phone: null } as never
-            }
-         />
+         <UserForm initialData={{ name: null, email: null, phone: null }} />
       )
 
       expect(screen.queryByDisplayValue('null')).not.toBeInTheDocument()
@@ -110,9 +102,7 @@ describe('profile UserForm', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       render(
-         <UserForm
-            initialData={{ name: '', email: 'a@b.co', phone: '1' } as never}
-         />
+         <UserForm initialData={{ name: '', email: 'a@b.co', phone: '1' }} />
       )
 
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
@@ -147,9 +137,7 @@ describe('profile UserForm', () => {
 
       render(
          <UserForm
-            initialData={
-               { name: 'Ada', email: 'a@b.co', phone: '0912' } as never
-            }
+            initialData={{ name: 'Ada', email: 'a@b.co', phone: '0912' }}
          />
       )
 

@@ -75,7 +75,8 @@ describe('cart Receipt', () => {
       expect(screen.getAllByText('۰ تومان').length).toBeGreaterThanOrEqual(3)
    })
 
-   it('links guests to the login page with a checkout return path', () => {
+   it('links guests with items to login with a checkout return path', () => {
+      cartValue.cart = { items: [{ product, productId: 'p1', count: 1 }] } as never
       render(<Receipt />)
 
       expect(screen.getByRole('link')).toHaveAttribute(
@@ -434,4 +435,27 @@ describe('cart — variant lines', () => {
       /* No product snapshot: the line total renders as zero. */
       expect(screen.getByText('۱۳۰ تومان')).toBeInTheDocument()
    })
+})
+
+it.each([true, false])('renders a genuinely disabled checkout control for an empty cart (member=%s)', (authenticated) => {
+   authValue.authenticated = authenticated
+   cartValue.cart = { items: [] } as never
+   render(<Receipt />)
+   const label = authenticated ? 'ادامه و انتخاب روش ارسال' : 'ورود برای ادامه خرید'
+   expect(screen.getByRole('button', { name: label })).toBeDisabled()
+   expect(screen.queryByRole('link', { name: label })).not.toBeInTheDocument()
+})
+
+it('cannot follow a stale populated receipt link while the cart is refreshing', () => {
+   cartValue.cart = { items: [{ product, productId: 'p1', count: 1 }] } as never
+   ;(cartValue as { loading?: boolean }).loading = true
+   render(<Receipt />)
+   expect(screen.getByRole('button', { name: 'ورود برای ادامه خرید' })).toBeDisabled()
+   expect(screen.queryByRole('link')).not.toBeInTheDocument()
+})
+
+it('exposes a named loading status while cart skeletons are displayed', () => {
+   render(<CartGrid />)
+   expect(screen.getByRole('status')).toHaveTextContent('در حال دریافت سبد خرید')
+   expect(screen.getByRole('status').closest('[aria-busy="true"]')).not.toBeNull()
 })

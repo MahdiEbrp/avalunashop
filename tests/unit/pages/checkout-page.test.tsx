@@ -149,8 +149,9 @@ describe('checkout — gating states', () => {
       render(<CheckoutPage />)
 
       expect(
-         screen.getByText('در حال بارگذاری اطلاعات خرید...')
-      ).toBeInTheDocument()
+         screen.getByRole('status')
+      ).toHaveTextContent('در حال بارگذاری اطلاعات خرید...')
+      expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
    })
 
    it('asks a signed-out visitor to log in', async () => {
@@ -161,6 +162,7 @@ describe('checkout — gating states', () => {
       expect(
          await screen.findByText('برای ادامه خرید وارد حساب کاربری شوید')
       ).toBeInTheDocument()
+      expect(screen.getByRole('link')).toHaveAttribute('href', '/login?next=%2Fcheckout')
    })
 
    it('reports an empty cart instead of an order form', async () => {

@@ -344,6 +344,7 @@
     "decreaseQty": "کاهش تعداد",
     "increaseQty": "افزایش تعداد",
     "summaryTitle": "خلاصه سبد خرید",
+    "loadingCart": "در حال دریافت سبد خرید",
     "itemsSubtotal": "جمع کالاها",
     "productsDiscount": "تخفیف محصولات",
     "subtotalAfterDiscount": "جمع کالاها پس از تخفیف",

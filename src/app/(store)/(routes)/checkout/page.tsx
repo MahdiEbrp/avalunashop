@@ -587,7 +587,12 @@ function CheckoutContent() {
 
    if (userLoading || cartLoading || addressesLoading) {
       return (
-         <div className="container mx-auto p-6 text-center" dir="rtl">
+         <div
+            className="container mx-auto p-6 text-center"
+            dir="rtl"
+            role="status"
+            aria-busy="true"
+         >
             {t('loadingCheckout')}
          </div>
       )
@@ -600,7 +605,7 @@ function CheckoutContent() {
                <CardContent className="space-y-4 p-6 text-center">
                   <h1 className="text-xl font-bold">{t('loginPrompt')}</h1>
                   <Button className="w-full" asChild>
-                     <Link href="/login">{t('loginButton')}</Link>
+                     <Link href="/login?next=%2Fcheckout">{t('loginButton')}</Link>
                   </Button>
                </CardContent>
             </Card>
