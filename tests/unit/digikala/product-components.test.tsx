@@ -743,7 +743,7 @@ describe('product gallery and section tabs', () => {
       )
 
       expect(screen.getByRole('region', { name: 'Shoe' })).toBeInTheDocument()
-      await userEvent.setup().click(screen.getByRole('tab', { name: '۲' }))
+      await userEvent.setup().click(screen.getByRole('button', { name: '۲' }))
       expect(emblaState.scrollTo).toHaveBeenCalledWith(1)
 
       const imageButtons = container.querySelectorAll(
@@ -757,10 +757,10 @@ describe('product gallery and section tabs', () => {
       fireEvent.mouseMove(selectedButton, { clientX: 25, clientY: 75 })
       fireEvent.mouseEnter(selectedButton)
       const zoomedImage = selectedButton.querySelector('img')
-      expect(zoomedImage).toHaveClass('scale-175')
+      expect(zoomedImage).toHaveClass('motion-safe:scale-175')
       expect(zoomedImage).toHaveStyle({ '--zoom-origin': '25% 75%' })
       fireEvent.mouseLeave(selectedButton)
-      expect(container.querySelector('img.scale-175')).not.toBeInTheDocument()
+      expect(container.querySelector('img[class*="scale-175"]')).not.toBeInTheDocument()
 
       fireEvent.click(imageButtons[0])
 
@@ -823,7 +823,7 @@ describe('product gallery and section tabs', () => {
          screen.getByRole('button', { name: 'pick black' }).click()
       })
 
-      const thumbnails = screen.getAllByRole('tab')
+      const thumbnails = screen.getAllByRole('button', { name: /^[۱۲۳]$/ })
       expect(thumbnails).toHaveLength(3)
       expect(srcOfThumbnails()[0]).toContain('/black.png')
    })
@@ -861,7 +861,7 @@ describe('product gallery and section tabs', () => {
       /* A one-image gallery has no thumbnail rail at all; the assertion is
          that adding the variant photo did not create one — i.e. the image was
          recognised as already present rather than prepended again. */
-      expect(screen.queryAllByRole('tab')).toHaveLength(0)
+      expect(screen.queryAllByRole('button', { name: /^[۱۲۳]$/ })).toHaveLength(0)
    })
 
    it('uses the localized default gallery labels', async () => {

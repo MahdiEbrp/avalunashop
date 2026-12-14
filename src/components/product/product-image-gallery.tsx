@@ -1,11 +1,12 @@
 'use client'
 
 import { Modal } from '@/components/ui/modal'
+import { preferredScrollBehavior } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import useEmblaCarousel from 'embla-carousel-react'
 import { ChevronLeftIcon, ChevronRightIcon, ZoomInIcon } from 'lucide-react'
 import Image from 'next/image'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 
 import { useVariantImage } from './variant-image-context'
@@ -54,6 +55,8 @@ export function ProductImageGallery({
       loop: shownImages.length > 1,
    })
    const [selected, setSelected] = useState(0)
+   const thumbnailRefs = useRef<(HTMLButtonElement | null)[]>([])
+   const selectedIndex = Math.min(selected, Math.max(0, shownImages.length - 1))
    const [lightboxOpen, setLightboxOpen] = useState(false)
    const [zooming, setZooming] = useState(false)
    const [origin, setOrigin] = useState('50% 50%')
@@ -63,15 +66,23 @@ export function ProductImageGallery({
          setSelected(emblaApi?.selectedScrollSnap() ?? 0)
       }
       emblaApi?.on('select', onSelect)
+      emblaApi?.on('reInit', onSelect)
       onSelect()
       return () => {
          emblaApi?.off('select', onSelect)
+         emblaApi?.off('reInit', onSelect)
       }
    }, [emblaApi])
 
+   useEffect(() => {
+      if (!variantImage) return
+      // Select an existing variant photo too, not just newly prepended artwork.
+      emblaApi?.scrollTo(Math.max(0, shownImages.indexOf(variantImage)), true)
+   }, [emblaApi, variantImage, shownImages])
+
    const scrollTo = useCallback(
       (index: number) => {
-         emblaApi?.scrollTo(index)
+         emblaApi?.scrollTo(index, preferredScrollBehavior() === 'auto')
       },
       [emblaApi]
    )
@@ -89,7 +100,7 @@ export function ProductImageGallery({
       )
    }
 
-   const current = shownImages[Math.min(selected, shownImages.length - 1)]
+   const current = shownImages[selectedIndex]
 
    return (
       <div className={cn('flex flex-col gap-3', className)}>
@@ -136,11 +147,11 @@ export function ProductImageGallery({
                            className={cn(
                               'object-contain p-4 transition-transform duration-150',
                               zooming &&
-                                 index === selected &&
-                                 'scale-175 origin-(--zoom-origin)'
+                                 index === selectedIndex &&
+                                 'motion-safe:scale-175 origin-(--zoom-origin)'
                            )}
                            style={
-                              zooming && index === selected
+                              zooming && index === selectedIndex
                                  ? ({
                                       '--zoom-origin': origin,
                                    } as CSSProperties)
@@ -156,7 +167,7 @@ export function ProductImageGallery({
                aria-label={counterLabel}
                className="pointer-events-none absolute bottom-3 end-3 rounded-full bg-black/55 px-2 py-0.5 text-2xs tabular-nums text-white"
             >
-               {faDigits.format(selected + 1)} از{' '}
+               {faDigits.format(selectedIndex + 1)} از{' '}
                {faDigits.format(shownImages.length)}
             </span>
             <button
@@ -174,16 +185,35 @@ export function ProductImageGallery({
          {shownImages.length > 1 ? (
             <div
                className="flex gap-2 overflow-x-auto pb-1"
-               role="tablist"
+               role="group"
                aria-label={alt}
             >
                {shownImages.map((src, index) => {
-                  const active = index === selected
+                  const active = index === selectedIndex
                   return (
                      <button
                         key={`${src}-thumb-${index}`}
-                        role="tab"
-                        aria-selected={active}
+                        type="button"
+                        aria-pressed={active}
+                        tabIndex={active ? 0 : -1}
+                        ref={(node) => {
+                           thumbnailRefs.current[index] = node
+                        }}
+                        onKeyDown={(event) => {
+                           const targets: Partial<Record<string, number>> = {
+                              ArrowLeft: (index + 1) % shownImages.length,
+                              ArrowRight:
+                                 (index - 1 + shownImages.length) %
+                                 shownImages.length,
+                              Home: 0,
+                              End: shownImages.length - 1,
+                           }
+                           const target = targets[event.key]
+                           if (target === undefined) return
+                           event.preventDefault()
+                           thumbnailRefs.current[target]?.focus()
+                           scrollTo(target)
+                        }}
                         aria-label={faDigits.format(index + 1)}
                         onClick={() => {
                            scrollTo(index)
@@ -231,7 +261,9 @@ export function ProductImageGallery({
                         type="button"
                         aria-label={nextLabel ?? 'تصویر بعدی'}
                         onClick={() => {
-                           emblaApi?.scrollNext()
+                           emblaApi?.scrollNext(
+                              preferredScrollBehavior() === 'auto'
+                           )
                         }}
                         className="absolute start-3 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition hover:bg-white/20"
                      >
@@ -244,7 +276,9 @@ export function ProductImageGallery({
                         type="button"
                         aria-label={previousLabel ?? 'تصویر قبلی'}
                         onClick={() => {
-                           emblaApi?.scrollPrev()
+                           emblaApi?.scrollPrev(
+                              preferredScrollBehavior() === 'auto'
+                           )
                         }}
                         className="absolute end-3 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition hover:bg-white/20"
                      >
