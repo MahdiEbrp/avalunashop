@@ -28,6 +28,7 @@ import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 
 import { DescriptionDisclosure } from './components/description-disclosure'
+import { ProductExtras } from './components/product-extras'
 
 export const dynamic = 'force-dynamic'
 
@@ -225,7 +226,11 @@ export default async function Product({
       booleanLabels: [pdpT('specsYes'), pdpT('specsNo')],
       multiSeparator: pdpT('specsMultiSeparator'),
    })
-   const extraSpecs = legacySpecsFor(product.id, product.metadata, attributeGroups)
+   const extraSpecs = legacySpecsFor(
+      product.id,
+      product.metadata,
+      attributeGroups
+   )
 
    return (
       <div dir="rtl" className="pb-24 pt-14 md:pt-16 lg:pb-0 lg:pt-4">
@@ -270,6 +275,7 @@ export default async function Product({
                      previousLabel={pdpT('galleryPrevAria')}
                      nextLabel={pdpT('galleryNextAria')}
                   />
+                  <ProductExtras product={product} />
                </div>
 
                {/* Center column: identity + promises */}

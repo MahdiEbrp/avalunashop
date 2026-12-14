@@ -377,6 +377,10 @@ model Product {
   description String?
   images      String[]
   keywords    String[]
+  videoUrl String?
+  weightGrams Int?
+  packagedWeightGrams Int?
+  preparationDays Int?
   metadata    Json?
 
   /// Monetary columns are exact integer Toman (`IRT`). See `src/lib/money.ts`.

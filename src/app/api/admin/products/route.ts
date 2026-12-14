@@ -1,6 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client'
 import { recordAudit } from '@/lib/audit'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import { CATALOG_TAG } from '@/lib/catalog'
 import {
    attributeValuesSchema,
@@ -18,14 +17,17 @@ import {
    syncProductAttributeValues,
    syncProductVariants,
 } from '@/lib/product-catalog-sync'
+import { productDetailFields, validPackagedWeight } from '@/lib/product-details'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
 const productSchema = z
    .object({
-      title: z.string().trim().min(1).max(200),
-      description: z.string().max(10_000).optional().nullable(),
+      ...productDetailFields,
+      title: z.string().trim().min(1).max(120),
+      description: z.string().max(5000).optional().nullable(),
       images: z.array(mediaUrlSchema).max(20),
       keywords: z.array(z.string().trim().min(1).max(60)).max(30).optional(),
       /* Whole Toman: the column is `Int`, so a fractional price would either
@@ -46,6 +48,10 @@ const productSchema = z
       attributeValues: attributeValuesSchema.optional(),
       options: productOptionsSchema.optional(),
       variants: productVariantsSchema.optional(),
+   })
+   .refine(validPackagedWeight, {
+      message: 'وزن با بسته‌بندی نباید کمتر از وزن محصول باشد.',
+      path: ['packagedWeightGrams'],
    })
    .refine(
       (value) =>
@@ -205,6 +211,10 @@ export async function POST(req: Request) {
                title: input.title,
                description: input.description ?? null,
                images: input.images,
+               videoUrl: input.videoUrl ?? null,
+               weightGrams: input.weightGrams ?? null,
+               packagedWeightGrams: input.packagedWeightGrams ?? null,
+               preparationDays: input.preparationDays ?? null,
                keywords: input.keywords ?? [],
                price: input.price,
                discount: input.discount,

@@ -249,3 +249,22 @@ vi.mock('@/lib/product-catalog-sync', async (importOriginal) => {
       },
    }
 })
+
+it('saves and explicitly clears fulfillment fields', async () => {
+   const response = await patch({ weightGrams: 100, packagedWeightGrams: 120, preparationDays: 0, videoUrl: null })
+   expect(response.status).toBe(200)
+   expect(prismaMock.product.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ weightGrams: 100, packagedWeightGrams: 120, preparationDays: 0, videoUrl: null }) }))
+})
+
+it('checks partial weight changes against the saved packaged weight', async () => {
+   prismaMock.product.findUnique.mockResolvedValue({ ...PRODUCT, weightGrams: 100, packagedWeightGrams: 150 })
+   const response = await patch({ weightGrams: 200 })
+   expect(response.status).toBe(400)
+   expect(prismaMock.product.update).not.toHaveBeenCalled()
+})
+
+it('allows clearing the saved packaged weight', async () => {
+   prismaMock.product.findUnique.mockResolvedValue({ ...PRODUCT, weightGrams: 100, packagedWeightGrams: 150, categories: [{ id: 'cat-1' }] })
+   const response = await patch({ weightGrams: 200, packagedWeightGrams: null })
+   expect(response.status).toBe(200)
+})
