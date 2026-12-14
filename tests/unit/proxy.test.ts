@@ -46,6 +46,7 @@ describe('proxy — public routes & CSRF guard', () => {
       '/api/admin/auth/logout',
       '/api/payments/tabapay/callback',
       '/api/health',
+      '/api/products/suggest',
    ])('lets %s through without a token', async (path) => {
       const response = await proxy(request(path))
 
@@ -597,4 +598,13 @@ describe('proxy — session store outage', () => {
 
       expect(response.status).toBe(503)
    })
+})
+
+
+it('allows only GET autocomplete anonymously and strips forged identity headers', async () => {
+   const response = await proxy(request('/api/products/suggest?q=shoe', { headers: { 'X-USER-ID': 'forged', 'X-USER-ROLE': 'admin' } }))
+   expect(response.status).toBe(200)
+   expect(response.headers.get('x-middleware-request-x-user-id')).toBeNull()
+   expect(response.headers.get('x-middleware-request-x-user-role')).toBeNull()
+   expect(await statusOf(proxy(request('/api/products/suggest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })))).toBe(401)
 })

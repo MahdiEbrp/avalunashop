@@ -214,7 +214,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
    ) => (
       <div
          className={cn(
-            'relative flex h-11 w-full items-center overflow-hidden rounded-xl border border-border bg-secondary/60 transition focus-within:border-digikala focus-within:bg-card focus-within:ring-2 focus-within:ring-digikala/20'
+            'relative flex h-11 w-full items-center overflow-hidden rounded-xl border border-border bg-secondary transition focus-within:border-digikala focus-within:bg-card focus-within:ring-2 focus-within:ring-digikala/20'
          )}
       >
          <SearchIcon

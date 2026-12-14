@@ -24,7 +24,9 @@ export function ProductSectionTabs({
       if (typeof IntersectionObserver === 'undefined') return
 
       const sections = tabs
-         .map((tab) => document.querySelector<HTMLElement>(`#${CSS.escape(tab.id)}`))
+         .map((tab) =>
+            document.querySelector<HTMLElement>(`#${CSS.escape(tab.id)}`)
+         )
          .filter((node): node is HTMLElement => node !== null)
       if (sections.length === 0) return
 
@@ -58,7 +60,7 @@ export function ProductSectionTabs({
          ref={navRef}
          aria-label="بخش‌های محصول"
          className={cn(
-            'sticky top-14 z-30 -mx-4 overflow-x-auto border-b border-border bg-background/95 px-4 backdrop-blur lg:top-16',
+            'sticky top-16 z-30 -mx-4 overflow-x-auto border-b border-border bg-background/95 px-4 backdrop-blur',
             className
          )}
       >
@@ -76,7 +78,10 @@ export function ProductSectionTabs({
                         setActive(tab.id)
                         document
                            .querySelector(`#${CSS.escape(tab.id)}`)
-                           ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                           ?.scrollIntoView({
+                              behavior: 'smooth',
+                              block: 'start',
+                           })
                      }}
                      className={cn(
                         'border-b-2 border-transparent px-4 py-3 text-xs font-bold text-muted-foreground transition-colors hover:text-foreground md:text-sm',
