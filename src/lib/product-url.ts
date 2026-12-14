@@ -9,7 +9,9 @@ export function productSlug(title: string): string {
    // eslint-disable-next-line @typescript-eslint/no-misused-spread -- Only letters, numbers and hyphens remain; code-point truncation is intentional.
    let bounded = [...(slug ?? 'product')].slice(0, 120).join('')
    while (bounded.endsWith('-')) bounded = bounded.slice(0, -1)
-   return bounded || 'product'
+   // A matched slug starts with a letter/number; the fallback is nonempty too.
+   // Truncation and removing trailing separators cannot empty either value.
+   return bounded
 }
 
 /** Route params can arrive decoded or percent-encoded, depending on the request path.
