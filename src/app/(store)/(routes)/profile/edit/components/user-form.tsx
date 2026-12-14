@@ -21,14 +21,14 @@ import * as z from 'zod'
 
 const formSchema = z.object({
    name: z.string().trim().min(1).max(120),
-   email: z.string().min(1),
-   phone: z.string().min(1),
+   email: z.string(),
+   phone: z.string(),
 })
 
 type UserFormValues = z.infer<typeof formSchema>
 
 interface UserFormProps {
-   initialData: UserWithIncludes | null
+   initialData: Pick<UserWithIncludes, 'name' | 'email' | 'phone'> | null
 }
 
 export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {

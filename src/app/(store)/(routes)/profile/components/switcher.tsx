@@ -44,22 +44,36 @@ export function UserCombobox({
 
    function getCategoryTitle() {
       for (const category of categories) {
-         if (value.includes(category.value)) return category.title
+         if (value === category.value || value.startsWith(`${category.value}/`))
+            return category.title
       }
+      return t('accountTitle')
    }
 
    return (
       <DropdownMenu>
          <DropdownMenuTrigger asChild>
-            <Button variant="outline" className="flex gap-2">
-               <span>{getCategoryTitle()}</span>
-               <ChevronsUpDownIcon className="h-4" />
+            <Button
+               variant="outline"
+               className="flex max-w-full gap-2 lg:hidden"
+            >
+               <span className="truncate">{getCategoryTitle()}</span>
+               <ChevronsUpDownIcon className="h-4" aria-hidden="true" />
             </Button>
          </DropdownMenuTrigger>
          <DropdownMenuContent>
             {categories.map(({ title, value: href }) => (
                <DropdownMenuItem asChild key={title}>
-                  <Link href={href}>{title}</Link>
+                  <Link
+                     href={href}
+                     aria-current={
+                        value === href || value.startsWith(`${href}/`)
+                           ? 'page'
+                           : undefined
+                     }
+                  >
+                     {title}
+                  </Link>
                </DropdownMenuItem>
             ))}
          </DropdownMenuContent>

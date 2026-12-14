@@ -26,7 +26,7 @@ export function FooterLinkGroups({
    className?: string
 }>) {
    return (
-      <>
+      <nav aria-label="پیوندهای فروشگاه">
          {/* md and up: static columns */}
          <div
             className={cn(
@@ -82,6 +82,6 @@ export function FooterLinkGroups({
                </AccordionItem>
             ))}
          </Accordion>
-      </>
+      </nav>
    )
 }

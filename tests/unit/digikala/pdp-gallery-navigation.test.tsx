@@ -164,7 +164,7 @@ it('disables both desktop and mobile purchase actions for zero stock even if ava
    }
    render(
       <>
-         <BuyBox product={product} />
+         <BuyBox product={product} sellerName="Test seller" />
          <StickyMobileBuyBar product={product} />
       </>
    )
