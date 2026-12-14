@@ -34,7 +34,7 @@ describe('storefront homepage discovery', () => {
          },
       ])
       prismaMock.category.findMany.mockResolvedValue([
-         { id: 'category-1', title: 'زیورآلات', _count: { products: 3 } },
+         { id: 'category-1', title: 'زیورآلات', image: '/jewelry.png', _count: { products: 3 } },
       ])
       prismaMock.banner.findMany.mockResolvedValue([
          {
@@ -71,6 +71,8 @@ describe('storefront homepage discovery', () => {
 
       render(await HomePage())
 
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+
       /* Brands render with logos or monogram fallbacks, blog posts render in the mag rail. */
       const acmeLinks = screen.getAllByRole('link', { name: /Acme/ })
       expect(acmeLinks.length).toBeGreaterThan(0)
@@ -90,6 +92,9 @@ describe('storefront homepage discovery', () => {
       for (const link of screen.getAllByRole('link', { name: 'تخفیف فصلی' })) {
          expect(link).toHaveAttribute('href', '/products')
       }
+      const categoryRegion = screen.getByRole('region', { name: 'خرید بر اساس دسته‌بندی' })
+      expect(categoryRegion.querySelector('img')?.getAttribute('src')).toContain('jewelry.png')
+      expect(screen.queryByRole('heading', { name: 'دسته‌بندی‌های پربازدید' })).not.toBeInTheDocument()
       /* Both banners render inside the hero slider region. */
       expect(
          screen.getByRole('region', { name: 'بنرهای ویژه' })
@@ -130,7 +135,10 @@ describe('storefront homepage discovery', () => {
       )
       expect(prismaMock.category.findMany).toHaveBeenCalledWith(
          expect.objectContaining({
+            where: { isActive: true, products: { some: { status: 'PUBLISHED', isAvailable: true } } },
+            orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
             select: expect.objectContaining({
+               image: true,
                _count: { select: { products: { where: { status: 'PUBLISHED', isAvailable: true } } } },
             }),
          })
@@ -154,6 +162,7 @@ describe('storefront homepage discovery', () => {
       expect(
          screen.getByRole('link', { name: 'مشاهده فروشگاه' })
       ).toHaveAttribute('href', '/products')
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
    })
 
    it('orders amazing offers by discount percent and tolerates zero-price rows', async () => {

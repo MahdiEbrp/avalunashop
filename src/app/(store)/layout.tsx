@@ -1,10 +1,10 @@
-import { PromoTopBanner } from '@/components/layout/promo-top-banner'
 import { AppInstallBanner } from '@/components/layout/app-install-banner'
-import Header from '@/components/layout/header'
+import { BackToTopButton } from '@/components/layout/back-to-top-button'
 import Footer from '@/components/layout/footer'
+import Header from '@/components/layout/header'
 import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav'
 import { MobileCategoryDrawer } from '@/components/layout/mobile-category-drawer'
-import { BackToTopButton } from '@/components/layout/back-to-top-button'
+import { PromoTopBanner } from '@/components/layout/promo-top-banner'
 import { requireInstallation } from '@/lib/install-guard'
 import prisma from '@/lib/prisma'
 import { MobileMenuProvider } from '@/state/MobileMenu'
@@ -23,16 +23,28 @@ export default async function DashboardLayout({
 
    const categories = await prisma.category
       .findMany({
-         where: { products: { some: { isAvailable: true } } },
+         where: {
+            isActive: true,
+            products: { some: { status: 'PUBLISHED', isAvailable: true } },
+         },
          select: {
             id: true,
             title: true,
-            _count: { select: { products: true } },
+            _count: {
+               select: {
+                  products: {
+                     where: { status: 'PUBLISHED', isAvailable: true },
+                  },
+               },
+            },
          },
-         orderBy: { title: 'asc' },
+         orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
          take: 9,
       })
-      .catch(() => [] as { id: string; title: string; _count: { products: number } }[])
+      .catch(
+         () =>
+            [] as { id: string; title: string; _count: { products: number } }[]
+      )
 
    /* One query for the preview pane: bucket the newest products by category. */
    const categoryIds = new Set(categories.map((category) => category.id))
@@ -42,6 +54,7 @@ export default async function DashboardLayout({
          : await prisma.product
               .findMany({
                  where: {
+                    status: 'PUBLISHED',
                     isAvailable: true,
                     categories: { some: { id: { in: [...categoryIds] } } },
                  },
@@ -79,11 +92,21 @@ export default async function DashboardLayout({
 
    return (
       <MobileMenuProvider>
+         <a
+            href="#storefront-main"
+            className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:p-3 focus:text-primary-foreground"
+         >
+            رفتن به محتوای اصلی
+         </a>
          <PromoTopBanner />
          <AppInstallBanner />
          <Header categories={rail} />
          <MobileCategoryDrawer categories={rail} />
-         <main className="mx-auto w-full max-w-screen-2xl px-3 pb-20 pt-3 sm:px-5 md:px-6 md:pt-5 lg:px-10 lg:pb-0 xl:px-16 2xl:px-24">
+         <main
+            id="storefront-main"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-screen-2xl px-3 pb-20 pt-3 sm:px-5 md:px-6 md:pt-5 lg:px-10 lg:pb-0 xl:px-16 2xl:px-24"
+         >
             {children}
          </main>
          <Footer />

@@ -50,17 +50,17 @@ export function UserCombobox({
 
    return (
       <DropdownMenu>
-         <DropdownMenuTrigger>
+         <DropdownMenuTrigger asChild>
             <Button variant="outline" className="flex gap-2">
-               <p>{getCategoryTitle()}</p>
+               <span>{getCategoryTitle()}</span>
                <ChevronsUpDownIcon className="h-4" />
             </Button>
          </DropdownMenuTrigger>
          <DropdownMenuContent>
             {categories.map(({ title, value: href }) => (
-               <Link href={href} key={title}>
-                  <DropdownMenuItem>{title}</DropdownMenuItem>
-               </Link>
+               <DropdownMenuItem asChild key={title}>
+                  <Link href={href}>{title}</Link>
+               </DropdownMenuItem>
             ))}
          </DropdownMenuContent>
       </DropdownMenu>

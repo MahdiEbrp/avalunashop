@@ -15,8 +15,8 @@ const faDigits = new Intl.NumberFormat('fa-IR')
 
 /**
  * Digikala-style product card. The whole surface is a link to the PDP; the
- * wishlist heart is a nested client island and stops propagation so it never
- * triggers navigation.
+ * wishlist heart is a sibling client island, never an interactive button
+ * nested inside the image link.
  */
 export function ProductCard({
    product,
@@ -51,7 +51,7 @@ export function ProductCard({
                   alt={product.title}
                   fill
                   sizes="(min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, (min-width: 640px) 25vw, 50vw"
-                  className="object-contain p-2 transition-transform duration-300 group-hover:scale-105"
+                  className="object-contain p-2 transition-transform duration-300 motion-safe:group-hover:scale-105"
                   priority={eager}
                />
             ) : (
@@ -65,9 +65,6 @@ export function ProductCard({
                   className="absolute start-2 top-2"
                />
             ) : null}
-            <span className="absolute end-2 top-2">
-               <WishlistHeart productId={product.id} />
-            </span>
             {product.isFastDelivery ? (
                <DeliveryTag
                   isFastDelivery
@@ -75,6 +72,9 @@ export function ProductCard({
                />
             ) : null}
          </Link>
+         <div className="absolute end-2 top-2 z-10">
+            <WishlistHeart productId={product.id} />
+         </div>
 
          <div className="flex flex-1 flex-col gap-1 p-2 md:p-3">
             {product.brand?.title ? (
