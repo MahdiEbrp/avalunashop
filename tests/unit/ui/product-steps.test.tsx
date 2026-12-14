@@ -369,3 +369,24 @@ describe('StepReview', () => {
       expect(screen.getByText('۱ ترکیب تنوع ساخته شده است.')).toBeInTheDocument()
    })
 })
+
+it('renders missing basic text safely and switches its length guidance as text grows', async () => {
+   const { unmount } = render(
+      <Harness defaults={{}}>
+         {(form) => <StepBasic form={form} brands={brands} disabled={false} />}
+      </Harness>
+   )
+   expect(screen.getByRole('textbox', { name: 'نام محصول' })).toHaveValue('')
+   expect(screen.getAllByText(/برای معرفی بهتر، جزئیات بیشتری بنویسید/)).toHaveLength(2)
+   unmount()
+   render(
+      <Harness defaults={{ title: '', description: '' }}>
+         {(form) => <StepBasic form={form} brands={brands} disabled={false} />}
+      </Harness>
+   )
+   const title = screen.getByRole('textbox', { name: 'نام محصول' })
+   await user().type(title, 'A descriptive product title')
+   await user().type(screen.getByPlaceholderText('توضیحات محصول'), 'A useful description that is deliberately longer than fifty characters.')
+   expect(title).toHaveValue('A descriptive product title')
+   expect(screen.getAllByText(/طول مناسب/)).toHaveLength(2)
+})

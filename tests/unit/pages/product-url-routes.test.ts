@@ -90,3 +90,15 @@ it('serves an encoded Persian canonical slug instead of redirecting back to the 
    ).toBe('product-content')
    expect(ProductPage).toHaveBeenCalled()
 })
+
+it('redirects legacy URLs without adding an empty query string', async () => {
+   await expect(LegacyProductPage({ params: Promise.resolve({ productId: 'p1' }) })).rejects.toMatchObject({ url: productPath('p1', 'کفش ورزشی') })
+})
+
+it('preserves multi-value query parameters when repairing a stale canonical slug', async () => {
+   await expect(CanonicalProductPage({
+      params: Promise.resolve({ productId: 'p1', slug: ['stale'] }),
+      searchParams: Promise.resolve({ variant_id: 'v2', tag: ['one', 'two'] }),
+   })).rejects.toMatchObject({ url: productPath('p1', 'کفش ورزشی') + '?variant_id=v2&tag=one&tag=two' })
+   expect(ProductPage).not.toHaveBeenCalled()
+})
