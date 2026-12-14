@@ -62,3 +62,18 @@ it('explains why order history prevents permanent deletion without claiming succ
    expect(toast.success).not.toHaveBeenCalled()
    expect(routerMock.refresh).not.toHaveBeenCalled()
 })
+
+it.each(['server', 'network'] as const)('keeps the dialog open and allows retry after a %s failure', async (failure) => {
+   const fetch = vi.fn()
+   if (failure === 'server') fetch.mockResolvedValue(new Response(null, { status: 500 }))
+   else fetch.mockRejectedValue(new Error('offline'))
+   vi.stubGlobal('fetch', fetch)
+   const user = userEvent.setup()
+   render(<ProductDeleteAction id="p1" />)
+   await user.click(screen.getByRole('button', { name: 'حذف کامل محصول' }))
+   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'حذف کامل محصول' }))
+   await waitFor(() => { expect(toast.error).toHaveBeenCalled(); })
+   expect(toast.success).not.toHaveBeenCalled()
+   expect(routerMock.refresh).not.toHaveBeenCalled()
+   expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'حذف کامل محصول' })).not.toBeDisabled()
+})
