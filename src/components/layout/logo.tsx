@@ -1,5 +1,5 @@
-import { cn } from '@/lib/utils'
 import config from '@/config/site'
+import { cn } from '@/lib/utils'
 import { ShoppingBagIcon } from 'lucide-react'
 import Link from 'next/link'
 
@@ -10,9 +10,11 @@ import Link from 'next/link'
 export function Logo({
    className,
    showText = true,
+   compactOnMobile = false,
 }: Readonly<{
    className?: string
    showText?: boolean
+   compactOnMobile?: boolean
 }>) {
    return (
       <Link
@@ -27,10 +29,18 @@ export function Logo({
             aria-hidden="true"
             className="flex h-9 w-9 items-center justify-center rounded-xl bg-digikala text-white md:h-10 md:w-10"
          >
-            <ShoppingBagIcon className="h-5 w-5 md:h-6 md:w-6" strokeWidth={2.2} />
+            <ShoppingBagIcon
+               className="h-5 w-5 md:h-6 md:w-6"
+               strokeWidth={2.2}
+            />
          </span>
          {showText ? (
-            <span className="flex flex-col leading-none">
+            <span
+               className={cn(
+                  'flex flex-col leading-none',
+                  compactOnMobile && 'hidden sm:flex'
+               )}
+            >
                <span className="text-lg font-black tracking-normal text-foreground md:text-2xl">
                   {config.name}
                </span>

@@ -63,7 +63,7 @@ export function AddressModal({
             />
          </div>
          <div
-            role="listbox"
+            role="group"
             aria-label={t('listLabel')}
             className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3"
          >
@@ -78,8 +78,7 @@ export function AddressModal({
                   <button
                      key={entry}
                      type="button"
-                     role="option"
-                     aria-selected={selected}
+                     aria-pressed={selected}
                      onClick={() => {
                         setCity(entry)
                         onClose()

@@ -34,7 +34,7 @@ describe('products suggest API', () => {
          new Request('http://localhost/api/products/suggest?q=' + encodeURIComponent('کیف'))
       )
 
-      expect(response.headers.get('cache-control')).toBe('private, max-age=15')
+      expect(response.headers.get('cache-control')).toBe('no-store')
       const body = await response.json()
       expect(body.products).toEqual([
          { id: 'p1', title: 'کیف چرم قهوه‌ای', image: '/bag.png', brand: 'Acme' },
@@ -130,4 +130,27 @@ it.each([
    expect(response.status).toBe(200)
    expect(consume).toHaveBeenCalledWith(`rl:search-suggest:${expected}:`, rateLimit.SEARCH_SUGGEST_POLICY)
    expect(prismaMock.product.findMany).not.toHaveBeenCalled()
+})
+
+
+it.each(['', '?q=x', '?q=shoe'])('never caches autocomplete responses for %s', async (suffix) => {
+   prismaMock.product.findMany.mockResolvedValue([])
+   const response = await GET(new Request(`https://shop.test/api/products/suggest${suffix}`))
+   expect(response.headers.get('cache-control')).toBe('no-store')
+})
+
+it('does not cache a degraded response when the database fails', async () => {
+   vi.spyOn(console, 'error').mockImplementation(() => { /* expected error */ })
+   prismaMock.product.findMany.mockRejectedValue(new Error('offline'))
+   const response = await GET(new Request('https://shop.test/api/products/suggest?q=shoe'))
+   expect(response.headers.get('cache-control')).toBe('no-store')
+})
+
+it('ignores forged platform headers and forwarded headers when proxy trust is disabled', async () => {
+   vi.stubEnv('VERCEL', '0')
+   vi.stubEnv('TRUST_CLOUDFLARE_PROXY', 'false')
+   vi.stubEnv('TRUST_PROXY', 'false')
+   const consume = vi.spyOn(rateLimit, 'consume').mockResolvedValue({ allowed: true, remaining: 59, retryAfterSeconds: 0 })
+   await GET(new Request('https://shop.test/api/products/suggest?q=x', { headers: { 'x-vercel-forwarded-for': 'forged', 'cf-connecting-ip': 'forged', 'x-forwarded-for': 'forged', 'x-real-ip': 'forged' } }))
+   expect(consume).toHaveBeenCalledWith('rl:search-suggest:unknown:', rateLimit.SEARCH_SUGGEST_POLICY)
 })

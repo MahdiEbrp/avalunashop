@@ -1,7 +1,15 @@
 'use client'
 
+import {
+   Dialog,
+   DialogOverlay,
+   DialogPortal,
+   DialogTitle,
+   DialogTrigger,
+} from '@/components/ui/dialog'
 import { productPath } from '@/lib/product-url'
 import { cn } from '@/lib/utils'
+import { Content as DialogContent } from '@radix-ui/react-dialog'
 import { SearchIcon, XIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
@@ -20,7 +28,7 @@ const DEBOUNCE_MS = 300
  * Header search: 300ms-debounced autocomplete against
  * `/api/products/suggest`, full keyboard support (ArrowUp/ArrowDown/Enter,
  * Escape), an anchored listbox on desktop and a full-screen overlay on
- * mobile (<lg).
+ * mobile (<md). The mobile dialog is portaled out of the sticky header.
  */
 export function SearchBar({ className }: Readonly<{ className?: string }>) {
    const t = useTranslations('searchBar')
@@ -46,7 +54,8 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
    const inputRef = useRef<HTMLInputElement>(null)
    const overlayInputRef = useRef<HTMLInputElement>(null)
 
-   const optionCount = results.products.length + 1 /* the «show all» row */
+   const listVisible = open && query.trim().length >= 2
+   const optionCount = loading || !listVisible ? 0 : results.products.length + 1
 
    /* Debounced fetch with cancellation of the previous in-flight request. */
    useEffect(() => {
@@ -67,6 +76,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
          })
             .then((response) => (response.ok ? response.json() : EMPTY_RESULTS))
             .then((body: SuggestResults) => {
+               if (controller.signal.aborted) return
                setResults({
                   products: Array.isArray(body.products) ? body.products : [],
                   suggestions: Array.isArray(body.suggestions)
@@ -78,8 +88,8 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
             })
             .catch((error: unknown) => {
                if (
-                  error instanceof DOMException &&
-                  error.name === 'AbortError'
+                  controller.signal.aborted ||
+                  (error instanceof DOMException && error.name === 'AbortError')
                ) {
                   return
                }
@@ -96,7 +106,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
 
    /* Close the anchored listbox on outside click. */
    useEffect(() => {
-      if (!open) return
+      if (!open || overlayOpen) return
       function onPointerDown(event: PointerEvent) {
          if (
             rootRef.current &&
@@ -109,21 +119,12 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
       return () => {
          globalThis.removeEventListener('pointerdown', onPointerDown)
       }
-   }, [open])
-
-   /* Autofocus the overlay input when it opens; lock body scroll. */
-   useEffect(() => {
-      if (!overlayOpen) return
-      overlayInputRef.current?.focus()
-      const previous = document.body.style.overflow
-      document.body.style.overflow = 'hidden'
-      return () => {
-         document.body.style.overflow = previous
-      }
-   }, [overlayOpen])
+   }, [open, overlayOpen])
 
    const closeOverlay = useCallback(() => {
       setOverlayOpen(false)
+      setOpen(false)
+      setActiveIndex(-1)
    }, [])
 
    const goToSearch = useCallback(
@@ -147,41 +148,57 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
       [router]
    )
 
+   function submitSelection(event: React.KeyboardEvent<HTMLInputElement>) {
+      const trimmed = query.trim()
+      if (canSelect && activeIndex < results.products.length) {
+         event.preventDefault()
+         goToProduct(results.products[activeIndex])
+         return
+      }
+      if (canSelect && activeIndex === results.products.length) {
+         event.preventDefault()
+         goToSearch(trimmed)
+         return
+      }
+      if (trimmed) {
+         event.preventDefault()
+         goToSearch(trimmed)
+      }
+   }
+
+   const canSelect = listVisible && !loading && activeIndex >= 0
+
    function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+      if (event.nativeEvent.isComposing) return
       if (event.key === 'ArrowDown') {
+         if (optionCount === 0) return
          event.preventDefault()
          setOpen(true)
          setActiveIndex((current) => (current + 1) % optionCount)
          return
       }
       if (event.key === 'ArrowUp') {
+         if (optionCount === 0) return
          event.preventDefault()
          setActiveIndex((current) => (current - 1 + optionCount) % optionCount)
          return
       }
       if (event.key === 'Enter') {
-         const trimmed = query.trim()
-         if (activeIndex >= 0 && activeIndex < results.products.length) {
-            event.preventDefault()
-            goToProduct(results.products[activeIndex])
-            return
-         }
-         if (activeIndex === results.products.length && activeIndex >= 0) {
-            event.preventDefault()
-            goToSearch(trimmed)
-            return
-         }
-         if (trimmed) {
-            event.preventDefault()
-            goToSearch(trimmed)
-         }
+         submitSelection(event)
          return
       }
       if (event.key === 'Escape') {
          setOpen(false)
+         setActiveIndex(-1)
          setOverlayOpen(false)
-         event.currentTarget.blur()
       }
+   }
+
+   function updateQuery(value: string) {
+      setQuery(value)
+      setResults(EMPTY_RESULTS)
+      setActiveIndex(-1)
+      setOpen(true)
    }
 
    const suggestions = (
@@ -196,10 +213,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
          onSelectQuery={() => {
             goToSearch(query)
          }}
-         onSelectSuggestion={(suggestion) => {
-            setQuery(suggestion)
-            setOpen(true)
-         }}
+         onSelectSuggestion={updateQuery}
          onHover={setActiveIndex}
          showAllLabel={t('showAll', { query: query.trim() })}
          noResultsLabel={t('noResults')}
@@ -225,9 +239,11 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
             ref={overlay ? overlayInputRef : inputRef}
             type="search"
             role="combobox"
-            aria-expanded={open}
-            aria-controls={controlsId}
-            aria-activedescendant={activeDescendant}
+            aria-expanded={listVisible}
+            aria-controls={listVisible ? controlsId : undefined}
+            aria-activedescendant={
+               listVisible && !loading ? activeDescendant : undefined
+            }
             aria-autocomplete="list"
             aria-label={t('inputAria')}
             autoComplete="off"
@@ -235,8 +251,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
             value={query}
             placeholder={t('placeholder')}
             onChange={(event) => {
-               setQuery(event.target.value)
-               setOpen(true)
+               updateQuery(event.target.value)
             }}
             onFocus={() => {
                setOpen(true)
@@ -248,10 +263,11 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
             <button
                type="button"
                aria-label={t('clear')}
-               onMouseDown={(event) => {
-                  event.preventDefault()
+               onClick={() => {
                   setQuery('')
                   setActiveIndex(-1)
+                  if (overlay) overlayInputRef.current?.focus()
+                  else inputRef.current?.focus()
                }}
                className="me-2 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-foreground"
             >
@@ -277,83 +293,98 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
                   listboxId,
                   activeIndex >= 0 ? optionId(activeIndex) : undefined
                )}
-               {open && query.trim().length >= 2 ? suggestions : null}
+               {!overlayOpen && listVisible ? suggestions : null}
             </div>
          </div>
 
-         {/* Mobile trigger */}
-         <button
-            type="button"
-            aria-label={t('inputAria')}
-            onClick={() => {
-               setOverlayOpen(true)
+         <Dialog
+            open={overlayOpen}
+            onOpenChange={(next) => {
+               setOverlayOpen(next)
+               setOpen(next)
+               setActiveIndex(-1)
             }}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition hover:bg-secondary md:hidden"
          >
-            <SearchIcon className="h-6 w-6" aria-hidden="true" />
-         </button>
-
-         {/* Mobile full-screen overlay */}
-         {overlayOpen ? (
-            <div
-               role="dialog"
-               aria-modal="true"
-               aria-label={t('inputAria')}
-               className="fixed inset-0 z-50 flex flex-col bg-background"
-            >
-               <div className="flex h-14 items-center gap-2 border-b border-border px-3">
-                  <div className="relative flex-1">
-                     {input(
-                        true,
-                        overlayListboxId,
-                        activeIndex >= 0
-                           ? overlayOptionId(activeIndex)
-                           : undefined
+            {/* Mobile trigger */}
+            <DialogTrigger asChild>
+               <button
+                  type="button"
+                  aria-label={t('inputAria')}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition hover:bg-secondary md:hidden"
+               >
+                  <SearchIcon className="h-6 w-6" aria-hidden="true" />
+               </button>
+            </DialogTrigger>
+            {/* Portal escapes the sticky header's backdrop-filter containing block.
+             Radix owns focus trapping/restoration, Escape and body scroll lock. */}
+            <DialogPortal>
+               <DialogOverlay />
+               <DialogContent
+                  aria-describedby={undefined}
+                  dir="rtl"
+                  onOpenAutoFocus={(event) => {
+                     event.preventDefault()
+                     overlayInputRef.current?.focus()
+                  }}
+                  className="fixed inset-0 z-50 flex flex-col bg-background"
+               >
+                  <DialogTitle className="sr-only">
+                     {t('inputAria')}
+                  </DialogTitle>
+                  <div className="flex h-14 items-center gap-2 border-b border-border px-3">
+                     <div className="relative flex-1">
+                        {input(
+                           true,
+                           overlayListboxId,
+                           activeIndex >= 0
+                              ? overlayOptionId(activeIndex)
+                              : undefined
+                        )}
+                     </div>
+                     <button
+                        type="button"
+                        aria-label={t('close')}
+                        onClick={closeOverlay}
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition hover:bg-secondary"
+                     >
+                        <XIcon className="h-6 w-6" aria-hidden="true" />
+                     </button>
+                  </div>
+                  <div className="relative flex-1 overflow-y-auto p-3">
+                     {listVisible ? (
+                        <div className="relative">
+                           {/* The listbox is anchored statically inside the overlay */}
+                           <SearchSuggestions
+                              query={query}
+                              results={results}
+                              loading={loading}
+                              activeIndex={activeIndex}
+                              listboxId={overlayListboxId}
+                              optionId={overlayOptionId}
+                              onSelectProduct={goToProduct}
+                              onSelectQuery={() => {
+                                 goToSearch(query)
+                              }}
+                              onSelectSuggestion={updateQuery}
+                              onHover={setActiveIndex}
+                              showAllLabel={t('showAll', {
+                                 query: query.trim(),
+                              })}
+                              noResultsLabel={t('noResults')}
+                              suggestionsLabel={t('suggestionsLabel')}
+                              anchored={false}
+                              className="rounded-none border-0 bg-transparent p-0 shadow-none"
+                           />
+                        </div>
+                     ) : (
+                        <p className="p-6 text-center text-xs text-muted-foreground">
+                           {t('hint')}
+                        </p>
                      )}
                   </div>
-                  <button
-                     type="button"
-                     aria-label={t('close')}
-                     onClick={closeOverlay}
-                     className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition hover:bg-secondary"
-                  >
-                     <XIcon className="h-6 w-6" aria-hidden="true" />
-                  </button>
-               </div>
-               <div className="relative flex-1 overflow-y-auto p-3">
-                  {query.trim().length >= 2 ? (
-                     <div className="relative">
-                        {/* The listbox is anchored statically inside the overlay */}
-                        <SearchSuggestions
-                           query={query}
-                           results={results}
-                           loading={loading}
-                           activeIndex={activeIndex}
-                           listboxId={overlayListboxId}
-                           optionId={overlayOptionId}
-                           onSelectProduct={goToProduct}
-                           onSelectQuery={() => {
-                              goToSearch(query)
-                           }}
-                           onSelectSuggestion={(suggestion) => {
-                              setQuery(suggestion)
-                           }}
-                           onHover={setActiveIndex}
-                           showAllLabel={t('showAll', { query: query.trim() })}
-                           noResultsLabel={t('noResults')}
-                           suggestionsLabel={t('suggestionsLabel')}
-                           anchored={false}
-                           className="rounded-none border-0 bg-transparent p-0 shadow-none"
-                        />
-                     </div>
-                  ) : (
-                     <p className="p-6 text-center text-xs text-muted-foreground">
-                        {t('hint')}
-                     </p>
-                  )}
-               </div>
-            </div>
-         ) : null}
+               </DialogContent>
+            </DialogPortal>
+         </Dialog>
       </>
    )
 }

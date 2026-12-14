@@ -163,7 +163,7 @@ describe('search autocomplete', () => {
       const overlayInput = lastOf(screen.getAllByRole('combobox', { name: 'جستجوی محصولات' }))
       await user.type(overlayInput, 'abc')
       const clearButtons = screen.getAllByRole('button', { name: 'پاک کردن جستجو' })
-      expect(clearButtons.length).toBeGreaterThan(1)
+      expect(clearButtons).toHaveLength(1) // modal hides background controls from the accessibility tree
       await user.click(lastOf(clearButtons))
       expect(screen.queryByRole('button', { name: 'پاک کردن جستجو' })).not.toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'بستن جستجو' }))
@@ -447,7 +447,7 @@ describe('address selection and newsletter', () => {
       )
 
       await user.type(screen.getByRole('textbox', { name: 'نام شهر را جستجو کنید…' }), 'کرج')
-      await user.click(screen.getByRole('option', { name: /کرج/ }))
+      await user.click(screen.getByRole('button', { name: /کرج/ }))
 
       expect(localStorage.getItem('avalunashop:city')).toBe('کرج')
       expect(onClose).toHaveBeenCalled()
@@ -638,7 +638,7 @@ describe('search bar keyboard and failure paths', () => {
       )
    })
 
-   it('closes the listbox and blurs the input on Escape', async () => {
+   it('closes the listbox on Escape', async () => {
       stubSuggest(suggestPayload)
       const user = userEvent.setup()
       render(<SearchBar />)
@@ -718,7 +718,7 @@ describe('search bar keyboard and failure paths', () => {
       expect(input).toHaveValue('shoelace')
    })
 
-   it('selects a product with the mouse down on its option', async () => {
+   it('selects a product with a click on its option', async () => {
       stubSuggest(suggestPayload)
       const user = userEvent.setup()
       render(<SearchBar />)
@@ -726,11 +726,11 @@ describe('search bar keyboard and failure paths', () => {
       const input = screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })[0]
       await user.type(input, 'sh')
       const option = await screen.findByRole('option', { name: /Shoe/ })
-      fireEvent.mouseDown(option)
+      fireEvent.click(option)
       expect(routerMock.push).toHaveBeenCalledWith('/product/p1/shoe')
    })
 
-   it('highlights the show-all row on hover and selects it on mouse down', async () => {
+   it('highlights the show-all row on hover and selects it on click', async () => {
       stubSuggest(suggestPayload)
       const user = userEvent.setup()
       render(<SearchBar />)
@@ -741,7 +741,7 @@ describe('search bar keyboard and failure paths', () => {
       fireEvent.mouseEnter(showAll)
       expect(showAll).toHaveAttribute('aria-selected', 'true')
 
-      fireEvent.mouseDown(showAll)
+      fireEvent.click(showAll)
       expect(routerMock.push).toHaveBeenCalledWith(
          `/products?q=${encodeURIComponent('sh')}`
       )
@@ -1008,7 +1008,7 @@ describe('auth button failure status gap', () => {
       await user.type(overlayInput, 'sh')
       await screen.findAllByRole('option', { name: /مشاهده همه/ })
       const overlayShowAll = lastOf(screen.getAllByRole('option', { name: /مشاهده همه/ }))
-      fireEvent.mouseDown(overlayShowAll)
+      fireEvent.click(overlayShowAll)
 
       expect(routerMock.push).toHaveBeenCalledWith(
          `/products?q=${encodeURIComponent('sh')}`

@@ -50,3 +50,13 @@ it('aligns product tabs below the 64px sticky primary header', () => {
       screen.getByRole('navigation', { name: 'بخش‌های محصول' })
    ).toHaveClass('top-16')
 })
+
+it('keeps the location row available on mobile without making it sticky', () => {
+   const { container } = render(<Header categories={[]} />)
+   const navigation = container.querySelector('[data-slot="storefront-navigation"]')
+   expect(navigation).not.toHaveClass('hidden', 'sticky')
+   const location = screen.getByRole('button', { name: /ارسال به تهران/ })
+   expect(location).toHaveClass('inline-flex', 'max-w-full')
+   expect(location).not.toHaveClass('hidden')
+   expect(location).toHaveAttribute('aria-expanded', 'false')
+})
