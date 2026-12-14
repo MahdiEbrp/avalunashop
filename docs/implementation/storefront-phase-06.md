@@ -91,3 +91,41 @@ coordination, checkout address recovery, current-follow-up CI and real-browser /
 staging acceptance. A successful mutation followed by a storage error is not
 rolled back on the server; the alert does not claim it was. Rollback remains a
 code-only revert. No commit, PR or deployment was performed for this follow-up.
+
+## Follow-up — checkout address-load recovery
+
+PR #151 subsequently passed lint, quality, both unit jobs, e2e and Vercel.
+These checks validate that PR, not the uncommitted address-recovery follow-up.
+
+- Address lookup errors are separate from payment/order notices and appear by
+  the address section with a translated manual retry button.
+- A failed lookup no longer claims the customer has no saved addresses.
+- Retry uses the existing busy checkout state and cancellation guard, then
+  preselects the first returned address through the existing selection path.
+- Retrying clears only the address-load error, not pending-payment warnings.
+  It does not call order/payment endpoints or change idempotency/reservations.
+- Existing empty-address and add-address UI, RTL, font and design-system
+  components are retained. This is not full phase-6 acceptance.
+
+Verification:
+
+- Final regressions: **115 tests / 3 files pass** (checkout, cart UI and payment
+  lifecycle SQL invariants).
+- Checkout-only run: **78 tests pass**, **100% statements/branches/functions/lines**
+  for checkout page. Counts overlap the regression run; do not add them.
+- Changed-file no-cache ESLint passes with zero warnings; diff check passes.
+- Full local lint fails with **37 errors / zero warnings** in other files,
+  including unresolved Prisma-type fallout and unrelated assertion diagnostics.
+  No lint rule or type setting was weakened. Initial new test/lint issues were
+  corrected before the final focused runs.
+- Application typecheck exits 2 with missing generated Prisma imports and
+  cascading diagnostics. Dependencies were installed with scripts disabled;
+  generation remains unresolved, and no typecheck/build pass is claimed.
+- Current-follow-up CI, browser/keyboard/screen-reader and staging acceptance
+  remain pending. Existing React act warnings are not browser evidence.
+
+Remaining work includes runtime payload validation, session-transition cleanup,
+cross-line cart coordination and the staging financial gates above. Retry does
+not claim to repair authentication failures; expired sessions may require login.
+Rollback is a code-only revert, without schema or data operations. No commit,
+new PR or deployment was performed for this follow-up.

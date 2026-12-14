@@ -261,6 +261,8 @@ function CheckoutContent() {
    })
    const [discountCode, setDiscountCode] = useState('')
    const [loadingAddresses, setLoadingAddresses] = useState(true)
+   const [addressLoadError, setAddressLoadError] = useState('')
+   const [addressLoadAttempt, setAddressLoadAttempt] = useState(0)
    const [savingAddress, setSavingAddress] = useState(false)
    const [submitting, setSubmitting] = useState(false)
    // Keep one key for this checkout view so retries after an uncertain response
@@ -353,7 +355,7 @@ function CheckoutContent() {
          })
          .catch((error_: unknown) => {
             if (!cancelled)
-               setError(
+               setAddressLoadError(
                   error_ instanceof Error
                      ? error_.message
                      : t('errFetchAddressesFallback')
@@ -366,7 +368,7 @@ function CheckoutContent() {
       return () => {
          cancelled = true
       }
-   }, [user, t])
+   }, [user, t, addressLoadAttempt])
 
    useEffect(() => {
       const address = addresses.find((item) => item.id === selectedAddress)
@@ -605,7 +607,9 @@ function CheckoutContent() {
                <CardContent className="space-y-4 p-6 text-center">
                   <h1 className="text-xl font-bold">{t('loginPrompt')}</h1>
                   <Button className="w-full" asChild>
-                     <Link href="/login?next=%2Fcheckout">{t('loginButton')}</Link>
+                     <Link href="/login?next=%2Fcheckout">
+                        {t('loginButton')}
+                     </Link>
                   </Button>
                </CardContent>
             </Card>
@@ -672,46 +676,65 @@ function CheckoutContent() {
                      <h2 className="font-bold">{t('shippingAddressTitle')}</h2>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                     {addresses.length > 0 ? (
+                     {addressLoadError ? (
                         <div className="space-y-3">
-                           {addresses.map((address) => (
-                              <label
-                                 key={address.id}
-                                 aria-label={`${address.city} ${address.address}`}
-                                 className="flex cursor-pointer gap-3 rounded-lg border p-3"
-                              >
-                                 <input
-                                    type="radio"
-                                    name="shipping-address"
-                                    value={address.id}
-                                    checked={selectedAddress === address.id}
-                                    onChange={() => {
-                                       setSelectedAddress(address.id)
-                                    }}
-                                    className="mt-1"
-                                 />
-                                 <span className="space-y-1 text-sm">
-                                    <span className="block font-semibold">
-                                       {address.city}
-                                    </span>
-                                    <span className="block">
-                                       {address.address}
-                                    </span>
-                                    <span className="block text-muted-foreground">
-                                       {t('postalAndPhone', {
-                                          postalCode: address.postalCode,
-                                          phone: address.phone,
-                                       })}
-                                    </span>
-                                 </span>
-                              </label>
-                           ))}
+                           <p role="alert" className="text-sm text-destructive">
+                              {addressLoadError}
+                           </p>
+                           <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => {
+                                 setAddressLoadError('')
+                                 setLoadingAddresses(true)
+                                 setAddressLoadAttempt((attempt) => attempt + 1)
+                              }}
+                           >
+                              {t('retryAddresses')}
+                           </Button>
                         </div>
-                     ) : (
-                        <p className="text-sm text-muted-foreground">
-                           {t('noAddresses')}
-                        </p>
-                     )}
+                     ) : null}
+                     {!addressLoadError &&
+                        (addresses.length > 0 ? (
+                           <div className="space-y-3">
+                              {addresses.map((address) => (
+                                 <label
+                                    key={address.id}
+                                    aria-label={`${address.city} ${address.address}`}
+                                    className="flex cursor-pointer gap-3 rounded-lg border p-3"
+                                 >
+                                    <input
+                                       type="radio"
+                                       name="shipping-address"
+                                       value={address.id}
+                                       checked={selectedAddress === address.id}
+                                       onChange={() => {
+                                          setSelectedAddress(address.id)
+                                       }}
+                                       className="mt-1"
+                                    />
+                                    <span className="space-y-1 text-sm">
+                                       <span className="block font-semibold">
+                                          {address.city}
+                                       </span>
+                                       <span className="block">
+                                          {address.address}
+                                       </span>
+                                       <span className="block text-muted-foreground">
+                                          {t('postalAndPhone', {
+                                             postalCode: address.postalCode,
+                                             phone: address.phone,
+                                          })}
+                                       </span>
+                                    </span>
+                                 </label>
+                              ))}
+                           </div>
+                        ) : (
+                           <p className="text-sm text-muted-foreground">
+                              {t('noAddresses')}
+                           </p>
+                        ))}
 
                      <Button
                         type="button"

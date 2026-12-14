@@ -148,9 +148,9 @@ describe('checkout — gating states', () => {
 
       render(<CheckoutPage />)
 
-      expect(
-         screen.getByRole('status')
-      ).toHaveTextContent('در حال بارگذاری اطلاعات خرید...')
+      expect(screen.getByRole('status')).toHaveTextContent(
+         'در حال بارگذاری اطلاعات خرید...'
+      )
       expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
    })
 
@@ -162,7 +162,10 @@ describe('checkout — gating states', () => {
       expect(
          await screen.findByText('برای ادامه خرید وارد حساب کاربری شوید')
       ).toBeInTheDocument()
-      expect(screen.getByRole('link')).toHaveAttribute('href', '/login?next=%2Fcheckout')
+      expect(screen.getByRole('link')).toHaveAttribute(
+         'href',
+         '/login?next=%2Fcheckout'
+      )
    })
 
    it('reports an empty cart instead of an order form', async () => {
@@ -217,6 +220,75 @@ describe('checkout — address selection', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'دریافت نشانی‌ها انجام نشد.'
       )
+   })
+
+   it('retries address loading without calling an order or payment endpoint', async () => {
+      let attempts = 0
+      let release: (response: Response) => void = noop
+      const retryResponse = new Promise<Response>((resolve) => {
+         release = resolve
+      })
+      const fetchMock = vi.fn((url: string) => {
+         if (url === '/api/addresses') {
+            attempts += 1
+            return attempts === 1
+               ? Promise.resolve(jsonResponse({}, 503))
+               : retryResponse
+         }
+         if (url === '/api/store-settings')
+            return Promise.resolve(jsonResponse({ taxEnabled: false }))
+         return Promise.resolve(jsonResponse([shippingMethod]))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      render(<CheckoutPage />)
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'دریافت نشانی‌ها انجام نشد.'
+      )
+      expect(screen.queryByText('هنوز نشانی‌ای ثبت نکرده‌اید.')).toBeNull()
+      await user().click(
+         screen.getByRole('button', { name: 'دریافت دوباره نشانی‌ها' })
+      )
+      expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+      await act(() => {
+         release(jsonResponse([address]))
+         return retryResponse.then(noop)
+      })
+      expect(await screen.findByDisplayValue('ad1')).toBeChecked()
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(attempts).toBe(2)
+      expect(
+         fetchMock.mock.calls.every(
+            ([url]) =>
+               !url.startsWith('/api/orders') &&
+               !url.startsWith('/api/payments')
+         )
+      ).toBe(true)
+   })
+
+   it('keeps a payment notice visible after address recovery', async () => {
+      globalThis.history.replaceState({}, '', '/checkout?payment=pending')
+      let attempts = 0
+      stubFetch((url) => {
+         if (url === '/api/addresses') {
+            attempts += 1
+            return Promise.resolve(
+               attempts === 1 ? jsonResponse({}, 500) : jsonResponse([])
+            )
+         }
+         return Promise.resolve(jsonResponse([]))
+      })
+      render(<CheckoutPage />)
+      await screen.findByRole('button', { name: 'دریافت دوباره نشانی‌ها' })
+      await user().click(
+         screen.getByRole('button', { name: 'دریافت دوباره نشانی‌ها' })
+      )
+      await screen.findByText('هنوز نشانی‌ای ثبت نکرده‌اید.')
+      expect(screen.getByRole('alert')).toHaveTextContent(
+         'تأیید پرداخت هنوز قطعی نیست'
+      )
+      expect(
+         screen.getByRole('button', { name: 'در انتظار بررسی تراکنش' })
+      ).toBeDisabled()
    })
 
    it('saves a new address through the API and selects it', async () => {
@@ -351,9 +423,7 @@ describe('checkout — order summary', () => {
       render(<CheckoutPage />)
       await screen.findByRole('radio')
 
-      expect(
-         screen.getByText('گردنبند — مشکی × ۲')
-      ).toBeInTheDocument()
+      expect(screen.getByText('گردنبند — مشکی × ۲')).toBeInTheDocument()
       expect(screen.getByText('شال × ۱')).toBeInTheDocument()
       /* Line money uses the variant unit price: 2 × ۱۵۰. */
       expect(screen.getByText('۳۰۰ تومان')).toBeInTheDocument()
@@ -1715,9 +1785,7 @@ describe('checkout — shipping methods', () => {
          `Array.isArray` guard ran. Waiting for the enabled submit button means
          the fetch resolved and `setShippingMethods` has run. */
       await ready()
-      expect(
-         screen.getByText(/روش ارسالی تعریف نشده است/)
-      ).toBeInTheDocument()
+      expect(screen.getByText(/روش ارسالی تعریف نشده است/)).toBeInTheDocument()
    })
 
    it('ignores malformed entries in the shipping payload', async () => {
