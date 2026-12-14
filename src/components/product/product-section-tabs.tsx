@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 /**
  * PDP section tabs with IntersectionObserver scroll-spy. Only the sections
  * present on the page are passed as tabs; clicking smooth-scrolls and moves
- * focus target. Uses scroll-margin (`scroll-mt-*`) on the sections to offset
+ * the selected tab. Uses scroll-margin (`scroll-mt-*`) on the sections to offset
  * the sticky header.
  */
 export function ProductSectionTabs({
@@ -32,17 +32,24 @@ export function ProductSectionTabs({
          .filter((node): node is HTMLElement => node !== null)
       if (sections.length === 0) return
 
+      // Observer callbacks contain only changed entries, not every visible
+      // section. Keep prior intersections so a newly reported lower section
+      // cannot steal the highlight from one still nearer the viewport top.
+      const visibleSections = new Map<Element, IntersectionObserverEntry>()
       const observer = new IntersectionObserver(
          (entries) => {
             /* Pick the section closest to the top of the viewport that is
                still meaningfully visible. */
-            const visible = entries
-               .filter((entry) => entry.isIntersecting)
-               .toSorted(
-                  (a, b) =>
-                     Math.abs(a.boundingClientRect.top) -
-                     Math.abs(b.boundingClientRect.top)
-               )[0]
+            for (const entry of entries) {
+               if (entry.isIntersecting)
+                  visibleSections.set(entry.target, entry)
+               else visibleSections.delete(entry.target)
+            }
+            const visible = [...visibleSections.values()].toSorted(
+               (a, b) =>
+                  Math.abs(a.boundingClientRect.top) -
+                  Math.abs(b.boundingClientRect.top)
+            )[0]
             if (visible?.target.id) setActive(visible.target.id)
          },
          { rootMargin: '-20% 0px -65% 0px', threshold: 0 }

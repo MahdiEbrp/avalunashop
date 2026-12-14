@@ -3,19 +3,17 @@
 import { Spinner } from '@/components/native/icons'
 import { Button } from '@/components/ui/button'
 import { QuantityStepper } from '@/components/ui/quantity-stepper'
-import {
-   type LocalCartProduct,
-   type LocalCartVariant,
-} from '@/lib/cart'
-import { getPriceBreakdown } from '@/lib/price'
 import { useAddToCart } from '@/hooks/use-add-to-cart'
-import { CartContextProvider } from '@/state/Cart'
+import { type LocalCartProduct, type LocalCartVariant } from '@/lib/cart'
+import { getPriceBreakdown } from '@/lib/price'
 import { cn } from '@/lib/utils'
+import { CartContextProvider } from '@/state/Cart'
 import { ShieldCheckIcon, ShoppingBasketIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
-import { DiscountBadge } from './discount-badge'
+
 import { DeliveryTag } from './delivery-tag'
+import { DiscountBadge } from './discount-badge'
 import { PriceTag } from './price-tag'
 
 /**
@@ -42,7 +40,12 @@ export function BuyBox({
 }>) {
    return (
       <CartContextProvider>
-         <BuyBoxInner product={product} sellerName={sellerName} className={className} variant={variant} />
+         <BuyBoxInner
+            product={product}
+            sellerName={sellerName}
+            className={className}
+            variant={variant}
+         />
       </CartContextProvider>
    )
 }
@@ -70,7 +73,7 @@ function BuyBoxInner({
 
    /* CTA state machine, computed before render to keep the JSX flat */
    let cta: React.ReactNode
-   if (product.isAvailable) {
+   if (product.isAvailable && product.stock > 0) {
       if (fetching) {
          cta = (
             <Button disabled className="h-11 w-full">
@@ -126,7 +129,10 @@ function BuyBoxInner({
       >
          <div className="flex items-center justify-between gap-2 border-b border-border pb-3 text-2xs text-muted-foreground">
             <span>
-               فروشنده: <span className="font-semibold text-foreground">{sellerName}</span>
+               فروشنده:{' '}
+               <span className="font-semibold text-foreground">
+                  {sellerName}
+               </span>
             </span>
             <span className="inline-flex items-center gap-1 text-success">
                <ShieldCheckIcon className="h-4 w-4" aria-hidden="true" />
