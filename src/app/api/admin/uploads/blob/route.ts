@@ -1,7 +1,3 @@
-import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
-import { NextResponse } from 'next/server'
-import { ZodError, z } from 'zod'
-
 import { readSecret } from '@/lib/app-secrets'
 import {
    MAX_UPLOAD_FILE_BYTES,
@@ -16,8 +12,16 @@ import {
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
-import { forbidden } from '@/lib/require-permission'
 import { adminId } from '@/lib/require-admin'
+import { forbidden } from '@/lib/require-permission'
+import {
+   MAX_VIDEO_BYTES,
+   VIDEO_CONTENT_TYPES,
+   isSafeVideoPathname,
+} from '@/lib/video-media'
+import { type HandleUploadBody, handleUpload } from '@vercel/blob/client'
+import { NextResponse } from 'next/server'
+import { ZodError, z } from 'zod'
 
 /**
  * The address Vercel calls back on once a browser upload finishes.
@@ -124,7 +128,8 @@ export async function POST(req: Request) {
       /* The SDK signs the pathname the browser asked for and offers no rename,
          so the key is checked against the exact shape the app generates before
          a token exists. */
-      if (!isSafeBlobPathname(parsed.payload.pathname)) {
+      const isVideo = isSafeVideoPathname(parsed.payload.pathname)
+      if (!isSafeBlobPathname(parsed.payload.pathname) && !isVideo) {
          return NextResponse.json(
             { message: 'UNSUPPORTED_IMAGE_FORMAT' },
             { status: 400 }
@@ -137,8 +142,12 @@ export async function POST(req: Request) {
          token,
          onBeforeGenerateToken: (pathname) =>
             Promise.resolve({
-               allowedContentTypes: [...UPLOAD_CONTENT_TYPES],
-               maximumSizeInBytes: MAX_UPLOAD_FILE_BYTES,
+               allowedContentTypes: isVideo
+                  ? [...VIDEO_CONTENT_TYPES]
+                  : [...UPLOAD_CONTENT_TYPES],
+               maximumSizeInBytes: isVideo
+                  ? MAX_VIDEO_BYTES
+                  : MAX_UPLOAD_FILE_BYTES,
                addRandomSuffix: false,
                allowOverwrite: false,
                callbackUrl: callbackUrl(req),

@@ -18,14 +18,16 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import type { Brand } from '@/generated/prisma/client'
 import { Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
-import { toast } from 'react-hot-toast'
 import type { UseFormReturn } from 'react-hook-form'
+import { toast } from 'react-hot-toast'
 
 import type { ProductFormValues } from '../wizard-schema'
+import { ProductFulfillmentFields } from './product-fulfillment-fields'
 
 interface StepBasicProps {
    form: UseFormReturn<ProductFormValues>
@@ -80,9 +82,19 @@ export function StepBasic({
                      <Input
                         disabled={disabled}
                         placeholder={t('colTitle')}
+                        maxLength={120}
                         {...field}
                      />
                   </FormControl>
+                  <FormDescription>
+                     {t('titleGuide')} {(field.value ?? '').length}/۱۲۰
+                     {' — '}
+                     {t(
+                        (field.value ?? '').trim().length >= 10
+                           ? 'lengthAppropriate'
+                           : 'lengthNeedsDetail'
+                     )}
+                  </FormDescription>
                   <FormMessage />
                </FormItem>
             )}
@@ -111,9 +123,7 @@ export function StepBasic({
                         ))}
                      </SelectContent>
                   </Select>
-                  <FormDescription>
-                     {t('quickCreateBrandDesc')}
-                  </FormDescription>
+                  <FormDescription>{t('quickCreateBrandDesc')}</FormDescription>
                   <Button
                      type="button"
                      variant="outline"
@@ -151,13 +161,24 @@ export function StepBasic({
                <FormItem className="md:col-span-2">
                   <FormLabel>{t('descriptionLabel')}</FormLabel>
                   <FormControl>
-                     <Input
+                     <Textarea
+                        rows={6}
+                        maxLength={5000}
                         disabled={disabled}
                         placeholder={t('descriptionPlaceholder')}
                         {...field}
                         value={field.value ?? ''}
                      />
                   </FormControl>
+                  <FormDescription>
+                     {t('descriptionGuide')} {(field.value ?? '').length}/۵۰۰۰
+                     {' — '}
+                     {t(
+                        (field.value ?? '').trim().length >= 50
+                           ? 'lengthAppropriate'
+                           : 'lengthNeedsDetail'
+                     )}
+                  </FormDescription>
                   <FormMessage />
                </FormItem>
             )}
@@ -180,6 +201,7 @@ export function StepBasic({
                </FormItem>
             )}
          />
+         <ProductFulfillmentFields form={form} disabled={disabled} />
       </div>
    )
 }

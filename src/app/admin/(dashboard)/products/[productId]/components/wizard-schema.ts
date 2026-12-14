@@ -1,4 +1,5 @@
 import { MAX_TOMAN } from '@/lib/money'
+import { productDetailFields, validPackagedWeight } from '@/lib/product-details'
 import * as z from 'zod'
 
 /* Draft shapes for the specs & variants step. They mirror the types in
@@ -23,8 +24,9 @@ export type WizardStep = (typeof wizardSteps)[number]
 
 export const formSchema = z
    .object({
-      title: z.string().trim().min(1).max(200),
-      description: z.string().max(10_000).nullable().optional(),
+      ...productDetailFields,
+      title: z.string().trim().min(1).max(120),
+      description: z.string().max(5000).nullable().optional(),
       /* Comma separated in the UI, split before submission. */
       keywords: z.string().max(400).optional(),
       images: z.string().array().max(20),
@@ -81,6 +83,10 @@ export const formSchema = z
          )
          .optional(),
    })
+   .refine(validPackagedWeight, {
+      message: 'وزن با بسته‌بندی نباید کمتر از وزن محصول باشد.',
+      path: ['packagedWeightGrams'],
+   })
    .refine((value) => value.discount <= value.price, {
       message: 'discountExceedsPrice',
       path: ['discount'],
@@ -93,8 +99,16 @@ export const stepFields: Record<
    Exclude<WizardStep, 'review'>,
    (keyof ProductFormValues)[]
 > = {
-   basic: ['title', 'description', 'keywords', 'brandId'],
-   media: ['images'],
+   basic: [
+      'title',
+      'description',
+      'keywords',
+      'brandId',
+      'weightGrams',
+      'packagedWeightGrams',
+      'preparationDays',
+   ],
+   media: ['images', 'videoUrl'],
    pricing: ['price', 'discount', 'stock'],
    organization: ['categoryIds'],
    /* Every specs field is optional, so this never blocks navigation — it

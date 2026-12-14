@@ -300,3 +300,18 @@ describe('POST /api/admin/uploads/blob', () => {
       )
    })
 })
+
+it('issues video-only tokens with a 50 MB ceiling for isolated video keys', async () => {
+   vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+   const key = `avalunashop/videos/${'a'.repeat(32)}.mp4`
+   const response = await blobPOST(json(TOKEN_REQUEST(key), ADMIN))
+   expect(response.status).toBe(200)
+   const options = handleUploadMock.mock.calls[0][0] as {
+      onBeforeGenerateToken: (pathname: string) => Promise<Record<string, unknown>>
+   }
+   expect(await options.onBeforeGenerateToken(key)).toMatchObject({
+      allowedContentTypes: ['video/mp4', 'video/webm'],
+      maximumSizeInBytes: 50 * 1024 * 1024,
+      allowOverwrite: false,
+   })
+})

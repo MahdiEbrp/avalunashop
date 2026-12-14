@@ -4,7 +4,6 @@ import {
    skuConflictResponse,
 } from '@/app/api/admin/products/route'
 import { diffFields, recordAudit, scanAuditableFields } from '@/lib/audit'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import { CATALOG_TAG } from '@/lib/catalog'
 import {
    attributeValuesSchema,
@@ -22,7 +21,9 @@ import {
    syncProductAttributeValues,
    syncProductVariants,
 } from '@/lib/product-catalog-sync'
+import { productDetailFields, validPackagedWeight } from '@/lib/product-details'
 import { archiveReason, mustArchiveProduct } from '@/lib/product-lifecycle'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -33,8 +34,9 @@ interface RouteContext {
 
 const productPatchSchema = z
    .object({
-      title: z.string().trim().min(1).max(200).optional(),
-      description: z.string().max(10_000).nullable().optional(),
+      ...productDetailFields,
+      title: z.string().trim().min(1).max(120).optional(),
+      description: z.string().max(5000).nullable().optional(),
       images: z.array(mediaUrlSchema).max(20).optional(),
       keywords: z.array(z.string().trim().min(1).max(60)).max(30).optional(),
       price: z.number().int().positive().max(MAX_TOMAN).optional(),
@@ -457,12 +459,31 @@ export async function PATCH(req: Request, context: RouteContext) {
             isFastDelivery: true,
             isPhysical: true,
             brandId: true,
+            weightGrams: true,
+            packagedWeightGrams: true,
          },
       })
       if (!existing)
          return NextResponse.json(
             { message: 'PRODUCT_NOT_FOUND' },
             { status: 404 }
+         )
+
+      if (
+         !validPackagedWeight({
+            weightGrams:
+               input.weightGrams === undefined
+                  ? existing.weightGrams
+                  : input.weightGrams,
+            packagedWeightGrams:
+               input.packagedWeightGrams === undefined
+                  ? existing.packagedWeightGrams
+                  : input.packagedWeightGrams,
+         })
+      )
+         return NextResponse.json(
+            { message: 'INVALID_PACKAGED_WEIGHT' },
+            { status: 400 }
          )
 
       const price = input.price ?? existing.price
@@ -479,7 +500,14 @@ export async function PATCH(req: Request, context: RouteContext) {
       if (relationError) return relationError
 
       await prisma.$transaction(async (tx) => {
-         await applyProductPatch(tx, productId, input, existing, admin.id, stock)
+         await applyProductPatch(
+            tx,
+            productId,
+            input,
+            existing,
+            admin.id,
+            stock
+         )
       })
 
       revalidateTag(CATALOG_TAG, { expire: 0 })
