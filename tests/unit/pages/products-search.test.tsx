@@ -104,3 +104,17 @@ describe('storefront product discovery', () => {
       expect(screen.getByText('۰ محصول پیدا شد')).toBeInTheDocument()
    })
 })
+
+it('clears only the search phrase while preserving numeric ranges and other active filters', async () => {
+   prismaMock.product.count.mockResolvedValue(0)
+   prismaMock.product.findMany.mockResolvedValue([])
+   render(await ProductsPage({ searchParams: Promise.resolve({ q: 'کیف', brand: 'Acme', category: 'کیف', min_weight: '2', max_weight: '5', 'attr.color': 'red', page: '3' }) }))
+   const link = screen.getByRole('link', { name: 'پاک‌کردن جستجو' })
+   const url = new URL(link.getAttribute('href') ?? '', 'https://shop.test')
+   expect(url.searchParams.has('q')).toBe(false)
+   expect(url.searchParams.get('min_weight')).toBe('2')
+   expect(url.searchParams.get('max_weight')).toBe('5')
+   expect(url.searchParams.get('brand')).toBe('Acme')
+   expect(url.searchParams.get('attr.color')).toBe('red')
+   expect(url.searchParams.get('page')).toBe('1')
+})

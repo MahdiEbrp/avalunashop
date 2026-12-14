@@ -30,8 +30,8 @@ export function ProductCard({
 }>) {
    const breakdown = getPriceBreakdown(product.price, product.discount)
    const image = product.images[0] ?? null
-   const lowStock =
-      product.isAvailable && product.stock > 0 && product.stock <= 5
+   const inStock = product.isAvailable && product.stock > 0
+   const lowStock = inStock && product.stock <= 5
 
    return (
       <div
@@ -59,13 +59,13 @@ export function ProductCard({
                   بدون تصویر
                </span>
             )}
-            {breakdown.discountPercent > 0 ? (
+            {inStock && breakdown.discountPercent > 0 ? (
                <DiscountBadge
                   percent={breakdown.discountPercent}
                   className="absolute start-2 top-2"
                />
             ) : null}
-            {product.isFastDelivery ? (
+            {inStock && product.isFastDelivery ? (
                <DeliveryTag
                   isFastDelivery
                   className="absolute bottom-2 start-2"
@@ -73,7 +73,10 @@ export function ProductCard({
             ) : null}
          </Link>
          <div className="absolute end-2 top-2 z-10">
-            <WishlistHeart productId={product.id} />
+            <WishlistHeart
+               productId={product.id}
+               productTitle={product.title}
+            />
          </div>
 
          <div className="flex flex-1 flex-col gap-1 p-2 md:p-3">
@@ -101,7 +104,7 @@ export function ProductCard({
             ) : null}
 
             <div className="mt-auto pt-2">
-               {product.isAvailable ? (
+               {inStock ? (
                   <PriceTag
                      price={breakdown.price}
                      discount={breakdown.discount}

@@ -587,6 +587,7 @@ export default async function Products({
                      category,
                      brand,
                      isAvailable,
+                     ...rangeParams,
                      ...attributeParams,
                   })}
                   className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 text-sm text-muted-foreground hover:bg-muted"

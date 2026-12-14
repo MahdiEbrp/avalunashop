@@ -15,9 +15,11 @@ import { toast } from 'react-hot-toast'
  */
 export function WishlistHeart({
    productId,
+   productTitle,
    className,
 }: Readonly<{
    productId: string
+   productTitle?: string
    className?: string
 }>) {
    const { authenticated } = useAuthenticated()
@@ -25,6 +27,7 @@ export function WishlistHeart({
       <WishlistHeartState
          key={`${productId}:${authenticated}`}
          productId={productId}
+         productTitle={productTitle}
          className={className}
          authenticated={authenticated}
       />
@@ -33,10 +36,12 @@ export function WishlistHeart({
 
 function WishlistHeartState({
    productId,
+   productTitle,
    className,
    authenticated,
 }: Readonly<{
    productId: string
+   productTitle?: string
    className?: string
    authenticated: boolean
 }>) {
@@ -113,11 +118,16 @@ function WishlistHeartState({
       }
    }
 
+   const actionLabel = active ? t('removeFromWishlist') : t('addToWishlist')
+   const accessibleLabel = productTitle
+      ? `${actionLabel}: ${productTitle}`
+      : actionLabel
+
    return (
       <button
          type="button"
          aria-pressed={active}
-         aria-label={active ? t('removeFromWishlist') : t('addToWishlist')}
+         aria-label={accessibleLabel}
          disabled={loading || saving}
          aria-busy={loading || saving}
          onClick={() => void toggle()}
