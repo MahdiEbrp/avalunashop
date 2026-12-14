@@ -1,3 +1,4 @@
+import { ExportCsvButton } from '@/components/admin/shared/export-csv-button'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminPageSection } from '@/components/admin/shared/page-shell'
 import { PaginationBar } from '@/components/admin/shared/pagination-bar'
@@ -22,7 +23,6 @@ import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
 import { LOW_STOCK_THRESHOLD } from './components/constants'
-import { ExportCsvButton } from '@/components/admin/shared/export-csv-button'
 import { ProductsFilters } from './components/filters'
 import { type ProductColumn } from './components/table'
 import { ProductsTableShell } from './components/table-shell'
@@ -39,7 +39,11 @@ export default async function ProductsPage({
    const params = (await searchParams) ?? {}
    const page = parseProductPage(params.page)
    const pageSize = parseProductPageSize(params.per)
-   const where = buildProductWhere(params)
+   const categories = await prisma.category.findMany({
+      select: { id: true, title: true, parentId: true },
+      orderBy: { title: 'asc' },
+   })
+   const where = buildProductWhere(params, categories)
    const filtersActive = hasProductFilters(params)
    const t = await getTranslations('adminProducts')
 
@@ -57,7 +61,6 @@ export default async function ProductsPage({
       totalDiscounted,
       filteredCount,
       products,
-      categories,
       brands,
    ] = await Promise.all([
       prisma.product.count(),
@@ -91,10 +94,6 @@ export default async function ProductsPage({
          skip: (page - 1) * pageSize,
          take: pageSize,
       }),
-      prisma.category.findMany({
-         select: { id: true, title: true },
-         orderBy: { title: 'asc' },
-      }),
       prisma.brand.findMany({
          select: { id: true, title: true },
          orderBy: { title: 'asc' },
@@ -126,7 +125,9 @@ export default async function ProductsPage({
                      params={{ ...params }}
                      endpoint="/api/admin/products/export"
                      filename="products.csv"
-                     label={t('exportCsvCount', { count: nf.format(filteredCount) })}
+                     label={t('exportCsvCount', {
+                        count: nf.format(filteredCount),
+                     })}
                   />
                   <Button asChild>
                      <Link href="/admin/products/new">
@@ -199,12 +200,14 @@ export default async function ProductsPage({
             sizeTemplate={sizeTemplate}
             actions={
                <ExportCsvButton
-                     count={filteredCount}
-                     params={{ ...params }}
-                     endpoint="/api/admin/products/export"
-                     filename="products.csv"
-                     label={t('exportCsvCount', { count: nf.format(filteredCount) })}
-                  />
+                  count={filteredCount}
+                  params={{ ...params }}
+                  endpoint="/api/admin/products/export"
+                  filename="products.csv"
+                  label={t('exportCsvCount', {
+                     count: nf.format(filteredCount),
+                  })}
+               />
             }
          />
       </AdminPageSection>

@@ -1,0 +1,62 @@
+'use client'
+import { Label } from '@/components/admin/ui/label'
+import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+} from '@/components/admin/ui/select'
+import { buildCategoryPaths, collectSubtreeIds } from '@/lib/category-tree'
+import { useTranslations } from 'next-intl'
+
+export interface ParentOption {
+   id: string
+   title: string
+   parentId: string | null
+}
+export function ParentPicker({
+   categories,
+   value,
+   onChange,
+   disabled,
+   excludeId,
+}: Readonly<{
+   categories: ParentOption[]
+   value: string | null
+   onChange: (value: string | null) => void
+   disabled: boolean
+   excludeId?: string
+}>) {
+   const t = useTranslations('adminCategories')
+   const excluded = excludeId
+      ? collectSubtreeIds(categories, excludeId)
+      : new Set<string>()
+   const paths = buildCategoryPaths(categories)
+   return (
+      <div className="space-y-1.5">
+         <Label htmlFor="category-parent-picker">{t('parentLabel')}</Label>
+         <Select
+            value={value ?? '__root__'}
+            disabled={disabled}
+            onValueChange={(next) => {
+               onChange(next === '__root__' ? null : next)
+            }}
+         >
+            <SelectTrigger id="category-parent-picker">
+               <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+               <SelectItem value="__root__">{t('parentNone')}</SelectItem>
+               {categories
+                  .filter((category) => !excluded.has(category.id))
+                  .map((category) => (
+                     <SelectItem key={category.id} value={category.id}>
+                        {paths.get(category.id)}
+                     </SelectItem>
+                  ))}
+            </SelectContent>
+         </Select>
+      </div>
+   )
+}

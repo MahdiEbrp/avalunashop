@@ -605,6 +605,7 @@ describe('QuickEditDialog', () => {
       expect(JSON.parse(init?.body as string)).toEqual({
          title: 'عنوان جدید',
          description: null,
+         parentId: null,
       })
    })
 
@@ -1015,4 +1016,23 @@ describe('CategoryTable sort handling', () => {
          screen.getAllByRole('button', { name: 'انتقال به بالا' }).length
       ).toBeGreaterThan(0)
    })
+})
+
+it('lets an existing category choose another parent directly from quick edit', async () => {
+   const fetch = vi.fn().mockResolvedValue(Response.json({ id: 'c1' }))
+   vi.stubGlobal('fetch', fetch)
+   const u = user()
+   render(<QuickEditDialog target={{ id: 'c1', title: 'فرزند', description: null, parentId: 'r1' }} categories={[
+      { id: 'r1', title: 'ریشه یک', parentId: null },
+      { id: 'r2', title: 'ریشه دو', parentId: null },
+      { id: 'c1', title: 'فرزند', parentId: 'r1' },
+      { id: 'gc', title: 'نوه', parentId: 'c1' },
+   ]} onSaved={vi.fn()} onOpenChange={vi.fn()} />)
+   await u.click(screen.getByRole('combobox', { name: 'دستهٔ والد' }))
+   expect(screen.queryByRole('option', { name: /نوه/ })).not.toBeInTheDocument()
+   expect(screen.queryByRole('option', { name: /فرزند/ })).not.toBeInTheDocument()
+   await u.click(screen.getByRole('option', { name: 'ریشه دو' }))
+   await u.click(screen.getByRole('button', { name: 'ذخیره' }))
+   await waitFor(() => { expect(fetch).toHaveBeenCalled() })
+   expect(JSON.parse(fetch.mock.calls[0][1].body as string)).toMatchObject({ parentId: 'r2' })
 })

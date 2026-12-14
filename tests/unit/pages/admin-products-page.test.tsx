@@ -71,7 +71,7 @@ describe('admin products page query building', () => {
             { title: { contains: 'Runner', mode: 'insensitive' } },
             { id: { equals: 'Runner' } },
          ],
-         categories: { some: { id: 'c1' } },
+         categories: { some: { id: { in: ['c1'] } } },
          brandId: 'br1',
          isAvailable: true,
          discount: { gt: 0 },

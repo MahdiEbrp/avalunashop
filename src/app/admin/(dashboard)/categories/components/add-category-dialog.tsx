@@ -16,6 +16,8 @@ import { createTranslator } from 'next-intl'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 
+import { type ParentOption, ParentPicker } from './parent-picker'
+
 const categoriesT = createTranslator({
    locale: 'fa',
    messages,
@@ -23,6 +25,7 @@ const categoriesT = createTranslator({
 })
 
 interface AddCategoryDialogProps {
+   categories?: ParentOption[]
    isOpen: boolean
    parentId: string | null
    parentTitle: string | null
@@ -32,6 +35,7 @@ interface AddCategoryDialogProps {
 
 /** Create a root or child category without leaving the tree. */
 export function AddCategoryDialog({
+   categories = [],
    isOpen,
    parentId,
    parentTitle,
@@ -39,6 +43,7 @@ export function AddCategoryDialog({
    onSaved,
 }: Readonly<AddCategoryDialogProps>) {
    const [title, setTitle] = useState('')
+   const [selectedParent, setSelectedParent] = useState(parentId)
    const [saving, setSaving] = useState(false)
 
    const reset = () => {
@@ -58,7 +63,7 @@ export function AddCategoryDialog({
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                title: trimmed,
-               ...(parentId ? { parentId } : {}),
+               ...(selectedParent ? { parentId: selectedParent } : {}),
             }),
          })
          if (!response.ok) {
@@ -69,7 +74,7 @@ export function AddCategoryDialog({
             throw new Error('POST failed')
          }
          toast.success(
-            parentId
+            selectedParent
                ? categoriesT('childCreatedToast')
                : categoriesT('createdToast')
          )
@@ -96,13 +101,19 @@ export function AddCategoryDialog({
             <DialogHeader>
                <DialogTitle>
                   {parentId
-                     ? categoriesT('addChildTitle', { parent: parentTitle ?? '' })
+                     ? categoriesT('addChildTitle', {
+                          parent: parentTitle ?? '',
+                       })
                      : categoriesT('addRootTitle')}
                </DialogTitle>
-               <DialogDescription>{categoriesT('addCategoryDesc')}</DialogDescription>
+               <DialogDescription>
+                  {categoriesT('addCategoryDesc')}
+               </DialogDescription>
             </DialogHeader>
             <div className="space-y-1.5">
-               <Label htmlFor="new-category-title">{categoriesT('titleLabel')}</Label>
+               <Label htmlFor="new-category-title">
+                  {categoriesT('titleLabel')}
+               </Label>
                <Input
                   id="new-category-title"
                   value={title}
@@ -118,6 +129,12 @@ export function AddCategoryDialog({
                   }}
                />
             </div>
+            <ParentPicker
+               categories={categories}
+               value={selectedParent}
+               onChange={setSelectedParent}
+               disabled={saving}
+            />
             <DialogFooter className="gap-2">
                <Button
                   type="button"

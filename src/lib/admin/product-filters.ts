@@ -1,5 +1,6 @@
 import { LOW_STOCK_THRESHOLD } from '@/app/admin/(dashboard)/products/components/constants'
 import type { Prisma } from '@/generated/prisma/client'
+import { collectSubtreeIds } from '@/lib/category-tree'
 
 /**
  * The products list's URL contract, in one place.
@@ -26,7 +27,8 @@ export interface ProductSearchParams {
 }
 
 export function buildProductWhere(
-   params: ProductSearchParams
+   params: ProductSearchParams,
+   categories?: { id: string; parentId: string | null }[]
 ): Prisma.ProductWhereInput {
    const where: Prisma.ProductWhereInput = {}
 
@@ -39,7 +41,13 @@ export function buildProductWhere(
    }
 
    if (params.category) {
-      where.categories = { some: { id: params.category } }
+      where.categories = {
+         some: {
+            id: categories
+               ? { in: [...collectSubtreeIds(categories, params.category)] }
+               : params.category,
+         },
+      }
    }
    if (params.brand) where.brandId = params.brand
    if (params.availability === 'available') where.isAvailable = true
@@ -94,7 +102,10 @@ export const PRODUCT_SORT_KEYS = {
    sales: { field: '_count', defaultDir: 'desc' },
    /* Sorting by a relation's field is not the same shape as the others, so it
       is described separately rather than forced into `field`. */
-} as const satisfies Record<string, { field: string; defaultDir: 'asc' | 'desc' }>
+} as const satisfies Record<
+   string,
+   { field: string; defaultDir: 'asc' | 'desc' }
+>
 
 export type ProductSortKey = keyof typeof PRODUCT_SORT_KEYS
 export type SortDirection = 'asc' | 'desc'
@@ -104,7 +115,9 @@ export const DEFAULT_PRODUCT_ORDER: Prisma.ProductOrderByWithRelationInput = {
    createdAt: 'desc',
 }
 
-export function isProductSortKey(value: string | undefined): value is ProductSortKey {
+export function isProductSortKey(
+   value: string | undefined
+): value is ProductSortKey {
    return value !== undefined && value in PRODUCT_SORT_KEYS
 }
 
@@ -164,7 +177,15 @@ export function buildProductSortHref(
          : PRODUCT_SORT_KEYS[key].defaultDir
 
    const query = new URLSearchParams()
-   for (const name of ['q', 'category', 'brand', 'availability', 'discount', 'stock', 'per'] as const) {
+   for (const name of [
+      'q',
+      'category',
+      'brand',
+      'availability',
+      'discount',
+      'stock',
+      'per',
+   ] as const) {
       const value = params[name]
       if (value) query.set(name, value)
    }
@@ -247,7 +268,14 @@ export function buildProductTabHref(
    /* `sort`/`dir` ride along too: switching from «همه» to «کم‌موجود» should
       keep the price ordering the user just chose, not silently reset it to
       newest-first. */
-   for (const key of ['q', 'category', 'brand', 'per', 'sort', 'dir'] as const) {
+   for (const key of [
+      'q',
+      'category',
+      'brand',
+      'per',
+      'sort',
+      'dir',
+   ] as const) {
       const value = params[key]
       if (value) query.set(key, value)
    }

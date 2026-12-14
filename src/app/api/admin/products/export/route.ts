@@ -1,10 +1,10 @@
 import {
+   type ProductSearchParams,
    buildProductOrderBy,
    buildProductWhere,
-   type ProductSearchParams,
 } from '@/lib/admin/product-filters'
 import prisma from '@/lib/prisma'
-import { requirePermission, forbidden } from '@/lib/require-permission'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
 
 /** Column order in the file. Stable because spreadsheets depend on it. */
@@ -51,9 +51,14 @@ export async function GET(req: Request) {
       url.searchParams.entries()
    )
 
-   const where = buildProductWhere(params)
-
    try {
+      const categories = params.category
+         ? await prisma.category.findMany({
+              select: { id: true, parentId: true },
+           })
+         : undefined
+      const where = buildProductWhere(params, categories)
+
       const [total, products] = await Promise.all([
          prisma.product.count({ where }),
          prisma.product.findMany({

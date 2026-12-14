@@ -295,3 +295,11 @@ describe('activeProductTab', () => {
       expect(activeProductTab({ stock: 'out', discount: '1' })).toBe('out')
    })
 })
+
+it('includes all descendants when filtering products by a parent category', () => {
+   const where = buildProductWhere({ category: 'root' }, [
+      { id: 'root', parentId: null }, { id: 'child', parentId: 'root' },
+      { id: 'grandchild', parentId: 'child' }, { id: 'other', parentId: null },
+   ])
+   expect(where.categories).toEqual({ some: { id: { in: ['root', 'child', 'grandchild'] } } })
+})

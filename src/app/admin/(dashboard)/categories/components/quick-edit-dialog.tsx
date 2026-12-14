@@ -16,6 +16,8 @@ import { createTranslator } from 'next-intl'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 
+import { type ParentOption, ParentPicker } from './parent-picker'
+
 const categoriesT = createTranslator({
    locale: 'fa',
    messages,
@@ -30,6 +32,7 @@ export interface QuickEditTarget {
 }
 
 interface QuickEditDialogProps {
+   categories?: ParentOption[]
    target: QuickEditTarget | null
    onOpenChange: (open: boolean) => void
    onSaved: () => void
@@ -37,6 +40,7 @@ interface QuickEditDialogProps {
 
 /** Inline rename / re-parent dialog used from the tree and the child form. */
 export function QuickEditDialog({
+   categories = [],
    target,
    onOpenChange,
    onSaved,
@@ -44,6 +48,7 @@ export function QuickEditDialog({
    const open = target !== null
    const [title, setTitle] = useState(target?.title ?? '')
    const [description, setDescription] = useState(target?.description ?? '')
+   const [parentId, setParentId] = useState(target?.parentId ?? null)
    const [saving, setSaving] = useState(false)
    const [loadedFor, setLoadedFor] = useState<string | null>(null)
 
@@ -51,6 +56,7 @@ export function QuickEditDialog({
    if (open && target && target.id !== loadedFor) {
       setTitle(target.title)
       setDescription(target.description ?? '')
+      setParentId(target.parentId)
       setLoadedFor(target.id)
    }
 
@@ -69,6 +75,7 @@ export function QuickEditDialog({
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                title: trimmed,
+               parentId,
                description: description.trim() || null,
             }),
          })
@@ -94,11 +101,15 @@ export function QuickEditDialog({
          <DialogContent className="max-w-md">
             <DialogHeader>
                <DialogTitle>{categoriesT('quickEditTitle')}</DialogTitle>
-               <DialogDescription>{categoriesT('quickEditDesc')}</DialogDescription>
+               <DialogDescription>
+                  {categoriesT('quickEditDesc')}
+               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
                <div className="space-y-1.5">
-                  <Label htmlFor="quick-title">{categoriesT('titleLabel')}</Label>
+                  <Label htmlFor="quick-title">
+                     {categoriesT('titleLabel')}
+                  </Label>
                   <Input
                      id="quick-title"
                      value={title}
@@ -122,6 +133,13 @@ export function QuickEditDialog({
                   />
                </div>
             </div>
+            <ParentPicker
+               categories={categories}
+               value={parentId}
+               onChange={setParentId}
+               disabled={saving}
+               excludeId={target?.id}
+            />
             <DialogFooter className="gap-2">
                <Button
                   type="button"
