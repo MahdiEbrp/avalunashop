@@ -600,11 +600,64 @@ describe('proxy — session store outage', () => {
    })
 })
 
-
 it('allows only GET autocomplete anonymously and strips forged identity headers', async () => {
-   const response = await proxy(request('/api/products/suggest?q=shoe', { headers: { 'X-USER-ID': 'forged', 'X-USER-ROLE': 'admin' } }))
+   const response = await proxy(
+      request('/api/products/suggest?q=shoe', {
+         headers: { 'X-USER-ID': 'forged', 'X-USER-ROLE': 'admin' },
+      })
+   )
    expect(response.status).toBe(200)
    expect(response.headers.get('x-middleware-request-x-user-id')).toBeNull()
    expect(response.headers.get('x-middleware-request-x-user-role')).toBeNull()
-   expect(await statusOf(proxy(request('/api/products/suggest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })))).toBe(401)
+   expect(
+      await statusOf(
+         proxy(
+            request('/api/products/suggest', {
+               method: 'POST',
+               headers: { 'content-type': 'application/json' },
+               body: '{}',
+            })
+         )
+      )
+   ).toBe(401)
+})
+
+describe('public product review reads', () => {
+   it('lets guests read reviews and removes forged identity headers', async () => {
+      const response = await proxy(
+         request('/api/products/p1/reviews', {
+            headers: { 'X-USER-ID': 'forged', 'X-USER-ROLE': 'admin' },
+         })
+      )
+      expect(response.status).toBe(200)
+      expect(response.headers.get('x-middleware-request-x-user-id')).toBeNull()
+      expect(
+         response.headers.get('x-middleware-request-x-user-role')
+      ).toBeNull()
+   })
+
+   it.each(['POST', 'PUT', 'PATCH', 'DELETE'])(
+      'keeps %s protected for guests',
+      async (method) => {
+         expect(
+            await statusOf(
+               proxy(
+                  request('/api/products/p1/reviews', {
+                     method,
+                     headers: { 'content-type': 'application/json' },
+                     body: '{}',
+                  })
+               )
+            )
+         ).toBe(401)
+      }
+   )
+
+   it.each([
+      '/api/products/p1/reviews/admin',
+      '/api/products/p1',
+      '/api/products/p1/reviews-extra',
+   ])('does not expose adjacent route %s', async (path) => {
+      expect(await statusOf(proxy(request(path)))).toBe(401)
+   })
 })

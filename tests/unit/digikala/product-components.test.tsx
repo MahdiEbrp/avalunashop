@@ -1,4 +1,3 @@
-import { absoluteUrl } from '@/lib/site-url'
 import { Breadcrumb } from '@/components/product/breadcrumb'
 import { BuyBox } from '@/components/product/buy-box'
 import { DeliveryTag } from '@/components/product/delivery-tag'
@@ -21,6 +20,7 @@ import {
 } from '@/components/product/variant-image-context'
 import { VariantSelector } from '@/components/product/variant-selector'
 import { WishlistHeart } from '@/components/product/wishlist-heart'
+import { absoluteUrl } from '@/lib/site-url'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { act } from 'react'
@@ -140,10 +140,14 @@ describe('product header bits', () => {
          screen.getAllByRole('img', { name: 'امتیاز ۰٫۰ از ۵' })
       ).toHaveLength(2)
       expect(
-         screen.getByText('ارسال سریع — تحویل در کوتاه‌ترین زمان ممکن')
+         screen.getByText(
+            'ارسال سریع — جزئیات روش و هزینه در مرحله تکمیل سفارش'
+         )
       ).toBeInTheDocument()
       expect(
-         screen.getByText('ارسال عادی — تحویل در چند روز کاری')
+         screen.getByText(
+            'ارسال عادی — جزئیات روش و هزینه در مرحله تکمیل سفارش'
+         )
       ).toBeInTheDocument()
       expect(screen.getByText('۱۰۰٪')).toBeInTheDocument()
       expect(screen.queryByText('۰٪')).not.toBeInTheDocument()
@@ -260,9 +264,15 @@ describe('product header bits', () => {
          { title: 'Screen', rows: [{ label: 'Size', value: '6.1"' }] },
       ]
 
-      const { rerender } = render(<TechSpecsTable title="Specs" groups={groups} />)
-      expect(screen.getByRole('heading', { name: 'General' })).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'Screen' })).toBeInTheDocument()
+      const { rerender } = render(
+         <TechSpecsTable title="Specs" groups={groups} />
+      )
+      expect(
+         screen.getByRole('heading', { name: 'General' })
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('heading', { name: 'Screen' })
+      ).toBeInTheDocument()
 
       /* One section needs no heading: the table's own title already covers it,
          and «سایر مشخصات» above the only rows in the table says nothing. */
@@ -271,12 +281,15 @@ describe('product header bits', () => {
       expect(screen.getByText('Acme')).toBeInTheDocument()
    })
 
-   it('renders the single seller card with a default glyph and bounded promises', () => {
+   it('renders the single seller card with a default glyph and bounded policy links', () => {
       const { rerender } = render(
          <SellerInfoCard
             sellerName=" "
             yearsActive={0}
-            promises={['One', 'Two', 'Three', 'Four', 'Five']}
+            policies={['One', 'Two', 'Three', 'Four', 'Five'].map((label) => ({
+               label,
+               href: `/${label}`,
+            }))}
             sellerLabel="Seller"
          />
       )
@@ -289,11 +302,15 @@ describe('product header bits', () => {
          <SellerInfoCard
             sellerName="Acme"
             yearsActive={5}
-            promises={['One']}
+            policies={[{ label: 'One', href: '/terms' }]}
             sellerLabel="Seller"
          />
       )
       expect(screen.getByText('۵ سال سابقه')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'One' })).toHaveAttribute(
+         'href',
+         '/terms'
+      )
    })
 
    it('clamps expert-review scores and renders without an author', () => {
@@ -490,6 +507,11 @@ describe('buy actions', () => {
       const { rerender } = render(
          <BuyBox product={cartProduct} sellerName="Acme" />
       )
+      expect(screen.getByRole('link', { name: 'شرایط خرید' })).toHaveAttribute(
+         'href',
+         '/terms'
+      )
+      expect(screen.queryByText('ضمانت اصالت کالا')).toBeNull()
 
       await user.click(
          screen.getByRole('button', { name: 'افزودن به سبد خرید' })
@@ -760,7 +782,9 @@ describe('product gallery and section tabs', () => {
       expect(zoomedImage).toHaveClass('motion-safe:scale-175')
       expect(zoomedImage).toHaveStyle({ '--zoom-origin': '25% 75%' })
       fireEvent.mouseLeave(selectedButton)
-      expect(container.querySelector('img[class*="scale-175"]')).not.toBeInTheDocument()
+      expect(
+         container.querySelector('img[class*="scale-175"]')
+      ).not.toBeInTheDocument()
 
       fireEvent.click(imageButtons[0])
 
@@ -861,7 +885,9 @@ describe('product gallery and section tabs', () => {
       /* A one-image gallery has no thumbnail rail at all; the assertion is
          that adding the variant photo did not create one — i.e. the image was
          recognised as already present rather than prepended again. */
-      expect(screen.queryAllByRole('button', { name: /^[۱۲۳]$/ })).toHaveLength(0)
+      expect(screen.queryAllByRole('button', { name: /^[۱۲۳]$/ })).toHaveLength(
+         0
+      )
    })
 
    it('uses the localized default gallery labels', async () => {

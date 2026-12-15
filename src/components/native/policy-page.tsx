@@ -8,7 +8,12 @@ export interface PolicySectionData {
 }
 
 export type PolicyNamespace =
-   'terms' | 'shippingPolicy' | 'returnsPolicy' | 'contactPage'
+   | 'terms'
+   | 'shippingPolicy'
+   | 'returnsPolicy'
+   | 'contactPage'
+   | 'aboutPage'
+   | 'faqPage'
 
 /**
  * Shared shell for the storefront policy pages (terms, shipping, returns,
@@ -24,10 +29,12 @@ export async function PolicyPage({
    namespace,
    sections,
    extra,
+   showUpdated = true,
 }: Readonly<{
    namespace: PolicyNamespace
    sections: PolicySectionData[]
    /** Anything the page renders beyond the prose, e.g. contact details. */
+   showUpdated?: boolean
    extra?: React.ReactNode
 }>) {
    const t = await getTranslations(namespace)
@@ -40,7 +47,11 @@ export async function PolicyPage({
             <p className="text-sm leading-7 text-muted-foreground">
                {t('intro')}
             </p>
-            <p className="text-xs text-muted-foreground">{t('lastUpdated')}</p>
+            {showUpdated ? (
+               <p className="text-xs text-muted-foreground">
+                  {t('lastUpdated')}
+               </p>
+            ) : null}
          </header>
 
          <div className="space-y-6">

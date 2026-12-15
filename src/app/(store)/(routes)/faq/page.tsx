@@ -1,0 +1,39 @@
+import { PolicyPage, policySections } from '@/components/native/policy-page'
+import type { Metadata } from 'next'
+import { getTranslations } from 'next-intl/server'
+import Link from 'next/link'
+
+export async function generateMetadata(): Promise<Metadata> {
+   const t = await getTranslations('faqPage')
+   return { title: t('title'), description: t('intro') }
+}
+
+export default async function FaqPage() {
+   const t = await getTranslations('faqPage')
+   return (
+      <PolicyPage
+         namespace="faqPage"
+         showUpdated={false}
+         sections={await policySections('faqPage', 5)}
+         extra={
+            <nav aria-label={t('title')} className="flex flex-wrap gap-4">
+               <Link href="/shipping" className="text-primary hover:underline">
+                  {t('shippingLink')}
+               </Link>
+               <Link href="/returns" className="text-primary hover:underline">
+                  {t('returnsLink')}
+               </Link>
+               <Link href="/contact" className="text-primary hover:underline">
+                  {t('contactLink')}
+               </Link>
+               <Link
+                  href="/profile/orders"
+                  className="text-primary hover:underline"
+               >
+                  {t('ordersLink')}
+               </Link>
+            </nav>
+         }
+      />
+   )
+}

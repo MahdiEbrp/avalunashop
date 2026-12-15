@@ -1,9 +1,9 @@
 'use client'
 
 import { cn } from '@/lib/utils'
-import { XIcon, BadgePercentIcon } from 'lucide-react'
-import Link from 'next/link'
+import { ShoppingBagIcon, XIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import Link from 'next/link'
 import { useState, useSyncExternalStore } from 'react'
 
 const STORAGE_KEY = 'avalunashop:promo-top-dismissed'
@@ -43,7 +43,9 @@ function dismiss() {
  * The crimson announcement bar. Dismissed state lives in sessionStorage —
  * a closed promo stays closed for the visit, not forever.
  */
-export function PromoTopBanner({ className }: Readonly<{ className?: string }>) {
+export function PromoTopBanner({
+   className,
+}: Readonly<{ className?: string }>) {
    const t = useTranslations('promoTop')
    const [dismissedLocally, setDismissedLocally] = useState(false)
    const dismissedThisSession = useSyncExternalStore(
@@ -64,7 +66,10 @@ export function PromoTopBanner({ className }: Readonly<{ className?: string }>) 
             className
          )}
       >
-         <BadgePercentIcon className="hidden h-4 w-4 shrink-0 sm:block" aria-hidden="true" />
+         <ShoppingBagIcon
+            className="hidden h-4 w-4 shrink-0 sm:block"
+            aria-hidden="true"
+         />
          <Link
             href="/products"
             className="truncate underline-offset-4 transition hover:underline"

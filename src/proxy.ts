@@ -66,6 +66,11 @@ function isPublic(pathname: string, method: string): boolean {
    // Public autocomplete only; other product endpoints retain their own policy.
    if (pathname === '/api/products/suggest' && method === 'GET') return true
 
+   // Published-product reviews are readable by guests; writes stay protected.
+   if (method === 'GET' && /^\/api\/products\/[^/]+\/reviews$/.test(pathname)) {
+      return true
+   }
+
    if (pathname === '/api/subscription/email' && method === 'DELETE') {
       return true
    }

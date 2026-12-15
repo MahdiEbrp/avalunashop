@@ -336,11 +336,11 @@ export default async function Product({
                   <SellerInfoCard
                      sellerName={pdpT('sellerName')}
                      sellerLabel="فروشنده"
-                     promises={[
-                        'ضمانت اصالت کالا',
-                        '۷ روز مهلت تست و مرجوعی',
-                        'ارسال سریع به سراسر کشور',
-                        'پرداخت امن و مطمئن',
+                     policies={[
+                        { label: pdpT('policyTerms'), href: '/terms' },
+                        { label: pdpT('policyReturns'), href: '/returns' },
+                        { label: pdpT('policyShipping'), href: '/shipping' },
+                        { label: pdpT('policyHelp'), href: '/faq' },
                      ]}
                   />
 

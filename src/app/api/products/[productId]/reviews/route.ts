@@ -29,6 +29,17 @@ export async function GET(_req: Request, { params }: RouteContext) {
    }
 
    try {
+      const product = await prisma.product.findFirst({
+         where: { id: productId, status: 'PUBLISHED' },
+         select: { id: true },
+      })
+      if (!product) {
+         return NextResponse.json(
+            { message: 'PRODUCT_NOT_FOUND' },
+            { status: 404 }
+         )
+      }
+
       const reviews = await prisma.productReview.findMany({
          where: { productId },
          orderBy: { createdAt: 'desc' },

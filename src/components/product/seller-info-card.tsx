@@ -1,31 +1,31 @@
 import { cn } from '@/lib/utils'
 import {
-   BadgeCheckIcon,
+   CircleHelpIcon,
+   FileTextIcon,
    RotateCcwIcon,
-   ShieldCheckIcon,
    TruckIcon,
 } from 'lucide-react'
+import Link from 'next/link'
 
 /**
  * The single seller (this store) as buyers see it on the PDP: identity +
- * fulfilment promises. Every promise lists is one the store actually makes,
- * so it stays static copy rather than fake per-seller data.
+ * policy links. These explain conditions without inventing guarantees.
  */
 export function SellerInfoCard({
    sellerName,
    yearsActive,
-   promises,
+   policies,
    sellerLabel,
    className,
 }: Readonly<{
    sellerName: string
    yearsActive?: number
-   promises: string[]
+   policies: readonly { label: string; href: string }[]
    sellerLabel: string
    className?: string
 }>) {
    const faDigits = new Intl.NumberFormat('fa-IR', { useGrouping: false })
-   const icons = [ShieldCheckIcon, RotateCcwIcon, TruckIcon, BadgeCheckIcon]
+   const icons = [FileTextIcon, RotateCcwIcon, TruckIcon, CircleHelpIcon]
 
    return (
       <section
@@ -57,18 +57,23 @@ export function SellerInfoCard({
             ) : null}
          </div>
          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {promises.slice(0, icons.length).map((promise, index) => {
+            {policies.slice(0, icons.length).map((policy, index) => {
                const Icon = icons[index]
                return (
                   <li
-                     key={promise}
+                     key={policy.href}
                      className="flex items-center gap-1.5 text-2xs leading-5 text-foreground"
                   >
                      <Icon
-                        className="h-4 w-4 shrink-0 text-success"
+                        className="h-4 w-4 shrink-0 text-muted-foreground"
                         aria-hidden="true"
                      />
-                     {promise}
+                     <Link
+                        href={policy.href}
+                        className="underline-offset-4 hover:underline"
+                     >
+                        {policy.label}
+                     </Link>
                   </li>
                )
             })}

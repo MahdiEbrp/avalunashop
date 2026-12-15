@@ -371,6 +371,10 @@ describe('promo affordances', () => {
    it('dismisses the crimson announcement bar for the session', async () => {
       const user = userEvent.setup()
       const { unmount } = render(<PromoTopBanner />)
+      expect(
+         screen.getByRole('link', { name: 'محصولات و دسته‌بندی‌های آوالونا شاپ را ببینید' })
+      ).toHaveAttribute('href', '/products')
+      expect(screen.queryByText(/تا پایان امروز/)).toBeNull()
 
       await user.click(screen.getByRole('button', { name: 'بستن نوار اطلاع‌رسانی' }))
       expect(screen.queryByRole('region')).not.toBeInTheDocument()

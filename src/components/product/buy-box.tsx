@@ -8,7 +8,7 @@ import { type LocalCartProduct, type LocalCartVariant } from '@/lib/cart'
 import { getPriceBreakdown } from '@/lib/price'
 import { cn } from '@/lib/utils'
 import { CartContextProvider } from '@/state/Cart'
-import { ShieldCheckIcon, ShoppingBasketIcon } from 'lucide-react'
+import { FileTextIcon, ShoppingBasketIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 
@@ -67,6 +67,7 @@ function BuyBoxInner({
    variant?: LocalCartVariant | null
 }>) {
    const t = useTranslations('cart')
+   const pdpT = useTranslations('pdp')
    const { count, fetching, changeCount } = useAddToCart(product, variant)
 
    const breakdown = getPriceBreakdown(product.price, product.discount)
@@ -134,10 +135,13 @@ function BuyBoxInner({
                   {sellerName}
                </span>
             </span>
-            <span className="inline-flex items-center gap-1 text-success">
-               <ShieldCheckIcon className="h-4 w-4" aria-hidden="true" />
-               ضمانت اصالت کالا
-            </span>
+            <Link
+               href="/terms"
+               className="inline-flex items-center gap-1 text-muted-foreground hover:underline"
+            >
+               <FileTextIcon className="h-4 w-4" aria-hidden="true" />
+               {pdpT('policyTerms')}
+            </Link>
          </div>
 
          <DeliveryTag isFastDelivery={product.isFastDelivery} variant="row" />
