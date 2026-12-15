@@ -1060,6 +1060,19 @@ describe('storefront product pages', () => {
       expect(
          screen.getByRole('heading', { name: 'Runner' })
       ).toBeInTheDocument()
+      for (const [name, href] of [
+         ['شرایط خرید', '/terms'],
+         ['شرایط بازگشت کالا و وجه', '/returns'],
+         ['روش‌ها و هزینه ارسال', '/shipping'],
+         ['راهنمای خرید', '/faq'],
+      ]) {
+         for (const link of screen.getAllByRole('link', { name })) {
+            expect(link).toHaveAttribute('href', href)
+         }
+      }
+      expect(screen.queryByText('۷ روز مهلت تست و مرجوعی')).toBeNull()
+      expect(screen.queryByText('ارسال سریع به سراسر کشور')).toBeNull()
+      expect(screen.queryByText('ضمانت اصالت کالا')).toBeNull()
       /* PriceTag splits the amount and the «تومان» suffix into nested spans. */
       /* PriceTag renders «۱۵» and «تومان» in nested spans with no whitespace
          between them in textContent. */

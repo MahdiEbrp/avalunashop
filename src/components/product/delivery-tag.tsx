@@ -1,10 +1,9 @@
 import { cn } from '@/lib/utils'
 import { TruckIcon, ZapIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 
 /**
- * Delivery promise chip shown on cards and the PDP. The store fulfils express
- * orders itself, so «ارسال سریع» is honest — it is not a promise about a
- * third-party courier.
+ * Delivery classification from catalog data, without a guaranteed arrival time.
  */
 export function DeliveryTag({
    isFastDelivery = false,
@@ -16,6 +15,7 @@ export function DeliveryTag({
    /** `tag` = compact pill for cards; `row` = icon + text line for the PDP. */
    variant?: 'tag' | 'row'
 }>) {
+   const t = useTranslations('pdp')
    if (variant === 'row') {
       return (
          <span
@@ -28,10 +28,12 @@ export function DeliveryTag({
                aria-hidden="true"
                className={cn(
                   'h-4 w-4',
-                  isFastDelivery ? 'fill-warning text-warning' : 'text-muted-foreground'
+                  isFastDelivery
+                     ? 'fill-warning text-warning'
+                     : 'text-muted-foreground'
                )}
             />
-            {isFastDelivery ? 'ارسال سریع — تحویل در کوتاه‌ترین زمان ممکن' : 'ارسال عادی — تحویل در چند روز کاری'}
+            {isFastDelivery ? t('deliveryFastInfo') : t('deliveryStandardInfo')}
          </span>
       )
    }
@@ -46,7 +48,7 @@ export function DeliveryTag({
          )}
       >
          <TruckIcon className="h-3 w-3" aria-hidden="true" />
-         ارسال سریع
+         {t('techFastDelivery')}
       </span>
    )
 }

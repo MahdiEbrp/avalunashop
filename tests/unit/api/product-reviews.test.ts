@@ -43,6 +43,7 @@ describe('/api/products/[productId]/reviews', () => {
    it('GET validates productId, computes summary, and handles empty or error states', async () => {
       expect(await statusOf(reviewsGET(getReq(), call('')))).toBe(400)
 
+      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
       prismaMock.productReview.findMany.mockResolvedValueOnce([])
       const emptyRes = await reviewsGET(getReq(), call('p1'))
       expect(emptyRes.status).toBe(200)
@@ -75,6 +76,17 @@ describe('/api/products/[productId]/reviews', () => {
 
       prismaMock.productReview.findMany.mockRejectedValueOnce(new Error('down'))
       expect(await statusOf(reviewsGET(getReq(), call('p1')))).toBe(500)
+   })
+
+   it('GET hides missing or unpublished products before querying reviews', async () => {
+      prismaMock.product.findFirst.mockResolvedValueOnce(null)
+      const response = await reviewsGET(getReq(), call('draft'))
+      expect(response.status).toBe(404)
+      expect(prismaMock.product.findFirst).toHaveBeenCalledWith({
+         where: { id: 'draft', status: 'PUBLISHED' },
+         select: { id: true },
+      })
+      expect(prismaMock.productReview.findMany).not.toHaveBeenCalled()
    })
 
    it('POST enforces auth, productId, payload bounds, product existence, verified purchase, and uniqueness', async () => {
