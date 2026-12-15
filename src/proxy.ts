@@ -34,7 +34,7 @@ import { NextRequest, NextResponse } from 'next/server'
  *      real-time server-side revocation (`isSessionRevoked`).
  */
 
-const PUBLIC_PREFIXES = ['/api/auth', '/api/admin/auth', '/api/internal']
+const PUBLIC_PREFIXES = ['/api/auth', '/api/internal']
 /**
  * The install surface is public by necessity — there is no account to
  * authenticate with before the first administrator exists — and only that
@@ -45,6 +45,12 @@ const PUBLIC_PREFIXES = ['/api/auth', '/api/admin/auth', '/api/internal']
  */
 const PUBLIC_PATHS = new Set([
    '/api/health',
+   // Only sign-in/reset/logout are public, not all future admin auth routes.
+   '/api/admin/auth/password',
+   '/api/admin/auth/otp/email/try',
+   '/api/admin/auth/otp/email/verify',
+   '/api/admin/auth/reset-password',
+   '/api/admin/auth/logout',
    '/admin/login',
    '/admin/login/reset-password',
    '/api/payments/tabapay/callback',

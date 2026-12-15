@@ -661,3 +661,28 @@ describe('public product review reads', () => {
       expect(await statusOf(proxy(request(path)))).toBe(401)
    })
 })
+
+describe('self-credential paths are protected, not public auth flows', () => {
+   it.each([
+      '/api/admin/auth/change-password',
+      '/api/admin/auth/credential-state',
+      '/api/admin/auth/future-endpoint',
+   ])('rejects forged identity on %s', async (path) => {
+      const refused = await proxy(
+         request(path, {
+            headers: { 'x-user-id': 'attacker', 'x-user-role': 'admin' },
+         })
+      )
+      expect(refused.status).toBe(401)
+      const token = await tokenFor('staff-1', 'admin')
+      const response = await proxy(
+         request(path, { authorization: `Bearer ${token}` })
+      )
+      expect(response.headers.get('x-middleware-request-x-user-id')).toBe(
+         'staff-1'
+      )
+      expect(response.headers.get('x-middleware-request-x-user-role')).toBe(
+         'admin'
+      )
+   })
+})

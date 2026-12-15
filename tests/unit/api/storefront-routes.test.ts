@@ -5,15 +5,16 @@ import { GET as ordersGET, POST as ordersPOST } from '@/app/api/orders/route'
 import { GET as productGET } from '@/app/api/products/[productId]/route'
 import { GET as productsGET } from '@/app/api/products/route'
 
-import { mockUserReads,
+import {
    USER,
    bodyOf,
    call,
    get,
    json,
+   mockUserReads,
    prismaMock,
    silenceConsole,
- } from './helpers'
+} from './helpers'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -244,8 +245,14 @@ describe('/api/cart', () => {
     */
    it.each([
       ['a DRAFT product', { id: 'p1', isAvailable: true, status: 'DRAFT' }],
-      ['an ARCHIVED product', { id: 'p1', isAvailable: true, status: 'ARCHIVED' }],
-      ['an unavailable product', { id: 'p1', isAvailable: false, status: 'PUBLISHED' }],
+      [
+         'an ARCHIVED product',
+         { id: 'p1', isAvailable: true, status: 'ARCHIVED' },
+      ],
+      [
+         'an unavailable product',
+         { id: 'p1', isAvailable: false, status: 'PUBLISHED' },
+      ],
    ])('POST refuses %s', async (_label, product) => {
       prismaMock.product.findFirst.mockResolvedValue(product)
 
@@ -264,7 +271,10 @@ describe('/api/cart', () => {
       prismaMock.cart.upsert.mockResolvedValue({})
       prismaMock.cartItem.findFirst.mockResolvedValue({ id: 'ci1' })
       prismaMock.cartItem.update.mockResolvedValue({})
-      prismaMock.cart.findUnique.mockResolvedValue({ userId: 'user-1', items: [] })
+      prismaMock.cart.findUnique.mockResolvedValue({
+         userId: 'user-1',
+         items: [],
+      })
 
       await cartPOST(json({ productId: 'p1', count: 1 }, USER))
 
@@ -408,7 +418,9 @@ describe('/api/cart', () => {
       prismaMock.cartItem.findFirst.mockResolvedValue(null)
       const p2002 = Object.assign(new Error('unique'), { code: 'P2002' })
       prismaMock.cartItem.create.mockRejectedValue(p2002)
-      prismaMock.cartItem.findFirst.mockResolvedValueOnce(null).mockResolvedValue({ id: 'ci1' })
+      prismaMock.cartItem.findFirst
+         .mockResolvedValueOnce(null)
+         .mockResolvedValue({ id: 'ci1' })
       prismaMock.cartItem.update.mockResolvedValue({})
       prismaMock.cart.findUnique.mockResolvedValue({
          userId: 'user-1',
@@ -905,7 +917,10 @@ describe('POST /api/orders', () => {
          kilogram. The cart here is 2 units of a 500 g product, so 1 kg, and the
          quote is 57,000. */
       stubSuccess()
-      prismaMock.address.findFirst.mockResolvedValue({ id: 'ad1', city: 'تهران' })
+      prismaMock.address.findFirst.mockResolvedValue({
+         id: 'ad1',
+         city: 'تهران',
+      })
       prismaMock.shippingMethod.count.mockResolvedValue(1)
       prismaMock.shippingMethod.findFirst.mockResolvedValue({
          id: 'sm1',
@@ -943,7 +958,10 @@ describe('POST /api/orders', () => {
          not be created at the hand-entered amount of zero — that would ship for
          free. */
       stubSuccess()
-      prismaMock.address.findFirst.mockResolvedValue({ id: 'ad1', city: 'تهران' })
+      prismaMock.address.findFirst.mockResolvedValue({
+         id: 'ad1',
+         city: 'تهران',
+      })
       prismaMock.shippingMethod.count.mockResolvedValue(1)
       prismaMock.shippingMethod.findFirst.mockResolvedValue({
          id: 'sm1',
@@ -1175,6 +1193,7 @@ describe('POST /api/orders', () => {
          ...coupon,
          minOrderAmount: 100,
       })
+      prismaMock.discountCode.updateMany.mockResolvedValue({ count: 1 })
       prismaMock.order.count.mockResolvedValue(2)
 
       const exhausted = await ordersPOST(
@@ -1184,7 +1203,11 @@ describe('POST /api/orders', () => {
       await expect(exhausted.json()).resolves.toEqual({
          message: 'DISCOUNT_CODE_ALREADY_USED',
       })
-      expect(prismaMock.discountCode.updateMany).not.toHaveBeenCalled()
+      expect(prismaMock.discountCode.updateMany).toHaveBeenCalledOnce()
+      expect(
+         prismaMock.discountCode.updateMany.mock.invocationCallOrder[0]
+      ).toBeLessThan(prismaMock.order.count.mock.invocationCallOrder[0])
+      expect(prismaMock.order.create).not.toHaveBeenCalled()
    })
 
    it('skips the per-customer limit when it is disabled with 0', async () => {

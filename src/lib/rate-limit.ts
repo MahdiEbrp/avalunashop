@@ -226,9 +226,9 @@ export async function forget(key: string): Promise<void> {
 
 /**
  * Resolves the client IP safely across reverse-proxy topologies:
- * 1. Platform-verified headers (`x-vercel-forwarded-for`, `cf-connecting-ip`)
- *    are set by the edge itself, so they cannot be spoofed by a client.
- * 2. `TRUST_PROXY=false` ignores the unverified headers entirely.
+ * 1. `TRUST_PROXY=false` ignores all proxy headers, including platform ones.
+ * 2. Vercel headers require VERCEL=1; Cloudflare requires TRUST_CLOUDFLARE_PROXY=true.
+ *    Enable only when ingress overwrites the header and direct access is blocked.
  * 3. `TRUSTED_PROXY_HOPS=n` selects the nth hop from the right of
  *    `x-forwarded-for`, i.e. the address the last trusted proxy saw.
  * 4. Default: the *rightmost* hop, not the leftmost.
@@ -240,16 +240,24 @@ export async function forget(key: string): Promise<void> {
  * nearest trusted proxy appended, so it cannot be chosen by the caller.
  */
 export function clientIp(req: Request): string {
-   const vercelIp = req.headers.get('x-vercel-forwarded-for')
+   // A deployment opt-out overrides every header, including platform headers.
+   if (process.env.TRUST_PROXY === 'false') return 'unknown'
+
+   // Only trust a platform header when the ingress contract is configured.
+   const vercelIp =
+      process.env.VERCEL === '1'
+         ? req.headers.get('x-vercel-forwarded-for')
+         : null
    if (vercelIp) {
       /* v8 ignore next */
       return (vercelIp.split(',', 1)[0] ?? '').trim()
    }
 
-   const cfIp = req.headers.get('cf-connecting-ip')?.trim()
+   const cfIp =
+      process.env.TRUST_CLOUDFLARE_PROXY === 'true'
+         ? req.headers.get('cf-connecting-ip')?.trim()
+         : null
    if (cfIp) return cfIp
-
-   if (process.env.TRUST_PROXY === 'false') return 'unknown'
 
    const forwardedFor = req.headers.get('x-forwarded-for')
    if (forwardedFor) {

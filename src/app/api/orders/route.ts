@@ -1,5 +1,6 @@
 import type { Prisma } from '@/generated/prisma/client'
 import prisma from '@/lib/prisma'
+import { resolveShippingCarrierProvider } from '@/lib/providers/shipping-carrier'
 import {
    CHECKOUT_POLICY,
    clientIp,
@@ -14,7 +15,6 @@ import {
    quoteShipping,
    quoteShippingWithCarrier,
 } from '@/lib/shipping'
-import { resolveShippingCarrierProvider } from '@/lib/providers/shipping-carrier'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { isProductSellable, variantTitleOf } from '@/lib/variants'
 import { NextResponse } from 'next/server'
@@ -262,7 +262,9 @@ function normalizeCartRow(row: RawCartRow): CartLine | null {
       variantId: sellable?.id ?? null,
       /* The shared helper owns the «مشکی / ۲۵۶GB» format, so an order
          snapshot and the cart label can never drift apart. */
-      variantTitle: variantTitleOf(variant?.optionValues.map((link) => link.optionValue)),
+      variantTitle: variantTitleOf(
+         variant?.optionValues.map((link) => link.optionValue)
+      ),
       count: row.count,
       product: {
          price,
@@ -308,11 +310,25 @@ async function reserveCoupon(
 
    /* A coupon with no floor could be redeemed against a near-empty cart, and
       one with no per-customer cap could be replayed until `stock` ran out. Both
-      guards read the committed orders inside the checkout transaction; the
-      stock decrement below is what makes two concurrent checkouts serialise. */
+      guards run inside the checkout transaction. The stock reservation must
+      precede the per-user count so concurrent checkouts cannot both pass it. */
    if (input.subtotalAfterProductDiscount < coupon.minOrderAmount) {
       throw new Error('DISCOUNT_MIN_ORDER_NOT_MET')
    }
+
+   // Acquire the coupon row lock BEFORE counting uses. Under READ COMMITTED,
+   // a waiter then counts orders committed by the previous lock holder.
+   // A cap failure rolls this reservation back with the checkout transaction.
+   const reservedCoupon = await tx.discountCode.updateMany({
+      where: {
+         id: coupon.id,
+         stock: { gte: 1 },
+         startDate: { lte: input.now },
+         endDate: { gte: input.now },
+      },
+      data: { stock: { decrement: 1 } },
+   })
+   if (reservedCoupon.count !== 1) throw new Error('INVALID_DISCOUNT_CODE')
 
    if (coupon.maxUsesPerUser > 0) {
       const used = await tx.order.count({
@@ -326,17 +342,6 @@ async function reserveCoupon(
          throw new Error('DISCOUNT_CODE_ALREADY_USED')
       }
    }
-
-   const reservedCoupon = await tx.discountCode.updateMany({
-      where: {
-         id: coupon.id,
-         stock: { gte: 1 },
-         startDate: { lte: input.now },
-         endDate: { gte: input.now },
-      },
-      data: { stock: { decrement: 1 } },
-   })
-   if (reservedCoupon.count !== 1) throw new Error('INVALID_DISCOUNT_CODE')
 
    return coupon
 }

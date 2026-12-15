@@ -324,6 +324,10 @@ describe('client identity and keys', () => {
             'x-forwarded-for': `${spoofed}, ${proxyAdded}`,
          },
       })
+      vi.stubEnv('VERCEL', '')
+      vi.stubEnv('TRUST_CLOUDFLARE_PROXY', '')
+      expect(clientIp(vercelReq)).toBe(proxyAdded)
+      vi.stubEnv('VERCEL', '1')
       expect(clientIp(vercelReq)).toBe(vercelEdge)
 
       const cfReq = new Request('http://localhost', {
@@ -332,7 +336,14 @@ describe('client identity and keys', () => {
             'x-forwarded-for': spoofed,
          },
       })
+      expect(clientIp(cfReq)).toBe(spoofed)
+      vi.stubEnv('TRUST_CLOUDFLARE_PROXY', 'true')
       expect(clientIp(cfReq)).toBe(cfEdge)
+
+      vi.stubEnv('TRUST_PROXY', 'false')
+      expect(clientIp(vercelReq)).toBe('unknown')
+      expect(clientIp(cfReq)).toBe('unknown')
+      vi.stubEnv('TRUST_PROXY', '')
 
       const xffReq = new Request('http://localhost', {
          headers: { 'x-forwarded-for': `${spoofed}, ${proxyAdded}` },
