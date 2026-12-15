@@ -1,5 +1,10 @@
+import {
+   type Level,
+   type Section,
+   hasPermission,
+   highestRank,
+} from '@/lib/permissions'
 import prisma from '@/lib/prisma'
-import { type Level, type Section, hasPermission } from '@/lib/permissions'
 import { getErrorResponse } from '@/lib/utils'
 
 /**
@@ -102,4 +107,15 @@ export async function requirePermission(
    if (!actor) return null
 
    return hasPermission(actor.roles, section, level) ? actor : null
+}
+
+/** Self-service credentials require a live staff account, not user-management access.
+ * Identity must come from the protected proxy path; no target id is accepted.
+ */
+export async function requireAdminSelf(
+   req: Request
+): Promise<AdminActor | null> {
+   const actor = await adminActor(req)
+   if (!actor) return null
+   return highestRank(actor.roles) > 0 ? actor : null
 }

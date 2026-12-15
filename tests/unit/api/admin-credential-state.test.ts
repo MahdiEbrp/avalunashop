@@ -13,7 +13,9 @@ import { GET } from '@/app/api/admin/auth/credential-state/route'
 
 import { ADMIN, prismaMock, silenceConsole } from './helpers'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 
 beforeEach(() => {
    silenceConsole()
@@ -87,8 +89,9 @@ describe('GET /api/admin/auth/credential-state', () => {
 
    it('answers false, not an error, for an account with no password', async () => {
       prismaMock.user.findUnique.mockImplementation((args: unknown) => {
-         const select = (args as { select?: Record<string, unknown> } | undefined)
-            ?.select
+         const select = (
+            args as { select?: Record<string, unknown> } | undefined
+         )?.select
          if (select && 'isActive' in select) {
             return Promise.resolve({
                id: 'owner-1',
@@ -97,7 +100,10 @@ describe('GET /api/admin/auth/credential-state', () => {
             })
          }
 
-         return Promise.resolve({ passwordHash: null, recoveryCodesCreatedAt: null })
+         return Promise.resolve({
+            passwordHash: null,
+            recoveryCodesCreatedAt: null,
+         })
       })
 
       const { body } = await answer()
@@ -125,8 +131,9 @@ describe('GET /api/admin/auth/credential-state', () => {
 
    it('answers 404 when the account disappeared mid-session', async () => {
       prismaMock.user.findUnique.mockImplementation((args: unknown) => {
-         const select = (args as { select?: Record<string, unknown> } | undefined)
-            ?.select
+         const select = (
+            args as { select?: Record<string, unknown> } | undefined
+         )?.select
          if (select && 'isActive' in select) {
             return Promise.resolve({
                id: 'owner-1',
@@ -144,8 +151,9 @@ describe('GET /api/admin/auth/credential-state', () => {
 
    it('answers 500 rather than a wrong boolean when the read fails', async () => {
       prismaMock.user.findUnique.mockImplementation((args: unknown) => {
-         const select = (args as { select?: Record<string, unknown> } | undefined)
-            ?.select
+         const select = (
+            args as { select?: Record<string, unknown> } | undefined
+         )?.select
          if (select && 'isActive' in select) {
             return Promise.resolve({
                id: 'owner-1',
@@ -160,4 +168,52 @@ describe('GET /api/admin/auth/credential-state', () => {
       const { status } = await answer()
       expect(status).toBe(500)
    })
+})
+
+describe('proxy to self-credential handler boundary', () => {
+   it.each(['sales', 'catalog', 'support'])(
+      'preserves verified %s identity without granting users access',
+      async (role) => {
+         const { signJWT } = await import('@/lib/jwt')
+         const { proxy } = await import('@/proxy')
+         const { NextRequest } = await import('next/server')
+         const { requirePermission } = await import('@/lib/require-permission')
+         prismaMock.user.findUnique.mockImplementation((args: unknown) => {
+            const { select } = args as { select: Record<string, unknown> }
+            return Promise.resolve(
+               'isActive' in select
+                  ? { id: 'owner-1', isActive: true, roles: [{ roleId: role }] }
+                  : { passwordHash: null, recoveryCodesCreatedAt: null }
+            )
+         })
+         const token = await signJWT(
+            { sub: 'owner-1', role: 'admin' },
+            { exp: '5m' }
+         )
+         const url = 'http://localhost:3000/api/admin/auth/credential-state'
+         const forwarded = await proxy(
+            new NextRequest(url, {
+               headers: {
+                  authorization: `Bearer ${token}`,
+                  'x-user-id': 'attacker',
+                  'x-user-role': 'user',
+               },
+            })
+         )
+         expect(forwarded.headers.get('x-middleware-next')).toBe('1')
+         const headers = new Headers()
+         for (const key of ['x-user-id', 'x-user-role']) {
+            const value = forwarded.headers.get(`x-middleware-request-${key}`)
+            expect(value).not.toBeNull()
+            if (value === null)
+               throw new Error('Proxy dropped trusted identity')
+            headers.set(key, value)
+         }
+         expect(headers.get('x-user-id')).toBe('owner-1')
+         const req = new Request(url, { headers })
+         const response = await GET(req)
+         expect(response.status).toBe(200)
+         expect(await requirePermission(req, 'users', 'write')).toBeNull()
+      }
+   )
 })

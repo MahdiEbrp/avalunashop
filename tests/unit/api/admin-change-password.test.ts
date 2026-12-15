@@ -19,7 +19,9 @@ const verifyPassword = vi.hoisted(() => vi.fn())
 const revoke = vi.hoisted(() => vi.fn())
 const consumeAll = vi.hoisted(() => vi.fn())
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 vi.mock('@/lib/session-store', () => ({ revokeSubjectSessions: revoke }))
 vi.mock('@/lib/password', () => ({ hashPassword, verifyPassword }))
 vi.mock('@/lib/rate-limit', async (original) => ({
@@ -38,7 +40,7 @@ const body = (overrides: Record<string, unknown> = {}) => ({
 })
 
 /** The gate answers first; the route's own read is the second call. */
-const account = (passwordHash: string | null) => {
+const account = (passwordHash: string | null, role = 'owner') => {
    prismaMock.user.findUnique.mockImplementation((args: unknown) => {
       const select = (args as { select?: Record<string, unknown> } | undefined)
          ?.select
@@ -46,7 +48,7 @@ const account = (passwordHash: string | null) => {
          return Promise.resolve({
             id: 'owner-1',
             isActive: true,
-            roles: [{ roleId: 'owner' }],
+            roles: [{ roleId: role }],
          })
       return Promise.resolve({ id: 'owner-1', passwordHash })
    })
@@ -84,7 +86,13 @@ describe('change password', () => {
       account(null)
 
       const response = await POST(
-         json({ newPassword: 'first-password-1234', confirmation: 'first-password-1234' }, ADMIN)
+         json(
+            {
+               newPassword: 'first-password-1234',
+               confirmation: 'first-password-1234',
+            },
+            ADMIN
+         )
       )
 
       expect(response.status).toBe(200)
@@ -113,7 +121,9 @@ describe('change password', () => {
 
    it('stores only digests of the recovery codes it returns', async () => {
       const response = await POST(json(body(), ADMIN))
-      const { recoveryCodes } = (await response.json()) as { recoveryCodes: string[] }
+      const { recoveryCodes } = (await response.json()) as {
+         recoveryCodes: string[]
+      }
 
       const written = tx.user.update.mock.calls[0][0] as {
          data: { recoveryCodeHashes: string[] }
@@ -141,7 +151,10 @@ describe('change password', () => {
       )
 
       expect(response.status).toBe(400)
-      const payload = (await response.json()) as { message: string; errors: { minLength: number } }
+      const payload = (await response.json()) as {
+         message: string
+         errors: { minLength: number }
+      }
       expect(payload.message).toBe('PASSWORD_TOO_SHORT')
       /* The form needs the rule, not just the verdict. */
       expect(payload.errors.minLength).toBe(12)
@@ -160,7 +173,9 @@ describe('change password', () => {
 
    it('refuses a new password identical to the current one', async () => {
       verifyPassword.mockImplementation((plain: string) =>
-         Promise.resolve(plain === 'old-password-1234' || plain === 'new-password-5678')
+         Promise.resolve(
+            plain === 'old-password-1234' || plain === 'new-password-5678'
+         )
       )
 
       const response = await POST(json(body(), ADMIN))
@@ -174,7 +189,13 @@ describe('change password', () => {
    it('treats a missing current password as a wrong one on an existing password', async () => {
       /* Legal only on the first-set branch; here it must not silently pass. */
       const response = await POST(
-         json({ newPassword: 'new-password-5678', confirmation: 'new-password-5678' }, ADMIN)
+         json(
+            {
+               newPassword: 'new-password-5678',
+               confirmation: 'new-password-5678',
+            },
+            ADMIN
+         )
       )
 
       expect(response.status).toBe(403)
@@ -251,9 +272,7 @@ describe('change password', () => {
          UI would report as «wrong password». */
       consumeAll.mockResolvedValue({ allowed: false, retryAfterSeconds: 30 })
 
-      const response = await POST(
-         json(body(), ADMIN)
-      )
+      const response = await POST(json(body(), ADMIN))
 
       expect(response.status).toBe(429)
       expect(response.headers.get('retry-after')).toBe('30')
@@ -263,8 +282,9 @@ describe('change password', () => {
       /* The gate answered from the session stamp; the row itself was deleted
          between the two reads. A named 404 beats a null dereference. */
       prismaMock.user.findUnique.mockImplementation((args: unknown) => {
-         const select = (args as { select?: Record<string, unknown> } | undefined)
-            ?.select
+         const select = (
+            args as { select?: Record<string, unknown> } | undefined
+         )?.select
          if (select && 'isActive' in select)
             return Promise.resolve({
                id: 'owner-1',
@@ -278,4 +298,21 @@ describe('change password', () => {
 
       expect(response.status).toBe(404)
    })
+})
+
+describe('self-service password access for restricted staff', () => {
+   it.each(['sales', 'catalog', 'support'])(
+      'allows %s without writing any other user',
+      async (role) => {
+         account('argon2id$old', role)
+         const response = await POST(
+            json(body({ userId: 'someone-else' }), ADMIN)
+         )
+         expect(response.status).toBe(200)
+         expect(tx.user.update).toHaveBeenCalledWith(
+            expect.objectContaining({ where: { id: 'owner-1' } })
+         )
+         expect(revoke).toHaveBeenCalledWith('admin', 'owner-1')
+      }
+   )
 })

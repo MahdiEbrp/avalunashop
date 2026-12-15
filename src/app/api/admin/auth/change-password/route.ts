@@ -1,11 +1,10 @@
 import { recordAudit } from '@/lib/audit'
+import { hashPassword, verifyPassword } from '@/lib/password'
 import {
    PASSWORD_MIN_LENGTH,
    type PasswordProblem,
    validateNewPassword,
 } from '@/lib/password-policy'
-import { hashPassword, verifyPassword } from '@/lib/password'
-import { generateRecoveryCodes, hashRecoveryCodes } from '@/lib/recovery-codes'
 import prisma from '@/lib/prisma'
 import {
    ADMIN_WRITE_POLICY,
@@ -14,7 +13,8 @@ import {
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
-import { forbidden, requirePermission } from '@/lib/require-permission'
+import { generateRecoveryCodes, hashRecoveryCodes } from '@/lib/recovery-codes'
+import { forbidden, requireAdminSelf } from '@/lib/require-permission'
 import { revokeSubjectSessions } from '@/lib/session-store'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
@@ -48,7 +48,6 @@ const bodySchema = z.object({
    confirmation: z.string().min(1).max(200),
 })
 
-
 const PROBLEM_MESSAGE: Record<PasswordProblem, string> = {
    too_short: 'PASSWORD_TOO_SHORT',
    too_long: 'PASSWORD_TOO_LONG',
@@ -56,7 +55,7 @@ const PROBLEM_MESSAGE: Record<PasswordProblem, string> = {
 }
 
 export async function POST(req: Request) {
-   const actor = await requirePermission(req, 'users', 'write')
+   const actor = await requireAdminSelf(req)
    if (!actor) return forbidden()
 
    const limit = await consumeAll([
@@ -70,10 +69,7 @@ export async function POST(req: Request) {
    try {
       const input = bodySchema.parse(await req.json())
 
-      const problem = validateNewPassword(
-         input.newPassword,
-         input.confirmation
-      )
+      const problem = validateNewPassword(input.newPassword, input.confirmation)
       if (problem) {
          return NextResponse.json(
             {

@@ -1,5 +1,5 @@
 import prisma from '@/lib/prisma'
-import { forbidden, requirePermission } from '@/lib/require-permission'
+import { forbidden, requireAdminSelf } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
 
 /**
@@ -17,7 +17,7 @@ import { NextResponse } from 'next/server'
  * colleagues have no password, which is a shortlist for guessing.
  */
 export async function GET(req: Request) {
-   const actor = await requirePermission(req, 'users', 'read')
+   const actor = await requireAdminSelf(req)
    if (!actor) return forbidden()
 
    try {
@@ -25,13 +25,15 @@ export async function GET(req: Request) {
          where: { id: actor.id },
          select: { passwordHash: true, recoveryCodesCreatedAt: true },
       })
-      if (!account) return NextResponse.json({ status: 'missing' }, { status: 404 })
+      if (!account)
+         return NextResponse.json({ status: 'missing' }, { status: 404 })
 
       return NextResponse.json({
          hasPassword: Boolean(account.passwordHash),
          /* A date, never the digests — enough for the panel to say whether the
             sheet the operator holds is the current one. */
-         recoveryCodesCreatedAt: account.recoveryCodesCreatedAt?.toISOString() ?? null,
+         recoveryCodesCreatedAt:
+            account.recoveryCodesCreatedAt?.toISOString() ?? null,
       })
    } catch (error) {
       console.error('[ADMIN_CREDENTIAL_STATE]', error)

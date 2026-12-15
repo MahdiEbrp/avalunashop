@@ -1,6 +1,7 @@
 import {
    adminActor,
    forbidden,
+   requireAdminSelf,
    requirePermission,
 } from '@/lib/require-permission'
 
@@ -54,7 +55,10 @@ describe('adminActor', () => {
    it('reads roles from the database, not from the token', async () => {
       prismaMock.user.findUnique.mockResolvedValue(userWith(['sales']))
 
-      expect(await adminActor(request())).toEqual({ id: 'u1', roles: ['sales'] })
+      expect(await adminActor(request())).toEqual({
+         id: 'u1',
+         roles: ['sales'],
+      })
    })
 
    it('answers null for a subject that no longer exists', async () => {
@@ -72,7 +76,9 @@ describe('adminActor', () => {
    })
 
    it('treats a database failure as a closed door', async () => {
-      prismaMock.user.findUnique.mockRejectedValue(new Error('connection reset'))
+      prismaMock.user.findUnique.mockRejectedValue(
+         new Error('connection reset')
+      )
 
       expect(await adminActor(request())).toBeNull()
    })
@@ -85,17 +91,21 @@ describe('adminActor', () => {
       const { select } = prismaMock.user.findUnique.mock.calls[0][0] as {
          select: Record<string, unknown>
       }
-      expect(Object.keys(select).toSorted((a, b) => a.localeCompare(b))).toEqual([
-         'id',
-         'isActive',
-         'roles',
-      ])
+      expect(
+         Object.keys(select).toSorted((a, b) => a.localeCompare(b))
+      ).toEqual(['id', 'isActive', 'roles'])
    })
 })
 
 describe('requirePermission', () => {
    it('answers null for an unauthenticated request', async () => {
-      expect(await requirePermission(new Request('https://shop.test'), 'orders', 'read')).toBeNull()
+      expect(
+         await requirePermission(
+            new Request('https://shop.test'),
+            'orders',
+            'read'
+         )
+      ).toBeNull()
    })
 
    it('answers the actor when the section is granted', async () => {
@@ -137,10 +147,16 @@ describe('requirePermission', () => {
    })
 
    it('unions several roles', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(userWith(['support', 'catalog']))
+      prismaMock.user.findUnique.mockResolvedValue(
+         userWith(['support', 'catalog'])
+      )
 
-      expect(await requirePermission(request(), 'orders', 'read')).not.toBeNull()
-      expect(await requirePermission(request(), 'products', 'write')).not.toBeNull()
+      expect(
+         await requirePermission(request(), 'orders', 'read')
+      ).not.toBeNull()
+      expect(
+         await requirePermission(request(), 'products', 'write')
+      ).not.toBeNull()
    })
 })
 
@@ -149,6 +165,37 @@ describe('forbidden', () => {
       const response = forbidden()
 
       expect(response.status).toBe(403)
-      expect(await response.json()).toMatchObject({ message: expect.any(String) })
+      expect(await response.json()).toMatchObject({
+         message: expect.any(String),
+      })
+   })
+})
+
+describe('requireAdminSelf', () => {
+   it.each(['owner', 'admin', 'sales', 'catalog', 'support'])(
+      'allows %s to manage only their own credentials',
+      async (role) => {
+         prismaMock.user.findUnique.mockResolvedValue(userWith([role]))
+         expect(await requireAdminSelf(request())).toEqual({
+            id: 'u1',
+            roles: [role],
+         })
+      }
+   )
+
+   it.each([{ roles: [] }, { roles: ['unknown'] }, { roles: ['__proto__'] }])(
+      'denies missing or unknown staff roles: $roles',
+      async ({ roles }) => {
+         prismaMock.user.findUnique.mockResolvedValue(userWith(roles))
+         expect(await requireAdminSelf(request())).toBeNull()
+      }
+   )
+
+   it('fails closed for missing identity, inactive accounts and database failures', async () => {
+      expect(await requireAdminSelf(request({}))).toBeNull()
+      prismaMock.user.findUnique.mockResolvedValue(userWith(['owner'], false))
+      expect(await requireAdminSelf(request())).toBeNull()
+      prismaMock.user.findUnique.mockRejectedValue(new Error('offline'))
+      expect(await requireAdminSelf(request())).toBeNull()
    })
 })
