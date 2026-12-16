@@ -16,18 +16,20 @@ it('executes the production category SQL: unique subtree counts, active ancestry
    const db = new PGlite()
    try {
       await db.exec(`
-         CREATE TABLE "Category" ("id" text PRIMARY KEY, "title" text, "parentId" text, "sortOrder" integer, "isActive" boolean);
+         CREATE TABLE "Category" ("id" text PRIMARY KEY, "title" text, "parentId" text, "sortOrder" integer, "isActive" boolean, "image" text);
          CREATE TABLE "Product" ("id" text PRIMARY KEY, "status" text);
          CREATE TABLE "_CategoryToProduct" ("A" text, "B" text);
-         INSERT INTO "Category" VALUES
+         INSERT INTO "Category" ("id", "title", "parentId", "sortOrder", "isActive") VALUES
             ('electronics','الکترونیک',null,0,true), ('mobile','موبایل','electronics',0,true),
             ('samsung','سامسونگ','mobile',0,true), ('empty','خالی',null,0,true),
             ('off','غیرفعال',null,0,false), ('hidden','فرزند غیرفعال','off',0,true),
             ('orphan','یتیم','missing',0,true), ('cycle1','چرخه','cycle2',0,true), ('cycle2','چرخه','cycle1',0,true);
          INSERT INTO "Product" VALUES ('a15','PUBLISHED'), ('shared','PUBLISHED'), ('draft','DRAFT'), ('hidden-product','PUBLISHED');
          INSERT INTO "_CategoryToProduct" VALUES ('samsung','a15'), ('samsung','shared'), ('mobile','shared'), ('electronics','shared'), ('samsung','draft'), ('hidden','hidden-product'), ('orphan','hidden-product'), ('cycle1','hidden-product');
-         INSERT INTO "Category" SELECT 'root-' || n, 'دسته ' || n, null, n, true FROM generate_series(1, 11) AS n;
+         INSERT INTO "Category" ("id", "title", "parentId", "sortOrder", "isActive") SELECT 'root-' || n, 'دسته ' || n, null, n, true FROM generate_series(1, 11) AS n;
          INSERT INTO "_CategoryToProduct" SELECT 'root-' || n, 'a15' FROM generate_series(1, 11) AS n;
+         UPDATE "Category" SET "image" = '/categories/electronics.webp' WHERE "id" = 'electronics';
+         UPDATE "Category" SET "image" = '/categories/samsung.webp' WHERE "id" = 'samsung';
       `)
       // Execute the SQL template passed by the actual loader, not a transcription.
       prismaMock.$queryRaw.mockImplementation(
@@ -55,6 +57,10 @@ it('executes the production category SQL: unique subtree counts, active ancestry
       }
       const tree = storefrontCategoryTree(categories)
       expect(tree).toHaveLength(12)
+      expect(tree[0].image).toBe('/categories/electronics.webp')
+      expect(tree[0].children.at(0)?.children.at(0)?.image).toBe(
+         '/categories/samsung.webp'
+      )
       const mobile = tree[0].children.at(0)
       expect(mobile?.children.at(0)?.id).toBe('samsung')
       expect(resolveStorefrontCategory(categories, 'electronics')).toEqual({

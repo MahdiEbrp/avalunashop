@@ -15,7 +15,11 @@ import prisma from '@/lib/prisma'
 import { VARIANT_CARD_INCLUDE, toProductSummary } from '@/lib/product-mapper'
 import { getRatingSummaries } from '@/lib/ratings'
 import { getSoldCounts } from '@/lib/sales'
-import { categoryHref } from '@/lib/storefront-category-tree'
+import { getStorefrontCategories } from '@/lib/storefront-categories'
+import {
+   categoryHref,
+   storefrontCategoryTree,
+} from '@/lib/storefront-category-tree'
 import type {
    AmazingOffer,
    BrandItem,
@@ -33,7 +37,7 @@ export const revalidate = 60
 export default async function Index() {
    const t = await getTranslations('home')
 
-   const [products, discountCandidates, categories, banners, brands, posts] =
+   const [products, discountCandidates, categoryIndex, banners, brands, posts] =
       await Promise.all([
          prisma.product.findMany({
             where: { status: 'PUBLISHED', isAvailable: true },
@@ -62,26 +66,7 @@ export default async function Index() {
             orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
             take: 48,
          }),
-         prisma.category.findMany({
-            where: {
-               isActive: true,
-               products: { some: { status: 'PUBLISHED', isAvailable: true } },
-            },
-            select: {
-               id: true,
-               title: true,
-               image: true,
-               _count: {
-                  select: {
-                     products: {
-                        where: { status: 'PUBLISHED', isAvailable: true },
-                     },
-                  },
-               },
-            },
-            orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
-            take: 12,
-         }),
+         getStorefrontCategories(),
          prisma.banner.findMany({
             where: { isActive: true },
             select: {
@@ -158,12 +143,16 @@ export default async function Index() {
       href: bannerHref(banner.linkUrl, banner.categories[0]?.title),
    }))
 
+   // Homepage discovery shows roots, not a flat mix of every category level.
+   // Counts/artwork come from the same request-scoped read as the header.
+   const categories = storefrontCategoryTree(categoryIndex).slice(0, 12)
+
    const categoryTiles: CategoryTile[] = categories.map((category) => ({
       id: category.id,
       title: category.title,
       href: categoryHref(category.id),
       image: category.image,
-      productCount: category._count.products,
+      productCount: category.productCount,
    }))
 
    const shortcuts: ShortcutItem[] = categories

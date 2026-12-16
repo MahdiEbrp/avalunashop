@@ -12,6 +12,7 @@ const categories = [
    {
       id: 'electronics',
       title: 'الکترونیک',
+      image: '/categories/electronics.webp',
       parentId: null,
       sortOrder: 0,
       productCount: 2,
@@ -65,6 +66,12 @@ it.each(['electronics', 'الکترونیک'])(
          }),
       })
       const panel = screen.getByTestId('listing-filters')
+      expect(
+         within(panel)
+            .getByRole('link', { name: /الکترونیک/ })
+            .querySelector('img')
+            ?.getAttribute('src')
+      ).toContain('electronics.webp')
       expect(
          within(panel).getByRole('link', { name: /الکترونیک/ })
       ).toHaveAttribute('aria-current', 'page')

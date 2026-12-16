@@ -10,10 +10,10 @@ import { cache } from 'react'
 async function loadStorefrontCategories(): Promise<StorefrontCategory[]> {
    return prisma.$queryRaw<StorefrontCategory[]>`
       WITH RECURSIVE visible AS (
-         SELECT "id", "title", "parentId", "sortOrder"
+         SELECT "id", "title", "image", "parentId", "sortOrder"
          FROM "Category" WHERE "isActive" = true AND "parentId" IS NULL
          UNION
-         SELECT c."id", c."title", c."parentId", c."sortOrder"
+         SELECT c."id", c."title", c."image", c."parentId", c."sortOrder"
          FROM "Category" c JOIN visible v ON c."parentId" = v."id"
          WHERE c."isActive" = true
       ), branches AS (
@@ -22,13 +22,13 @@ async function loadStorefrontCategories(): Promise<StorefrontCategory[]> {
          SELECT b.root, c."id" FROM branches b
          JOIN visible c ON c."parentId" = b.descendant
       )
-      SELECT v."id", v."title", v."parentId", v."sortOrder",
+      SELECT v."id", v."title", v."image", v."parentId", v."sortOrder",
          COUNT(DISTINCT p."id")::integer AS "productCount"
       FROM visible v
       JOIN branches b ON b.root = v."id"
       LEFT JOIN "_CategoryToProduct" cp ON cp."A" = b.descendant
       LEFT JOIN "Product" p ON p."id" = cp."B" AND p."status" = 'PUBLISHED'
-      GROUP BY v."id", v."title", v."parentId", v."sortOrder"
+      GROUP BY v."id", v."title", v."image", v."parentId", v."sortOrder"
       HAVING COUNT(DISTINCT p."id") > 0
       ORDER BY v."sortOrder", v."title", v."id"
    `
