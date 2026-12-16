@@ -96,7 +96,10 @@
     "loginWithPhone": "ورود با شماره موبایل",
     "loginWithEmail": "ورود با ایمیل",
     "otpLabel": "کد تأیید یک‌بارمصرف",
-    "verifyAndLogin": "تأیید و ورود"
+    "verifyAndLogin": "تأیید و ورود",
+    "requestFailed": "ارسال کد انجام نشد. لطفاً دوباره تلاش کنید.",
+    "verificationFailed": "کد تأیید پذیرفته نشد. کد را بررسی و دوباره تلاش کنید.",
+    "networkError": "ارتباط برقرار نشد. لطفاً دوباره تلاش کنید."
   },
   "adminAuth": {
     "metaTitle": "ورود مدیران",

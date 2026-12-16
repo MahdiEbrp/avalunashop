@@ -17,12 +17,13 @@ import {
    CircleUserRoundIcon,
    HeartIcon,
    ListOrderedIcon,
-   LogInIcon,
    LogOutIcon,
    MapPinIcon,
 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
+
+import { GuestAuthButton } from './auth-drawer'
 
 async function logOut() {
    try {
@@ -46,22 +47,7 @@ export function AuthButton() {
    const t = useTranslations('authButton')
    const { authenticated } = useAuthenticated()
 
-   if (!authenticated) {
-      return (
-         <Button
-            variant="outline"
-            className="h-10 gap-1.5 px-3 md:px-4"
-            asChild
-         >
-            <Link href="/login" aria-label={t('loginRegister')}>
-               <LogInIcon className="h-5 w-5" aria-hidden="true" />
-               <span className="hidden text-xs font-medium sm:inline">
-                  {t('loginRegister')}
-               </span>
-            </Link>
-         </Button>
-      )
-   }
+   if (!authenticated) return <GuestAuthButton />
 
    return (
       <DropdownMenu dir="rtl">

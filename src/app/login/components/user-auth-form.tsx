@@ -13,7 +13,12 @@ import { useTranslations } from 'next-intl'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import * as React from 'react'
 
-type UserAuthFormProps = React.HTMLAttributes<HTMLDivElement>
+type UserAuthFormProps = React.HTMLAttributes<HTMLDivElement> & {
+   /** Embedded login keeps method state local and returns here after sign-in. */
+   returnTo?: string
+}
+
+type RequestScope = React.RefObject<AbortController | null>
 
 const OTP_LENGTH = 6
 
@@ -22,9 +27,40 @@ const OTP_LENGTH = 6
    Only the login method and a safe return path stay in the URL. */
 export function UserAuthForm({
    className,
+   returnTo,
    ...props
 }: Readonly<UserAuthFormProps>) {
    const t = useTranslations('auth')
+   const router = useRouter()
+   const pathname = usePathname()
+   const searchParams = useSearchParams()
+   const [localMethod, setLocalMethod] = React.useState('email')
+   const embedded = returnTo !== undefined
+   const method = embedded ? localMethod : searchParams.get('method')
+   const next = embedded ? returnTo : searchParams.get('next')
+   const requestScope = React.useRef<AbortController | null>(null)
+   React.useEffect(() => {
+      const controller = new AbortController()
+      requestScope.current = controller
+      return () => {
+         controller.abort()
+      }
+   }, [])
+
+   function changeMethod() {
+      const nextMethod = method === 'phone' ? 'email' : 'phone'
+      if (embedded) {
+         setLocalMethod(nextMethod)
+         return
+      }
+      // Allowlist navigation state; never copy contact details or OTP params.
+      const query = new URLSearchParams({ method: nextMethod })
+      const safeNext = safeNextPath(next, '')
+      if (safeNext) query.set('next', safeNext)
+      router.replace(`${pathname}?${query.toString()}`, { scroll: false })
+   }
+
+   const [error, setError] = React.useState<string | null>(null)
    const [isLoading, setIsLoading] = React.useState<boolean>(false)
    const [fetchedOTP, setFetchedOTP] = React.useState<boolean>(false)
    const [email, setEmail] = React.useState('')
@@ -32,18 +68,29 @@ export function UserAuthForm({
    const [otp, setOtp] = React.useState('')
 
    return (
-      <div className={cn('grid gap-6', className)} {...props}>
+      <div
+         className={cn('grid gap-6', className)}
+         aria-busy={isLoading}
+         {...props}
+      >
          {fetchedOTP ? (
             <VerifyComponents
+               method={method}
+               requestScope={requestScope}
+               setError={setError}
                isLoading={isLoading}
                setIsLoading={setIsLoading}
                email={email}
                phone={phone}
                otp={otp}
                setOtp={setOtp}
+               nextParam={next}
             />
          ) : (
             <TryComponents
+               method={method}
+               requestScope={requestScope}
+               setError={setError}
                isLoading={isLoading}
                setIsLoading={setIsLoading}
                setFetchedOTP={setFetchedOTP}
@@ -52,6 +99,11 @@ export function UserAuthForm({
                phone={phone}
                setPhone={setPhone}
             />
+         )}
+         {error && (
+            <p role="alert" className="text-sm text-destructive">
+               {error}
+            </p>
          )}
          {/* Switching method mid-verification would send the code to the
              wrong endpoint with an empty contact, so the switch is only
@@ -68,7 +120,11 @@ export function UserAuthForm({
                      </span>
                   </div>
                </div>
-               <ChangeMethodButton isLoading={isLoading} />
+               <ChangeMethodButton
+                  isLoading={isLoading}
+                  method={method}
+                  onChange={changeMethod}
+               />
             </>
          )}
       </div>
@@ -77,31 +133,20 @@ export function UserAuthForm({
 
 type ChangeMethodButtonProps = Readonly<{
    isLoading: boolean
+   method: string | null
+   onChange: () => void
 }>
 
-function ChangeMethodButton({ isLoading }: ChangeMethodButtonProps) {
+function ChangeMethodButton({
+   isLoading,
+   method,
+   onChange,
+}: ChangeMethodButtonProps) {
    const t = useTranslations('auth')
-   const router = useRouter()
-   const pathname = usePathname()
-   const searchParams = useSearchParams()
-   const method = searchParams.get('method')
-
-   function changeMethod() {
-      // Allowlist navigation state; never copy contact details or OTP params.
-      const query = new URLSearchParams({
-         method: method === 'phone' ? 'email' : 'phone',
-      })
-      const next = safeNextPath(searchParams.get('next'), '')
-      if (next) query.set('next', next)
-
-      router.replace(`${pathname}?${query.toString()}`, {
-         scroll: false,
-      })
-   }
 
    if (method === 'phone')
       return (
-         <Button onClick={changeMethod} disabled={isLoading} type="button">
+         <Button onClick={onChange} disabled={isLoading} type="button">
             {isLoading ? (
                <Loader className="me-2 h-4 animate-spin" />
             ) : (
@@ -112,7 +157,7 @@ function ChangeMethodButton({ isLoading }: ChangeMethodButtonProps) {
       )
 
    return (
-      <Button onClick={changeMethod} disabled={isLoading} type="button">
+      <Button onClick={onChange} disabled={isLoading} type="button">
          {isLoading ? (
             <Loader className="me-2 h-4 animate-spin" />
          ) : (
@@ -124,6 +169,9 @@ function ChangeMethodButton({ isLoading }: ChangeMethodButtonProps) {
 }
 
 type TryComponentsProps = Readonly<{
+   method: string | null
+   requestScope: RequestScope
+   setError: (message: string | null) => void
    isLoading: boolean
    setIsLoading: React.Dispatch<React.SetStateAction<boolean>>
    setFetchedOTP: React.Dispatch<React.SetStateAction<boolean>>
@@ -134,6 +182,9 @@ type TryComponentsProps = Readonly<{
 }>
 
 function TryComponents({
+   method,
+   requestScope,
+   setError,
    isLoading,
    setIsLoading,
    setFetchedOTP,
@@ -143,48 +194,64 @@ function TryComponents({
    setPhone,
 }: TryComponentsProps) {
    const t = useTranslations('auth')
-   const searchParams = useSearchParams()
-   const method = searchParams.get('method')
 
    async function onSubmitEmail() {
+      const signal = requestScope.current?.signal
       try {
+         setError(null)
          setIsLoading(true)
 
          const response = await fetch('/api/auth/otp/email/try', {
+            signal,
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email }),
             cache: 'no-store',
          })
 
+         if (signal?.aborted) return
          if (response.ok) {
             setFetchedOTP(true)
+         } else {
+            setError(t('requestFailed'))
          }
-
-         setIsLoading(false)
       } catch (error) {
-         console.error({ error })
+         if (!signal?.aborted) {
+            console.error({ error })
+            setError(t('networkError'))
+         }
+      } finally {
+         setIsLoading(false)
       }
    }
 
    async function onSubmitPhone() {
+      const signal = requestScope.current?.signal
       try {
+         setError(null)
          setIsLoading(true)
 
          const response = await fetch('/api/auth/otp/phone/try', {
+            signal,
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ phone }),
             cache: 'no-store',
          })
 
+         if (signal?.aborted) return
          if (response.ok) {
             setFetchedOTP(true)
+         } else {
+            setError(t('requestFailed'))
          }
-
-         setIsLoading(false)
       } catch (error) {
-         console.error({ error })
+         if (!signal?.aborted) {
+            console.error({ error })
+            setError(t('networkError'))
+         }
+      } finally {
+         setIsLoading(false)
       }
    }
 
@@ -267,6 +334,10 @@ function TryComponents({
 }
 
 type VerifyComponentsProps = Readonly<{
+   method: string | null
+   nextParam: string | null
+   requestScope: RequestScope
+   setError: (message: string | null) => void
    isLoading: boolean
    setIsLoading: React.Dispatch<React.SetStateAction<boolean>>
    email: string
@@ -276,6 +347,10 @@ type VerifyComponentsProps = Readonly<{
 }>
 
 function VerifyComponents({
+   method,
+   nextParam,
+   requestScope,
+   setError,
    isLoading,
    setIsLoading,
    email,
@@ -284,13 +359,11 @@ function VerifyComponents({
    setOtp,
 }: VerifyComponentsProps) {
    const t = useTranslations('auth')
-   const searchParams = useSearchParams()
-   const method = searchParams.get('method')
-   /* `next` is attacker-controllable (it arrives in a URL), hence the guard. */
-   const nextParam = searchParams.get('next')
 
    async function onVerifyOTP() {
+      const signal = requestScope.current?.signal
       try {
+         setError(null)
          setIsLoading(true)
 
          const response = await fetch(
@@ -298,6 +371,7 @@ function VerifyComponents({
                ? '/api/auth/otp/phone/verify'
                : '/api/auth/otp/email/verify',
             {
+               signal,
                method: 'POST',
                headers: { 'Content-Type': 'application/json' },
                body: JSON.stringify({
@@ -312,6 +386,7 @@ function VerifyComponents({
             }
          )
 
+         if (signal?.aborted) return
          if (response.ok) {
             writeLocalCart({ items: [] })
             /* Return the shopper to where they were sent from (the cart sends
@@ -320,9 +395,14 @@ function VerifyComponents({
             globalThis.location.assign(
                new URL(next, globalThis.location.origin).toString()
             )
+         } else {
+            setError(t('verificationFailed'))
          }
       } catch (error) {
-         console.error({ error })
+         if (!signal?.aborted) {
+            console.error({ error })
+            setError(t('networkError'))
+         }
       } finally {
          setIsLoading(false)
       }
