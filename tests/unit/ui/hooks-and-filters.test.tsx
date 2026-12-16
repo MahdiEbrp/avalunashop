@@ -102,7 +102,7 @@ describe('catalog filter controls', () => {
       await user().click(await screen.findByText('Shoes'))
 
       expect(routerMock.replace).toHaveBeenCalledWith(
-         '/products?category=Shoes',
+         '/products?category=c1',
          {
             scroll: false,
          }
@@ -149,7 +149,7 @@ describe('catalog filter controls', () => {
       await user().click(screen.getByRole('combobox'))
       await user().click(await screen.findByText('Acme'))
 
-      expect(routerMock.replace).toHaveBeenCalledWith('/products?brand=Acme', {
+      expect(routerMock.replace).toHaveBeenCalledWith('/products?brand=b1', {
          scroll: false,
       })
    })
@@ -189,7 +189,7 @@ describe('catalog filter controls', () => {
 
       /* `brand` is replaced, `page` dropped, everything else preserved. */
       expect(routerMock.replace).toHaveBeenCalledWith(
-         '/products?brand=Zeta&category=Shoes',
+         '/products?brand=b2&category=Shoes',
          { scroll: false }
       )
    })
@@ -610,5 +610,5 @@ it('changing category drops stale facet/range parameters but preserves global di
    render(<CategoriesCombobox categories={[{ id: 'c1', title: 'Shoes' }]} />)
    await user().click(screen.getByRole('combobox', { name: 'فیلتر دسته‌بندی' }))
    await user().click(await screen.findByText('Shoes'))
-   expect(routerMock.replace).toHaveBeenCalledWith('/products?q=bag&brand=Acme&sort=featured&category=Shoes', { scroll: false })
+   expect(routerMock.replace).toHaveBeenCalledWith('/products?q=bag&brand=Acme&sort=featured&category=c1', { scroll: false })
 })

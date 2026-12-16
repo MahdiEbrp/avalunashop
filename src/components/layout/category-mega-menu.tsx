@@ -1,6 +1,10 @@
 'use client'
 
 import { productPath } from '@/lib/product-url'
+import {
+   type StorefrontCategoryNode,
+   categoryHref,
+} from '@/lib/storefront-category-tree'
 import { cn } from '@/lib/utils'
 import {
    ChevronDownIcon,
@@ -17,7 +21,8 @@ export interface MegaMenuCategory {
    title: string
    productCount: number
    /** Up to a few latest product titles for the preview pane. */
-   products: { id: string; title: string }[]
+   products?: { id: string; title: string }[]
+   children?: StorefrontCategoryNode[]
 }
 
 const HOVER_INTENT_MS = 150
@@ -45,6 +50,7 @@ export function CategoryMegaMenu({
    const closeTimer = useRef<ReturnType<typeof globalThis.setTimeout> | null>(
       null
    )
+   const triggerRef = useRef<HTMLButtonElement>(null)
    const rootRef = useRef<HTMLDivElement>(null)
 
    useEffect(
@@ -67,7 +73,12 @@ export function CategoryMegaMenu({
          }
       }
       function onKey(event: KeyboardEvent) {
-         if (event.key === 'Escape') setOpen(false)
+         if (event.key === 'Escape') {
+            if (openTimer.current) globalThis.clearTimeout(openTimer.current)
+            if (closeTimer.current) globalThis.clearTimeout(closeTimer.current)
+            setOpen(false)
+            triggerRef.current?.focus()
+         }
       }
       globalThis.addEventListener('pointerdown', onPointerDown)
       globalThis.addEventListener('keydown', onKey)
@@ -106,6 +117,7 @@ export function CategoryMegaMenu({
          onMouseLeave={scheduleClose}
       >
          <button
+            ref={triggerRef}
             type="button"
             aria-expanded={open}
             aria-haspopup="true"
@@ -113,7 +125,12 @@ export function CategoryMegaMenu({
             onClick={() => {
                setOpen((value) => !value)
             }}
-            onFocus={scheduleOpen}
+            onKeyDown={(event) => {
+               if (event.key === 'ArrowDown') {
+                  event.preventDefault()
+                  setOpen(true)
+               }
+            }}
             className="inline-flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-foreground transition hover:bg-secondary"
          >
             <LayoutGridIcon
@@ -147,7 +164,7 @@ export function CategoryMegaMenu({
                      return (
                         <li key={category.id}>
                            <Link
-                              href={`/products?category=${encodeURIComponent(category.title)}`}
+                              href={categoryHref(category.id)}
                               aria-current={isActive ? 'true' : undefined}
                               onMouseEnter={() => {
                                  setActiveId(category.id)
@@ -185,39 +202,73 @@ export function CategoryMegaMenu({
                         {active.title}
                      </h2>
                      <Link
-                        href={`/products?category=${encodeURIComponent(active.title)}`}
+                        href={categoryHref(active.id)}
                         className="text-2xs font-bold text-digikala hover:underline"
                      >
                         {t('viewAll')}
                      </Link>
                   </div>
-                  {active.products.length > 0 ? (
-                     <ul className="mt-3 grid flex-1 content-start gap-2 overflow-y-auto">
-                        {active.products.map((product) => (
-                           <li key={product.id}>
-                              <Link
-                                 href={productPath(product.id, product.title)}
-                                 className="flex items-center gap-2 rounded-lg px-2 py-2 text-2xs text-foreground transition hover:bg-secondary hover:text-digikala"
-                              >
-                                 <PackageIcon
-                                    className="h-4 w-4 shrink-0 text-muted-foreground"
-                                    aria-hidden="true"
-                                 />
-                                 <span className="line-clamp-1">
-                                    {product.title}
-                                 </span>
-                              </Link>
-                           </li>
-                        ))}
-                     </ul>
-                  ) : (
-                     <p className="mt-4 text-xs text-muted-foreground">
-                        {t('empty')}
-                     </p>
-                  )}
+                  <CategoryPreview category={active} />
                </div>
             </div>
          ) : null}
       </div>
+   )
+}
+
+function CategoryBranchLinks({
+   categories,
+}: Readonly<{ categories: StorefrontCategoryNode[] }>) {
+   return (
+      <ul className="space-y-2 border-s border-border ps-3">
+         {categories.map((category) => (
+            <li key={category.id}>
+               <Link
+                  href={categoryHref(category.id)}
+                  className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 text-sm hover:bg-secondary hover:text-digikala"
+               >
+                  <span>{category.title}</span>
+                  <span className="text-xs tabular-nums text-muted-foreground">
+                     {faCount.format(category.productCount)}
+                  </span>
+               </Link>
+               {category.children.length > 0 ? (
+                  <CategoryBranchLinks categories={category.children} />
+               ) : null}
+            </li>
+         ))}
+      </ul>
+   )
+}
+
+function CategoryPreview({
+   category,
+}: Readonly<{ category: MegaMenuCategory }>) {
+   const t = useTranslations('megaMenu')
+   if (category.children && category.children.length > 0)
+      return (
+         <div className="mt-3 overflow-y-auto">
+            <CategoryBranchLinks categories={category.children} />
+         </div>
+      )
+   if ((category.products?.length ?? 0) === 0)
+      return <p className="mt-4 text-xs text-muted-foreground">{t('empty')}</p>
+   return (
+      <ul className="mt-3 grid flex-1 content-start gap-2 overflow-y-auto">
+         {category.products?.map((product) => (
+            <li key={product.id}>
+               <Link
+                  href={productPath(product.id, product.title)}
+                  className="flex items-center gap-2 rounded-lg px-2 py-2 text-2xs text-foreground transition hover:bg-secondary hover:text-digikala"
+               >
+                  <PackageIcon
+                     className="h-4 w-4 shrink-0 text-muted-foreground"
+                     aria-hidden="true"
+                  />
+                  <span className="line-clamp-1">{product.title}</span>
+               </Link>
+            </li>
+         ))}
+      </ul>
    )
 }

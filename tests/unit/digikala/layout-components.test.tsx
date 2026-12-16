@@ -361,7 +361,7 @@ describe('mobile navigation chrome', () => {
       expect(screen.getByRole('navigation', { name: 'منو' })).toBeInTheDocument()
       expect(screen.getByRole('link', { name: /Shoes/ })).toHaveAttribute(
          'href',
-         `/products?category=${encodeURIComponent('Shoes')}`
+         '/products?category=c1'
       )
       expect(screen.getByRole('link', { name: 'تماس با ما' })).toBeInTheDocument()
    })

@@ -17,6 +17,7 @@ export function Drawer({
    side = 'right',
    className,
    closeLabel = 'بستن',
+   onCloseAutoFocus,
 }: Readonly<{
    isOpen: boolean
    onClose: () => void
@@ -26,6 +27,9 @@ export function Drawer({
    side?: 'right' | 'bottom'
    className?: string
    closeLabel?: string
+   onCloseAutoFocus?: React.ComponentProps<
+      typeof DialogPrimitive.Content
+   >['onCloseAutoFocus']
 }>) {
    const isRight = side === 'right'
 
@@ -40,6 +44,7 @@ export function Drawer({
          <DialogPrimitive.Portal>
             <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
             <DialogPrimitive.Content
+               onCloseAutoFocus={onCloseAutoFocus}
                className={cn(
                   'fixed z-50 flex flex-col border-border bg-background shadow-xl outline-none',
                   isRight &&

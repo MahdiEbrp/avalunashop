@@ -28,7 +28,7 @@ beforeEach(() => {
 const category = {
    id: 'c1',
    title: 'کفش',
-   _count: { products: 7 },
+   parentId: null, sortOrder: 0, productCount: 7,
 }
 
 const product = (index: number) => ({
@@ -41,7 +41,7 @@ const product = (index: number) => ({
 describe('storefront layout category rail', () => {
 
    it('buckets the newest products per category with a four-item cap', async () => {
-      prismaMock.category.findMany.mockResolvedValue([category])
+      prismaMock.$queryRaw.mockResolvedValue([category])
       prismaMock.product.findMany.mockResolvedValue([
          product(1),
          product(2),
@@ -60,7 +60,7 @@ describe('storefront layout category rail', () => {
    })
 
    it('renders the shell without a rail when the category query fails', async () => {
-      prismaMock.category.findMany.mockRejectedValue(new Error('db down'))
+      prismaMock.$queryRaw.mockRejectedValue(new Error('db down'))
 
       render(await StoreLayout({ children: <p>store child</p> }))
 
@@ -69,7 +69,7 @@ describe('storefront layout category rail', () => {
    })
 
    it('renders the shell when the product preview query fails', async () => {
-      prismaMock.category.findMany.mockResolvedValue([category])
+      prismaMock.$queryRaw.mockResolvedValue([category])
       prismaMock.product.findMany.mockRejectedValue(new Error('db down'))
 
       render(await StoreLayout({ children: <p>store child</p> }))

@@ -947,7 +947,7 @@ describe('storefront product pages', () => {
    })
 
    it('narrows the catalogue to a single accessory category', async () => {
-      prismaMock.category.findMany.mockResolvedValue([category])
+      prismaMock.$queryRaw.mockResolvedValue([{ id: 'c1', title: 'زیورآلات', parentId: null, sortOrder: 0, productCount: 1 }])
       prismaMock.product.findMany.mockResolvedValue([])
 
       render(
@@ -961,9 +961,8 @@ describe('storefront product pages', () => {
 
       const where = prismaMock.product.findMany.mock.calls[0][0].where
       expect(where.isAvailable).toBe(true)
-      /* The category allow-list is gone: an administrator's category is
-         matched by its own title, with no static whitelist beside it. */
-      expect(where.categories).toEqual({ some: { title: 'زیورآلات' } })
+      /* Legacy title resolves to the stable database id and its subtree. */
+      expect(where.categories).toEqual({ some: { id: { in: ['c1'] } } })
    })
 
    it('keeps every accessory category without a filter', async () => {
@@ -977,9 +976,7 @@ describe('storefront product pages', () => {
       /* Without a filter there is no `categories` clause at all — every
          product in the shop is listable. */
       expect(where.categories).toBeUndefined()
-      expect(prismaMock.category.findMany).toHaveBeenCalledWith(
-         expect.not.objectContaining({ where: expect.anything() })
-      )
+      expect(prismaMock.$queryRaw).toHaveBeenCalled()
    })
 
    it('clamps a bogus page number', async () => {

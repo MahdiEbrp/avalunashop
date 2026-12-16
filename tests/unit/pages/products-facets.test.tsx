@@ -65,7 +65,7 @@ describe('storefront attribute facets', () => {
    it('scopes facet definitions to the selected category', async () => {
       prismaMock.product.count.mockResolvedValue(0)
       prismaMock.product.findMany.mockResolvedValue([])
-      prismaMock.category.findFirst.mockResolvedValue({ id: 'cat-bags' })
+      prismaMock.$queryRaw.mockResolvedValue([{ id: 'cat-bags', title: 'کیف زنانه', parentId: null, sortOrder: 0, productCount: 1 }])
       prismaMock.category.findMany.mockResolvedValue([
          { id: 'cat-bags', parentId: null },
       ])
@@ -100,10 +100,7 @@ describe('storefront attribute facets', () => {
       /* The scope comes from the resolver, not from `categories.some`: the
          category node, its ancestors' links and the globals. Stub all three so
          the test proves the resolver was consulted. */
-      expect(prismaMock.category.findFirst).toHaveBeenCalledWith({
-         where: { title: 'کیف زنانه' },
-         select: { id: true },
-      })
+      expect(prismaMock.product.count).toHaveBeenCalledWith({ where: expect.objectContaining({ categories: { some: { id: { in: ['cat-bags'] } } } }) })
       expect(prismaMock.categoryAttribute.findMany).toHaveBeenCalled()
    })
 
@@ -481,6 +478,7 @@ describe('storefront numeric range facets', () => {
    })
 
    it('narrows by brand and availability and repeats them in the filter form', async () => {
+      prismaMock.brand.findMany.mockResolvedValue([{ id: 'b1', title: 'آوالو' }])
       prismaMock.product.count.mockResolvedValue(0)
       prismaMock.product.findMany.mockResolvedValue([])
 
@@ -498,7 +496,7 @@ describe('storefront numeric range facets', () => {
       expect(prismaMock.product.findMany.mock.calls[0][0].where).toEqual(
          expect.objectContaining({
             isAvailable: true,
-            brand: { is: { title: 'آوالو' } },
+            brand: { is: { id: 'b1' } },
          })
       )
       expect(prismaMock.product.findMany.mock.calls[0][0].skip).toBe(0)

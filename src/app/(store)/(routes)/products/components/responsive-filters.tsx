@@ -1,0 +1,71 @@
+'use client'
+
+import { Drawer } from '@/components/ui/drawer'
+import { useRef, useState, useSyncExternalStore } from 'react'
+
+const mobileQuery = '(max-width: 63.999rem)'
+function subscribe(onChange: () => void) {
+   const media = globalThis.matchMedia(mobileQuery)
+   media.addEventListener('change', onChange)
+   return () => {
+      media.removeEventListener('change', onChange)
+   }
+}
+const mobileSnapshot = () => globalThis.matchMedia(mobileQuery).matches
+const serverSnapshot = () => false
+
+/** One filter subtree: inline on desktop, Radix focus-trapped drawer on phones. */
+export function ResponsiveFilters({
+   children,
+   title,
+}: Readonly<{ children: React.ReactNode; title: string }>) {
+   const mobile = useSyncExternalStore(
+      subscribe,
+      mobileSnapshot,
+      serverSnapshot
+   )
+   const [open, setOpen] = useState(false)
+   const trigger = useRef<HTMLButtonElement>(null)
+   if (!mobile)
+      return (
+         <aside
+            data-testid="listing-filters"
+            aria-label={title}
+            className="mb-5 lg:sticky lg:top-20"
+         >
+            {children}
+         </aside>
+      )
+   return (
+      <div className="mb-5">
+         <button
+            ref={trigger}
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={() => {
+               setOpen(true)
+            }}
+            className="min-h-11 w-full rounded-xl border border-border bg-card px-4 text-sm font-semibold"
+         >
+            {title}
+         </button>
+         <Drawer
+            isOpen={open}
+            onClose={() => {
+               setOpen(false)
+            }}
+            onCloseAutoFocus={(event) => {
+               event.preventDefault()
+               trigger.current?.focus()
+            }}
+            title={title}
+            side="bottom"
+         >
+            <div className="p-4" data-testid="listing-filters">
+               {children}
+            </div>
+         </Drawer>
+      </div>
+   )
+}
