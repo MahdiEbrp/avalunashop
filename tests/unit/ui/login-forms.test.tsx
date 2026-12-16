@@ -7,8 +7,8 @@ import { stubLocation } from '../support/location'
 import { routerMock } from '../support/navigation'
 import { noop } from '../support/noop'
 
-/* The storefront form reads only `method` from the URL. Contact details and
-   the code live in component state. */
+/* The storefront form reads navigation state (`method` and safe `next`).
+   Contact details and the code live in component state. */
 const params = new URLSearchParams()
 
 vi.mock('next/navigation', async (importOriginal) => {
@@ -272,6 +272,75 @@ describe('storefront login form: phone step', () => {
 })
 
 describe('storefront login form: switching method', () => {
+   it.each([
+      ['email', 'phone', /شماره موبایل/i],
+      ['phone', 'email', /^ایمیل$/],
+   ])(
+      'preserves a safe return path when switching from %s to %s',
+      async (from, to, label) => {
+         setMethod(from)
+         const next = '/checkout?step=address&source=cart#delivery'
+         params.set('next', next)
+         params.set('email', 'private@example.com')
+         params.set('phone', '09123456789')
+         params.set('OTP', '123456')
+         params.set('unrelated', 'discard')
+         render(<StoreAuthForm />)
+         await user().click(screen.getByRole('button', { name: label }))
+         const expected = new URLSearchParams({ method: to, next })
+         expect(routerMock.replace).toHaveBeenCalledWith(
+            `/login?${expected.toString()}`,
+            { scroll: false }
+         )
+      }
+   )
+
+   it.each([
+      'https://evil.example/checkout',
+      '//evil.example/checkout',
+      String.raw`/\evil.example`,
+      'javascript:alert(1)',
+      '/checkout\u0000',
+      `/${'a'.repeat(513)}`,
+   ])('drops an unsafe return path on method switch: %s', async (next) => {
+      params.set('next', next)
+      render(<StoreAuthForm />)
+      await user().click(screen.getByRole('button', { name: /شماره موبایل/i }))
+      expect(routerMock.replace).toHaveBeenCalledWith('/login?method=phone', {
+         scroll: false,
+      })
+   })
+
+   it('returns to checkout after switching from email to phone and verifying', async () => {
+      params.set('next', '/checkout')
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => ok())
+      )
+      const { rerender } = render(<StoreAuthForm />)
+      await user().click(screen.getByRole('button', { name: /شماره موبایل/i }))
+      // Apply the URL emitted by the router mock, as Next navigation would.
+      const target = routerMock.replace.mock.calls[0][0] as string
+      const nextParams = new URL(target, 'http://localhost').searchParams
+      setMethod(nextParams.get('method'))
+      const next = nextParams.get('next')
+      if (next !== null) params.set('next', next)
+      rerender(<StoreAuthForm />)
+      await user().type(
+         screen.getByPlaceholderText('+989123456789'),
+         '09123456789'
+      )
+      await user().click(
+         screen.getByRole('button', { name: 'ورود با شماره موبایل' })
+      )
+      await screen.findByText('کد تأیید یک‌بارمصرف')
+      await user().type(screen.getByPlaceholderText('123456'), '123456')
+      await user().click(screen.getByRole('button', { name: 'تأیید و ورود' }))
+      await waitFor(() => {
+         expect(assignMock).toHaveBeenCalledWith('http://localhost/checkout')
+      })
+   })
+
    it('moves from email to phone through the URL method only', async () => {
       render(<StoreAuthForm />)
 
