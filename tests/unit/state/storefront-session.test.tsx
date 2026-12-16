@@ -99,3 +99,43 @@ it('fetches one profile, hides the guest cart while loading, and shares member m
    expect(localStorage.getItem('Cart')).toContain('guest')
    expect(localStorage.getItem('Cart')).not.toContain('updated')
 })
+
+it('initializes a standalone guest cart without requiring a separate user provider', () => {
+   const fetchMock = vi.fn()
+   vi.stubGlobal('fetch', fetchMock)
+   render(
+      <CartContextProvider>
+         <Probe name="standalone" />
+      </CartContextProvider>
+   )
+   expect(screen.getByTestId('standalone')).toHaveTextContent('guest')
+   fireEvent.click(screen.getByRole('button', { name: 'standalone' }))
+   expect(screen.getByTestId('standalone')).toHaveTextContent('updated')
+   expect(localStorage.getItem('Cart')).toContain('updated')
+   expect(fetchMock).not.toHaveBeenCalled()
+})
+
+it('loads a standalone member cart instead of treating the missing user provider as a guest session', async () => {
+   auth.authenticated = true
+   const fetchMock = vi.fn(() =>
+      Promise.resolve(
+         Response.json({
+            id: 'u1',
+            cart: { items: [{ productId: 'member', count: 2 }] },
+         })
+      )
+   )
+   vi.stubGlobal('fetch', fetchMock)
+   render(
+      <CartContextProvider>
+         <Probe name="standalone" />
+      </CartContextProvider>
+   )
+   expect(screen.getByTestId('standalone')).toHaveTextContent('loading')
+   expect(await screen.findByText(/member/)).toBeInTheDocument()
+   fireEvent.click(screen.getByRole('button', { name: 'standalone' }))
+   expect(screen.getByTestId('standalone')).toHaveTextContent('updated')
+   expect(localStorage.getItem('Cart')).toContain('guest')
+   expect(localStorage.getItem('Cart')).not.toContain('updated')
+   expect(fetchMock).toHaveBeenCalledTimes(1)
+})
