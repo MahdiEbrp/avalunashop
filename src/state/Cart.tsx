@@ -3,7 +3,7 @@
 import { publishLocalCart, useLocalCart } from '@/hooks/use-local-cart'
 import { type LocalCartItem } from '@/lib/cart'
 import { isVariableValid } from '@/lib/utils'
-import { useUserContext } from '@/state/User'
+import { UserContextProvider, useUserContext } from '@/state/User'
 import React, { createContext, useContext, useState } from 'react'
 
 /* `unknown` items, not `null`: the guest cart (`LocalCart`) and the server cart
@@ -45,7 +45,11 @@ export const CartContextProvider = ({
    const parent = useContext(CartContext)
    // Standalone widgets still work, but never fork a storefront cart.
    if (parent) return <>{children}</>
-   return <CartStateProvider>{children}</CartStateProvider>
+   return (
+      <UserContextProvider>
+         <CartStateProvider>{children}</CartStateProvider>
+      </UserContextProvider>
+   )
 }
 
 function CartStateProvider({
