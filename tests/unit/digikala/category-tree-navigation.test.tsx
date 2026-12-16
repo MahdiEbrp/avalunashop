@@ -18,6 +18,7 @@ const tree = [
    {
       id: 'electronics',
       title: 'الکترونیک',
+      image: '/categories/electronics.webp',
       parentId: null,
       sortOrder: 0,
       productCount: 2,
@@ -33,6 +34,7 @@ const tree = [
                {
                   id: 'samsung',
                   title: 'سامسونگ',
+                  image: '/categories/samsung.webp',
                   parentId: 'mobile',
                   sortOrder: 0,
                   productCount: 2,
@@ -52,6 +54,12 @@ it('renders only roots in the mega rail and keeps child levels in its preview', 
    const region = screen.getByRole('region')
    const rail = within(region).getByRole('list', { name: 'دسته‌بندی‌ها' })
    expect(within(rail).getAllByRole('link')).toHaveLength(1)
+   expect(
+      within(rail)
+         .getByRole('link', { name: /الکترونیک/ })
+         .querySelector('img')
+         ?.getAttribute('src')
+   ).toContain('electronics.webp')
    expect(
       within(rail).getByRole('link', { name: /الکترونیک/ })
    ).toHaveAttribute('href', '/products?category=electronics')
@@ -89,6 +97,9 @@ it('expands nested mobile categories without flattening them and closes on a cat
    await user.click(screen.getByText('زیردسته‌های موبایل'))
    const leaf = screen.getByRole('link', { name: /سامسونگ/ })
    expect(leaf).toHaveAttribute('href', '/products?category=samsung')
+   expect(leaf.querySelector('img')?.getAttribute('src')).toContain(
+      'samsung.webp'
+   )
    await user.click(leaf)
    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })

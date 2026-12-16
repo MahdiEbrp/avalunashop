@@ -3,6 +3,7 @@ import { collectSubtreeIds } from '@/lib/category-tree'
 export interface StorefrontCategory {
    id: string
    title: string
+   image?: string | null
    parentId: string | null
    sortOrder: number
    productCount: number

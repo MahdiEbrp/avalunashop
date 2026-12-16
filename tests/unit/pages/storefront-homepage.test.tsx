@@ -14,6 +14,10 @@ vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
 
+beforeEach(() => {
+   prismaMock.$queryRaw.mockResolvedValue([])
+})
+
 describe('storefront homepage discovery', () => {
    it('loads published available arrivals, relevant categories and active ordered banners', async () => {
       prismaMock.product.findMany.mockResolvedValue([
@@ -33,8 +37,15 @@ describe('storefront homepage discovery', () => {
             brand: { id: 'br1', title: 'Acme', logo: null },
          },
       ])
-      prismaMock.category.findMany.mockResolvedValue([
-         { id: 'category-1', title: 'زیورآلات', image: '/jewelry.png', _count: { products: 3 } },
+      prismaMock.$queryRaw.mockResolvedValue([
+         {
+            id: 'category-1',
+            title: 'زیورآلات',
+            image: '/jewelry.png',
+            parentId: null,
+            sortOrder: 0,
+            productCount: 3,
+         },
       ])
       prismaMock.banner.findMany.mockResolvedValue([
          {
@@ -79,22 +90,32 @@ describe('storefront homepage discovery', () => {
       /* The strip and the product card both deep-link into the brand filter. */
       for (const link of acmeLinks) {
          expect(link).toHaveAttribute('href', '/products?brand=Acme')
-
       }
       expect(screen.getByText('راهنمای خرید زیورآلات')).toBeInTheDocument()
 
       // Hero and promo tiles share the configured safe destination/fallback.
       for (const link of screen.getAllByRole('link', { name: 'فروش ویژه' })) {
          expect(link).toHaveAttribute('href', '/products?brand=Acme')
-         expect(link.querySelector('source')).toHaveAttribute('media', '(max-width: 639px)')
-         expect(link.querySelector('source')?.getAttribute('srcset')).toContain('mobile-banner.png')
+         expect(link.querySelector('source')).toHaveAttribute(
+            'media',
+            '(max-width: 639px)'
+         )
+         expect(link.querySelector('source')?.getAttribute('srcset')).toContain(
+            'mobile-banner.png'
+         )
       }
       for (const link of screen.getAllByRole('link', { name: 'تخفیف فصلی' })) {
          expect(link).toHaveAttribute('href', '/products')
       }
-      const categoryRegion = screen.getByRole('region', { name: 'خرید بر اساس دسته‌بندی' })
-      expect(categoryRegion.querySelector('img')?.getAttribute('src')).toContain('jewelry.png')
-      expect(screen.queryByRole('heading', { name: 'دسته‌بندی‌های پربازدید' })).not.toBeInTheDocument()
+      const categoryRegion = screen.getByRole('region', {
+         name: 'خرید بر اساس دسته‌بندی',
+      })
+      expect(
+         categoryRegion.querySelector('img')?.getAttribute('src')
+      ).toContain('jewelry.png')
+      expect(
+         screen.queryByRole('heading', { name: 'دسته‌بندی‌های پربازدید' })
+      ).not.toBeInTheDocument()
       /* Both banners render inside the hero slider region. */
       expect(
          screen.getByRole('region', { name: 'بنرهای ویژه' })
@@ -105,8 +126,7 @@ describe('storefront homepage discovery', () => {
             .getAllByRole('link', { name: /زیورآلات/ })
             .some(
                (link) =>
-                  link.getAttribute('href') ===
-                  '/products?category=category-1'
+                  link.getAttribute('href') === '/products?category=category-1'
             )
       ).toBe(true)
       /* Products are read in two rails: featured (take 10) and discounted
@@ -119,7 +139,20 @@ describe('storefront homepage discovery', () => {
       )
       expect(prismaMock.product.findMany).toHaveBeenCalledWith(
          expect.objectContaining({
-            where: expect.objectContaining({ OR: expect.arrayContaining([{ discount: { gt: 0 } }, { variants: { some: { isAvailable: true, stock: { gt: 0 }, discount: { gt: 0 } } } }]) }),
+            where: expect.objectContaining({
+               OR: expect.arrayContaining([
+                  { discount: { gt: 0 } },
+                  {
+                     variants: {
+                        some: {
+                           isAvailable: true,
+                           stock: { gt: 0 },
+                           discount: { gt: 0 },
+                        },
+                     },
+                  },
+               ]),
+            }),
             take: 48,
          })
       )
@@ -133,16 +166,8 @@ describe('storefront homepage discovery', () => {
       expect(prismaMock.product.findMany).toHaveBeenCalledWith(
          expect.objectContaining({ orderBy: { createdAt: 'desc' }, take: 10 })
       )
-      expect(prismaMock.category.findMany).toHaveBeenCalledWith(
-         expect.objectContaining({
-            where: { isActive: true, products: { some: { status: 'PUBLISHED', isAvailable: true } } },
-            orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
-            select: expect.objectContaining({
-               image: true,
-               _count: { select: { products: { where: { status: 'PUBLISHED', isAvailable: true } } } },
-            }),
-         })
-      )
+      expect(prismaMock.$queryRaw).toHaveBeenCalled()
+      expect(prismaMock.category.findMany).not.toHaveBeenCalled()
       expect(prismaMock.blog.findMany).toHaveBeenCalledWith(
          expect.objectContaining({ take: 4 })
       )
@@ -150,7 +175,7 @@ describe('storefront homepage discovery', () => {
 
    it('keeps the homepage useful when no products or category shortcuts exist', async () => {
       prismaMock.product.findMany.mockResolvedValue([])
-      prismaMock.category.findMany.mockResolvedValue([])
+      prismaMock.$queryRaw.mockResolvedValue([])
       prismaMock.banner.findMany.mockResolvedValue([])
       prismaMock.blog.findMany.mockResolvedValue([])
 
@@ -205,7 +230,7 @@ describe('storefront homepage discovery', () => {
             discounted('d-free', 'Free Deal', 0, 5, []),
             discounted('d-high', 'High Deal', 100, 50, ['/hi.png']),
          ])
-      prismaMock.category.findMany.mockResolvedValue([])
+      prismaMock.$queryRaw.mockResolvedValue([])
       prismaMock.banner.findMany.mockResolvedValue([])
       prismaMock.blog.findMany.mockResolvedValue([])
       prismaMock.productReview.groupBy.mockResolvedValue([])
@@ -215,7 +240,9 @@ describe('storefront homepage discovery', () => {
 
       const region = screen.getByRole('region', { name: 'پیشنهاد شگفت‌انگیز' })
       expect(within(region).queryByRole('timer')).not.toBeInTheDocument()
-      expect(within(region).queryByText('زمان باقی‌مانده')).not.toBeInTheDocument()
+      expect(
+         within(region).queryByText('زمان باقی‌مانده')
+      ).not.toBeInTheDocument()
       expect(
          within(region).getByRole('link', { name: /High Deal/ })
       ).toHaveAttribute('href', '/product/d-high/high-deal')
@@ -249,7 +276,7 @@ describe('storefront homepage discovery', () => {
       prismaMock.product.findMany
          .mockResolvedValueOnce([])
          .mockResolvedValueOnce([zeroPrice])
-      prismaMock.category.findMany.mockResolvedValue([])
+      prismaMock.$queryRaw.mockResolvedValue([])
       prismaMock.banner.findMany.mockResolvedValue([])
       prismaMock.blog.findMany.mockResolvedValue([])
       prismaMock.productReview.groupBy.mockResolvedValue([])
@@ -266,14 +293,35 @@ describe('storefront homepage discovery', () => {
 })
 
 it('discovers variant-only discounts and excludes overrides without a resolved discount and zero stock', async () => {
-   const base = { description: '', price: 100, discount: 0, stock: 5, isFastDelivery: false, isAvailable: true, images: [], categories: [], brand: null }
+   const base = {
+      description: '',
+      price: 100,
+      discount: 0,
+      stock: 5,
+      isFastDelivery: false,
+      isAvailable: true,
+      images: [],
+      categories: [],
+      brand: null,
+   }
    prismaMock.product.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([
-      { ...base, id: 'variant', title: 'Variant Deal', variants: [{ price: 200, discount: 50, stock: 4, isAvailable: true }] },
-      { ...base, id: 'override', title: 'No Deal', discount: 50, variants: [{ price: 100, discount: 0, stock: 4, isAvailable: true }] },
+      {
+         ...base,
+         id: 'variant',
+         title: 'Variant Deal',
+         variants: [{ price: 200, discount: 50, stock: 4, isAvailable: true }],
+      },
+      {
+         ...base,
+         id: 'override',
+         title: 'No Deal',
+         discount: 50,
+         variants: [{ price: 100, discount: 0, stock: 4, isAvailable: true }],
+      },
       { ...base, id: 'empty', title: 'Empty Deal', discount: 20, stock: 0 },
    ])
    prismaMock.banner.findMany.mockResolvedValue([])
-   prismaMock.category.findMany.mockResolvedValue([])
+   prismaMock.$queryRaw.mockResolvedValue([])
    prismaMock.brand.findMany.mockResolvedValue([])
    prismaMock.blog.findMany.mockResolvedValue([])
    prismaMock.productReview.groupBy.mockResolvedValue([])
@@ -283,18 +331,32 @@ it('discovers variant-only discounts and excludes overrides without a resolved d
    expect(within(rail).getByText('Variant Deal')).toBeInTheDocument()
    expect(screen.queryByText('No Deal')).not.toBeInTheDocument()
    expect(screen.queryByText('Empty Deal')).not.toBeInTheDocument()
-   expect(prismaMock.orderItem.groupBy).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ productId: { in: ['variant'] } }) }))
-   expect(screen.getByRole('link', { name: 'گزیده تخفیف‌ها' })).toHaveAttribute('href', '#discounted-products')
+   expect(prismaMock.orderItem.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+         where: expect.objectContaining({ productId: { in: ['variant'] } }),
+      })
+   )
+   expect(screen.getByRole('link', { name: 'گزیده تخفیف‌ها' })).toHaveAttribute(
+      'href',
+      '#discounted-products'
+   )
 })
 
 it('allocates ordered admin banners once: three hero slides and four promo tiles', async () => {
    prismaMock.product.findMany.mockResolvedValue([])
-   prismaMock.category.findMany.mockResolvedValue([])
+   prismaMock.$queryRaw.mockResolvedValue([])
    prismaMock.brand.findMany.mockResolvedValue([])
    prismaMock.blog.findMany.mockResolvedValue([])
    prismaMock.productReview.groupBy.mockResolvedValue([])
    prismaMock.orderItem.groupBy.mockResolvedValue([])
-   prismaMock.banner.findMany.mockResolvedValue(Array.from({ length: 7 }, (_, i) => ({ id: `banner-${i}`, label: `Campaign ${i}`, image: `/banner-${i}.png`, categories: [] })))
+   prismaMock.banner.findMany.mockResolvedValue(
+      Array.from({ length: 7 }, (_, i) => ({
+         id: `banner-${i}`,
+         label: `Campaign ${i}`,
+         image: `/banner-${i}.png`,
+         categories: [],
+      }))
+   )
    render(await HomePage())
    const hero = screen.getByRole('region', { name: 'بنرهای ویژه' })
    for (let i = 0; i < 7; i += 1) {
@@ -302,4 +364,44 @@ it('allocates ordered admin banners once: three hero slides and four promo tiles
       expect(links).toHaveLength(1)
       expect(hero.contains(links[0])).toBe(i < 3)
    }
+})
+
+it('uses root discovery and subtree counts even when products belong only to descendants', async () => {
+   prismaMock.$queryRaw.mockResolvedValue([
+      {
+         id: 'electronics',
+         title: 'الکترونیک',
+         image: '/categories/electronics.webp',
+         parentId: null,
+         sortOrder: 0,
+         productCount: 2,
+      },
+      {
+         id: 'mobile',
+         title: 'موبایل',
+         image: null,
+         parentId: 'electronics',
+         sortOrder: 0,
+         productCount: 2,
+      },
+      {
+         id: 'samsung',
+         title: 'سامسونگ',
+         image: null,
+         parentId: 'mobile',
+         sortOrder: 0,
+         productCount: 2,
+      },
+   ])
+   render(await HomePage())
+   const grid = screen.getByRole('region', { name: 'خرید بر اساس دسته‌بندی' })
+   const root = within(grid).getByRole('link', { name: /الکترونیک/ })
+   expect(root).toHaveAttribute('href', '/products?category=electronics')
+   expect(root.querySelector('img')?.getAttribute('src')).toContain(
+      'electronics.webp'
+   )
+   expect(within(root).getByText('۲ محصول')).toBeInTheDocument()
+   expect(
+      within(grid).queryByRole('link', { name: /موبایل|سامسونگ/ })
+   ).not.toBeInTheDocument()
 })

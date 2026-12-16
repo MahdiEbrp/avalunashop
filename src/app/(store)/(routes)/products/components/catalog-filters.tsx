@@ -1,3 +1,4 @@
+import { CategoryLabel } from '@/components/layout/category-label'
 import { categoryNavigationParams } from '@/lib/category-navigation'
 import type { StorefrontCategoryNode } from '@/lib/storefront-category-tree'
 import Link from 'next/link'
@@ -29,7 +30,7 @@ function CategoryChoices({
                   aria-current={selectedId === category.id ? 'page' : undefined}
                   className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 text-sm hover:bg-secondary aria-[current=page]:bg-secondary aria-[current=page]:font-bold"
                >
-                  <span>{category.title}</span>
+                  <CategoryLabel category={category} />
                   <span className="text-xs tabular-nums text-muted-foreground">
                      {category.productCount.toLocaleString('fa-IR')}
                   </span>

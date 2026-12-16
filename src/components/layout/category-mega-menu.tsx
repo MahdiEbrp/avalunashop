@@ -1,5 +1,6 @@
 'use client'
 
+import { CategoryLabel } from '@/components/layout/category-label'
 import { productPath } from '@/lib/product-url'
 import {
    type StorefrontCategoryNode,
@@ -19,6 +20,7 @@ import { useEffect, useRef, useState } from 'react'
 export interface MegaMenuCategory {
    id: string
    title: string
+   image?: string | null
    productCount: number
    /** Up to a few latest product titles for the preview pane. */
    products?: { id: string; title: string }[]
@@ -179,9 +181,7 @@ export function CategoryMegaMenu({
                                     : 'text-foreground hover:text-digikala'
                               )}
                            >
-                              <span className="line-clamp-1">
-                                 {category.title}
-                              </span>
+                              <CategoryLabel category={category} />
                               <span className="flex items-center gap-1 text-xs font-normal tabular-nums text-muted-foreground">
                                  {faCount.format(category.productCount)}
                                  <ChevronLeftIcon
@@ -227,7 +227,7 @@ function CategoryBranchLinks({
                   href={categoryHref(category.id)}
                   className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 text-sm hover:bg-secondary hover:text-digikala"
                >
-                  <span>{category.title}</span>
+                  <CategoryLabel category={category} />
                   <span className="text-xs tabular-nums text-muted-foreground">
                      {faCount.format(category.productCount)}
                   </span>

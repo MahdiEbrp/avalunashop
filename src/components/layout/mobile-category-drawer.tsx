@@ -1,5 +1,6 @@
 'use client'
 
+import { CategoryLabel } from '@/components/layout/category-label'
 import { Drawer } from '@/components/ui/drawer'
 import { categoryHref } from '@/lib/storefront-category-tree'
 import { useMobileMenu } from '@/state/MobileMenu'
@@ -19,6 +20,7 @@ import { useEffect } from 'react'
 export interface DrawerCategory {
    id: string
    title: string
+   image?: string | null
    productCount: number
    children?: DrawerCategory[]
 }
@@ -115,7 +117,7 @@ function DrawerCategoryTree({
                      onClick={onNavigate}
                      className="flex min-h-11 flex-1 items-center justify-between gap-2 rounded-xl px-3 text-sm font-medium hover:bg-secondary"
                   >
-                     <span>{category.title}</span>
+                     <CategoryLabel category={category} />
                      <span className="text-xs tabular-nums text-muted-foreground">
                         {faCount.format(category.productCount)}
                      </span>
