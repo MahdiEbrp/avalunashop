@@ -203,7 +203,7 @@ describe('admin list pages', () => {
       prismaMock.banner.count.mockResolvedValue(1)
       prismaMock.category.findMany.mockResolvedValue([category])
 
-      render(await BannersPage())
+      render(await BannersPage({}))
 
       expect(screen.getByText('بنرها (۱)')).toBeInTheDocument()
       expect(screen.getAllByText('Summer').length).toBeGreaterThan(0)
@@ -216,7 +216,7 @@ describe('admin list pages', () => {
          .mockResolvedValueOnce(2)
          .mockResolvedValueOnce(1)
 
-      render(await BrandsPage())
+      render(await BrandsPage({}))
 
       expect(screen.getByText('۳')).toBeInTheDocument()
 
@@ -228,7 +228,7 @@ describe('admin list pages', () => {
    it('categories list', async () => {
       prismaMock.category.findMany.mockResolvedValue([category])
 
-      render(await CategoriesPage())
+      render(await CategoriesPage({}))
 
       expect(screen.getByText('دسته‌بندی‌ها (۱)')).toBeInTheDocument()
    })
@@ -350,7 +350,7 @@ describe('admin list pages', () => {
       prismaMock.category.findMany.mockResolvedValue([category])
       prismaMock.brand.findMany.mockResolvedValue([brand])
 
-      const element = await ProductsPage()
+      const element = await ProductsPage({})
 
       /* The App Router refuses to pass a function from a Server Component to a
          Client Component. `@testing-library/react` renders the tree directly
@@ -391,7 +391,7 @@ describe('admin list pages', () => {
       prismaMock.category.findMany.mockResolvedValue([category])
       prismaMock.brand.findMany.mockResolvedValue([brand])
 
-      render(await ProductsPage())
+      render(await ProductsPage({}))
 
       expect(screen.getByText('محصولات (۲)')).toBeInTheDocument()
       expect(screen.getAllByText('Runner').length).toBeGreaterThan(0)

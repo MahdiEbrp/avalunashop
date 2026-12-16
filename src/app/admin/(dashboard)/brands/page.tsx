@@ -30,7 +30,7 @@ export default async function BrandsPage({
    searchParams,
 }: Readonly<{
    searchParams?: Promise<BrandsSearchParams>
-}> = {}) {
+}>) {
    const params = (await searchParams) ?? {}
    const query = parseBrandsQuery(params)
    const [t, commonT] = await Promise.all([

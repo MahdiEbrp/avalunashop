@@ -1,3 +1,4 @@
+import { productCatalogInclude } from '@/lib/admin-product-responses'
 import {
    GET as orderGET,
    PATCH as orderPATCH,
@@ -12,7 +13,6 @@ import {
    PATCH as productPATCH,
 } from '@/app/api/admin/products/[productId]/route'
 import {
-   productCatalogInclude,
    GET as productsGET,
    POST as productsPOST,
 } from '@/app/api/admin/products/route'

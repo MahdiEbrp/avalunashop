@@ -92,7 +92,7 @@ describe('the admin ticket queue', () => {
       mockCounts([0, 0, 0, 0, 0, 0])
       prismaMock.ticket.findMany.mockResolvedValue([])
 
-      render(await TicketsPage())
+      render(await TicketsPage({}))
 
       expect(screen.getByText('تیکتی ثبت نشده است.')).toBeInTheDocument()
    })
@@ -107,7 +107,7 @@ describe('the admin ticket queue', () => {
          },
       ])
 
-      render(await TicketsPage())
+      render(await TicketsPage({}))
 
       expect(screen.getByText('only@example.com')).toBeInTheDocument()
       expect(screen.queryByText(/سفارش/)).not.toBeInTheDocument()
@@ -125,7 +125,7 @@ describe('the customer column', () => {
          },
       ])
 
-      render(await TicketsPage())
+      render(await TicketsPage({}))
 
       expect(screen.getByText('09120000000')).toBeInTheDocument()
    })
@@ -139,7 +139,7 @@ describe('the customer column', () => {
          },
       ])
 
-      render(await TicketsPage())
+      render(await TicketsPage({}))
 
       expect(screen.getByText('—')).toBeInTheDocument()
    })

@@ -1,6 +1,9 @@
-import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { ExportCsvButton } from '@/components/admin/shared/export-csv-button'
+import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
+import { userStatusTone } from '@/components/admin/ui/status-badge'
+import { rolesOf } from '@/lib/admin-scope'
+import { rowActionsFor } from '@/lib/admin/user-detail'
 import {
    USERS_PAGE_SIZE,
    type UsersSearchParams,
@@ -9,9 +12,6 @@ import {
    usersListArgs,
    usersPageUrl,
 } from '@/lib/admin/users'
-import { userStatusTone } from '@/components/admin/ui/status-badge'
-import { rolesOf } from '@/lib/admin-scope'
-import { rowActionsFor } from '@/lib/admin/user-detail'
 import { hasPermission, isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import {
@@ -32,7 +32,7 @@ import { UsersTable } from './components/table'
 export const dynamic = 'force-dynamic'
 export default async function UsersPage({
    searchParams,
-}: Readonly<{ searchParams?: Promise<UsersSearchParams> }> = {}) {
+}: Readonly<{ searchParams?: Promise<UsersSearchParams> }>) {
    const params = (await searchParams) ?? {}
    const query = parseUsersQuery(params)
    /* One query for the list and one for its count. The old version ran two
@@ -130,9 +130,7 @@ export default async function UsersPage({
             ]}
          />
          <div className="flex justify-end gap-2">
-            {canWrite ? (
-               <NewUserButton canCreateAdmin={canErase} />
-            ) : null}
+            {canWrite ? <NewUserButton canCreateAdmin={canErase} /> : null}
             <ExportCsvButton
                count={total}
                params={{

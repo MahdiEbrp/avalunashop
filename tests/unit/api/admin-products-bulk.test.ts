@@ -1,4 +1,6 @@
-import { BULK_LIMIT, POST as bulkPOST } from '@/app/api/admin/products/bulk/route'
+import { POST as bulkPOST } from '@/app/api/admin/products/bulk/route'
+
+const BULK_LIMIT = 200
 
 import { ADMIN, json, prismaMock, silenceConsole } from './helpers'
 

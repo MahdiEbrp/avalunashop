@@ -1,7 +1,7 @@
 import { recordAudit } from '@/lib/audit'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
@@ -20,7 +20,7 @@ import { z } from 'zod'
  * the ids are resolved first and the audit trail records the real before/after.
  */
 
-export const BULK_LIMIT = 200
+const BULK_LIMIT = 200
 
 const bulkSchema = z.object({
    ids: z
@@ -41,7 +41,10 @@ export async function POST(req: Request) {
    try {
       body = await req.json()
    } catch {
-      return NextResponse.json({ error: 'بدنهٔ درخواست معتبر نیست' }, { status: 400 })
+      return NextResponse.json(
+         { error: 'بدنهٔ درخواست معتبر نیست' },
+         { status: 400 }
+      )
    }
 
    /* No `try`/`catch` around `parse`: the only error it throws is `ZodError`,

@@ -35,7 +35,7 @@ export default async function ProductsPage({
    searchParams,
 }: Readonly<{
    searchParams?: Promise<SearchParams>
-}> = {}) {
+}>) {
    const params = (await searchParams) ?? {}
    const page = parseProductPage(params.page)
    const pageSize = parseProductPageSize(params.per)

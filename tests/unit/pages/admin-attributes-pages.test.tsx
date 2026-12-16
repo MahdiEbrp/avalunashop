@@ -91,7 +91,7 @@ describe('attributes list page', () => {
       prismaMock.attributeDefinition.findMany.mockResolvedValue([definition])
       prismaMock.attributeGroup.findMany.mockResolvedValue([group])
 
-      render(await AttributesPage())
+      render(await AttributesPage({}))
 
       expect(screen.getByText('وزن')).toBeInTheDocument()
    })

@@ -32,7 +32,7 @@ export default async function DiscountCodesPage({
    searchParams,
 }: Readonly<{
    searchParams?: Promise<CodesSearchParams>
-}> = {}) {
+}>) {
    const params = (await searchParams) ?? {}
    const query = parseCodesQuery(params)
    const now = new Date()

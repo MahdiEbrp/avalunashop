@@ -20,14 +20,12 @@ import { NextResponse } from 'next/server'
  * multi-instance deployment. It is reported, not failed, because a shop that
  * answers is more useful than one that does not.
  */
-export async function GET(req?: Request) {
-   if (req) {
-      const verdict = await consume(
-         limitKey('health-route', clientIp(req), 'probe'),
-         HEALTH_POLICY
-      )
-      if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
-   }
+export async function GET(req: Request) {
+   const verdict = await consume(
+      limitKey('health-route', clientIp(req), 'probe'),
+      HEALTH_POLICY
+   )
+   if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
 
    const startedAt = Date.now()
 

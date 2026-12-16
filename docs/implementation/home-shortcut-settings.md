@@ -74,3 +74,45 @@ Local evidence (ignored artifacts): `artifacts/shortcut-settings/report.json`,
 `1280-editor.png`, and `375-editor.png`. Production build/cache behavior, staging,
 physical devices, and real login/session issuance remain separate acceptance
 steps; development-server evidence is not a production release sign-off.
+
+## Follow-up: optimized local build acceptance
+
+The first clean `next build --webpack` compiled but failed Next-generated route
+and page type checks. A plain application `tsc` without generated Next types had
+not exposed these pre-existing entrypoint contract errors:
+
+- Ten admin list pages had default `{}` arguments, making their first parameter
+  optional in Next's generated `FirstArg` check. Pages now accept the props object
+  that Next always supplies; direct unit callers pass `{}` explicitly.
+- Route files exported non-route helpers/constants. Shared product include/error
+  helpers now live in `src/lib/admin-product-responses.ts`; the Blob callback URL
+  helper lives in `src/lib/blob-callback-url.ts`. Private bulk limits and the
+  password target rate-limit policy remain unchanged but are no longer exported.
+- Health's request and the payment PATCH context are required when declared,
+  matching the generated handler signature. Health unit tests now supply a real
+  Request, exercising the same rate-limit path as framework requests.
+
+After these compatibility fixes, the optimized webpack production build passed
+including Next-generated types, prerendering, and output tracing. No type/lint
+rules or authorization policies were weakened; no schema, payment settlement,
+rate-limit budgets, or dependencies were changed.
+
+The built app was exercised locally with `next start`, actual PrismaPg/PGlite
+persistence, and headless Chromium. Three successive browser navigations showed
+the saved gift/visibility/order overrides, kept ten shortcuts, and retained the
+hidden shortcut category's separate grid link. Reset restored the original link
+order. The owner editor was readable and browser page errors were empty.
+Homepage Cache-Control was `private, no-cache, no-store, max-age=0,
+must-revalidate`. This confirms next-visit behavior locally, not Vercel's
+multi-instance/CDN behavior. Next warned that standalone output should use its
+standalone server entrypoint instead of `next start`; that packaging path and the
+default Turbopack build remain separate gates.
+
+Evidence: ignored `artifacts/shortcut-production/report.json`. Application and
+test TypeScript passed; 367 relevant tests across eleven files passed.
+Changed-file ESLint passed after migrating five touched Zod refinement options
+from deprecated `message` to equivalent `error` (validation text unchanged); the
+93-test product/admin route suite was rerun successfully after this cleanup. Full lint
+was attempted but stopped after exceeding the execution budget; it is not claimed
+as passing. No staging/production writes, deployment, real login issuance, or
+new PR/commit were performed during this follow-up.

@@ -1,4 +1,4 @@
-import { productCatalogInclude } from '@/app/api/admin/products/route'
+import { productCatalogInclude } from '@/lib/admin-product-responses'
 import prisma from '@/lib/prisma'
 import { notFound } from 'next/navigation'
 

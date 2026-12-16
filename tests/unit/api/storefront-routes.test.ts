@@ -38,7 +38,7 @@ beforeEach(() => {
 
 describe('GET /api/health', () => {
    it('reports reachable with no cache headers', async () => {
-      const response = await healthGET()
+      const response = await healthGET(new Request('https://shop.test/api/health'))
 
       expect(response.status).toBe(200)
       expect(response.headers.get('cache-control')).toBe('no-store')
@@ -51,7 +51,7 @@ describe('GET /api/health', () => {
    it('answers 503 when the database is unreachable', async () => {
       prismaMock.$queryRaw.mockRejectedValue(new Error('down'))
 
-      const response = await healthGET()
+      const response = await healthGET(new Request('https://shop.test/api/health'))
 
       expect(response.status).toBe(503)
       await expect(response.json()).resolves.toEqual({

@@ -26,7 +26,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function BannersPage({
    searchParams,
-}: Readonly<{ searchParams?: Promise<BannerSearchParams> }> = {}) {
+}: Readonly<{ searchParams?: Promise<BannerSearchParams> }>) {
    const params = (await searchParams) ?? {}
    const query = parseBannerQuery(params)
    const where = buildBannerWhere(query)

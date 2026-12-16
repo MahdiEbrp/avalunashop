@@ -12,13 +12,13 @@ import {
 } from '@/lib/admin/attributes'
 import { ATTRIBUTE_TYPES } from '@/lib/attributes'
 import prisma from '@/lib/prisma'
-import { getTranslations } from 'next-intl/server'
 import {
    ListOrderedIcon,
    PlusIcon,
    ShapesIcon,
    SlidersHorizontalIcon,
 } from 'lucide-react'
+import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
 import { AttributeFilters } from './components/filters'
@@ -30,7 +30,7 @@ export default async function AttributesPage({
    searchParams,
 }: Readonly<{
    searchParams?: Promise<AttributesSearchParams>
-}> = {}) {
+}>) {
    const params = (await searchParams) ?? {}
    const query = parseAttributesQuery(params, ATTRIBUTE_TYPES)
    const t = await getTranslations('adminAttributes')
@@ -76,7 +76,10 @@ export default async function AttributesPage({
       }),
    ])
 
-   const totalPages = Math.max(1, Math.ceil(filteredCount / ATTRIBUTES_PAGE_SIZE))
+   const totalPages = Math.max(
+      1,
+      Math.ceil(filteredCount / ATTRIBUTES_PAGE_SIZE)
+   )
    const nf = new Intl.NumberFormat('fa-IR')
 
    const columns: AttributeColumn[] = attributes.map((attribute) => ({
@@ -101,7 +104,10 @@ export default async function AttributesPage({
                <div className="flex flex-wrap gap-2">
                   <Button type="button" variant="outline" asChild>
                      <Link href="/admin/attributes/groups">
-                        <ShapesIcon className="me-2 h-4 w-4" aria-hidden="true" />
+                        <ShapesIcon
+                           className="me-2 h-4 w-4"
+                           aria-hidden="true"
+                        />
                         {t('manageGroups')}
                      </Link>
                   </Button>

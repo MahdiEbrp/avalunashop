@@ -1,5 +1,5 @@
 import prisma from '@/lib/prisma'
-import { requirePermission, forbidden } from '@/lib/require-permission'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 
@@ -38,7 +38,7 @@ export async function GET(req: Request, { params }: RouteContext) {
    }
 }
 
-export async function PATCH(req: Request, _context?: RouteContext) {
+export async function PATCH(req: Request, _context: RouteContext) {
    if (!(await requirePermission(req, 'payments', 'read'))) return forbidden()
 
    /* Payment settlement is evidence from the verified gateway callback.

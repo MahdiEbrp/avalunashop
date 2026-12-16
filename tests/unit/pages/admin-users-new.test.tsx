@@ -79,7 +79,7 @@ describe('users list', () => {
       prismaMock.user.count.mockResolvedValue(2)
       prismaMock.user.findMany.mockResolvedValue([customer, owner])
 
-      render(await UsersPage())
+      render(await UsersPage({}))
 
       /* The heading is «کاربران ({count})» and React splits the interpolated
          count into its own text node, so an exact text match misses it. */
@@ -112,7 +112,7 @@ describe('users list', () => {
       const { prismaMock: db } = await import('../support/db')
       db.userRole.findMany.mockResolvedValue([{ roleId: 'sales' }])
 
-      render(await UsersPage())
+      render(await UsersPage({}))
 
       expect(screen.queryByRole('button', { name: /مسدود/ })).not.toBeInTheDocument()
       expect(screen.queryByRole('link', { name: 'ویرایش' })).not.toBeInTheDocument()

@@ -1,12 +1,12 @@
 import {
    isUniqueConstraintViolation,
    skuConflictResponse,
-} from '@/app/api/admin/products/route'
+} from '@/lib/admin-product-responses'
 import { CATALOG_TAG } from '@/lib/catalog'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import { mediaUrlSchema } from '@/lib/media-url'
 import { MAX_TOMAN } from '@/lib/money'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -37,7 +37,7 @@ const variantPatchSchema = z
       isAvailable: z.boolean().optional(),
    })
    .refine((value) => Object.keys(value).length > 0, {
-      message: 'At least one field is required',
+      error: 'At least one field is required',
    })
 
 /** Spread-safe update payload: only fields the client actually sent. */
