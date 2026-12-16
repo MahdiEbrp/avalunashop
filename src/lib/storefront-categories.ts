@@ -1,0 +1,38 @@
+import prisma from '@/lib/prisma'
+import type { StorefrontCategory } from '@/lib/storefront-category-tree'
+import { cache } from 'react'
+
+/** Only root-reachable active branches, counting published products once per
+ * subtree (even when a product belongs to both an ancestor and a descendant).
+ * Aggregation stays in PostgreSQL: no unbounded product-id lists in the client.
+ * UNION, rather than UNION ALL, also makes malformed cycles terminate.
+ */
+async function loadStorefrontCategories(): Promise<StorefrontCategory[]> {
+   return prisma.$queryRaw<StorefrontCategory[]>`
+      WITH RECURSIVE visible AS (
+         SELECT "id", "title", "parentId", "sortOrder"
+         FROM "Category" WHERE "isActive" = true AND "parentId" IS NULL
+         UNION
+         SELECT c."id", c."title", c."parentId", c."sortOrder"
+         FROM "Category" c JOIN visible v ON c."parentId" = v."id"
+         WHERE c."isActive" = true
+      ), branches AS (
+         SELECT "id" AS root, "id" AS descendant FROM visible
+         UNION
+         SELECT b.root, c."id" FROM branches b
+         JOIN visible c ON c."parentId" = b.descendant
+      )
+      SELECT v."id", v."title", v."parentId", v."sortOrder",
+         COUNT(DISTINCT p."id")::integer AS "productCount"
+      FROM visible v
+      JOIN branches b ON b.root = v."id"
+      LEFT JOIN "_CategoryToProduct" cp ON cp."A" = b.descendant
+      LEFT JOIN "Product" p ON p."id" = cp."B" AND p."status" = 'PUBLISHED'
+      GROUP BY v."id", v."title", v."parentId", v."sortOrder"
+      HAVING COUNT(DISTINCT p."id") > 0
+      ORDER BY v."sortOrder", v."title", v."id"
+   `
+}
+
+// Deduplicate layout + listing reads within a request; no stale cross-request cache.
+export const getStorefrontCategories = cache(loadStorefrontCategories)

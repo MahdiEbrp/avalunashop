@@ -3,6 +3,7 @@ import { ProductCard } from '@/components/product/product-card'
 import { resolveEffectiveAttributes } from '@/lib/effective-attributes'
 import prisma from '@/lib/prisma'
 import {
+   FACET_EXPANDED_PARAM,
    FILTERABLE_FACET_TYPES,
    buildAttributeFacetClauses,
    buildNumericFacetClauses,
@@ -11,7 +12,6 @@ import {
    isImpossibleRange,
    listingQuery,
    parseAttributeFilters,
-   FACET_EXPANDED_PARAM,
    parseExpandedFacets,
    parseNumericRanges,
    rangeParamsOf,
@@ -24,21 +24,20 @@ import type {
 import { VARIANT_CARD_INCLUDE, toProductSummary } from '@/lib/product-mapper'
 import { getRatingSummaries } from '@/lib/ratings'
 import { normalizeSearchInput, searchVariants } from '@/lib/search'
+import { getStorefrontCategories } from '@/lib/storefront-categories'
+import {
+   resolveStorefrontCategory,
+   storefrontCategoryTree,
+} from '@/lib/storefront-category-tree'
 import { SearchIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
-import {
-   ListingFilters,
-   filterBadge,
-} from './components/listing-filters'
-import {
-   AvailableToggle,
-   BrandsCombobox,
-   CategoriesCombobox,
-   SortBy,
-} from './components/options'
+import { CatalogFilters } from './components/catalog-filters'
+import { ListingFilters } from './components/listing-filters'
+import { SortBy } from './components/options'
+import { ResponsiveFilters } from './components/responsive-filters'
 
 export const dynamic = 'force-dynamic'
 
@@ -113,18 +112,17 @@ function searchOrClauses(query: string | undefined) {
 }
 
 /**
- * The catalogue lists **every** category an administrator creates.
+ * The catalogue accepts stable category ids and legacy category titles.
  *
  * It used to be pinned to a fixed list of women's-accessory categories from the
  * message file, so a new category never appeared in the shop and a product in it
  * was invisible even though the admin panel showed it as published.
  *
- * `brand` is an exact title match (the brand-strip and brand links pass the
- * title), while `q` is the fuzzy multi-spelling search.
+ * Brand ids and legacy exact titles are supported; `q` is fuzzy search.
  */
 function buildProductsWhere(
    isAvailable: string | undefined,
-   category: string | undefined,
+   subtreeIds: string[] | undefined,
    brand: string | undefined,
    query: string | undefined
 ) {
@@ -135,8 +133,10 @@ function buildProductsWhere(
          the isAvailable filter. */
       status: 'PUBLISHED' as const,
       isAvailable: isAvailable === 'true' ? true : undefined,
-      ...(category ? { categories: { some: { title: category } } } : {}),
-      ...(brand ? { brand: { is: { title: brand } } } : {}),
+      ...(subtreeIds
+         ? { categories: { some: { id: { in: subtreeIds } } } }
+         : {}),
+      ...(brand === undefined ? {} : { brand: { is: { id: brand } } }),
       ...(or.length > 0 ? { OR: or } : {}),
    }
 }
@@ -278,15 +278,7 @@ async function loadFacets(
       definition ids reachable from the picked category's branch plus the
       globals; a global attribute has no category link at all, so a plain
       `categories.some` would hide it from every filtered listing. */
-   const categoryNode = category
-      ? await prisma.category.findFirst({
-           where: { title: category },
-           select: { id: true },
-        })
-      : null
-   const inheritedScope = categoryNode
-      ? await scopedAttributeIds(categoryNode.id)
-      : null
+   const inheritedScope = category ? await scopedAttributeIds(category) : null
 
    const attributeScope = inheritedScope
       ? {
@@ -300,39 +292,29 @@ async function loadFacets(
            ],
         }
       : {}
-   const [categories, brands, facetDefinitions, numericDefinitions] =
-      await Promise.all([
-         prisma.category.findMany({
-            select: { id: true, title: true },
-            orderBy: { title: 'asc' },
-         }),
-         prisma.brand.findMany({
-            where: { products: { some: { status: 'PUBLISHED' } } },
-            select: { id: true, title: true },
-            orderBy: { title: 'asc' },
-         }),
-         prisma.attributeDefinition.findMany({
-            where: {
-               isFilterable: true,
-               isActive: true,
-               type: { in: [...FILTERABLE_FACET_TYPES] },
-               ...attributeScope,
-            },
-            select: { id: true },
-         }),
-         /* NUMBER definitions carry `unit` for the range control and are read
+   const [facetDefinitions, numericDefinitions] = await Promise.all([
+      prisma.attributeDefinition.findMany({
+         where: {
+            isFilterable: true,
+            isActive: true,
+            type: { in: [...FILTERABLE_FACET_TYPES] },
+            ...attributeScope,
+         },
+         select: { id: true },
+      }),
+      /* NUMBER definitions carry `unit` for the range control and are read
             from `valueNumber` instead of options, so they are queried
             separately rather than widening the chip select above. */
-         prisma.attributeDefinition.findMany({
-            where: {
-               isFilterable: true,
-               isActive: true,
-               type: 'NUMBER',
-               ...attributeScope,
-            },
-            select: { id: true, key: true, name: true, unit: true },
-         }),
-      ])
+      prisma.attributeDefinition.findMany({
+         where: {
+            isFilterable: true,
+            isActive: true,
+            type: 'NUMBER',
+            ...attributeScope,
+         },
+         select: { id: true, key: true, name: true, unit: true },
+      }),
+   ])
    const facetRows =
       facetDefinitions.length > 0
          ? await prisma.productAttributeValue.findMany({
@@ -360,8 +342,6 @@ async function loadFacets(
            })
          : []
    return {
-      categories,
-      brands,
       facets: groupAttributeFacets(facetRows, activeAttributes),
       numericFacets: groupNumericFacets(
          await loadNumericRows(numericDefinitions, baseWhere),
@@ -439,15 +419,38 @@ export default async function Products({
          : undefined
    )
    const activeRanges = parseNumericRanges(params)
-   const baseWhere = buildProductsWhere(isAvailable, category, brand, query)
+   const [categories, brands] = await Promise.all([
+      getStorefrontCategories(),
+      prisma.brand.findMany({
+         where: { products: { some: { status: 'PUBLISHED' } } },
+         select: { id: true, title: true },
+         orderBy: { title: 'asc' },
+      }),
+   ])
+   const selectedBrandId = brand
+      ? ((
+           brands.find((item) => item.id === brand) ??
+           brands.find((item) => item.title === brand)
+        )?.id ?? '')
+      : undefined
+   const { categoryId, subtreeIds } = resolveStorefrontCategory(
+      categories,
+      category
+   )
+   const baseWhere = buildProductsWhere(
+      isAvailable,
+      subtreeIds,
+      selectedBrandId,
+      query
+   )
 
    /* Facets come from everything matching the NON-attribute filters (search,
       category, availability), so a chip list never narrows itself; only the
       selected `attr.<key>` values constrain the result set. When a category is
       selected, just the attributes linked to it are offered. */
-   const { categories, brands, facets, numericFacets } = await loadFacets(
+   const { facets, numericFacets } = await loadFacets(
       baseWhere,
-      category,
+      categoryId,
       activeAttributes,
       activeRanges
    )
@@ -596,26 +599,22 @@ export default async function Products({
                </Link>
             ) : null}
          </form>
-         <div className="mb-5 grid grid-cols-2 gap-2 md:grid-cols-4">
+         <div className="mb-5 max-w-xs">
             <SortBy initialData={sort} />
-            <CategoriesCombobox
-               initialCategory={category}
-               categories={categories}
-            />
-            <BrandsCombobox initialBrand={brand} brands={brands} />
-            <AvailableToggle initialData={isAvailable} />
          </div>
-         {/* Filters in a `<details>` on a phone, a sticky column on desktop.
-            The sheet starts closed: the old layout pushed the grid most of a
-            screen down on every phone. Native `summary` toggle, no JS. */}
-         <details className="mb-5 rounded-2xl border border-border bg-card p-4 lg:hidden">
-            <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold">
-               {t('filtersTitle')}
-               <span className="text-xs text-muted-foreground tabular-nums">
-                  {t('filtersCount', { count: filterBadge(facets) })}
-               </span>
-            </summary>
-            <div className="mt-3">
+         <div className="lg:grid lg:grid-cols-(--grid-listing) lg:items-start lg:gap-6">
+            <ResponsiveFilters title={t('filtersTitle')}>
+               <CatalogFilters
+                  categories={storefrontCategoryTree(categories)}
+                  selectedId={categoryId}
+                  categoryLabel={t('categoryFilterLabel')}
+                  allCategoriesLabel={t('allCategories')}
+                  brandLabel={t('brandFilterLabel')}
+                  brands={brands}
+                  brand={brand}
+                  isAvailable={isAvailable}
+                  query={facetQuery}
+               />
                <ListingFilters
                   facets={facets}
                   numericFacets={numericFacets}
@@ -624,89 +623,54 @@ export default async function Products({
                   expandedKeys={expandedFacets}
                   impossibleRange={impossibleRange}
                   labels={{
-                  facetTitle: t('facetTitle'),
-                  clearFacets: t('clearFacets'),
-                  yes: t('facetYes'),
-                  no: t('facetNo'),
-                  more: t('facetMore'),
-                  less: t('facetLess'),
-                  activeFilters: t('facetActiveFilters'),
-                  remove: t('facetRemove'),
-                  rangeTitle: t('rangeTitle'),
-                  rangeInvalid: t('rangeInvalid'),
-                  rangeMin: t('rangeMin'),
-                  rangeMax: t('rangeMax'),
-                  rangeApply: t('rangeApply'),
-                  rangeUnitHint: t('rangeUnitHint'),
-               }}
+                     facetTitle: t('facetTitle'),
+                     clearFacets: t('clearFacets'),
+                     yes: t('facetYes'),
+                     no: t('facetNo'),
+                     more: t('facetMore'),
+                     less: t('facetLess'),
+                     activeFilters: t('facetActiveFilters'),
+                     remove: t('facetRemove'),
+                     rangeTitle: t('rangeTitle'),
+                     rangeInvalid: t('rangeInvalid'),
+                     rangeMin: t('rangeMin'),
+                     rangeMax: t('rangeMax'),
+                     rangeApply: t('rangeApply'),
+                     rangeUnitHint: t('rangeUnitHint'),
+                  }}
                />
-            </div>
-         </details>
-
-         <div className="lg:grid lg:grid-cols-(--grid-listing) lg:items-start lg:gap-6">
-            {/* Sticky on desktop, and only as tall as its content: `top-20`
-               clears the topbar the same way the wizard's aside does. */}
-            {/* `data-testid` because the panel is deliberately rendered twice
-               (sheet + sidebar); a test that means «the filters» has to pick
-               one, and the sidebar is the one that is visible on desktop. */}
-            <aside
-               data-testid="listing-filters"
-               className="hidden lg:sticky lg:top-20 lg:block"
-            >
-               <ListingFilters
-                  facets={facets}
-               numericFacets={numericFacets}
-               query={facetQuery}
-               baseQuery={baseQuery}
-               expandedKeys={expandedFacets}
-               impossibleRange={impossibleRange}
-                  labels={{
-                  facetTitle: t('facetTitle'),
-                  clearFacets: t('clearFacets'),
-                  yes: t('facetYes'),
-                  no: t('facetNo'),
-                  more: t('facetMore'),
-                  less: t('facetLess'),
-                  activeFilters: t('facetActiveFilters'),
-                  remove: t('facetRemove'),
-                  rangeTitle: t('rangeTitle'),
-                  rangeInvalid: t('rangeInvalid'),
-                  rangeMin: t('rangeMin'),
-                  rangeMax: t('rangeMax'),
-                  rangeApply: t('rangeApply'),
-                  rangeUnitHint: t('rangeUnitHint'),
-               }}
-               />
-            </aside>
+            </ResponsiveFilters>
             <div className="min-w-0">
-            <div className="mb-4 flex items-center justify-between gap-3 text-sm text-muted-foreground">
-               <p>
-                  {t('foundCount', {
-                     count: totalProducts.toLocaleString('fa-IR'),
-                  })}
-               </p>
-               {query ? (
-                  <p className="truncate">{t('resultsFor', { query })}</p>
-               ) : null}
-            </div>
-            {summaries.length > 0 ? (
-               <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4">
-                  {summaries.map((summary) => (
-                     <ProductCard key={summary.id} product={summary} />
-                  ))}
-               </div>
-            ) : (
-               <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
-                  <p className="font-semibold">
-                     {query || brand || Object.keys(activeAttributes).length > 0
-                        ? t('noQueryResults')
-                        : t('noCategoryProducts')}
+               <div className="mb-4 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+                  <p>
+                     {t('foundCount', {
+                        count: totalProducts.toLocaleString('fa-IR'),
+                     })}
                   </p>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                     {t('emptyHint')}
-                  </p>
+                  {query ? (
+                     <p className="truncate">{t('resultsFor', { query })}</p>
+                  ) : null}
                </div>
-            )}
+               {summaries.length > 0 ? (
+                  <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4">
+                     {summaries.map((summary) => (
+                        <ProductCard key={summary.id} product={summary} />
+                     ))}
+                  </div>
+               ) : (
+                  <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
+                     <p className="font-semibold">
+                        {query ||
+                        brand ||
+                        Object.keys(activeAttributes).length > 0
+                           ? t('noQueryResults')
+                           : t('noCategoryProducts')}
+                     </p>
+                     <p className="mt-2 text-sm text-muted-foreground">
+                        {t('emptyHint')}
+                     </p>
+                  </div>
+               )}
                <ProductsPagination
                   page={page}
                   totalPages={totalPages}

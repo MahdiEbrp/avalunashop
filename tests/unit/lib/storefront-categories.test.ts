@@ -1,0 +1,79 @@
+import { getStorefrontCategories } from '@/lib/storefront-categories'
+import {
+   categoryHref,
+   resolveStorefrontCategory,
+   storefrontCategoryTree,
+} from '@/lib/storefront-category-tree'
+import { PGlite } from '@electric-sql/pglite'
+
+import { prismaMock } from '../support/db'
+
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
+
+it('executes the production category SQL: unique subtree counts, active ancestry, no nine-item truncation', async () => {
+   const db = new PGlite()
+   try {
+      await db.exec(`
+         CREATE TABLE "Category" ("id" text PRIMARY KEY, "title" text, "parentId" text, "sortOrder" integer, "isActive" boolean);
+         CREATE TABLE "Product" ("id" text PRIMARY KEY, "status" text);
+         CREATE TABLE "_CategoryToProduct" ("A" text, "B" text);
+         INSERT INTO "Category" VALUES
+            ('electronics','الکترونیک',null,0,true), ('mobile','موبایل','electronics',0,true),
+            ('samsung','سامسونگ','mobile',0,true), ('empty','خالی',null,0,true),
+            ('off','غیرفعال',null,0,false), ('hidden','فرزند غیرفعال','off',0,true),
+            ('orphan','یتیم','missing',0,true), ('cycle1','چرخه','cycle2',0,true), ('cycle2','چرخه','cycle1',0,true);
+         INSERT INTO "Product" VALUES ('a15','PUBLISHED'), ('shared','PUBLISHED'), ('draft','DRAFT'), ('hidden-product','PUBLISHED');
+         INSERT INTO "_CategoryToProduct" VALUES ('samsung','a15'), ('samsung','shared'), ('mobile','shared'), ('electronics','shared'), ('samsung','draft'), ('hidden','hidden-product'), ('orphan','hidden-product'), ('cycle1','hidden-product');
+         INSERT INTO "Category" SELECT 'root-' || n, 'دسته ' || n, null, n, true FROM generate_series(1, 11) AS n;
+         INSERT INTO "_CategoryToProduct" SELECT 'root-' || n, 'a15' FROM generate_series(1, 11) AS n;
+      `)
+      // Execute the SQL template passed by the actual loader, not a transcription.
+      prismaMock.$queryRaw.mockImplementation(
+         async (strings: TemplateStringsArray) => {
+            const result = await db.query(strings.join(''))
+            return result.rows
+         }
+      )
+      const categories = await getStorefrontCategories()
+      expect(categories).toHaveLength(14)
+      for (const id of ['electronics', 'mobile', 'samsung']) {
+         expect(
+            categories.find((category) => category.id === id)?.productCount
+         ).toBe(2)
+      }
+      for (const id of [
+         'hidden',
+         'off',
+         'orphan',
+         'cycle1',
+         'cycle2',
+         'empty',
+      ]) {
+         expect(categories.some((category) => category.id === id)).toBe(false)
+      }
+      const tree = storefrontCategoryTree(categories)
+      expect(tree).toHaveLength(12)
+      const mobile = tree[0].children.at(0)
+      expect(mobile?.children.at(0)?.id).toBe('samsung')
+      expect(resolveStorefrontCategory(categories, 'electronics')).toEqual({
+         categoryId: 'electronics',
+         subtreeIds: ['electronics', 'mobile', 'samsung'],
+      })
+      expect(resolveStorefrontCategory(categories, 'الکترونیک')).toEqual(
+         resolveStorefrontCategory(categories, 'electronics')
+      )
+      expect(resolveStorefrontCategory(categories, 'missing')).toEqual({
+         categoryId: undefined,
+         subtreeIds: [],
+      })
+      expect(resolveStorefrontCategory(categories)).toEqual({
+         categoryId: undefined,
+         subtreeIds: undefined,
+      })
+      expect(categoryHref('a&b')).toBe('/products?category=a%26b')
+   } finally {
+      await db.close()
+   }
+})

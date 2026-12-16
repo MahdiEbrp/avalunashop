@@ -1,0 +1,154 @@
+import ProductsPage from '@/app/(store)/(routes)/products/page'
+import { render, screen, within } from '@testing-library/react'
+
+import { prismaMock } from '../support/db'
+
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
+vi.mock('next/navigation', () => import('../support/navigation'))
+
+const categories = [
+   {
+      id: 'electronics',
+      title: 'الکترونیک',
+      parentId: null,
+      sortOrder: 0,
+      productCount: 2,
+   },
+   {
+      id: 'mobile',
+      title: 'موبایل',
+      parentId: 'electronics',
+      sortOrder: 0,
+      productCount: 2,
+   },
+   {
+      id: 'samsung',
+      title: 'سامسونگ',
+      parentId: 'mobile',
+      sortOrder: 0,
+      productCount: 2,
+   },
+]
+
+beforeEach(() => {
+   prismaMock.$queryRaw.mockResolvedValue(categories)
+   prismaMock.brand.findMany.mockResolvedValue([
+      { id: 'brand-1', title: 'برند تست' },
+   ])
+   prismaMock.product.count.mockResolvedValue(30)
+   prismaMock.product.findMany.mockResolvedValue([])
+})
+
+it.each(['electronics', 'الکترونیک'])(
+   'includes descendants for stable and legacy parent selection: %s',
+   async (category) => {
+      render(
+         await ProductsPage({
+            searchParams: Promise.resolve({
+               category,
+               brand: 'brand-1',
+               q: 'گوشی',
+               sort: 'least_expensive',
+               page: '2',
+            }),
+         })
+      )
+      expect(prismaMock.product.count).toHaveBeenCalledWith({
+         where: expect.objectContaining({
+            status: 'PUBLISHED',
+            categories: {
+               some: { id: { in: ['electronics', 'mobile', 'samsung'] } },
+            },
+            brand: { is: { id: 'brand-1' } },
+         }),
+      })
+      const panel = screen.getByTestId('listing-filters')
+      expect(
+         within(panel).getByRole('link', { name: /الکترونیک/ })
+      ).toHaveAttribute('aria-current', 'page')
+      expect(
+         within(panel).getByRole('combobox', { name: 'فیلتر برند' })
+      ).toHaveTextContent('برند تست')
+      const child = within(panel).getByRole('link', {
+         name: /موبایل/,
+         hidden: true,
+      })
+      const url = new URL(child.getAttribute('href') ?? '', 'https://shop.test')
+      expect(url.searchParams.get('category')).toBe('mobile')
+      expect(url.searchParams.get('brand')).toBe('brand-1')
+      expect(url.searchParams.get('q')).toBe('گوشی')
+      expect(url.searchParams.has('page')).toBe(false)
+      const next = new URL(
+         screen.getByRole('link', { name: 'بعدی' }).getAttribute('href') ?? '',
+         'https://shop.test'
+      )
+      expect(next.searchParams.get('category')).toBe(category)
+      expect(next.searchParams.get('brand')).toBe('brand-1')
+      expect(document.querySelector('input[name="category"]')).toHaveValue(
+         category
+      )
+      expect(screen.getAllByTestId('listing-filters')).toHaveLength(1)
+   }
+)
+
+it('does not turn an unknown category into an unfiltered catalogue', async () => {
+   await ProductsPage({
+      searchParams: Promise.resolve({ category: 'deleted' }),
+   })
+   expect(prismaMock.product.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+         categories: { some: { id: { in: [] } } },
+      }),
+   })
+})
+
+it('resets category-specific facets while keeping other discovery filters', async () => {
+   render(
+      await ProductsPage({
+         searchParams: Promise.resolve({
+            category: 'samsung',
+            brand: 'brand-1',
+            q: 'گوشی',
+            'attr.color': 'red',
+            min_weight: '5',
+            facets: 'color',
+            page: '2',
+         }),
+      })
+   )
+   const panel = screen.getByTestId('listing-filters')
+   const link = within(panel).getByRole('link', {
+      name: /موبایل/,
+      hidden: true,
+   })
+   const params = new URL(link.getAttribute('href') ?? '', 'https://shop.test')
+      .searchParams
+   expect(Object.fromEntries(params)).toEqual({
+      q: 'گوشی',
+      category: 'mobile',
+      brand: 'brand-1',
+   })
+})
+
+it.each(['brand-1', 'برند تست'])(
+   'resolves stable and legacy brand selections to the same database id: %s',
+   async (brand) => {
+      await ProductsPage({ searchParams: Promise.resolve({ brand }) })
+      expect(prismaMock.product.count).toHaveBeenCalledWith({
+         where: expect.objectContaining({ brand: { is: { id: 'brand-1' } } }),
+      })
+   }
+)
+
+it('prefers a brand id over another brand with that title', async () => {
+   prismaMock.brand.findMany.mockResolvedValue([
+      { id: 'other', title: 'brand-1' },
+      { id: 'brand-1', title: 'برند تست' },
+   ])
+   await ProductsPage({ searchParams: Promise.resolve({ brand: 'brand-1' }) })
+   expect(prismaMock.product.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({ brand: { is: { id: 'brand-1' } } }),
+   })
+})

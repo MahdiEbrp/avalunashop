@@ -1,10 +1,18 @@
 'use client'
 
 import { Drawer } from '@/components/ui/drawer'
+import { categoryHref } from '@/lib/storefront-category-tree'
 import { useMobileMenu } from '@/state/MobileMenu'
-import { ChevronLeftIcon, HomeIcon, InfoIcon, MailIcon, PackageIcon, PhoneIcon, HelpCircleIcon } from 'lucide-react'
-import Link from 'next/link'
+import {
+   HelpCircleIcon,
+   HomeIcon,
+   InfoIcon,
+   MailIcon,
+   PackageIcon,
+   PhoneIcon,
+} from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect } from 'react'
 
@@ -12,6 +20,7 @@ export interface DrawerCategory {
    id: string
    title: string
    productCount: number
+   children?: DrawerCategory[]
 }
 
 const faCount = new Intl.NumberFormat('fa-IR')
@@ -42,27 +51,18 @@ export function MobileCategoryDrawer({
    ]
 
    return (
-      <Drawer isOpen={isOpen} onClose={close} title={t('title')} side="right" closeLabel={t('close')}>
+      <Drawer
+         isOpen={isOpen}
+         onClose={close}
+         title={t('title')}
+         side="right"
+         closeLabel={t('close')}
+      >
          <nav aria-label={t('title')} className="flex h-full flex-col p-3">
             <p className="px-2 pb-1 pt-1 text-xs font-bold uppercase tracking-normal text-muted-foreground">
                {t('categoriesLabel')}
             </p>
-            <ul className="flex flex-col">
-               {categories.map((category) => (
-                  <li key={category.id}>
-                     <Link
-                        href={`/products?category=${encodeURIComponent(category.title)}`}
-                        className="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-secondary"
-                     >
-                        <span className="line-clamp-1">{category.title}</span>
-                        <span className="flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground">
-                           {faCount.format(category.productCount)}
-                           <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
-                        </span>
-                     </Link>
-                  </li>
-               ))}
-            </ul>
+            <DrawerCategoryTree categories={categories} onNavigate={close} />
 
             <p className="mt-4 px-2 pb-1 text-xs font-bold uppercase tracking-normal text-muted-foreground">
                {t('pagesLabel')}
@@ -76,7 +76,10 @@ export function MobileCategoryDrawer({
                            href={link.href}
                            className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-secondary"
                         >
-                           <Icon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+                           <Icon
+                              className="h-5 w-5 text-muted-foreground"
+                              aria-hidden="true"
+                           />
                            {link.label}
                         </Link>
                      </li>
@@ -95,5 +98,42 @@ export function MobileCategoryDrawer({
             </div>
          </nav>
       </Drawer>
+   )
+}
+
+function DrawerCategoryTree({
+   categories,
+   onNavigate,
+}: Readonly<{ categories: DrawerCategory[]; onNavigate: () => void }>) {
+   return (
+      <ul className="space-y-1">
+         {categories.map((category) => (
+            <li key={category.id}>
+               <div className="flex items-center gap-1">
+                  <Link
+                     href={categoryHref(category.id)}
+                     onClick={onNavigate}
+                     className="flex min-h-11 flex-1 items-center justify-between gap-2 rounded-xl px-3 text-sm font-medium hover:bg-secondary"
+                  >
+                     <span>{category.title}</span>
+                     <span className="text-xs tabular-nums text-muted-foreground">
+                        {faCount.format(category.productCount)}
+                     </span>
+                  </Link>
+               </div>
+               {category.children && category.children.length > 0 ? (
+                  <details className="ms-3 border-s border-border ps-2">
+                     <summary className="min-h-10 cursor-pointer px-2 py-2 text-xs text-muted-foreground">
+                        زیردسته‌های {category.title}
+                     </summary>
+                     <DrawerCategoryTree
+                        categories={category.children}
+                        onNavigate={onNavigate}
+                     />
+                  </details>
+               ) : null}
+            </li>
+         ))}
+      </ul>
    )
 }

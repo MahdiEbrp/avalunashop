@@ -101,16 +101,12 @@ describe('storefront shell', () => {
       expect(screen.getByRole('main')).toHaveAttribute('tabindex', '-1')
    })
 
-   it('keeps draft/unavailable products and inactive categories out of navigation queries', async () => {
+   it('keeps draft/unavailable products out of navigation preview queries', async () => {
       prismaMock.installationState.findUnique.mockResolvedValue({ completedAt: new Date() })
-      prismaMock.category.findMany.mockResolvedValue([{ id: 'c1', title: 'کیف', _count: { products: 1 } }])
+      prismaMock.$queryRaw.mockResolvedValue([{ id: 'c1', title: 'کیف', parentId: null, sortOrder: 0, productCount: 1 }])
       prismaMock.product.findMany.mockResolvedValue([])
       await StoreLayout({ children: <p>child</p> })
-      expect(prismaMock.category.findMany).toHaveBeenCalledWith(expect.objectContaining({
-         where: { isActive: true, products: { some: { status: 'PUBLISHED', isAvailable: true } } },
-         orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
-         select: expect.objectContaining({ _count: { select: { products: { where: { status: 'PUBLISHED', isAvailable: true } } } } }),
-      }))
+      expect(prismaMock.$queryRaw).toHaveBeenCalled()
       expect(prismaMock.product.findMany).toHaveBeenCalledWith(expect.objectContaining({
          where: expect.objectContaining({ status: 'PUBLISHED', isAvailable: true }),
          take: 72,

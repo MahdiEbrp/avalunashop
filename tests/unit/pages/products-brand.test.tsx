@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => import('../support/navigation'))
 const ACME = { id: 'br1', title: 'Acme' }
 
 describe('storefront brand filter', () => {
+   beforeEach(() => { prismaMock.brand.findMany.mockResolvedValue([ACME]) })
    it('filters the listing by brand title instead of free-text search', async () => {
       prismaMock.product.count.mockResolvedValue(2)
       prismaMock.product.findMany.mockResolvedValue([])
@@ -24,7 +25,7 @@ describe('storefront brand filter', () => {
       expect(prismaMock.product.count).toHaveBeenCalledWith({
          where: expect.objectContaining({
             status: 'PUBLISHED',
-            brand: { is: { title: 'Acme' } },
+            brand: { is: { id: 'br1' } },
          }),
       })
       /* A brand is an exact filter: no search variants leak into the where. */

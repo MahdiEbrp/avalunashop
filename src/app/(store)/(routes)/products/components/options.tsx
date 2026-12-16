@@ -32,6 +32,7 @@ import React from 'react'
 interface CategoryOption {
    id: string
    title: string
+   parentId?: string | null
 }
 
 interface BrandOption {
@@ -95,6 +96,9 @@ export function CategoriesCombobox({
    const searchParams = useSearchParams()
    const [open, setOpen] = React.useState(false)
    const [value, setValue] = useSyncedState<string>(initialCategory || '')
+   const selectedCategory =
+      categories.find((item) => item.id === value) ??
+      categories.find((item) => item.title === value)
 
    return (
       <Popover open={open} onOpenChange={setOpen}>
@@ -107,11 +111,16 @@ export function CategoriesCombobox({
                className="w-full justify-between"
                dir="rtl"
             >
-               <span className="truncate">{value || t('allCategories')}</span>
+               <span className="truncate">
+                  {selectedCategory?.title || value || t('allCategories')}
+               </span>
                <ChevronsUpDown className="me-2 h-4 shrink-0 opacity-50" />
             </Button>
          </PopoverTrigger>
-         <PopoverContent className="w-full p-0" dir="rtl">
+         <PopoverContent
+            className="w-(--radix-popover-trigger-width) p-0"
+            dir="rtl"
+         >
             <Command dir="rtl">
                <CommandInput placeholder={t('searchCategoryPlaceholder')} />
                <CommandEmpty>{t('noCategoryFound')}</CommandEmpty>
@@ -119,12 +128,14 @@ export function CategoriesCombobox({
                   {categories.map((category: CategoryOption) => (
                      <CommandItem
                         key={category.id}
-                        value={category.title}
-                        onSelect={(selected) => {
+                        value={category.id}
+                        keywords={[category.title]}
+                        onSelect={() => {
+                           const selected = category.id
                            const current = categoryNavigationParams(
                               new URLSearchParams(searchParams.toString())
                            )
-                           if (selected === value) {
+                           if (category.id === selectedCategory?.id) {
                               current.delete('category')
                               setValue('')
                            } else {
@@ -143,7 +154,7 @@ export function CategoriesCombobox({
                         <Check
                            className={cn(
                               'me-2 h-4 w-4',
-                              value === category.title
+                              selectedCategory?.id === category.id
                                  ? 'opacity-100'
                                  : 'opacity-0'
                            )}
@@ -171,6 +182,9 @@ export function BrandsCombobox({
    const searchParams = useSearchParams()
    const [open, setOpen] = React.useState(false)
    const [value, setValue] = useSyncedState<string>(initialBrand || '')
+   const selectedBrand =
+      brands.find((item) => item.id === value) ??
+      brands.find((item) => item.title === value)
 
    return (
       <Popover open={open} onOpenChange={setOpen}>
@@ -183,11 +197,16 @@ export function BrandsCombobox({
                className="w-full justify-between"
                dir="rtl"
             >
-               <span className="truncate">{value || t('allBrands')}</span>
+               <span className="truncate">
+                  {selectedBrand?.title || value || t('allBrands')}
+               </span>
                <ChevronsUpDown className="me-2 h-4 shrink-0 opacity-50" />
             </Button>
          </PopoverTrigger>
-         <PopoverContent className="w-full p-0" dir="rtl">
+         <PopoverContent
+            className="w-(--radix-popover-trigger-width) p-0"
+            dir="rtl"
+         >
             <Command dir="rtl">
                <CommandInput placeholder={t('searchBrandPlaceholder')} />
                <CommandEmpty>{t('noBrandFound')}</CommandEmpty>
@@ -195,12 +214,14 @@ export function BrandsCombobox({
                   {brands.map((brand: BrandOption) => (
                      <CommandItem
                         key={brand.id}
-                        value={brand.title}
-                        onSelect={(selected) => {
+                        value={brand.id}
+                        keywords={[brand.title]}
+                        onSelect={() => {
+                           const selected = brand.id
                            const current = new URLSearchParams(
                               searchParams.toString()
                            )
-                           if (selected === value) {
+                           if (brand.id === selectedBrand?.id) {
                               current.delete('brand')
                               setValue('')
                            } else {
@@ -219,7 +240,7 @@ export function BrandsCombobox({
                         <Check
                            className={cn(
                               'me-2 h-4 w-4',
-                              value === brand.title
+                              selectedBrand?.id === brand.id
                                  ? 'opacity-100'
                                  : 'opacity-0'
                            )}

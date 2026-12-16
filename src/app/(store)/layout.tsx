@@ -7,6 +7,8 @@ import { MobileCategoryDrawer } from '@/components/layout/mobile-category-drawer
 import { PromoTopBanner } from '@/components/layout/promo-top-banner'
 import { requireInstallation } from '@/lib/install-guard'
 import prisma from '@/lib/prisma'
+import { getStorefrontCategories } from '@/lib/storefront-categories'
+import { storefrontCategoryTree } from '@/lib/storefront-category-tree'
 import { MobileMenuProvider } from '@/state/MobileMenu'
 
 /**
@@ -21,30 +23,7 @@ export default async function DashboardLayout({
 }>) {
    await requireInstallation()
 
-   const categories = await prisma.category
-      .findMany({
-         where: {
-            isActive: true,
-            products: { some: { status: 'PUBLISHED', isAvailable: true } },
-         },
-         select: {
-            id: true,
-            title: true,
-            _count: {
-               select: {
-                  products: {
-                     where: { status: 'PUBLISHED', isAvailable: true },
-                  },
-               },
-            },
-         },
-         orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
-         take: 9,
-      })
-      .catch(
-         () =>
-            [] as { id: string; title: string; _count: { products: number } }[]
-      )
+   const categories = await getStorefrontCategories().catch(() => [])
 
    /* One query for the preview pane: bucket the newest products by category. */
    const categoryIds = new Set(categories.map((category) => category.id))
@@ -83,12 +62,12 @@ export default async function DashboardLayout({
       }
    }
 
-   const rail = categories.map((category) => ({
-      id: category.id,
-      title: category.title,
-      productCount: category._count.products,
-      products: productsByCategory.get(category.id) ?? [],
-   }))
+   const rail = storefrontCategoryTree(
+      categories.map((category) => ({
+         ...category,
+         products: productsByCategory.get(category.id) ?? [],
+      }))
+   )
 
    return (
       <MobileMenuProvider>
