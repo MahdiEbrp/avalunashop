@@ -2,7 +2,7 @@ import {
    isUniqueConstraintViolation,
    productCatalogInclude,
    skuConflictResponse,
-} from '@/app/api/admin/products/route'
+} from '@/lib/admin-product-responses'
 import { diffFields, recordAudit, scanAuditableFields } from '@/lib/audit'
 import { CATALOG_TAG } from '@/lib/catalog'
 import {
@@ -58,7 +58,7 @@ const productPatchSchema = z
       variants: productVariantsSchema.optional(),
    })
    .refine((value) => Object.keys(value).length > 0, {
-      message: 'At least one field is required',
+      error: 'At least one field is required',
    })
 
 type ProductPatchInput = z.infer<typeof productPatchSchema>

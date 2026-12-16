@@ -1,9 +1,9 @@
+import { callbackUrl } from '@/lib/blob-callback-url'
 import { sealValue } from '@/lib/app-secrets'
 
 import { handleUploadMock, resetBlobStub } from '../../stubs/vercel-blob'
 import {
    POST as blobPOST,
-   callbackUrl,
 } from '@/app/api/admin/uploads/blob/route'
 
 import { ADMIN, USER, json, mockUserReads, prismaMock, silenceConsole } from './helpers'

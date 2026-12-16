@@ -1,22 +1,22 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
-import prisma from '@/lib/prisma'
 import {
    PAYMENTS_PAGE_SIZE,
+   type PaymentsSearchParams,
    buildPaymentWhere,
    buildPaymentsPageUrl,
    getPaymentBy,
    hasActivePaymentFilters,
    parsePaymentsQuery,
-   type PaymentsSearchParams,
 } from '@/lib/admin/payments'
+import prisma from '@/lib/prisma'
+import { format } from 'date-fns-jalali'
 import {
    CheckCircle2Icon,
    CreditCardIcon,
    TriangleAlertIcon,
    WalletIcon,
 } from 'lucide-react'
-import { format } from 'date-fns-jalali'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
@@ -30,7 +30,7 @@ export default async function PaymentsPage({
    searchParams,
 }: Readonly<{
    searchParams?: Promise<PaymentsSearchParams>
-}> = {}) {
+}>) {
    const params = (await searchParams) ?? {}
    const query = parsePaymentsQuery(params)
    const [t, commonT] = await Promise.all([

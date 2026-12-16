@@ -59,7 +59,7 @@ describe('admin discount codes page', () => {
       prismaMock.discountCode.findMany.mockResolvedValue([])
       prismaMock.discountCode.count.mockResolvedValue(0)
 
-      render(await DiscountCodesPage())
+      render(await DiscountCodesPage({}))
 
       expect(screen.getByText('کدهای تخفیف (۰)')).toBeInTheDocument()
       expect(screen.getByText('هنوز کد تخفیفی ثبت نشده')).toBeInTheDocument()
@@ -74,7 +74,7 @@ describe('admin discount codes page', () => {
       ])
       prismaMock.discountCode.count.mockResolvedValue(4)
 
-      render(await DiscountCodesPage())
+      render(await DiscountCodesPage({}))
 
       expect(screen.getByText('کدهای تخفیف (۴)')).toBeInTheDocument()
       expect(screen.getAllByText('WINTER20').length).toBeGreaterThan(0)

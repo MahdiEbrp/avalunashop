@@ -1,10 +1,5 @@
 import { adminOnly } from '@/lib/admin-scope'
 import { hashPassword, verifyPassword } from '@/lib/password'
-import {
-   findRecoveryCodeIndex,
-   hashRecoveryCode,
-   withoutRecoveryCode,
-} from '@/lib/recovery-codes'
 import prisma from '@/lib/prisma'
 import {
    AUTH_VERIFY_IP_POLICY,
@@ -16,6 +11,11 @@ import {
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
+import {
+   findRecoveryCodeIndex,
+   hashRecoveryCode,
+   withoutRecoveryCode,
+} from '@/lib/recovery-codes'
 import { ADMIN_SESSION_MINUTES, startSession } from '@/lib/session'
 import { getErrorResponse } from '@/lib/utils'
 import { isEmailValid } from '@/lib/validators'
@@ -67,7 +67,7 @@ const INVALID_CREDENTIALS = 'INVALID CREDENTIALS'
  * password. The window is short on purpose: a targeted lockout is annoying,
  * a compromised administrator account is not recoverable.
  */
-export const ADMIN_PASSWORD_TARGET_POLICY: LimitPolicy = {
+const ADMIN_PASSWORD_TARGET_POLICY: LimitPolicy = {
    limit: 20,
    windowMs: 10 * 60_000,
 }
@@ -116,7 +116,10 @@ export async function POST(req: NextRequest) {
          admin panel" accept a customer's password. Filtering in the query also
          keeps a customer row costing the same as no row at all. */
       const owner = await prisma.user.findFirst({
-         where: { email: { equals: email, mode: 'insensitive' }, ...adminOnly() },
+         where: {
+            email: { equals: email, mode: 'insensitive' },
+            ...adminOnly(),
+         },
          select: ADMIN_CREDENTIALS_SELECT,
       })
 

@@ -30,7 +30,7 @@ export default async function OrdersPage({
    searchParams,
 }: Readonly<{
    searchParams?: Promise<OrdersSearchParams>
-}> = {}) {
+}>) {
    const params = (await searchParams) ?? {}
    const query = parseOrdersQuery(params)
    const [t, commonT] = await Promise.all([

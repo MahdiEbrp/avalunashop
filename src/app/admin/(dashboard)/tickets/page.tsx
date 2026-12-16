@@ -4,11 +4,11 @@ import { SegmentTabs } from '@/components/admin/shared/segment-tabs'
 import prisma from '@/lib/prisma'
 import {
    TICKETS_PAGE_SIZE,
+   type TicketSearchParams,
    buildTicketWhere,
    parseTicketQuery,
    ticketsPageHrefTemplate,
    ticketsSizeHrefTemplate,
-   type TicketSearchParams,
 } from '@/lib/tickets'
 import { InboxIcon, MessageSquareIcon, TicketIcon } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function TicketsPage({
    searchParams,
-}: Readonly<{ searchParams?: Promise<TicketSearchParams> }> = {}) {
+}: Readonly<{ searchParams?: Promise<TicketSearchParams> }>) {
    const params = (await searchParams) ?? {}
    const query = parseTicketQuery(params)
    const where = buildTicketWhere(query)
@@ -101,7 +101,10 @@ export default async function TicketsPage({
 
    return (
       <div className="space-y-4 py-5 sm:py-6">
-         <AdminPageHeader title={t('pageTitle')} description={t('pageDescription')} />
+         <AdminPageHeader
+            title={t('pageTitle')}
+            description={t('pageDescription')}
+         />
 
          <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-lg border border-border bg-card p-4">
@@ -133,13 +136,19 @@ export default async function TicketsPage({
             </div>
          </div>
 
-         <SegmentTabs tabs={tabs} activeId={activeStatus} label={t('tabsLabel')} />
+         <SegmentTabs
+            tabs={tabs}
+            activeId={activeStatus}
+            label={t('tabsLabel')}
+         />
 
          <TicketFilters />
 
          <TicketsTable
             tickets={tickets}
-            hasActiveFilters={Boolean(query.q || query.status || query.priority)}
+            hasActiveFilters={Boolean(
+               query.q || query.status || query.priority
+            )}
          />
 
          <PaginationBar

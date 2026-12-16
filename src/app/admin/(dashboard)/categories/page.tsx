@@ -1,14 +1,14 @@
-import prisma from '@/lib/prisma'
 import {
    CATEGORIES_PAGE_SIZE,
+   type CategoriesSearchParams,
    buildCategoriesPageUrl,
    countCategoryNodes,
    filterCategoryTree,
    hasActiveCategoryFilters,
    parseCategoriesQuery,
-   type CategoriesSearchParams,
 } from '@/lib/admin/categories'
-import { buildCategoryTree, type FlatCategory } from '@/lib/category-tree'
+import { type FlatCategory, buildCategoryTree } from '@/lib/category-tree'
+import prisma from '@/lib/prisma'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
@@ -20,7 +20,7 @@ export default async function CategoriesPage({
    searchParams,
 }: Readonly<{
    searchParams?: Promise<CategoriesSearchParams>
-}> = {}) {
+}>) {
    const params = (await searchParams) ?? {}
    const query = parseCategoriesQuery(params)
    const [t, commonT] = await Promise.all([

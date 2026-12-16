@@ -26,13 +26,10 @@ import { z } from 'zod'
  *    ones whose flag actually flips are written and audited. Telling an operator
  *    «۴۰ بسته شد» when thirty were already banned is a lie they will act on.
  */
-export const BULK_LIMIT = 100
+const BULK_LIMIT = 100
 
 const bulkSchema = z.object({
-   ids: z
-      .array(z.string().min(1))
-      .min(1)
-      .max(BULK_LIMIT),
+   ids: z.array(z.string().min(1)).min(1).max(BULK_LIMIT),
    action: z.enum(['ban', 'unban', 'verify']),
 })
 
@@ -74,7 +71,9 @@ export async function POST(req: Request) {
 
       /* Only the rows whose flag actually moves. A row that is already in the
          requested state is not an error; counting it as changed would be. */
-      const changing = existing.filter((row) => row[config.field] !== config.value)
+      const changing = existing.filter(
+         (row) => row[config.field] !== config.value
+      )
 
       if (changing.length === 0) {
          return NextResponse.json({ changed: 0, skipped: existing.length })
