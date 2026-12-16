@@ -112,7 +112,8 @@ describe('CartContextProvider — signed in', () => {
       )
    })
 
-   it('applies an optimistic dispatch to both the state and storage', () => {
+   it('updates member state without copying the account cart to guest storage', () => {
+      localStorage.setItem('Cart', JSON.stringify({ items: [] }))
       renderCart()
 
       act(() => {
@@ -122,7 +123,7 @@ describe('CartContextProvider — signed in', () => {
       expect(screen.getByTestId('cart')).toHaveTextContent(
          '{"items":[{"productId":"p2","count":1}]}'
       )
-      expect(localStorage.getItem('Cart')).not.toBeNull()
+      expect(localStorage.getItem('Cart')).toBe(JSON.stringify({ items: [] }))
    })
 
    it('refreshCart restores the server copy', async () => {

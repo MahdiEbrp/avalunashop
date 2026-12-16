@@ -23,21 +23,31 @@ interface UserContextValue {
    refreshUser: () => void
 }
 
-const UserContext = createContext<UserContextValue>({
+const defaultUserContext: UserContextValue = {
    user: null,
    loading: true,
    refreshUser: () => {
       /* nothing to refresh */
    },
-})
+}
+
+const UserContext = createContext<UserContextValue | null>(null)
 
 export const useUserContext = () => {
-   return useContext(UserContext)
+   return useContext(UserContext) ?? defaultUserContext
 }
 
 export const UserContextProvider = ({
    children,
 }: Readonly<{ children: React.ReactNode }>) => {
+   const parent = useContext(UserContext)
+   if (parent) return <>{children}</>
+   return <UserStateProvider>{children}</UserStateProvider>
+}
+
+function UserStateProvider({
+   children,
+}: Readonly<{ children: React.ReactNode }>) {
    const { authenticated } = useAuthenticated()
 
    const [user, setUser] = useState<SessionUser | null>(null)

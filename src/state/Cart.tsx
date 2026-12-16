@@ -21,7 +21,7 @@ interface CartContextValue {
    dispatchCart: (next: { items: readonly LocalCartItem[] }) => void
 }
 
-const CartContext = createContext<CartContextValue>({
+const defaultCartContext: CartContextValue = {
    cart: null,
    loading: true,
    /* The default context is inert: every consumer sits under the provider. */
@@ -31,16 +31,27 @@ const CartContext = createContext<CartContextValue>({
    dispatchCart: (_next: { items: readonly LocalCartItem[] }) => {
       /* nothing to dispatch */
    },
-})
+}
+
+const CartContext = createContext<CartContextValue | null>(null)
 
 export const useCartContext = () => {
-   return useContext(CartContext)
+   return useContext(CartContext) ?? defaultCartContext
 }
 
 export const CartContextProvider = ({
    children,
 }: Readonly<{ children: React.ReactNode }>) => {
-   const { user } = useUserContext()
+   const parent = useContext(CartContext)
+   // Standalone widgets still work, but never fork a storefront cart.
+   if (parent) return <>{children}</>
+   return <CartStateProvider>{children}</CartStateProvider>
+}
+
+function CartStateProvider({
+   children,
+}: Readonly<{ children: React.ReactNode }>) {
+   const { user, loading: userLoading } = useUserContext()
 
    /* Guests: read live from localStorage through useSyncExternalStore, so no
       effect has to copy it into state. */
@@ -58,14 +69,18 @@ export const CartContextProvider = ({
       setServerCart(user.cart ? [...user.cart.items] : null)
    }
 
+   const guestCart = userLoading ? null : localCart
    const cart: CartContextValue['cart'] = isVariableValid(user)
       ? { items: serverCart ?? user.cart?.items ?? [] }
-      : localCart
+      : guestCart
 
    const dispatchCart: CartContextValue['dispatchCart'] = (next) => {
-      // Optimistic: show it right away and mirror it for the guest store.
-      setServerCart([...next.items])
-      publishLocalCart({ items: [...next.items] })
+      if (userLoading) return
+      if (isVariableValid(user)) {
+         setServerCart([...next.items])
+      } else {
+         publishLocalCart({ items: [...next.items] })
+      }
    }
 
    const refreshCart = () => {
