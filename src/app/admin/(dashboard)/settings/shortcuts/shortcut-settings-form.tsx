@@ -11,6 +11,7 @@ import {
    SelectValue,
 } from '@/components/admin/ui/select'
 import { ShortcutIcons } from '@/components/home/shortcut-icons'
+import { useSyncedState } from '@/hooks/use-synced-state'
 import {
    SHORTCUT_ICONS,
    type ShortcutSetting,
@@ -19,7 +20,7 @@ import {
 } from '@/lib/home-shortcuts'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 interface CategoryChoice {
    id: string
@@ -37,19 +38,22 @@ export function ShortcutSettingsForm({
 }>) {
    const t = useTranslations('adminShortcuts')
    const router = useRouter()
-   const [entries, setEntries] = useState<ShortcutSetting[]>(() =>
-      categories.map(
-         (category) =>
-            initialSettings.find(
-               (entry) => entry.categoryId === category.id
-            ) ?? {
-               categoryId: category.id,
-               icon: null,
-               visible: true,
-               sortOrder: category.sortOrder,
-            }
-      )
+   const serverEntries = useMemo<ShortcutSetting[]>(
+      () =>
+         categories.map(
+            (category) =>
+               initialSettings.find(
+                  (entry) => entry.categoryId === category.id
+               ) ?? {
+                  categoryId: category.id,
+                  icon: null,
+                  visible: true,
+                  sortOrder: category.sortOrder,
+               }
+         ),
+      [categories, initialSettings]
    )
+   const [entries, setEntries] = useSyncedState(serverEntries)
    const [saving, setSaving] = useState(false)
    const [result, setResult] = useState<'saved' | 'error' | null>(null)
    const valid = shortcutSettingsSchema.safeParse(entries).success
@@ -95,7 +99,10 @@ export function ShortcutSettingsForm({
          {categories.length === 0 && <p>{t('empty')}</p>}
          <div className="space-y-3">
             {categories.map((category, index) => {
-               const entry = entries[index]
+               const entry =
+                  entries.find(
+                     (current) => current.categoryId === category.id
+                  ) ?? serverEntries[index]
                return (
                   <fieldset
                      key={category.id}

@@ -229,3 +229,49 @@ it('locks controls until a pending save settles', async () => {
       ).toBeEnabled()
    })
 })
+
+it('keeps the saved confirmation while refreshed server props synchronize rows and settings', async () => {
+   vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json({ saved: true })))
+   )
+   const { rerender } = render(
+      <ShortcutSettingsForm categories={categories} initialSettings={[]} />
+   )
+   await user().click(screen.getByRole('button', { name: 'ذخیره میانبرها' }))
+   expect(await screen.findByRole('status')).toHaveTextContent(
+      'تنظیمات ذخیره شد'
+   )
+   // The real page's router.refresh returns fresh category/settings references.
+   const refreshedCategories = [
+      ...categories,
+      { id: 'c', title: 'دسته تازه', image: null, sortOrder: 2 },
+   ]
+   rerender(
+      <ShortcutSettingsForm
+         categories={refreshedCategories}
+         initialSettings={[
+            { categoryId: 'a', icon: 'gift', visible: false, sortOrder: 7 },
+         ]}
+      />
+   )
+   expect(screen.getByRole('status')).toHaveTextContent('تنظیمات ذخیره شد')
+   expect(screen.getByRole('group', { name: 'دسته تازه' })).toBeInTheDocument()
+   expect(
+      screen.getByRole('spinbutton', { name: 'ترتیب میانبر زیورآلات' })
+   ).toHaveValue(7)
+   expect(
+      within(screen.getByRole('group', { name: 'زیورآلات' })).getByRole(
+         'checkbox'
+      )
+   ).not.toBeChecked()
+   // Local editing after reconciliation still works and clears the old result.
+   fireEvent.change(
+      screen.getByRole('spinbutton', { name: 'ترتیب میانبر زیورآلات' }),
+      { target: { value: '8' } }
+   )
+   expect(
+      screen.getByRole('spinbutton', { name: 'ترتیب میانبر زیورآلات' })
+   ).toHaveValue(8)
+   expect(screen.queryByRole('status')).not.toBeInTheDocument()
+})
