@@ -1,8 +1,8 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
+import { rolesOf } from '@/lib/admin-scope'
 import { listSettings } from '@/lib/app-secrets'
 import { hasPermission, isPrimaryAdministrator } from '@/lib/permissions'
-import { rolesOf } from '@/lib/admin-scope'
 import prisma from '@/lib/prisma'
 import {
    ArrowLeft,
@@ -88,6 +88,15 @@ export default async function SettingsPage() {
                },
             ]}
          />
+
+         {canManage && (
+            <Link
+               href="/admin/settings/shortcuts"
+               className="block rounded-xl border bg-card p-5 font-medium hover:bg-muted/40"
+            >
+               {t('categoryShortcuts')}
+            </Link>
+         )}
 
          {/* The two editors that used to sit on this page are their own
              screens; a count is what makes the link worth clicking. */}

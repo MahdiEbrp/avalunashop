@@ -10,6 +10,8 @@ import { ShortcutIcons } from '@/components/home/shortcut-icons'
 import { buildAmazingOffers } from '@/lib/amazing-offers'
 import { bannerHref } from '@/lib/banner-link'
 import { selectHomeDiscounts } from '@/lib/home-discounts'
+import { getHomeShortcutSettings } from '@/lib/home-shortcut-settings'
+import { buildHomeShortcuts } from '@/lib/home-shortcuts'
 import { soldPercent } from '@/lib/price'
 import prisma from '@/lib/prisma'
 import { VARIANT_CARD_INCLUDE, toProductSummary } from '@/lib/product-mapper'
@@ -145,7 +147,8 @@ export default async function Index() {
 
    // Homepage discovery shows roots, not a flat mix of every category level.
    // Counts/artwork come from the same request-scoped read as the header.
-   const categories = storefrontCategoryTree(categoryIndex).slice(0, 12)
+   const rootCategories = storefrontCategoryTree(categoryIndex)
+   const categories = rootCategories.slice(0, 12)
 
    const categoryTiles: CategoryTile[] = categories.map((category) => ({
       id: category.id,
@@ -155,14 +158,10 @@ export default async function Index() {
       productCount: category.productCount,
    }))
 
-   const shortcuts: ShortcutItem[] = categories
-      .slice(0, 10)
-      .map((category) => ({
-         id: category.id,
-         label: category.title,
-         href: categoryHref(category.id),
-         image: category.image,
-      }))
+   const shortcuts: ShortcutItem[] = buildHomeShortcuts(
+      rootCategories,
+      await getHomeShortcutSettings()
+   )
 
    const brandItems: BrandItem[] = brands.map((brand) => ({
       id: brand.id,

@@ -405,3 +405,45 @@ it('uses root discovery and subtree counts even when products belong only to des
       within(grid).queryByRole('link', { name: /موبایل|سامسونگ/ })
    ).not.toBeInTheDocument()
 })
+
+it('applies persisted shortcut visibility/order/icons without hiding or replacing category-grid artwork', async () => {
+   prismaMock.$queryRaw.mockResolvedValue([
+      {
+         id: 'a',
+         title: 'زیورآلات',
+         image: '/jewelry.png',
+         parentId: null,
+         sortOrder: 0,
+         productCount: 2,
+      },
+      {
+         id: 'b',
+         title: 'کیف',
+         image: '/bag.png',
+         parentId: null,
+         sortOrder: 1,
+         productCount: 1,
+      },
+   ])
+   prismaMock.appSetting.findUnique.mockResolvedValue({
+      kind: 'Setting',
+      isActive: true,
+      value: JSON.stringify([
+         { categoryId: 'a', icon: null, visible: false, sortOrder: 0 },
+         { categoryId: 'b', icon: 'gift', visible: true, sortOrder: 0 },
+      ]),
+   })
+   const { container } = render(await HomePage())
+   const shortcuts = screen.getByRole('navigation', { name: 'میانبرها' })
+   expect(
+      within(shortcuts).queryByRole('link', { name: 'زیورآلات' })
+   ).not.toBeInTheDocument()
+   expect(within(shortcuts).getByRole('link', { name: 'کیف' })).toHaveAttribute(
+      'href',
+      '/products?category=b'
+   )
+   expect(shortcuts.querySelector('.lucide-gift')).toBeInTheDocument()
+   expect(shortcuts.querySelector('img')).not.toBeInTheDocument()
+   expect(container.querySelector('img[src*="jewelry"]')).toBeInTheDocument()
+   expect(container.querySelector('img[src*="bag"]')).toBeInTheDocument()
+})
