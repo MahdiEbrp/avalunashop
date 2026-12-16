@@ -34,3 +34,43 @@ A missing/disabled settings row inherits defaults. Malformed settings or a read 
 Use a disposable/staging database and test administrator to verify create/save/reload/reset round trips against real AppSetting storage; confirm permission rejection with a non-primary admin and invalidation on a subsequent homepage visit. Browser-check the owner editor, select controls, preview, errors and RTL/mobile layout. Test more than ten eligible roots, all hidden, empty roots, a later category reorder, and a deleted/deactivated category. The small-screen editor supports at most 200 active roots, not a paginated all-category configuration tool.
 
 No real settings/data writes, production schema changes, live orders/payments/OTP, deployment, production build, full-repository test run, or browser/staging acceptance was performed in this slice.
+
+## Follow-up: local browser and database acceptance
+
+Executed against an isolated, disposable PGlite PostgreSQL socket with PrismaPg,
+Next development server (webpack), and headless Chromium. No production/staging
+writes, OTP, payment, or order actions were performed. Local fixture identities
+used signed test JWTs; this does not validate the real login/session issuance flow.
+Google font responses were supplied locally because this environment restricts
+network access. Database fixtures included 13 product-bearing roots, an empty
+active root, an inactive root, and a child category.
+
+Verified via actual HTTP/browser requests, not mocked API responses:
+
+- Anonymous mutation: 401; non-owner mutation: 403. Unknown, child, inactive,
+  duplicate, and invalid-icon entries: 400, with no settings write.
+- Owner editor saved two overrides to the real AppSetting row with actor/kind
+  metadata; visibility and gift icon survived a full page reload.
+- Homepage next visit showed ten shortcuts, promoted root 12, omitted the hidden
+  root and productless root, and retained the hidden root's category-grid link.
+- Reset did not write until Save; saving stored `[]` and restored inherited order.
+- Non-owner direct editor navigation exposed no editable fieldsets. Next's
+  streamed not-found response returned HTTP 200 here, not a hard HTTP 404;
+  mutation authorization still returned 403.
+- Desktop 1280px and mobile 375px screenshots were inspected; mobile document
+  had no horizontal overflow. Browser captured no uncaught page errors.
+
+Browser testing found that the page's keyed form remounted on router.refresh,
+which immediately discarded its saved confirmation. Removed that remount and
+reused the existing useSyncedState hook with memoized server entries. Refreshed
+settings/categories now reconcile while preserving the success message; category
+rows resolve by id during reconciliation. Added a regression test covering fresh
+server props, newly added categories, and subsequent local edits. Re-ran the full
+browser flow successfully, including confirmation persistence after refresh.
+
+Validation: editor suite 11 tests passed; application/test TypeScript and changed
+file ESLint passed. PR166's earlier CI run 49849620211 completed successfully.
+Local evidence (ignored artifacts): `artifacts/shortcut-settings/report.json`,
+`1280-editor.png`, and `375-editor.png`. Production build/cache behavior, staging,
+physical devices, and real login/session issuance remain separate acceptance
+steps; development-server evidence is not a production release sign-off.

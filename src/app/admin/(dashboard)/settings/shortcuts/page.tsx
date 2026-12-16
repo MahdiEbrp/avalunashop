@@ -32,7 +32,6 @@ export default async function ShortcutSettingsPage() {
       <div dir="rtl" className="space-y-6 py-5">
          <AdminPageHeader title={t('title')} description={t('description')} />
          <ShortcutSettingsForm
-            key={JSON.stringify([categories, settings])}
             categories={categories}
             initialSettings={settings}
          />
