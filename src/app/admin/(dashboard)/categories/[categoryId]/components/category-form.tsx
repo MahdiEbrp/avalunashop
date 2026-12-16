@@ -1,5 +1,6 @@
 'use client'
 
+import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
 import { AlertModal } from '@/components/admin/modals/alert-modal'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
@@ -24,6 +25,7 @@ import {
 import type { Category } from '@/generated/prisma/client'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import type { CategoryNode } from '@/lib/category-tree'
+import { mediaUrlSchema } from '@/lib/media-url'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -38,6 +40,7 @@ const NO_PARENT = '__root__'
 const formSchema = z.object({
    title: z.string().trim().min(2).max(100),
    description: z.string().max(500).nullable().optional(),
+   image: mediaUrlSchema.nullable().optional(),
    parentId: z.string().nullable().optional(),
    sortOrder: z.coerce.number().int().min(0).max(100_000).default(0),
    isActive: z.boolean().default(true),
@@ -106,6 +109,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
          ? {
               title: initialData.title,
               description: initialData.description,
+              image: initialData.image ?? null,
               parentId: initialData.parentId ?? null,
               sortOrder: initialData.sortOrder,
               isActive: initialData.isActive,
@@ -113,6 +117,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
          : {
               title: '',
               description: '',
+              image: null,
               parentId: null,
               sortOrder: 0,
               isActive: true,
@@ -231,6 +236,27 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                }}
                className="w-full max-w-3xl space-y-6"
             >
+               <FormField
+                  control={form.control}
+                  name="image"
+                  render={({ field }) => (
+                     <FormItem>
+                        <FormLabel>{t('imageLabel')}</FormLabel>
+                        <ImageUpload
+                           disabled={loading}
+                           value={field.value ? [field.value] : []}
+                           onChange={(value) => {
+                              field.onChange(value)
+                           }}
+                           onRemove={() => {
+                              field.onChange(null)
+                           }}
+                        />
+                        <FormDescription>{t('imageDesc')}</FormDescription>
+                        <FormMessage />
+                     </FormItem>
+                  )}
+               />
                <div className="grid gap-6 md:grid-cols-2">
                   <FormField
                      control={form.control}

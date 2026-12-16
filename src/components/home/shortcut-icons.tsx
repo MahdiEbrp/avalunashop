@@ -1,3 +1,4 @@
+import { CategoryArtwork } from '@/components/home/category-artwork'
 import { cn } from '@/lib/utils'
 import type { ShortcutItem } from '@/types/home'
 import {
@@ -15,7 +16,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 
-const ICONS: Record<ShortcutItem['icon'], LucideIcon> = {
+const ICONS: Record<NonNullable<ShortcutItem['icon']>, LucideIcon> = {
    phone: PhoneIcon,
    laptop: LaptopIcon,
    watch: WatchIcon,
@@ -52,17 +53,22 @@ export function ShortcutIcons({
          )}
       >
          {items.map((item) => {
-            const Icon = ICONS[item.icon] ?? SparklesIcon
+            const Icon =
+               item.icon && Object.hasOwn(ICONS, item.icon)
+                  ? ICONS[item.icon]
+                  : undefined
             return (
                <Link
                   key={item.id}
                   href={item.href}
                   className="group flex w-16 shrink-0 flex-col items-center gap-2 md:w-auto md:min-w-20"
                >
-                  <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-card text-digikala shadow-sm transition motion-safe:group-hover:-translate-y-0.5 group-hover:border-digikala/40 md:h-16 md:w-16">
-                     <Icon
-                        className="h-6 w-6 md:h-7 md:w-7"
-                        aria-hidden="true"
+                  <span className="relative flex h-14 w-14 overflow-hidden items-center justify-center rounded-2xl border border-border bg-card text-digikala shadow-sm transition motion-safe:group-hover:-translate-y-0.5 group-hover:border-digikala/40 md:h-16 md:w-16">
+                     <CategoryArtwork
+                        image={item.image}
+                        label={item.label}
+                        icon={Icon}
+                        sizes="(min-width: 768px) 64px, 56px"
                      />
                   </span>
                   <span className="line-clamp-2 max-w-16 text-center text-xs font-medium leading-4 text-foreground md:max-w-24 md:text-2xs">
