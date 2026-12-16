@@ -1,4 +1,6 @@
 import { AuthButton } from '@/components/layout/auth-button'
+import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav'
+import { MobileMenuProvider } from '@/state/MobileMenu'
 import {
    act,
    fireEvent,
@@ -13,12 +15,18 @@ import { present } from '../support/assert'
 import { stubLocation } from '../support/location'
 import { routerMock } from '../support/navigation'
 
+const session = vi.hoisted<{ authenticated: boolean; pathname: string | null }>(
+   () => ({
+      authenticated: false,
+      pathname: '/products/p1',
+   })
+)
 vi.mock('@/hooks/useAuthentication', () => ({
-   useAuthenticated: () => ({ authenticated: false }),
+   useAuthenticated: () => session,
 }))
 vi.mock('next/navigation', () => ({
    useRouter: () => routerMock,
-   usePathname: () => '/products/p1',
+   usePathname: () => session.pathname,
    // Host page filters must never select the login method or return target.
    useSearchParams: () =>
       new URLSearchParams('method=phone&next=https://evil.example'),
@@ -29,6 +37,8 @@ const user = () => userEvent.setup({ pointerEventsCheck: 0 })
 const guestCart = JSON.stringify({ items: [{ productId: 'p1', count: 2 }] })
 
 beforeEach(() => {
+   session.authenticated = false
+   session.pathname = '/products/p1'
    assign.mockClear()
    routerMock.replace.mockClear()
    routerMock.push.mockClear()
@@ -79,6 +89,8 @@ it('opens a named RTL dialog without navigating, traps focus, closes with Escape
    expect(trigger).toHaveAttribute('href', '/login')
    const dialog = await openDrawer()
    expect(dialog.querySelector('[dir="rtl"]')).toBeInTheDocument()
+   expect(dialog).toHaveClass('left-0', 'data-[state=open]:slide-in-from-left')
+   expect(dialog).not.toHaveClass('right-0')
    expect(dialog).toContainElement(document.activeElement as HTMLElement)
    await user().tab({ shift: true })
    expect(dialog).toContainElement(document.activeElement as HTMLElement)
@@ -269,3 +281,179 @@ it('offers a real privacy-policy destination and closes the drawer when followed
    await user().click(privacy)
    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
+
+it('reloads after successful sign-in when the captured URL is already the current URL, including its fragment', async () => {
+   const reload = vi.fn()
+   stubLocation({
+      href: 'http://localhost/products/p1?color=black#reviews',
+      reload,
+   })
+   vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json({})))
+   )
+   render(<AuthButton />)
+   await requestCode()
+   await user().type(await screen.findByPlaceholderText('123456'), '123456')
+   await user().click(screen.getByRole('button', { name: 'تأیید و ورود' }))
+   await waitFor(() => {
+      expect(reload).toHaveBeenCalledTimes(1)
+   })
+   expect(assign).not.toHaveBeenCalled()
+   expect(localStorage.getItem('Cart')).toBe('{"items":[]}')
+})
+
+it('opens the same left-side guest flow from mobile account and restores focus to that entry', async () => {
+   session.pathname = '/products'
+   render(
+      <MobileMenuProvider>
+         <AuthButton />
+         <MobileBottomNav />
+      </MobileMenuProvider>
+   )
+   const account = screen.getByRole('link', { name: 'حساب من' })
+   expect(account).toHaveAttribute('href', '/login')
+   await user().click(account)
+   expect(await screen.findByRole('dialog')).toHaveClass('left-0')
+   expect(screen.getByPlaceholderText('name@example.com')).toHaveValue('')
+   await user().keyboard('{Escape}')
+   await waitFor(() => {
+      expect(account).toHaveFocus()
+   })
+   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+   expect(routerMock.push).not.toHaveBeenCalled()
+})
+
+it('keeps the signed-in mobile account entry linked to profile', async () => {
+   session.pathname = '/profile/orders'
+   session.authenticated = true
+   vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+         Promise.resolve(Response.json({ id: 'u1', cart: { items: [] } }))
+      )
+   )
+   render(
+      <MobileMenuProvider>
+         <MobileBottomNav />
+      </MobileMenuProvider>
+   )
+   await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'حساب من' })).toHaveAttribute(
+         'href',
+         '/profile'
+      )
+   })
+   expect(screen.getByRole('link', { name: 'حساب من' })).toHaveAttribute(
+      'aria-current',
+      'page'
+   )
+   expect(screen.getByRole('link', { name: 'حساب من' })).not.toHaveAttribute(
+      'aria-haspopup'
+   )
+})
+
+it('ignores an email code response that arrives after closing', async () => {
+   let resolve!: (response: Response) => void
+   vi.stubGlobal(
+      'fetch',
+      vi.fn(
+         () =>
+            new Promise<Response>((done) => {
+               resolve = done
+            })
+      )
+   )
+   render(<AuthButton />)
+   await requestCode()
+   await user().keyboard('{Escape}')
+   await act(() => {
+      resolve(Response.json({}))
+      return Promise.resolve()
+   })
+   expect(assign).not.toHaveBeenCalled()
+   expect(localStorage.getItem('Cart')).toBe(guestCart)
+})
+
+it.each(['email', 'phone'] as const)(
+   'silently cancels a rejected pending %s code request',
+   async (method) => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(
+            (_url: string, init: RequestInit) =>
+               new Promise<Response>((_resolve, reject) => {
+                  init.signal?.addEventListener('abort', () => {
+                     reject(new DOMException('Aborted', 'AbortError'))
+                  })
+               })
+         )
+      )
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* cancellation should not log */
+      })
+      render(<AuthButton />)
+      await requestCode(method)
+      await user().keyboard('{Escape}')
+      await act(() => Promise.resolve())
+      expect(error).not.toHaveBeenCalled()
+      expect(assign).not.toHaveBeenCalled()
+      expect(localStorage.getItem('Cart')).toBe(guestCart)
+   }
+)
+
+it('silently cancels an aborted verification rejection', async () => {
+   vi.stubGlobal(
+      'fetch',
+      vi
+         .fn()
+         .mockResolvedValueOnce(Response.json({}))
+         .mockImplementationOnce(
+            (_url: string, init: RequestInit) =>
+               new Promise<Response>((_resolve, reject) => {
+                  init.signal?.addEventListener('abort', () => {
+                     reject(new DOMException('Aborted', 'AbortError'))
+                  })
+               })
+         )
+   )
+   const error = vi.spyOn(console, 'error').mockImplementation(() => {
+      /* cancellation should not log */
+   })
+   render(<AuthButton />)
+   await requestCode()
+   await user().type(await screen.findByPlaceholderText('123456'), '123456')
+   await user().click(screen.getByRole('button', { name: 'تأیید و ورود' }))
+   await user().keyboard('{Escape}')
+   await act(() => Promise.resolve())
+   expect(error).not.toHaveBeenCalled()
+   expect(localStorage.getItem('Cart')).toBe(guestCart)
+})
+
+it.each([null, '/products'])(
+   'renders an inactive member profile link when pathname is %s',
+   async (pathname) => {
+      session.pathname = pathname
+      session.authenticated = true
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() =>
+            Promise.resolve(Response.json({ id: 'u1', cart: { items: [] } }))
+         )
+      )
+      render(
+         <MobileMenuProvider>
+            <MobileBottomNav />
+         </MobileMenuProvider>
+      )
+      await waitFor(() => {
+         expect(screen.getByRole('link', { name: 'حساب من' })).toHaveAttribute(
+            'href',
+            '/profile'
+         )
+      })
+      expect(screen.getByRole('link', { name: 'حساب من' })).not.toHaveAttribute(
+         'aria-current'
+      )
+   }
+)

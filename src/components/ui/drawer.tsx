@@ -6,7 +6,7 @@ import { XIcon } from 'lucide-react'
 
 /**
  * Edge sheet for mobile-first flows (category drawer). Anchored to the
- * physical right edge (where the Digikala hamburger lives in RTL) or to the
+ * physical left or right edge (independent of text direction), or to the
  * bottom for bottom-sheets. Radix provides the focus trap and Escape.
  */
 export function Drawer({
@@ -24,7 +24,7 @@ export function Drawer({
    /** Visible heading; also names the dialog for screen readers. */
    title: string
    children?: React.ReactNode
-   side?: 'right' | 'bottom'
+   side?: 'right' | 'left' | 'bottom'
    className?: string
    closeLabel?: string
    onCloseAutoFocus?: React.ComponentProps<
@@ -32,6 +32,7 @@ export function Drawer({
    >['onCloseAutoFocus']
 }>) {
    const isRight = side === 'right'
+   const isLeft = side === 'left'
 
    return (
       <DialogPrimitive.Root
@@ -45,11 +46,14 @@ export function Drawer({
             <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
             <DialogPrimitive.Content
                onCloseAutoFocus={onCloseAutoFocus}
+               aria-describedby={undefined}
                className={cn(
                   'fixed z-50 flex flex-col border-border bg-background shadow-xl outline-none',
                   isRight &&
                      'inset-y-0 right-0 h-svh w-[86vw] max-w-96 border-e transition-transform duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right',
-                  !isRight &&
+                  isLeft &&
+                     'inset-y-0 left-0 h-svh w-[86vw] max-w-96 border-r transition-transform duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left',
+                  side === 'bottom' &&
                      'inset-x-0 bottom-0 max-h-[85svh] rounded-t-2xl border-t transition-transform duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
                   className
                )}
