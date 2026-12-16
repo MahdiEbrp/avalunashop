@@ -1,6 +1,6 @@
+import { CategoryArtwork } from '@/components/home/category-artwork'
 import { SectionHeader } from '@/components/ui/section-header'
 import type { CategoryTile } from '@/types/home'
-import Image from 'next/image'
 import Link from 'next/link'
 
 const faCount = new Intl.NumberFormat('fa-IR')
@@ -43,17 +43,11 @@ export function CategoryGrid({
                      aria-hidden="true"
                      className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-secondary text-xl font-black text-primary md:h-20 md:w-20"
                   >
-                     {category.image ? (
-                        <Image
-                           src={category.image}
-                           alt=""
-                           fill
-                           sizes="(min-width: 768px) 80px, 64px"
-                           className="object-contain p-1"
-                        />
-                     ) : (
-                        category.title.trim().slice(0, 1)
-                     )}
+                     <CategoryArtwork
+                        image={category.image}
+                        label={category.title}
+                        sizes="(min-width: 768px) 80px, 64px"
+                     />
                   </span>
                   <span className="line-clamp-2 min-h-8 text-2xs font-semibold leading-4 text-foreground md:text-xs">
                      {category.title}

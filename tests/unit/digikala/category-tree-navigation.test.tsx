@@ -3,6 +3,7 @@ import { CategoryMegaMenu } from '@/components/layout/category-mega-menu'
 import { MobileCategoryDrawer } from '@/components/layout/mobile-category-drawer'
 import { MobileMenuProvider, useMobileMenu } from '@/state/MobileMenu'
 import {
+   act,
    fireEvent,
    render,
    screen,
@@ -122,4 +123,59 @@ it('mounts one filter panel in a mobile dialog, closes on Escape and restores tr
    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
    await waitFor(() => expect(trigger).toHaveFocus())
+})
+
+it('opens the mega menu with ArrowDown, ignores other keys, and keeps Escape closed after hover timers', async () => {
+   const user = userEvent.setup()
+   render(<CategoryMegaMenu categories={tree} />)
+   const trigger = screen.getByRole('button', { name: 'دسته‌بندی کالاها' })
+   trigger.focus()
+   await user.keyboard('x')
+   expect(screen.queryByRole('region')).not.toBeInTheDocument()
+   await user.keyboard('{ArrowDown}')
+   expect(screen.getByRole('region')).toBeInTheDocument()
+   await user.keyboard('{Escape}')
+   expect(trigger).toHaveFocus()
+   expect(screen.queryByRole('region')).not.toBeInTheDocument()
+})
+
+it('keeps a server-rendered inline filter fallback before hydration', async () => {
+   const { renderToString } = await import('react-dom/server')
+   const html = renderToString(
+      <ResponsiveFilters title="فیلترها">
+         <p>فیلتر سرور</p>
+      </ResponsiveFilters>
+   )
+   expect(html).toContain('فیلتر سرور')
+   expect(html).toContain('listing-filters')
+})
+
+it('cancels a pending hover-close on Escape and handles a category without preview products', () => {
+   vi.useFakeTimers()
+   try {
+      const { container } = render(
+         <CategoryMegaMenu
+            categories={[
+               { id: 'empty-preview', title: 'دسته', productCount: 1 },
+            ]}
+         />
+      )
+      const root = container.firstElementChild
+      if (!root) throw new Error('Missing menu root')
+      fireEvent.mouseEnter(root)
+      act(() => {
+         vi.advanceTimersByTime(200)
+      })
+      expect(
+         screen.getByText('محصولی در این دسته ثبت نشده است.')
+      ).toBeInTheDocument()
+      fireEvent.mouseLeave(root)
+      fireEvent.keyDown(document, { key: 'Escape' })
+      act(() => {
+         vi.advanceTimersByTime(200)
+      })
+      expect(screen.queryByRole('region')).not.toBeInTheDocument()
+   } finally {
+      vi.useRealTimers()
+   }
 })

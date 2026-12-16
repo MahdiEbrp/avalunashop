@@ -20,8 +20,10 @@ export interface ShortcutItem {
    id: string
    label: string
    href: string
-   /** Lucide icon key resolved by the component (kept data-serializable). */
-   icon:
+   /** Admin-managed category image takes priority over an explicitly chosen icon. */
+   image?: string | null
+   /** Optional explicit icon; never assigned from the category position. */
+   icon?:
       | 'phone'
       | 'laptop'
       | 'watch'

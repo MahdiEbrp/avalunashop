@@ -15,6 +15,7 @@ import prisma from '@/lib/prisma'
 import { VARIANT_CARD_INCLUDE, toProductSummary } from '@/lib/product-mapper'
 import { getRatingSummaries } from '@/lib/ratings'
 import { getSoldCounts } from '@/lib/sales'
+import { categoryHref } from '@/lib/storefront-category-tree'
 import type {
    AmazingOffer,
    BrandItem,
@@ -28,20 +29,6 @@ import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
 export const revalidate = 60
-
-/* Deterministic icon cycle for category-derived shortcuts. */
-const SHORTCUT_ICONS: ShortcutItem['icon'][] = [
-   'phone',
-   'laptop',
-   'watch',
-   'headphones',
-   'cable',
-   'bag',
-   'gift',
-   'shirt',
-   'sparkles',
-   'home',
-]
 
 export default async function Index() {
    const t = await getTranslations('home')
@@ -174,18 +161,18 @@ export default async function Index() {
    const categoryTiles: CategoryTile[] = categories.map((category) => ({
       id: category.id,
       title: category.title,
-      href: `/products?category=${encodeURIComponent(category.title)}`,
+      href: categoryHref(category.id),
       image: category.image,
       productCount: category._count.products,
    }))
 
    const shortcuts: ShortcutItem[] = categories
       .slice(0, 10)
-      .map((category, index) => ({
+      .map((category) => ({
          id: category.id,
          label: category.title,
-         href: `/products?category=${encodeURIComponent(category.title)}`,
-         icon: SHORTCUT_ICONS[index % SHORTCUT_ICONS.length],
+         href: categoryHref(category.id),
+         image: category.image,
       }))
 
    const brandItems: BrandItem[] = brands.map((brand) => ({

@@ -1,5 +1,5 @@
-import { activeFilterCount } from '@/lib/facet-display'
 import type { AttributeFacet, NumericFacet } from '@/lib/product-filters'
+
 import { AttributeFacets } from './attribute-facets'
 import { NumericFacets } from './numeric-facets'
 
@@ -31,9 +31,7 @@ interface ListingFiltersProps {
 /**
  * Both filter groups — attribute facets and numeric ranges — as one block.
  *
- * Extracted from the page so the page can render it twice without repeating
- * forty lines: mobile puts it behind a `<details>` sheet, desktop in a sticky
- * column. The copy is identical in both, which is the point.
+ * Used once inside ResponsiveFilters: a desktop column or a mobile drawer.
  */
 export function ListingFilters({
    facets,
@@ -88,9 +86,4 @@ export function ListingFilters({
          ) : null}
       </>
    )
-}
-
-/** The count shown beside «فیلترها» on the phone sheet's summary. */
-export function filterBadge(facets: AttributeFacet[]): string {
-   return activeFilterCount(facets).toLocaleString('fa-IR')
 }

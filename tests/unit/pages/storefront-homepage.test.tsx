@@ -106,7 +106,7 @@ describe('storefront homepage discovery', () => {
             .some(
                (link) =>
                   link.getAttribute('href') ===
-                  `/products?category=${encodeURIComponent('زیورآلات')}`
+                  '/products?category=category-1'
             )
       ).toBe(true)
       /* Products are read in two rails: featured (take 10) and discounted
