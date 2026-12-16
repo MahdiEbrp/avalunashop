@@ -9,7 +9,9 @@ import { requireInstallation } from '@/lib/install-guard'
 import prisma from '@/lib/prisma'
 import { getStorefrontCategories } from '@/lib/storefront-categories'
 import { storefrontCategoryTree } from '@/lib/storefront-category-tree'
+import { CartContextProvider } from '@/state/Cart'
 import { MobileMenuProvider } from '@/state/MobileMenu'
+import { UserContextProvider } from '@/state/User'
 
 /**
  * Every storefront page is wrapped here, so this single guard makes a
@@ -70,27 +72,31 @@ export default async function DashboardLayout({
    )
 
    return (
-      <MobileMenuProvider>
-         <a
-            href="#storefront-main"
-            className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:p-3 focus:text-primary-foreground"
-         >
-            رفتن به محتوای اصلی
-         </a>
-         <PromoTopBanner />
-         <AppInstallBanner />
-         <Header categories={rail} />
-         <MobileCategoryDrawer categories={rail} />
-         <main
-            id="storefront-main"
-            tabIndex={-1}
-            className="mx-auto w-full max-w-screen-2xl px-3 pb-20 pt-3 sm:px-5 md:px-6 md:pt-5 lg:px-10 lg:pb-0 xl:px-16 2xl:px-24"
-         >
-            {children}
-         </main>
-         <Footer />
-         <MobileBottomNav />
-         <BackToTopButton />
-      </MobileMenuProvider>
+      <UserContextProvider>
+         <CartContextProvider>
+            <MobileMenuProvider>
+               <a
+                  href="#storefront-main"
+                  className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:p-3 focus:text-primary-foreground"
+               >
+                  رفتن به محتوای اصلی
+               </a>
+               <PromoTopBanner />
+               <AppInstallBanner />
+               <Header categories={rail} />
+               <MobileCategoryDrawer categories={rail} />
+               <main
+                  id="storefront-main"
+                  tabIndex={-1}
+                  className="mx-auto w-full max-w-screen-2xl px-3 pb-20 pt-3 sm:px-5 md:px-6 md:pt-5 lg:px-10 lg:pb-0 xl:px-16 2xl:px-24"
+               >
+                  {children}
+               </main>
+               <Footer />
+               <MobileBottomNav />
+               <BackToTopButton />
+            </MobileMenuProvider>
+         </CartContextProvider>
+      </UserContextProvider>
    )
 }
