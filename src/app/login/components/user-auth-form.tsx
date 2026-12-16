@@ -392,9 +392,12 @@ function VerifyComponents({
             /* Return the shopper to where they were sent from (the cart sends
                them here with `next=/checkout`), never to an off-site URL. */
             const next = safeNextPath(nextParam)
-            globalThis.location.assign(
-               new URL(next, globalThis.location.origin).toString()
-            )
+            const target = new URL(next, globalThis.location.origin).toString()
+            // Assigning an identical URL with a fragment is only a same-document
+            // navigation; reload so the authenticated profile/cart actually load.
+            if (target === globalThis.location.href)
+               globalThis.location.reload()
+            else globalThis.location.assign(target)
          } else {
             setError(t('verificationFailed'))
          }

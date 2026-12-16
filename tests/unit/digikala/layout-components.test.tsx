@@ -868,6 +868,7 @@ describe('mobile bottom navigation coverage gaps', () => {
          'page'
       )
 
+      authValue.authenticated = true
       mocked.mockReturnValue('/profile/orders')
       rerender(
          <MobileMenuProvider>

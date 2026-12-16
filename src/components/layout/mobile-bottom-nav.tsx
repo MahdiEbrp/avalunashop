@@ -1,13 +1,21 @@
 'use client'
 
+import { useAuthenticated } from '@/hooks/useAuthentication'
+import { buildMiniCart } from '@/lib/mini-cart'
 import { cn } from '@/lib/utils'
 import { CartContextProvider, useCartContext } from '@/state/Cart'
-import { buildMiniCart } from '@/lib/mini-cart'
 import { useMobileMenu } from '@/state/MobileMenu'
-import { HomeIcon, LayoutGridIcon, ShoppingBasketIcon, CircleUserRoundIcon } from 'lucide-react'
+import {
+   CircleUserRoundIcon,
+   HomeIcon,
+   LayoutGridIcon,
+   ShoppingBasketIcon,
+} from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+
+import { GuestAuthButton } from './auth-drawer'
 
 const faCount = new Intl.NumberFormat('fa-IR')
 
@@ -27,6 +35,7 @@ export function MobileBottomNav() {
 function MobileBottomNavInner() {
    const t = useTranslations('mobileBottomNav')
    const pathname = usePathname()
+   const { authenticated } = useAuthenticated()
    const { toggle } = useMobileMenu()
    const { cart } = useCartContext()
    const itemsCount = buildMiniCart(cart?.items ?? []).itemsCount
@@ -47,7 +56,11 @@ function MobileBottomNavInner() {
          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
          <div className="mx-auto grid h-14 max-w-lg grid-cols-4">
-            <Link href="/" className={itemClass(pathname === '/')} aria-current={pathname === '/' ? 'page' : undefined}>
+            <Link
+               href="/"
+               className={itemClass(pathname === '/')}
+               aria-current={pathname === '/' ? 'page' : undefined}
+            >
                <HomeIcon className="h-5 w-5" aria-hidden="true" />
                {t('home')}
             </Link>
@@ -76,14 +89,22 @@ function MobileBottomNavInner() {
                </span>
                {t('cart')}
             </Link>
-            <Link
-               href="/profile"
-               className={itemClass(pathname?.startsWith('/profile') ?? false)}
-               aria-current={pathname?.startsWith('/profile') ? 'page' : undefined}
-            >
-               <CircleUserRoundIcon className="h-5 w-5" aria-hidden="true" />
-               {t('account')}
-            </Link>
+            {authenticated ? (
+               <Link
+                  href="/profile"
+                  className={itemClass(
+                     pathname?.startsWith('/profile') ?? false
+                  )}
+                  aria-current={
+                     pathname?.startsWith('/profile') ? 'page' : undefined
+                  }
+               >
+                  <CircleUserRoundIcon className="h-5 w-5" aria-hidden="true" />
+                  {t('account')}
+               </Link>
+            ) : (
+               <GuestAuthButton navigation className={itemClass(false)} />
+            )}
          </div>
       </nav>
    )
