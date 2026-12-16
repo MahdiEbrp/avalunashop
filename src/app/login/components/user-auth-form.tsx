@@ -19,7 +19,7 @@ const OTP_LENGTH = 6
 
 /* The contact details and the code live in component state, never in the URL.
    A query string ends up in browser history, server logs and Referer headers.
-   Only the login method (email or phone) stays in the URL. */
+   Only the login method and a safe return path stay in the URL. */
 export function UserAuthForm({
    className,
    ...props
@@ -87,13 +87,14 @@ function ChangeMethodButton({ isLoading }: ChangeMethodButtonProps) {
    const method = searchParams.get('method')
 
    function changeMethod() {
-      /* Only the method lives in the URL, so the query is always just this one
-         parameter. */
+      // Allowlist navigation state; never copy contact details or OTP params.
       const query = new URLSearchParams({
          method: method === 'phone' ? 'email' : 'phone',
-      }).toString()
+      })
+      const next = safeNextPath(searchParams.get('next'), '')
+      if (next) query.set('next', next)
 
-      router.replace(`${pathname}?${query}`, {
+      router.replace(`${pathname}?${query.toString()}`, {
          scroll: false,
       })
    }
