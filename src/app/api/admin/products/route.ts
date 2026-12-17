@@ -21,6 +21,7 @@ import {
    syncProductAttributeValues,
    syncProductVariants,
 } from '@/lib/product-catalog-sync'
+import { normalizeProductCategoryIds } from '@/lib/product-category-assignment'
 import { productDetailFields, validPackagedWeight } from '@/lib/product-details'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
@@ -128,7 +129,7 @@ export async function POST(req: Request) {
    try {
       const input = productSchema.parse(await req.json())
       /* The schema refine guarantees at least one of the two shapes below. */
-      const categoryIds = [
+      let categoryIds = [
          ...new Set([
             ...(input.categoryIds ?? []),
             ...(input.categoryId ? [input.categoryId] : []),
@@ -151,6 +152,8 @@ export async function POST(req: Request) {
             { status: 400 }
          )
       }
+
+      categoryIds = await normalizeProductCategoryIds(categoryIds)
 
       const status = input.status ?? 'PUBLISHED'
       const hasVariants = Boolean(input.variants?.length)

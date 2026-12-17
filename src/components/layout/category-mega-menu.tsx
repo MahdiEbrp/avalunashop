@@ -218,11 +218,19 @@ export function CategoryMegaMenu({
 
 function CategoryBranchLinks({
    categories,
-}: Readonly<{ categories: StorefrontCategoryNode[] }>) {
+   grouped = false,
+}: Readonly<{ categories: StorefrontCategoryNode[]; grouped?: boolean }>) {
    return (
-      <ul className="space-y-2 border-s border-border ps-3">
+      <ul
+         className={cn(
+            grouped ? 'grid gap-4 md:grid-cols-2 xl:grid-cols-3' : 'space-y-2'
+         )}
+      >
          {categories.map((category) => (
-            <li key={category.id}>
+            <li
+               key={category.id}
+               className="min-w-0 border-s border-border ps-3"
+            >
                <Link
                   href={categoryHref(category.id)}
                   className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 text-sm hover:bg-secondary hover:text-digikala"
@@ -248,7 +256,7 @@ function CategoryPreview({
    if (category.children && category.children.length > 0)
       return (
          <div className="mt-3 overflow-y-auto">
-            <CategoryBranchLinks categories={category.children} />
+            <CategoryBranchLinks categories={category.children} grouped />
          </div>
       )
    if ((category.products?.length ?? 0) === 0)
