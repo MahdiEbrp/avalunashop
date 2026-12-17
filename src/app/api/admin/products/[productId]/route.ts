@@ -21,6 +21,7 @@ import {
    syncProductAttributeValues,
    syncProductVariants,
 } from '@/lib/product-catalog-sync'
+import { normalizeProductCategoryIds } from '@/lib/product-category-assignment'
 import { productDetailFields, validPackagedWeight } from '@/lib/product-details'
 import { archiveReason, mustArchiveProduct } from '@/lib/product-lifecycle'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -498,6 +499,11 @@ export async function PATCH(req: Request, context: RouteContext) {
 
       const relationError = await verifyRelationsExist(input)
       if (relationError) return relationError
+      if (input.categoryIds) {
+         input.categoryIds = await normalizeProductCategoryIds(
+            input.categoryIds
+         )
+      }
 
       await prisma.$transaction(async (tx) => {
          await applyProductPatch(

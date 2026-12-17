@@ -83,3 +83,45 @@ it('executes the production category SQL: unique subtree counts, active ancestry
       await db.close()
    }
 })
+
+it('Samsung A15 linked only to Samsung is counted and found through both ancestors', async () => {
+   const db = new PGlite()
+   try {
+      await db.exec(`
+         CREATE TABLE "Category" ("id" text PRIMARY KEY, "title" text, "parentId" text, "sortOrder" integer, "isActive" boolean, "image" text);
+         CREATE TABLE "Product" ("id" text PRIMARY KEY, "status" text);
+         CREATE TABLE "_CategoryToProduct" ("A" text, "B" text);
+         INSERT INTO "Category" VALUES ('electronics','الکترونیک',null,0,true,null), ('mobile','موبایل','electronics',0,true,null), ('samsung','سامسونگ','mobile',0,true,null);
+         INSERT INTO "Product" VALUES ('Samsung A15','PUBLISHED');
+         INSERT INTO "_CategoryToProduct" VALUES ('samsung','Samsung A15');
+      `)
+      prismaMock.$queryRaw.mockImplementation(
+         async (strings: TemplateStringsArray) => {
+            const result = await db.query(strings.join(''))
+            return result.rows
+         }
+      )
+      const categories = await getStorefrontCategories()
+      expect(
+         categories.map(({ id, productCount }) => ({ id, productCount }))
+      ).toEqual(
+         expect.arrayContaining([
+            { id: 'electronics', productCount: 1 },
+            { id: 'mobile', productCount: 1 },
+            { id: 'samsung', productCount: 1 },
+         ])
+      )
+      for (const id of ['electronics', 'mobile', 'samsung']) {
+         const { subtreeIds } = resolveStorefrontCategory(categories, id)
+         const result = await db.query(
+            'SELECT DISTINCT p."id" FROM "Product" p JOIN "_CategoryToProduct" cp ON cp."B"=p."id" WHERE cp."A" = ANY($1::text[])',
+            [subtreeIds]
+         )
+         expect(result.rows).toEqual([{ id: 'Samsung A15' }])
+      }
+      const assignments = await db.query('SELECT * FROM "_CategoryToProduct"')
+      expect(assignments.rows).toEqual([{ A: 'samsung', B: 'Samsung A15' }])
+   } finally {
+      await db.close()
+   }
+})

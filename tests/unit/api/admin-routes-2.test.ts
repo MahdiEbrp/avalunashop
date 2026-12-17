@@ -1836,3 +1836,29 @@ describe('admin products — catalog sync', () => {
       })
    })
 })
+
+it('creates Samsung A15 with only its deepest selected category', async () => {
+   prismaMock.brand.findUnique.mockResolvedValue({ id: 'br1' })
+   prismaMock.category.findMany.mockResolvedValue([
+      { id: 'electronics', parentId: null },
+      { id: 'mobile', parentId: 'electronics' },
+      { id: 'samsung', parentId: 'mobile' },
+   ])
+   prismaMock.product.create.mockResolvedValue({ id: 'a15' })
+   const response = await productsPOST(json({ title: 'Samsung A15', images: [], price: 100, discount: 0, stock: 1, brandId: 'br1', categoryIds: ['electronics', 'mobile', 'samsung'], status: 'DRAFT' }, ADMIN))
+   expect(response.status).toBe(201)
+   expect(prismaMock.product.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ categories: { connect: [{ id: 'samsung' }] } }) }))
+})
+
+it('normalizes category replacements on product edits without assigning parents', async () => {
+   prismaMock.product.findUnique.mockResolvedValue({ id: 'a15', status: 'DRAFT' })
+   prismaMock.category.findMany.mockResolvedValue([
+      { id: 'electronics', parentId: null },
+      { id: 'mobile', parentId: 'electronics' },
+      { id: 'samsung', parentId: 'mobile' },
+   ])
+   prismaMock.product.update.mockResolvedValue({ id: 'a15' })
+   const response = await productPATCH(json({ categoryIds: ['electronics', 'mobile', 'samsung'] }, ADMIN), call({ productId: 'a15' }))
+   expect(response.status).toBe(200)
+   expect(prismaMock.product.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ categories: { set: [{ id: 'samsung' }] } }) }))
+})
