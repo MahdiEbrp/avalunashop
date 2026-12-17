@@ -22,6 +22,7 @@ export interface ShortcutItem {
    href: string
    /** Admin-managed category image takes priority over an explicitly chosen icon. */
    image?: string | null
+   iconName?: import('@/lib/content-schema').ContentIconName
    /** Optional explicit icon; never assigned from the category position. */
    icon?:
       | 'phone'
@@ -43,6 +44,7 @@ export interface CategoryTile {
    href: string
    /** Admin-managed category artwork; monogram when absent. */
    image?: string | null
+   iconName?: import('@/lib/content-schema').ContentIconName
    productCount: number
 }
 

@@ -1,9 +1,12 @@
+import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
 import { AlertModal as AdminAlertModal } from '@/components/admin/modals/alert-modal'
 import { useFormField as useAdminFormField } from '@/components/admin/ui/form'
-import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
 import { Modal } from '@/components/admin/ui/modal'
 import { SelectSeparator } from '@/components/admin/ui/select'
 import { Separator as AdminSelectSeparatorTrigger } from '@/components/admin/ui/separator'
+import { ContentProvider } from '@/components/content/content-provider'
+import { AppInstallBanner } from '@/components/layout/app-install-banner'
+import { PromoTopBanner } from '@/components/layout/promo-top-banner'
 import { AlertModal as StoreAlertModal } from '@/components/modals/alert-modal'
 import {
    DropdownMenu,
@@ -20,12 +23,11 @@ import { useFormField } from '@/components/ui/form'
 import { useIsClient } from '@/hooks/use-is-client'
 import { useLocalCart } from '@/hooks/use-local-cart'
 import { useAuthenticated } from '@/hooks/useAuthentication'
+import { defaultContent } from '@/lib/content-schema'
 import { ModalProvider } from '@/providers/modal-provider'
 import { CartContextProvider, useCartContext } from '@/state/Cart'
-import { UserContextProvider, useUserContext } from '@/state/User'
-import { AppInstallBanner } from '@/components/layout/app-install-banner'
-import { PromoTopBanner } from '@/components/layout/promo-top-banner'
 import { CityProvider, useCity } from '@/state/City'
+import { UserContextProvider, useUserContext } from '@/state/User'
 import {
    act,
    fireEvent,
@@ -66,7 +68,24 @@ describe('server snapshots', () => {
    })
 
    it('promo banners render their content on the server pass', () => {
-      expect(renderToString(<PromoTopBanner />)).toContain('role="region"')
+      const document = {
+         revision: 'server-test',
+         content: {
+            ...defaultContent,
+            announcement: {
+               ...defaultContent.announcement,
+               enabled: true,
+               text: 'اطلاعیه تست',
+            },
+         },
+      }
+      expect(
+         renderToString(
+            <ContentProvider document={document}>
+               <PromoTopBanner />
+            </ContentProvider>
+         )
+      ).toContain('role="region"')
       expect(renderToString(<AppInstallBanner />)).toContain('role="region"')
    })
 
@@ -76,7 +95,13 @@ describe('server snapshots', () => {
          return <p>city:{city}</p>
       }
 
-      expect(renderToString(<CityProvider><Probe /></CityProvider>)).toContain('تهران')
+      expect(
+         renderToString(
+            <CityProvider>
+               <Probe />
+            </CityProvider>
+         )
+      ).toContain('تهران')
    })
 
    it('useAuthenticated is false while server rendering', () => {
@@ -115,11 +140,7 @@ describe('client-only guards before hydration', () => {
                onChange={vi.fn()}
                onRemove={vi.fn()}
             />
-            <ImageUpload
-               value={[]}
-               onChange={vi.fn()}
-               onRemove={vi.fn()}
-            />
+            <ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />
             <ModalProvider />
          </>
       )
@@ -309,7 +330,6 @@ describe('dropdown submenus', () => {
       expect(onChecked).toHaveBeenCalled()
       expect(screen.getAllByText('Option A').length).toBeGreaterThan(0)
    })
-
 })
 
 describe('select separator', () => {

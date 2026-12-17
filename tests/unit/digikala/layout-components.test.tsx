@@ -1,3 +1,4 @@
+import { ContentProvider } from '@/components/content/content-provider'
 import { AddressModal } from '@/components/layout/address-modal'
 import { AppInstallBanner } from '@/components/layout/app-install-banner'
 import { AuthButton } from '@/components/layout/auth-button'
@@ -13,15 +14,33 @@ import { NewsletterForm } from '@/components/layout/newsletter-form'
 import { PromoTopBanner } from '@/components/layout/promo-top-banner'
 import { SearchBar } from '@/components/layout/search-bar'
 import { SearchSuggestions } from '@/components/layout/search-suggestions'
+import { defaultContent } from '@/lib/content-schema'
 import { CityProvider } from '@/state/City'
 import { MobileMenuProvider, useMobileMenu } from '@/state/MobileMenu'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { act } from 'react'
-import userEvent from '@testing-library/user-event'
-
-import { routerMock, usePathname } from '../support/navigation'
-import { stubLocation } from '../support/location'
 import type { MiniCartData } from '@/types/cart'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { act } from 'react'
+
+import { stubLocation } from '../support/location'
+import { routerMock, usePathname } from '../support/navigation'
+
+const promoDocument = {
+   revision: 'test-revision',
+   content: {
+      ...defaultContent,
+      announcement: {
+         ...defaultContent.announcement,
+         enabled: true,
+         text: 'محصولات و دسته‌بندی‌های آوالونا شاپ را ببینید',
+      },
+   },
+}
+const promo = () => (
+   <ContentProvider document={promoDocument}>
+      <PromoTopBanner />
+   </ContentProvider>
+)
 
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
@@ -55,7 +74,8 @@ const cartValue = {
 }
 vi.mock('@/state/Cart', () => ({
    useCartContext: () => cartValue,
-   CartContextProvider: ({ children }: { children?: React.ReactNode }) => children,
+   CartContextProvider: ({ children }: { children?: React.ReactNode }) =>
+      children,
 }))
 
 beforeEach(() => {
@@ -128,7 +148,12 @@ describe('search autocomplete', () => {
             Response.json(
                {
                   products: [
-                     { id: 'p1', title: 'Shoe', image: '/shoe.png', brand: 'Acme' },
+                     {
+                        id: 'p1',
+                        title: 'Shoe',
+                        image: '/shoe.png',
+                        brand: 'Acme',
+                     },
                   ],
                   suggestions: ['Shoes'],
                },
@@ -140,7 +165,9 @@ describe('search autocomplete', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(<SearchBar />)
 
-      const input = screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })[0]
+      const input = screen.getAllByRole('combobox', {
+         name: 'جستجوی محصولات',
+      })[0]
       await user.type(input, 'sho')
       await act(() => vi.advanceTimersByTimeAsync(350))
 
@@ -156,18 +183,28 @@ describe('search autocomplete', () => {
       const user = userEvent.setup()
       render(<SearchBar />)
 
-      await user.click(screen.getAllByRole('button', { name: 'جستجوی محصولات' })[0])
+      await user.click(
+         screen.getAllByRole('button', { name: 'جستجوی محصولات' })[0]
+      )
       const overlay = screen.getByRole('dialog', { name: 'جستجوی محصولات' })
       expect(overlay).toBeInTheDocument()
 
-      const overlayInput = lastOf(screen.getAllByRole('combobox', { name: 'جستجوی محصولات' }))
+      const overlayInput = lastOf(
+         screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })
+      )
       await user.type(overlayInput, 'abc')
-      const clearButtons = screen.getAllByRole('button', { name: 'پاک کردن جستجو' })
+      const clearButtons = screen.getAllByRole('button', {
+         name: 'پاک کردن جستجو',
+      })
       expect(clearButtons).toHaveLength(1) // modal hides background controls from the accessibility tree
       await user.click(lastOf(clearButtons))
-      expect(screen.queryByRole('button', { name: 'پاک کردن جستجو' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('button', { name: 'پاک کردن جستجو' })
+      ).not.toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'بستن جستجو' }))
-      expect(screen.queryByRole('dialog', { name: 'جستجوی محصولات' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('dialog', { name: 'جستجوی محصولات' })
+      ).not.toBeInTheDocument()
    })
 
    it('shows suggestions, no-results and show-all rows with hover selection', async () => {
@@ -179,7 +216,12 @@ describe('search autocomplete', () => {
       const { rerender } = render(
          <SearchSuggestions
             query="shoe"
-            results={{ products: [{ id: 'p1', title: 'Shoe', image: null, brand: null }], suggestions: ['Shoes'] }}
+            results={{
+               products: [
+                  { id: 'p1', title: 'Shoe', image: null, brand: null },
+               ],
+               suggestions: ['Shoes'],
+            }}
             loading={false}
             activeIndex={0}
             listboxId="listbox"
@@ -218,7 +260,9 @@ describe('search autocomplete', () => {
          />
       )
       expect(screen.getByText('nothing')).toBeInTheDocument()
-      expect(screen.getByRole('option', { name: /show all zzz/ })).toHaveAttribute('aria-selected', 'false')
+      expect(
+         screen.getByRole('option', { name: /show all zzz/ })
+      ).toHaveAttribute('aria-selected', 'false')
    })
 })
 
@@ -227,20 +271,32 @@ describe('desktop navigation and cart', () => {
       vi.useFakeTimers()
       render(<CategoryMegaMenu categories={categories} />)
 
-      fireEvent.mouseEnter(screen.getByRole('button', { name: 'دسته‌بندی کالاها' }))
+      fireEvent.mouseEnter(
+         screen.getByRole('button', { name: 'دسته‌بندی کالاها' })
+      )
       await act(() => vi.advanceTimersByTimeAsync(200))
-      expect(screen.getByRole('region', { name: 'دسته‌بندی کالاها' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('region', { name: 'دسته‌بندی کالاها' })
+      ).toBeInTheDocument()
       expect(screen.getByText('Shoe')).toBeInTheDocument()
       fireEvent.mouseEnter(screen.getByRole('link', { name: /Bags/ }))
-      expect(screen.getByText('محصولی در این دسته ثبت نشده است.')).toBeInTheDocument()
+      expect(
+         screen.getByText('محصولی در این دسته ثبت نشده است.')
+      ).toBeInTheDocument()
 
       fireEvent.pointerDown(document.body)
-      expect(screen.queryByRole('region', { name: 'دسته‌بندی کالاها' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('region', { name: 'دسته‌بندی کالاها' })
+      ).not.toBeInTheDocument()
 
-      fireEvent.mouseEnter(screen.getByRole('button', { name: 'دسته‌بندی کالاها' }))
+      fireEvent.mouseEnter(
+         screen.getByRole('button', { name: 'دسته‌بندی کالاها' })
+      )
       await act(() => vi.advanceTimersByTimeAsync(200))
       fireEvent.keyDown(document, { key: 'Escape' })
-      expect(screen.queryByRole('region', { name: 'دسته‌بندی کالاها' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('region', { name: 'دسته‌بندی کالاها' })
+      ).not.toBeInTheDocument()
    })
 
    it('returns null without categories and exposes an empty preview message', () => {
@@ -279,8 +335,14 @@ describe('desktop navigation and cart', () => {
             emptyLabel="empty"
          />
       )
-      expect(screen.getAllByRole('link', { name: /Shoe/ })[0]).toHaveAttribute('href', '/product/p1/shoe')
-      expect(screen.getByRole('link', { name: 'checkout' })).toHaveAttribute('href', '/checkout')
+      expect(screen.getAllByRole('link', { name: /Shoe/ })[0]).toHaveAttribute(
+         'href',
+         '/product/p1/shoe'
+      )
+      expect(screen.getByRole('link', { name: 'checkout' })).toHaveAttribute(
+         'href',
+         '/checkout'
+      )
 
       const { container, rerender } = render(
          <div>
@@ -320,7 +382,9 @@ describe('desktop navigation and cart', () => {
 
    it('renders logo with and without the wordmark', () => {
       const { rerender } = render(<Logo />)
-      expect(screen.getByRole('link', { name: 'آوالونا شاپ' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('link', { name: 'آوالونا شاپ' })
+      ).toBeInTheDocument()
       rerender(<Logo showText={false} />)
       expect(screen.queryByText('آوالونا شاپ')).not.toBeInTheDocument()
    })
@@ -335,8 +399,13 @@ describe('mobile navigation chrome', () => {
          </MobileMenuProvider>
       )
 
-      expect(screen.getByRole('navigation', { name: 'نوار پایین سایت' })).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'سبد خرید' })).toHaveAttribute('href', '/cart')
+      expect(
+         screen.getByRole('navigation', { name: 'نوار پایین سایت' })
+      ).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /سبد خرید/ })).toHaveAttribute(
+         'href',
+         '/cart'
+      )
       await user.click(screen.getByRole('button', { name: 'دسته‌بندی' }))
 
       ;(usePathname as ReturnType<typeof vi.fn>).mockReturnValue('/products/p1')
@@ -345,7 +414,9 @@ describe('mobile navigation chrome', () => {
             <MobileBottomNav />
          </MobileMenuProvider>
       )
-      expect(screen.queryByRole('navigation', { name: 'نوار پایین سایت' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('navigation', { name: 'نوار پایین سایت' })
+      ).not.toBeInTheDocument()
    })
 
    it('lists categories and pages in the mobile category drawer', async () => {
@@ -358,29 +429,39 @@ describe('mobile navigation chrome', () => {
       )
 
       await user.click(screen.getByRole('button', { name: 'open drawer' }))
-      expect(screen.getByRole('navigation', { name: 'منو' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('navigation', { name: 'منو' })
+      ).toBeInTheDocument()
       expect(screen.getByRole('link', { name: /Shoes/ })).toHaveAttribute(
          'href',
          '/products?category=c1'
       )
-      expect(screen.getByRole('link', { name: 'تماس با ما' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('link', { name: 'تماس با ما' })
+      ).toBeInTheDocument()
    })
 })
 
 describe('promo affordances', () => {
    it('dismisses the crimson announcement bar for the session', async () => {
       const user = userEvent.setup()
-      const { unmount } = render(<PromoTopBanner />)
+      const { unmount } = render(promo())
       expect(
-         screen.getByRole('link', { name: 'محصولات و دسته‌بندی‌های آوالونا شاپ را ببینید' })
+         screen.getByRole('link', {
+            name: 'محصولات و دسته‌بندی‌های آوالونا شاپ را ببینید',
+         })
       ).toHaveAttribute('href', '/products')
       expect(screen.queryByText(/تا پایان امروز/)).toBeNull()
 
-      await user.click(screen.getByRole('button', { name: 'بستن نوار اطلاع‌رسانی' }))
+      await user.click(
+         screen.getByRole('button', { name: 'بستن نوار اطلاع‌رسانی' })
+      )
       expect(screen.queryByRole('region')).not.toBeInTheDocument()
-      expect(sessionStorage.getItem('avalunashop:promo-top-dismissed')).toBe('1')
+      expect(
+         sessionStorage.getItem('avalunashop:promo-top-dismissed:test-revision')
+      ).toBe('1')
       unmount()
-      render(<PromoTopBanner />)
+      render(promo())
       expect(screen.queryByRole('region')).not.toBeInTheDocument()
    })
 
@@ -396,9 +477,11 @@ describe('promo affordances', () => {
             throw new Error('quota')
          })
 
-      render(<PromoTopBanner />)
+      render(promo())
       expect(screen.getByRole('region')).toBeInTheDocument()
-      await userEvent.setup().click(screen.getByRole('button', { name: 'بستن نوار اطلاع‌رسانی' }))
+      await userEvent
+         .setup()
+         .click(screen.getByRole('button', { name: 'بستن نوار اطلاع‌رسانی' }))
       expect(screen.queryByRole('region')).not.toBeInTheDocument()
       getItem.mockRestore()
       setItem.mockRestore()
@@ -408,9 +491,14 @@ describe('promo affordances', () => {
       const user = userEvent.setup()
       const { unmount } = render(<AppInstallBanner />)
 
-      expect(screen.getByRole('link', { name: 'نصب اپ' })).toHaveAttribute('href', '/install')
+      expect(screen.getByRole('link', { name: 'نصب اپ' })).toHaveAttribute(
+         'href',
+         '/install'
+      )
       await user.click(screen.getByRole('button', { name: 'بستن پیشنهاد نصب' }))
-      expect(sessionStorage.getItem('avalunashop:app-install-dismissed')).toBe('1')
+      expect(sessionStorage.getItem('avalunashop:app-install-dismissed')).toBe(
+         '1'
+      )
       unmount()
       render(<AppInstallBanner />)
       expect(screen.queryByRole('region')).not.toBeInTheDocument()
@@ -430,12 +518,20 @@ describe('promo affordances', () => {
 
    it('shows a back-to-top button after scrolling and calls scrollTo', async () => {
       const scrollTo = vi.fn()
-      Object.defineProperty(globalThis, 'scrollY', { value: 800, configurable: true })
-      Object.defineProperty(globalThis, 'scrollTo', { value: scrollTo, configurable: true })
+      Object.defineProperty(globalThis, 'scrollY', {
+         value: 800,
+         configurable: true,
+      })
+      Object.defineProperty(globalThis, 'scrollTo', {
+         value: scrollTo,
+         configurable: true,
+      })
 
       render(<BackToTopButton />)
 
-      await userEvent.setup().click(screen.getByRole('button', { name: 'بازگشت به ابتدای صفحه' }))
+      await userEvent
+         .setup()
+         .click(screen.getByRole('button', { name: 'بازگشت به ابتدای صفحه' }))
       expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
    })
 })
@@ -450,7 +546,10 @@ describe('address selection and newsletter', () => {
          </CityProvider>
       )
 
-      await user.type(screen.getByRole('textbox', { name: 'نام شهر را جستجو کنید…' }), 'کرج')
+      await user.type(
+         screen.getByRole('textbox', { name: 'نام شهر را جستجو کنید…' }),
+         'کرج'
+      )
       await user.click(screen.getByRole('button', { name: /کرج/ }))
 
       expect(localStorage.getItem('avalunashop:city')).toBe('کرج')
@@ -465,8 +564,13 @@ describe('address selection and newsletter', () => {
          </CityProvider>
       )
 
-      await user.type(screen.getByRole('textbox', { name: 'نام شهر را جستجو کنید…' }), 'زبلستان')
-      expect(screen.getByText('شهری با این نام در فهرست ما نیست.')).toBeInTheDocument()
+      await user.type(
+         screen.getByRole('textbox', { name: 'نام شهر را جستجو کنید…' }),
+         'زبلستان'
+      )
+      expect(
+         screen.getByText('شهری با این نام در فهرست ما نیست.')
+      ).toBeInTheDocument()
    })
 
    it('opens the address modal from the location selector', async () => {
@@ -478,7 +582,9 @@ describe('address selection and newsletter', () => {
       )
 
       await user.click(screen.getByRole('button', { name: /ارسال به تهران/ }))
-      expect(screen.getByRole('dialog', { name: 'انتخاب شهر' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('dialog', { name: 'انتخاب شهر' })
+      ).toBeInTheDocument()
    })
 
    it('lets guests subscribe by routing to login and members subscribe in place', async () => {
@@ -496,7 +602,9 @@ describe('address selection and newsletter', () => {
       )
       render(<NewsletterForm />)
       await user.click(screen.getByRole('button', { name: 'عضویت در خبرنامه' }))
-      expect(await screen.findByRole('status')).toHaveTextContent('عضویت شما در خبرنامه ثبت شد.')
+      expect(await screen.findByRole('status')).toHaveTextContent(
+         'عضویت شما در خبرنامه ثبت شد.'
+      )
    })
 
    it('reports failed newsletter subscriptions', async () => {
@@ -508,7 +616,9 @@ describe('address selection and newsletter', () => {
       const user = userEvent.setup()
       const { rerender } = render(<NewsletterForm />)
       await user.click(screen.getByRole('button', { name: 'عضویت در خبرنامه' }))
-      expect(await screen.findByRole('alert')).toHaveTextContent('عضویت انجام نشد. لطفاً دوباره تلاش کنید.')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'عضویت انجام نشد. لطفاً دوباره تلاش کنید.'
+      )
 
       vi.stubGlobal(
          'fetch',
@@ -524,12 +634,16 @@ describe('account and authentication affordances', () => {
    it('renders the guest login link', () => {
       render(<AuthButton />)
 
-      expect(screen.getByRole('link', { name: 'ورود / ثبت‌نام' })).toHaveAttribute('href', '/login')
+      expect(
+         screen.getByRole('link', { name: 'ورود / ثبت‌نام' })
+      ).toHaveAttribute('href', '/login')
    })
 
    it('renders the member account menu and signs out on success', async () => {
       authValue.authenticated = true
-      const fetchMock = vi.fn(() => Promise.resolve(new Response('{}', { status: 200 })))
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(new Response('{}', { status: 200 }))
+      )
       vi.stubGlobal('fetch', fetchMock)
       const reload = vi.fn()
       stubLocation({ reload })
@@ -537,7 +651,9 @@ describe('account and authentication affordances', () => {
       render(<AuthButton />)
 
       await user.click(screen.getByRole('button', { name: 'حساب من' }))
-      expect(screen.getByRole('menuitem', { name: 'سفارش‌های من' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('menuitem', { name: 'سفارش‌های من' })
+      ).toBeInTheDocument()
       await user.click(screen.getByRole('menuitem', { name: 'خروج از حساب' }))
 
       await waitFor(() => {
@@ -573,11 +689,8 @@ describe('account and authentication affordances', () => {
    })
 })
 
-
 const suggestPayload = {
-   products: [
-      { id: 'p1', title: 'Shoe', image: '/shoe.png', brand: 'Acme' },
-   ],
+   products: [{ id: 'p1', title: 'Shoe', image: '/shoe.png', brand: 'Acme' }],
    suggestions: ['shoelace'],
 }
 
@@ -586,10 +699,13 @@ function stubSuggest(body: unknown, status = 200) {
       'fetch',
       vi.fn(() =>
          Promise.resolve(
-            new Response(typeof body === 'string' ? body : JSON.stringify(body), {
-               status,
-               headers: { 'Content-Type': 'application/json' },
-            })
+            new Response(
+               typeof body === 'string' ? body : JSON.stringify(body),
+               {
+                  status,
+                  headers: { 'Content-Type': 'application/json' },
+               }
+            )
          )
       )
    )
@@ -601,7 +717,9 @@ describe('search bar keyboard and failure paths', () => {
       const user = userEvent.setup()
       render(<SearchBar />)
 
-      const input = screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })[0]
+      const input = screen.getAllByRole('combobox', {
+         name: 'جستجوی محصولات',
+      })[0]
       await user.type(input, 'sh')
       await screen.findByRole('option', { name: /Shoe/ })
       await user.keyboard('{ArrowDown}')
@@ -615,7 +733,9 @@ describe('search bar keyboard and failure paths', () => {
       const user = userEvent.setup()
       render(<SearchBar />)
 
-      const input = screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })[0]
+      const input = screen.getAllByRole('combobox', {
+         name: 'جستجوی محصولات',
+      })[0]
       await user.type(input, 'sh')
       await screen.findByRole('option', { name: /Shoe/ })
       await user.keyboard('{ArrowDown}')
@@ -632,7 +752,9 @@ describe('search bar keyboard and failure paths', () => {
       const user = userEvent.setup()
       render(<SearchBar />)
 
-      const input = screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })[0]
+      const input = screen.getAllByRole('combobox', {
+         name: 'جستجوی محصولات',
+      })[0]
       await user.type(input, 'sh')
       await screen.findByRole('option', { name: /Shoe/ })
       await user.keyboard('{Enter}')
@@ -647,12 +769,16 @@ describe('search bar keyboard and failure paths', () => {
       const user = userEvent.setup()
       render(<SearchBar />)
 
-      const input = screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })[0]
+      const input = screen.getAllByRole('combobox', {
+         name: 'جستجوی محصولات',
+      })[0]
       await user.type(input, 'sh')
       await screen.findByRole('option', { name: /Shoe/ })
       await user.keyboard('{Escape}')
 
-      expect(screen.queryByRole('option', { name: /Shoe/ })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('option', { name: /Shoe/ })
+      ).not.toBeInTheDocument()
    })
 
    it('shows the empty state when the suggest endpoint answers with a failure', async () => {
@@ -660,7 +786,9 @@ describe('search bar keyboard and failure paths', () => {
       const user = userEvent.setup()
       render(<SearchBar />)
 
-      const input = screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })[0]
+      const input = screen.getAllByRole('combobox', {
+         name: 'جستجوی محصولات',
+      })[0]
       await user.type(input, 'sh')
       expect(
          await screen.findByText('نتیجه‌ای برای این جستجو پیدا نشد.')
@@ -672,7 +800,9 @@ describe('search bar keyboard and failure paths', () => {
       const user = userEvent.setup()
       render(<SearchBar />)
 
-      const input = screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })[0]
+      const input = screen.getAllByRole('combobox', {
+         name: 'جستجوی محصولات',
+      })[0]
       await user.type(input, 'sh')
       expect(
          await screen.findByText('نتیجه‌ای برای این جستجو پیدا نشد.')
@@ -686,7 +816,9 @@ describe('search bar keyboard and failure paths', () => {
       vi.stubGlobal('fetch', abortingFetch)
       const user = userEvent.setup()
       const { unmount } = render(<SearchBar />)
-      const input = screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })[0]
+      const input = screen.getAllByRole('combobox', {
+         name: 'جستجوی محصولات',
+      })[0]
       await user.type(input, 'sh')
       /* Wait for the debounced fetch so the AbortError branch actually runs. */
       await waitFor(() => {
@@ -702,7 +834,9 @@ describe('search bar keyboard and failure paths', () => {
          vi.fn(() => Promise.reject(new TypeError('network down')))
       )
       render(<SearchBar />)
-      const input2 = screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })[0]
+      const input2 = screen.getAllByRole('combobox', {
+         name: 'جستجوی محصولات',
+      })[0]
       await user.type(input2, 'sh')
       expect(
          await screen.findByText('نتیجه‌ای برای این جستجو پیدا نشد.')
@@ -714,7 +848,9 @@ describe('search bar keyboard and failure paths', () => {
       const user = userEvent.setup()
       render(<SearchBar />)
 
-      const input = screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })[0]
+      const input = screen.getAllByRole('combobox', {
+         name: 'جستجوی محصولات',
+      })[0]
       await user.type(input, 'sh')
       await screen.findByRole('option', { name: /Shoe/ })
       await user.click(screen.getByRole('button', { name: 'shoelace' }))
@@ -727,7 +863,9 @@ describe('search bar keyboard and failure paths', () => {
       const user = userEvent.setup()
       render(<SearchBar />)
 
-      const input = screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })[0]
+      const input = screen.getAllByRole('combobox', {
+         name: 'جستجوی محصولات',
+      })[0]
       await user.type(input, 'sh')
       const option = await screen.findByRole('option', { name: /Shoe/ })
       fireEvent.click(option)
@@ -739,7 +877,9 @@ describe('search bar keyboard and failure paths', () => {
       const user = userEvent.setup()
       render(<SearchBar />)
 
-      const input = screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })[0]
+      const input = screen.getAllByRole('combobox', {
+         name: 'جستجوی محصولات',
+      })[0]
       await user.type(input, 'sh')
       const showAll = await screen.findByRole('option', { name: /مشاهده همه/ })
       fireEvent.mouseEnter(showAll)
@@ -756,8 +896,12 @@ describe('search bar keyboard and failure paths', () => {
       const user = userEvent.setup()
       render(<SearchBar />)
 
-      await user.click(screen.getAllByRole('button', { name: 'جستجوی محصولات' })[0])
-      const overlayInput = lastOf(screen.getAllByRole('combobox', { name: 'جستجوی محصولات' }))
+      await user.click(
+         screen.getAllByRole('button', { name: 'جستجوی محصولات' })[0]
+      )
+      const overlayInput = lastOf(
+         screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })
+      )
       await user.type(overlayInput, 'sh')
       await screen.findAllByRole('option', { name: /Shoe/ })
       await user.keyboard('{ArrowDown}')
@@ -766,7 +910,9 @@ describe('search bar keyboard and failure paths', () => {
          'overlay-option-0'
       )
 
-      await user.click(lastOf(screen.getAllByRole('button', { name: 'shoelace' })))
+      await user.click(
+         lastOf(screen.getAllByRole('button', { name: 'shoelace' }))
+      )
       expect(overlayInput).toHaveValue('shoelace')
    })
 })
@@ -797,18 +943,26 @@ describe('layout chrome coverage gaps', () => {
       act(() => {
          vi.advanceTimersByTime(200)
       })
-      expect(screen.getByRole('region', { name: 'دسته‌بندی کالاها' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('region', { name: 'دسته‌بندی کالاها' })
+      ).toBeInTheDocument()
 
       fireEvent.mouseLeave(required(container.firstElementChild))
       act(() => {
          vi.advanceTimersByTime(200)
       })
-      expect(screen.queryByRole('region', { name: 'دسته‌بندی کالاها' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('region', { name: 'دسته‌بندی کالاها' })
+      ).not.toBeInTheDocument()
 
       fireEvent.click(trigger)
-      expect(screen.getByRole('region', { name: 'دسته‌بندی کالاها' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('region', { name: 'دسته‌بندی کالاها' })
+      ).toBeInTheDocument()
       fireEvent.click(trigger)
-      expect(screen.queryByRole('region', { name: 'دسته‌بندی کالاها' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('region', { name: 'دسته‌بندی کالاها' })
+      ).not.toBeInTheDocument()
       vi.useRealTimers()
    })
 
@@ -816,10 +970,15 @@ describe('layout chrome coverage gaps', () => {
       vi.useFakeTimers()
       const { rerender } = render(<CategoryMegaMenu categories={categories} />)
 
-      fireEvent.mouseEnter(screen.getByRole('button', { name: 'دسته‌بندی کالاها' }))
+      fireEvent.mouseEnter(
+         screen.getByRole('button', { name: 'دسته‌بندی کالاها' })
+      )
       await act(() => vi.advanceTimersByTimeAsync(200))
       fireEvent.mouseEnter(screen.getByRole('link', { name: /Bags/ }))
-      expect(screen.getByRole('link', { name: /Bags/ })).toHaveAttribute('aria-current', 'true')
+      expect(screen.getByRole('link', { name: /Bags/ })).toHaveAttribute(
+         'aria-current',
+         'true'
+      )
 
       rerender(
          <CategoryMegaMenu
@@ -829,7 +988,10 @@ describe('layout chrome coverage gaps', () => {
          />
       )
 
-      expect(screen.getByRole('link', { name: /Fresh/ })).toHaveAttribute('aria-current', 'true')
+      expect(screen.getByRole('link', { name: /Fresh/ })).toHaveAttribute(
+         'aria-current',
+         'true'
+      )
       vi.useRealTimers()
    })
 
@@ -842,10 +1004,14 @@ describe('layout chrome coverage gaps', () => {
       )
 
       await user.click(screen.getByRole('button', { name: /ارسال به تهران/ }))
-      expect(screen.getByRole('dialog', { name: 'انتخاب شهر' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('dialog', { name: 'انتخاب شهر' })
+      ).toBeInTheDocument()
 
       await user.click(screen.getByRole('button', { name: 'بستن' }))
-      expect(screen.queryByRole('dialog', { name: 'انتخاب شهر' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('dialog', { name: 'انتخاب شهر' })
+      ).not.toBeInTheDocument()
    })
 })
 
@@ -863,7 +1029,7 @@ describe('mobile bottom navigation coverage gaps', () => {
             <MobileBottomNav />
          </MobileMenuProvider>
       )
-      expect(screen.getByRole('link', { name: 'سبد خرید' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: /سبد خرید/ })).toHaveAttribute(
          'aria-current',
          'page'
       )
@@ -892,7 +1058,9 @@ describe('mobile bottom navigation coverage gaps', () => {
          </MobileMenuProvider>
       )
 
-      expect(screen.getByRole('navigation', { name: 'نوار پایین سایت' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('navigation', { name: 'نوار پایین سایت' })
+      ).toBeInTheDocument()
       expect(container.querySelector('.bg-digikala')).toBeNull()
    })
 })
@@ -972,7 +1140,9 @@ describe('auth button failure status gap', () => {
       const user = userEvent.setup()
       render(<SearchBar />)
 
-      const input = screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })[0]
+      const input = screen.getAllByRole('combobox', {
+         name: 'جستجوی محصولات',
+      })[0]
       await user.type(input, 'sh')
       await screen.findByRole('option', { name: /مشاهده همه/ })
       const shoe = screen.getByRole('option', { name: /Shoe/ })
@@ -996,7 +1166,9 @@ describe('auth button failure status gap', () => {
       const user = userEvent.setup()
       render(<SearchBar />)
 
-      const input = screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })[0]
+      const input = screen.getAllByRole('combobox', {
+         name: 'جستجوی محصولات',
+      })[0]
       await user.click(input)
       await user.keyboard('{Enter}')
 
@@ -1008,11 +1180,17 @@ describe('auth button failure status gap', () => {
       const user = userEvent.setup()
       render(<SearchBar />)
 
-      await user.click(screen.getAllByRole('button', { name: 'جستجوی محصولات' })[0])
-      const overlayInput = lastOf(screen.getAllByRole('combobox', { name: 'جستجوی محصولات' }))
+      await user.click(
+         screen.getAllByRole('button', { name: 'جستجوی محصولات' })[0]
+      )
+      const overlayInput = lastOf(
+         screen.getAllByRole('combobox', { name: 'جستجوی محصولات' })
+      )
       await user.type(overlayInput, 'sh')
       await screen.findAllByRole('option', { name: /مشاهده همه/ })
-      const overlayShowAll = lastOf(screen.getAllByRole('option', { name: /مشاهده همه/ }))
+      const overlayShowAll = lastOf(
+         screen.getAllByRole('option', { name: /مشاهده همه/ })
+      )
       fireEvent.click(overlayShowAll)
 
       expect(routerMock.push).toHaveBeenCalledWith(
@@ -1029,15 +1207,23 @@ describe('auth button failure status gap', () => {
       act(() => {
          fireEvent.pointerDown(panel)
       })
-      expect(screen.getByRole('region', { name: 'دسته‌بندی کالاها' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('region', { name: 'دسته‌بندی کالاها' })
+      ).toBeInTheDocument()
 
       act(() => {
-         globalThis.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+         globalThis.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter' })
+         )
       })
-      expect(screen.getByRole('region', { name: 'دسته‌بندی کالاها' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('region', { name: 'دسته‌بندی کالاها' })
+      ).toBeInTheDocument()
 
       act(() => {
-         globalThis.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+         globalThis.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape' })
+         )
       })
       expect(
          screen.queryByRole('region', { name: 'دسته‌بندی کالاها' })
@@ -1059,7 +1245,9 @@ describe('auth button failure status gap', () => {
          vi.advanceTimersByTime(200)
       })
 
-      expect(screen.getByRole('region', { name: 'دسته‌بندی کالاها' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('region', { name: 'دسته‌بندی کالاها' })
+      ).toBeInTheDocument()
       vi.useRealTimers()
    })
 

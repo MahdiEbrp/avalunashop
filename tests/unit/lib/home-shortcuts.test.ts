@@ -57,7 +57,7 @@ it('keeps real roots, applies hidden/order/icon overrides, leaves category artwo
          id: 'a',
          label: 'a',
          href: '/products?category=a',
-         image: null,
+         image: '/category.png',
          icon: 'gift',
       },
    ])

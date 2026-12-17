@@ -1,3 +1,4 @@
+import { ContactDetails } from '@/components/content/contact-details'
 import { useTranslations } from 'next-intl'
 
 const PrivacyPolicy = () => {
@@ -18,10 +19,9 @@ const PrivacyPolicy = () => {
 
             <h2 className="text-xl font-semibold mb-2">{t('contactTitle')}</h2>
             <p className="mb-4">
-               {t('contactPrefix')}{' '}
-               <a href="mailto:hello@avalunashop.com">hello@avalunashop.com</a>{' '}
-               {t('contactSuffix')}
+               {t('contactPrefix')} {t('contactSuffix')}
             </p>
+            <ContactDetails />
          </div>
       </div>
    )

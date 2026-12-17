@@ -1,4 +1,4 @@
-import config from '@/config/site'
+import { ContactDetails } from '@/components/content/contact-details'
 import { getTranslations } from 'next-intl/server'
 
 /** A titled block of policy copy, already translated. */
@@ -38,7 +38,6 @@ export async function PolicyPage({
    extra?: React.ReactNode
 }>) {
    const t = await getTranslations(namespace)
-   const footerT = await getTranslations('footer')
 
    return (
       <div dir="rtl" className="mx-auto max-w-3xl px-4 py-10">
@@ -66,26 +65,11 @@ export async function PolicyPage({
             {extra}
          </div>
 
-         <footer className="mt-10 space-y-1 rounded-xl border border-border bg-muted/40 p-4 text-sm leading-7">
-            <p>
-               <span className="font-semibold">{footerT('support')}: </span>
-               <a
-                  className="text-primary hover:underline"
-                  href={config.links.support}
-               >
-                  {config.supportEmail}
-               </a>
-            </p>
-            <p>
-               <a
-                  className="text-primary hover:underline"
-                  href={`tel:${config.supportPhone}`}
-                  dir="ltr"
-               >
-                  {config.supportPhone}
-               </a>
-            </p>
-         </footer>
+         {namespace === 'contactPage' ? null : (
+            <footer className="mt-10 space-y-1 rounded-xl border border-border bg-muted/40 p-4 text-sm leading-7">
+               <ContactDetails />
+            </footer>
+         )}
       </div>
    )
 }

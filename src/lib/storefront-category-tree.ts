@@ -1,6 +1,7 @@
 import { collectSubtreeIds } from '@/lib/category-tree'
 
 export interface StorefrontCategory {
+   iconName?: import('@/lib/content-schema').ContentIconName
    id: string
    title: string
    image?: string | null

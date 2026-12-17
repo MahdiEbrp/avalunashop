@@ -1,17 +1,19 @@
 'use client'
 
+import { ContentIcon } from '@/components/content/content-icon'
 import {
    Accordion,
    AccordionContent,
    AccordionItem,
    AccordionTrigger,
 } from '@/components/ui/accordion'
+import type { ContentIconName } from '@/lib/content-schema'
 import { cn } from '@/lib/utils'
 import Link from 'next/link'
 
 export interface FooterLinkGroup {
    title: string
-   links: { title: string; href: string }[]
+   links: { title: string; href: string; icon?: ContentIconName }[]
 }
 
 /**
@@ -46,7 +48,10 @@ export function FooterLinkGroups({
                               href={link.href}
                               className="text-2xs text-muted-foreground transition-colors hover:text-digikala"
                            >
-                              {link.title}
+                              <span className="inline-flex items-center gap-2">
+                                 <ContentIcon name={link.icon ?? 'none'} />
+                                 {link.title}
+                              </span>
                            </Link>
                         </li>
                      ))}
@@ -73,7 +78,10 @@ export function FooterLinkGroups({
                                  href={link.href}
                                  className="text-xs text-muted-foreground transition-colors hover:text-digikala"
                               >
-                                 {link.title}
+                                 <span className="inline-flex items-center gap-2">
+                                    <ContentIcon name={link.icon ?? 'none'} />
+                                    {link.title}
+                                 </span>
                               </Link>
                            </li>
                         ))}

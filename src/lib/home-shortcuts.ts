@@ -70,7 +70,7 @@ export function buildHomeShortcuts(
          id: category.id,
          label: category.title,
          href: categoryHref(category.id),
-         image: setting?.icon ? null : category.image,
+         image: category.image,
          icon: setting?.icon ?? undefined,
       }))
 }

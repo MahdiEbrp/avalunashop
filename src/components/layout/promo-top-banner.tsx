@@ -1,12 +1,14 @@
 'use client'
 
+import { useStorefrontContent } from '@/components/content/content-provider'
+import { announcementVisible } from '@/lib/content-schema'
 import { cn } from '@/lib/utils'
 import { ShoppingBagIcon, XIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useState, useSyncExternalStore } from 'react'
 
-const STORAGE_KEY = 'avalunashop:promo-top-dismissed'
+const STORAGE_KEY = 'avalunashop:promo-top-dismissed:'
 
 /* sessionStorage is the cross-mount source of truth; useSyncExternalStore
    reads it after hydration (server snapshot stays `false` so SSR markup matches the
@@ -16,10 +18,24 @@ function unsubscribeNoop() {
 }
 
 const subscribeNoop = () => unsubscribeNoop
+let storefrontClock = 0
+const subscribeClock = (onChange: () => void) => {
+   storefrontClock = Date.now()
+   onChange()
+   const timer = globalThis.setInterval(() => {
+      storefrontClock = Date.now()
+      onChange()
+   }, 60_000)
+   return () => {
+      globalThis.clearInterval(timer)
+   }
+}
+const getClockSnapshot = () => storefrontClock
+const getClockServerSnapshot = () => 0
 
-function getSnapshot(): boolean {
+function getSnapshot(storageKey: string): boolean {
    try {
-      return globalThis.sessionStorage?.getItem(STORAGE_KEY) === '1'
+      return globalThis.sessionStorage?.getItem(storageKey) === '1'
    } catch {
       /* Storage blocked — keep showing the bar. */
       return false
@@ -31,9 +47,9 @@ function getServerSnapshot(): boolean {
 }
 
 /** Persisted dismissal; local state covers browsers where storage is blocked. */
-function dismiss() {
+function dismiss(storageKey: string) {
    try {
-      globalThis.sessionStorage?.setItem(STORAGE_KEY, '1')
+      globalThis.sessionStorage?.setItem(storageKey, '1')
    } catch {
       /* Storage blocked — the bar just reappears next mount. */
    }
@@ -47,15 +63,25 @@ export function PromoTopBanner({
    className,
 }: Readonly<{ className?: string }>) {
    const t = useTranslations('promoTop')
-   const [dismissedLocally, setDismissedLocally] = useState(false)
+   const { revision, content } = useStorefrontContent()
+   const announcement = content.announcement
+   const storageKey = `${STORAGE_KEY}${revision}`
+   const [dismissedRevision, setDismissedRevision] = useState<string | null>(
+      null
+   )
    const dismissedThisSession = useSyncExternalStore(
       subscribeNoop,
-      getSnapshot,
+      () => getSnapshot(storageKey),
       getServerSnapshot
    )
-   const dismissed = dismissedLocally || dismissedThisSession
+   const dismissed = dismissedRevision === revision || dismissedThisSession
+   const now = useSyncExternalStore(
+      subscribeClock,
+      getClockSnapshot,
+      getClockServerSnapshot
+   )
 
-   if (dismissed) return null
+   if (dismissed || !announcementVisible(content, now)) return null
 
    return (
       <div
@@ -71,17 +97,17 @@ export function PromoTopBanner({
             aria-hidden="true"
          />
          <Link
-            href="/products"
+            href={announcement.href}
             className="truncate underline-offset-4 transition hover:underline"
          >
-            {t('text')}
+            {announcement.text}
          </Link>
          <button
             type="button"
             aria-label={t('dismiss')}
             onClick={() => {
-               setDismissedLocally(true)
-               dismiss()
+               setDismissedRevision(revision)
+               dismiss(storageKey)
             }}
             className="absolute end-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-white/90 transition hover:bg-white/20 hover:text-white"
          >

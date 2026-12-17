@@ -1,16 +1,13 @@
 'use client'
 
+import { ContentIcon } from '@/components/content/content-icon'
+import { useStorefrontContent } from '@/components/content/content-provider'
 import { useAuthenticated } from '@/hooks/useAuthentication'
+import { visibleMenu } from '@/lib/content-schema'
 import { buildMiniCart } from '@/lib/mini-cart'
 import { cn } from '@/lib/utils'
 import { CartContextProvider, useCartContext } from '@/state/Cart'
 import { useMobileMenu } from '@/state/MobileMenu'
-import {
-   CircleUserRoundIcon,
-   HomeIcon,
-   LayoutGridIcon,
-   ShoppingBasketIcon,
-} from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -18,6 +15,11 @@ import { usePathname } from 'next/navigation'
 import { GuestAuthButton } from './auth-drawer'
 
 const faCount = new Intl.NumberFormat('fa-IR')
+const itemClass = (active: boolean) =>
+   cn(
+      'flex h-full flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors',
+      active ? 'text-digikala' : 'text-muted-foreground'
+   )
 
 /**
  * Fixed bottom navigation for <lg screens: خانه / دسته‌بندی / سبد / حساب من.
@@ -34,6 +36,7 @@ export function MobileBottomNav() {
 
 function MobileBottomNavInner() {
    const t = useTranslations('mobileBottomNav')
+   const { content } = useStorefrontContent()
    const pathname = usePathname()
    const { authenticated } = useAuthenticated()
    const { toggle } = useMobileMenu()
@@ -44,67 +47,71 @@ function MobileBottomNavInner() {
    const isProductPage = /^\/products\/[^/]+/.test(pathname ?? '')
    if (isProductPage) return null
 
-   const itemClass = (active: boolean) =>
-      cn(
-         'flex h-full flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors',
-         active ? 'text-digikala' : 'text-muted-foreground'
-      )
-
    return (
       <nav
          aria-label={t('aria')}
          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
-         <div className="mx-auto grid h-14 max-w-lg grid-cols-4">
-            <Link
-               href="/"
-               className={itemClass(pathname === '/')}
-               aria-current={pathname === '/' ? 'page' : undefined}
-            >
-               <HomeIcon className="h-5 w-5" aria-hidden="true" />
-               {t('home')}
-            </Link>
-            <button
-               type="button"
-               className={itemClass(false)}
-               onClick={toggle}
-               aria-label={t('categories')}
-            >
-               <LayoutGridIcon className="h-5 w-5" aria-hidden="true" />
-               {t('categories')}
-            </button>
-            <Link
-               href="/cart"
-               className={cn(itemClass(pathname === '/cart'), 'relative')}
-               aria-label={t('cart')}
-               aria-current={pathname === '/cart' ? 'page' : undefined}
-            >
-               <span className="relative">
-                  <ShoppingBasketIcon className="h-5 w-5" aria-hidden="true" />
-                  {itemsCount > 0 ? (
-                     <span className="absolute -end-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-digikala px-1 text-xs font-black tabular-nums leading-none text-white">
-                        {faCount.format(itemsCount)}
-                     </span>
-                  ) : null}
-               </span>
-               {t('cart')}
-            </Link>
-            {authenticated ? (
-               <Link
-                  href="/profile"
-                  className={itemClass(
-                     pathname?.startsWith('/profile') ?? false
-                  )}
-                  aria-current={
-                     pathname?.startsWith('/profile') ? 'page' : undefined
-                  }
-               >
-                  <CircleUserRoundIcon className="h-5 w-5" aria-hidden="true" />
-                  {t('account')}
-               </Link>
-            ) : (
-               <GuestAuthButton navigation className={itemClass(false)} />
-            )}
+         <div className="mx-auto grid h-14 max-w-lg grid-flow-col auto-cols-fr">
+            {visibleMenu(content, 'bottom').map((item) => {
+               const active =
+                  pathname === item.href ||
+                  (item.action === 'account' &&
+                     pathname?.startsWith('/profile'))
+               const cls = itemClass(active)
+               if (item.action === 'categories')
+                  return (
+                     <button
+                        key={item.id}
+                        type="button"
+                        className={cls}
+                        onClick={toggle}
+                        aria-label={item.label}
+                     >
+                        <ContentIcon name={item.icon} />
+                        {item.label}
+                     </button>
+                  )
+               if (item.action === 'cart')
+                  return (
+                     <Link
+                        key={item.id}
+                        href="/cart"
+                        className={cn(cls, 'relative')}
+                        aria-current={active ? 'page' : undefined}
+                     >
+                        <span className="relative">
+                           <ContentIcon name={item.icon} />
+                           {itemsCount > 0 ? (
+                              <span className="absolute -end-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-digikala px-1 text-xs font-black tabular-nums leading-none text-white">
+                                 {faCount.format(itemsCount)}
+                              </span>
+                           ) : null}
+                        </span>
+                        {item.label}
+                     </Link>
+                  )
+               if (item.action === 'account' && !authenticated)
+                  return (
+                     <GuestAuthButton
+                        key={item.id}
+                        navigation
+                        className={cls}
+                     />
+                  )
+               const href = item.action === 'account' ? '/profile' : item.href
+               return (
+                  <Link
+                     key={item.id}
+                     href={href}
+                     className={cls}
+                     aria-current={active ? 'page' : undefined}
+                  >
+                     <ContentIcon name={item.icon} />
+                     {item.label}
+                  </Link>
+               )
+            })}
          </div>
       </nav>
    )

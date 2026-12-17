@@ -68,6 +68,7 @@ export function ShortcutIcons({
                         image={item.image}
                         label={item.label}
                         icon={Icon}
+                        iconName={item.iconName}
                         sizes="(min-width: 768px) 64px, 56px"
                      />
                   </span>
