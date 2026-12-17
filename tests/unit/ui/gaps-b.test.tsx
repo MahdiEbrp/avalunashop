@@ -113,7 +113,7 @@ describe('empty admin collections still render their headings', () => {
       prismaMock.product.count.mockResolvedValue(0)
       prismaMock.product.findMany.mockResolvedValue([])
 
-      const element = await (Page as () => Promise<never>)()
+      const element = await Page({})
       render(element)
 
       expect(screen.getByText(heading)).toBeInTheDocument()
