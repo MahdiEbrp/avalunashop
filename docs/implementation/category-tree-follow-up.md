@@ -109,3 +109,94 @@ production build and full repository coverage/lint remain gates for this phase;
 unit Prisma doubles are not evidence of those. The existing 72-candidate latest
 product preview query is unchanged. No live-store writes, deployment, commit,
 or pull request was performed.
+
+## Follow-up: real local menu persistence and browser acceptance
+
+Built this revision successfully with `npm run build -- --webpack` against a
+throwaway PGlite PostgreSQL socket and PrismaPg. Google font CSS/files were
+supplied locally because this environment restricts outbound hosts. Exercised
+the optimized app using `next start` and headless Chromium at 1280x900 and
+375x812. Next warned that standalone packaging should use its generated server;
+this test did not validate that entrypoint or the default Turbopack build.
+
+Fixture setup used local-only owner/staff accounts with signed test JWTs and an
+electronics → mobile → Samsung hierarchy. Samsung A15 was linked at Samsung;
+additional populated roots made navigation expansion testable. No real login,
+OTP, payment or live-store writes were performed.
+
+Actual HTTP, browser and database checks passed (no mocked API responses):
+
+- Anonymous PUT 401, non-owner PUT 403, unknown category PUT 400.
+- Owner form saved hiding electronics plus promoting root 11. AppSetting held
+  exactly those two overrides and recorded `updatedBy=local-owner`.
+- Success confirmation survived refresh; hidden state survived full reload.
+- Desktop and mobile initially displayed nine roots; “more” exposed all eleven
+  remaining visible roots, with root 11 promoted first. Electronics was absent
+  from those menus, but its separate homepage category/grid remained available.
+- `/products?category=electronics` still rendered Samsung A15 while the branch
+  was hidden from menus, confirming menu-only visibility rather than activity.
+- Reset alone did not write; Save stored `[]`, restored electronics as the first
+  root, and restored the mobile/Samsung links in the desktop branch preview.
+- Mobile editor and storefront had no document horizontal overflow. After
+  awaiting drawer animations, its bounds were x=52.5, width=322.5 in a 375px
+  viewport. Screenshots were inspected; no uncaught browser page errors were
+  recorded in the successful optimized-build run.
+
+Ignored evidence: `artifacts/menu-acceptance/report.json`, editor desktop/mobile,
+menu desktop/mobile and restored-tree PNGs. Local harness lives under ignored
+`node_modules/.cache/menu-acceptance`.
+
+Preliminary development-server attempts were unstable: menu interactions did
+not complete, repeated homepage GETs were observed and the dev process exited.
+The cause is not established; this is not counted as a successful dev acceptance
+or claimed fixed by the production run. Optimized-build acceptance subsequently
+passed. An initial mobile screenshot captured an animation in progress; final
+bounds/screenshot were taken after animations settled.
+
+Full repository coverage/lint, physical devices, staging/CDN/multi-instance
+behavior and real session issuance remain separate gates. This phase changed
+only documentation; no new commit, PR, deployment or production data writes
+were performed.
+
+Final remote status check: PR172 CI run `50024349391` completed successfully.
+This is the CI result for the merged implementation, not a new run for this
+documentation-only follow-up.
+
+## Next phase: independent leaf product previews
+
+Replaced the globally newest 72-product candidate window in the storefront
+layout. `getCategoryPreviewProducts` now uses one parameterized PostgreSQL
+`unnest(...::text[])` + lateral query with a separate `LIMIT 4` for each requested
+leaf root. Only PUBLISHED/available products qualify; ordering is newest first
+with product id as a deterministic tie-break. A category with older products is
+no longer starved by another category's 100 newer products. Result size is at
+most four times the number of requested leaf ids; this is not a production query
+performance benchmark.
+
+Menu settings and active category-tree resolution run before selecting preview
+ids, so hidden roots and real catalog branches do not request previews. Hiding
+all children in menu settings does not turn a parent into a genuine catalog
+leaf. Only root leaves need product previews: non-leaf root previews still show
+second/third-level category links. No per-category network query loop or schema
+change was added, and an unavailable preview read still leaves navigation usable.
+
+Validation:
+
+- 54 tests across six suites passed. Production SQL was executed in PGlite with
+  100 newer busy-category products, two older quiet-category products, drafts,
+  unavailable products, an empty category, duplicate requested ids and timestamp
+  ties. Each leaf retained its own correct newest-first result set.
+- Actual `PrismaPg` + disposable socket roundtrip returned Samsung A15 for two
+  requested category ids, verifying array binding through the real driver.
+- New preview loader: 100% focused statements/branches/functions/lines coverage.
+- Application/test TypeScript, changed-file ESLint and Tailwind package check
+  passed. Full repository checks, a new build and browser acceptance of the
+  changed loader remain separate gates.
+- The navigation test's matchMedia fixture now overrides read-only matches/media
+  properties with descriptors rather than assigning to getter-only properties;
+  the test initially failed in the installed jsdom environment, then passed
+  without changing application behavior or assertions.
+
+No live-store writes, data migration, deployment, new commit or PR was performed.
+The previous menu browser/database acceptance report above is retained, but
+predates this loader change and is not claimed as a new browser run for it.

@@ -7,8 +7,8 @@ import { MobileCategoryDrawer } from '@/components/layout/mobile-category-drawer
 import { PromoTopBanner } from '@/components/layout/promo-top-banner'
 import { applyCategoryMenu } from '@/lib/category-menu'
 import { getCategoryMenuSettings } from '@/lib/category-menu-settings'
+import { getCategoryPreviewProducts } from '@/lib/category-preview-products'
 import { requireInstallation } from '@/lib/install-guard'
-import prisma from '@/lib/prisma'
 import { getStorefrontCategories } from '@/lib/storefront-categories'
 import { storefrontCategoryTree } from '@/lib/storefront-category-tree'
 import { CartContextProvider } from '@/state/Cart'
@@ -29,52 +29,23 @@ export default async function DashboardLayout({
 
    const categories = await getStorefrontCategories().catch(() => [])
 
-   /* One query for the preview pane: bucket the newest products by category. */
-   const categoryIds = new Set(categories.map((category) => category.id))
-   const latestProducts =
-      categoryIds.size === 0
-         ? []
-         : await prisma.product
-              .findMany({
-                 where: {
-                    status: 'PUBLISHED',
-                    isAvailable: true,
-                    categories: { some: { id: { in: [...categoryIds] } } },
-                 },
-                 select: {
-                    id: true,
-                    title: true,
-                    createdAt: true,
-                    categories: {
-                       select: { id: true },
-                       where: { id: { in: [...categoryIds] } },
-                    },
-                 },
-                 orderBy: { createdAt: 'desc' },
-                 take: 72,
-              })
-              .catch(() => [])
-
-   const productsByCategory = new Map<string, { id: string; title: string }[]>()
-   for (const product of latestProducts) {
-      for (const category of product.categories) {
-         const bucket = productsByCategory.get(category.id) ?? []
-         if (bucket.length < 4) {
-            bucket.push({ id: product.id, title: product.title })
-            productsByCategory.set(category.id, bucket)
-         }
-      }
-   }
-
-   const rail = applyCategoryMenu(
-      storefrontCategoryTree(
-         categories.map((category) => ({
-            ...category,
-            products: productsByCategory.get(category.id) ?? [],
-         }))
-      ),
+   const menuTree = applyCategoryMenu(
+      storefrontCategoryTree(categories),
       await getCategoryMenuSettings()
    )
+   // Only genuine leaf roots show a product preview. Menu-hidden children do
+   // not turn their parent into a catalog leaf.
+   const parents = new Set(categories.map((category) => category.parentId))
+   const leafIds = menuTree
+      .filter((category) => !parents.has(category.id))
+      .map((category) => category.id)
+   const products = await getCategoryPreviewProducts(leafIds).catch(() => [])
+   const rail = menuTree.map((category) => ({
+      ...category,
+      products: products
+         .filter((product) => product.categoryId === category.id)
+         .map(({ id, title }) => ({ id, title })),
+   }))
 
    return (
       <UserContextProvider>
