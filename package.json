@@ -36,6 +36,7 @@
       "tailwind:check": "npm-check-updates --filter tailwindcss,@tailwindcss/postcss,@tailwindcss/typography --target minor",
       "test": "npm run test:e2e && npm run test:stress",
       "test:e2e": "node tests/e2e.mjs",
+      "test:phase-one": "node tests/phase-one.mjs",
       "test:stress": "node tests/stress.mjs",
       "test:unit": "vitest run",
       "test:changed": "node scripts/test-changed.mjs",

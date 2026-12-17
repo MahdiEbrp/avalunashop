@@ -42,3 +42,10 @@ it('removes the last selection without leaving an empty brand parameter', () => 
    fireEvent.click(screen.getAllByRole('checkbox')[0])
    expect(routerMock.replace.mock.lastCall?.[0]).toBe('/products?category=mobile&q=phone&sort=cheapest')
 })
+
+it('returns to the bare pathname when the final filter is removed', () => {
+   useSearchParams.mockReturnValue(new URLSearchParams('brand=b0&page=2'))
+   render(<BrandChoices brands={[{ id: 'b0', title: 'برند' }]} selected="b0" />)
+   fireEvent.click(screen.getByRole('checkbox'))
+   expect(routerMock.replace).toHaveBeenLastCalledWith('/products', { scroll: false })
+})

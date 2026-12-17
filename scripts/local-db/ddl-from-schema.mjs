@@ -436,7 +436,9 @@ function emitJoinTables(models) {
             is the far side of an implicit many-to-many. */
          if (!field.isList) continue
          if (!models.has(field.type)) continue
-         if (field.attributes.some((a) => a.key === 'relation')) continue
+         const relation = field.attributes.find((a) => a.key === 'relation')
+         if (relation?.args.includes('fields:')) continue
+         const relationName = relation?.args.match(/^\s*"([^"]+)"/)?.[1]
 
          const other = field.type
 
@@ -445,12 +447,12 @@ function emitJoinTables(models) {
          const back = models
             .get(other)
             .fields.some(
-               (f) => f.isList && f.type === name && !f.attributes.some((a) => a.key === 'relation')
+               (f) => f.isList && f.type === name && f.attributes.find((a) => a.key === 'relation')?.args.match(/^\s*"([^"]+)"/)?.[1] === relationName
             )
          if (!back) continue
 
          const [first, second] = [name, other].sort()
-         const table = `_${first}To${second}`
+         const table = relationName ? `_${relationName}` : `_${first}To${second}`
          if (seen.has(table)) continue
          seen.add(table)
 

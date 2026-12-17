@@ -327,8 +327,9 @@ customer data were not changed during phase-one implementation.
    declaration alone is insufficient. The SQL is intentionally outside
    `prisma/sql` so automatic release scripts do not apply it.
 5. Inspect `pg_indexes` and `pg_constraint`: the sibling index must be unique,
-   valid, and have `NULLS NOT DISTINCT`. `IF NOT EXISTS` is not validation of an
-   existing index. After any later `db:push`, repeat this inspection; stop if
+   valid, and have `NULLS NOT DISTINCT`. The release script first creates a
+   separate strict guard index, then replaces the old nullable composite index
+   or constraint inside the transaction; it does not trust `IF NOT EXISTS`. After any later `db:push`, repeat this inspection; stop if
    Prisma proposes replacing it with ordinary nullable uniqueness.
 6. On disposable staging data verify: same title under two different parents
    succeeds; duplicate under one parent or two roots fails; moving a category
@@ -376,3 +377,45 @@ pooled URL, never browser-facing localhost URLs.
 - Run application/test typechecks, changed-file lint, unit suite, Tailwind check,
   production build, then isolated browser acceptance. Coverage thresholds stay
   unchanged. Record environmental blockers rather than claiming a green gate.
+
+
+## Optional shared cache for self-hosted replicas
+
+Vercel uses its native distributed cache; leave `NEXT_SHARED_CACHE_DIR` unset
+there. For self-hosted replicas, the built-in process-local tag manifest alone
+is not a cross-process invalidation solution. Set `NEXT_SHARED_CACHE_DIR` to an
+**absolute shared mounted directory at build and runtime** for every replica.
+`next.config.js` then enables `scripts/shared-cache-handler.mjs` and disables
+Next's in-process cache. Do not point different replicas at separate local disks.
+The mount must support atomic rename and replicas must use synchronized clocks.
+Treat this directory as trusted server data, not user-upload storage. Manage
+capacity/retention with the hosting platform; do not delete it during active
+writes. This adapter is optional, not a replacement for Vercel/CDN validation.
+
+The handler hashes cache/tag filenames, uses atomic writes and checks persisted
+tag invalidations on each read. The phase-one acceptance suite warms a second
+independent Next process, changes a category through the authenticated API, and
+asserts that both processes observe the updated title on their next request.
+
+### Repeatable disposable phase-one acceptance
+
+After provisioning the repository schema in a **disposable local PostgreSQL 15+**,
+build with the local database URL and (for the two-process test) the same shared
+cache directory. Then run the normal E2E suite and:
+
+```sh
+TEST_DISPOSABLE_DB=1 \
+DATABASE_URL=postgresql://shop:shop@127.0.0.1:5432/avalunashop \
+NEXT_SHARED_CACHE_DIR=/absolute/shared/test-cache \
+npm run test:phase-one
+```
+
+This suite writes fixture users/categories/products and applies the reviewed
+manual SQL **only to that disposable database**. It refuses non-loopback URLs
+and requires an explicit disposable flag. Use a new database for each complete
+acceptance run. It rehearses release and rollback in an isolated test schema,
+checks real HTTP cache invalidation, and records timings for 10,000 matching
+products and the exact production LATERAL preview SQL. The ignored machine
+report is `artifacts/phase-one-acceptance.json`. CI runs it after E2E against its
+throwaway PostgreSQL service; it does not execute the manual release SQL on a
+production deployment. Neither this test nor a green CI authorizes live writes.
