@@ -138,3 +138,36 @@ Local validation after this correction:
 This closes the known local regression from PR168. It does not retroactively
 make that historical CI run green or replace a fresh CI run on the next PR.
 No deployment, real store writes, or new commit/PR was performed in this follow-up.
+
+## Follow-up: default Turbopack and standalone packaging
+
+Default `npm run build` (Next 16.4.6 Turbopack, without `--webpack`) passed
+against an empty disposable PGlite database, including generated types and
+prerendering. No application/configuration/dependency files were changed.
+
+The restricted environment cannot fetch Google Fonts. Build-only
+`NEXT_FONT_GOOGLE_MOCKED_RESPONSES` supplied the Baloo Bhaijaan 2 stylesheet
+from an npm font package with its real font files served over local HTTP.
+The webpack harness's Proxy response map and filesystem font URLs did not work
+with Turbopack; an explicit URL map plus HTTP font URLs did. These were local
+harness failures, not changes to the application's font configuration. An early
+attempt without a running database also failed prerendering; the successful run
+used the disposable database. No failed attempt is counted as build acceptance.
+
+Following the installed Next output documentation, copied `public` and
+`.next/static` into the generated standalone directory, then started
+`node .next/standalone/server.js` with `HOSTNAME=0.0.0.0`. HTTP smoke checks passed:
+
+- Homepage 200 with Persian RTL markup.
+- Referenced CSS and JavaScript assets 200.
+- `/api/health` 200 with database reachable.
+- Anonymous shortcut-settings PUT rejected with 401.
+
+Evidence: ignored `artifacts/standalone-check/report.json`; build/runtime harness
+and fixtures remain under ignored `node_modules/.cache/standalone-check`.
+This was an empty-database HTTP packaging smoke test, not a browser hydration,
+owner save/reload, multi-instance/CDN, real Google Fonts network, or staging test.
+The earlier owner persistence/browser evidence remains a separate webpack test.
+PR169 CI run `49999072312` was still in progress when checked during this phase;
+no final CI success is claimed. No deployment, live-store writes, new commit, or
+pull request was performed.
