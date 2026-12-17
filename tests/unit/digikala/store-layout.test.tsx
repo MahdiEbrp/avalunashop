@@ -31,31 +31,16 @@ const category = {
    parentId: null, sortOrder: 0, productCount: 7,
 }
 
-const product = (index: number) => ({
-   id: `p${index}`,
-   title: `Product ${index}`,
-   createdAt: new Date(`2026-01-0${index}T00:00:00.000Z`),
-   categories: [{ id: 'c1' }],
-})
-
 describe('storefront layout category rail', () => {
 
-   it('buckets the newest products per category with a four-item cap', async () => {
-      prismaMock.$queryRaw.mockResolvedValue([category])
-      prismaMock.product.findMany.mockResolvedValue([
-         product(1),
-         product(2),
-         product(3),
-         product(4),
-         product(5),
+   it('loads independently limited previews instead of a global candidate window', async () => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([category]).mockResolvedValueOnce([
+         { categoryId: 'c1', id: 'p1', title: 'Product 1' },
       ])
-
       render(await StoreLayout({ children: <p>store child</p> }))
-
       expect(screen.getByText('store child')).toBeInTheDocument()
-      expect(prismaMock.product.findMany).toHaveBeenCalledWith(
-         expect.objectContaining({ take: 72 })
-      )
+      expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(2)
+      expect(prismaMock.product.findMany).not.toHaveBeenCalled()
       expect(screen.getByRole('navigation', { name: 'نوار پایین سایت' })).toBeInTheDocument()
    })
 
@@ -69,8 +54,7 @@ describe('storefront layout category rail', () => {
    })
 
    it('renders the shell when the product preview query fails', async () => {
-      prismaMock.$queryRaw.mockResolvedValue([category])
-      prismaMock.product.findMany.mockRejectedValue(new Error('db down'))
+      prismaMock.$queryRaw.mockResolvedValueOnce([category]).mockRejectedValueOnce(new Error('db down'))
 
       render(await StoreLayout({ children: <p>store child</p> }))
 
@@ -86,4 +70,17 @@ it('applies persisted menu-only hiding without changing category eligibility que
    expect(screen.getByText('store child')).toBeInTheDocument()
    expect(prismaMock.category.update).not.toHaveBeenCalled()
    expect(prismaMock.$queryRaw).toHaveBeenCalled()
+})
+
+it('does not request product previews for branches or menu-hidden roots', async () => {
+   prismaMock.$queryRaw.mockResolvedValue([category, { ...category, id: 'child', parentId: 'c1' }])
+   render(await StoreLayout({ children: <p>tree child</p> }))
+   expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(1)
+})
+
+it('does not treat a catalog branch as a leaf just because its children are menu-hidden', async () => {
+   prismaMock.$queryRaw.mockResolvedValue([category, { ...category, id: 'child', parentId: 'c1' }])
+   prismaMock.appSetting.findUnique.mockResolvedValue({ kind: 'Setting', isActive: true, value: JSON.stringify([{ categoryId: 'child', showInMenu: false, sortOrder: 0 }]) })
+   render(await StoreLayout({ children: <p>branch child</p> }))
+   expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(1)
 })

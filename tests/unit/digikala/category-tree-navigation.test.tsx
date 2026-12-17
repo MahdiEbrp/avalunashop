@@ -107,9 +107,10 @@ it('expands nested mobile categories without flattening them and closes on a cat
 it('mounts one filter panel in a mobile dialog, closes on Escape and restores trigger focus', async () => {
    const originalMatchMedia = globalThis.matchMedia
    vi.spyOn(globalThis, 'matchMedia').mockImplementation((query) =>
-      Object.assign(originalMatchMedia(query), {
-         matches: query.includes('max-width'),
-         media: query,
+      Object.assign(Object.defineProperties(originalMatchMedia(query), {
+         matches: { configurable: true, value: query.includes('max-width') },
+         media: { configurable: true, value: query },
+      }), {
          onchange: null,
          addEventListener: vi.fn(),
          removeEventListener: vi.fn(),
