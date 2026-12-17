@@ -18,8 +18,6 @@
 - [x] تماس، شبکه‌ها، نشان‌ها و metadata از محتوای واحد؛ تصویر Open Graph
   داخلی. ایمیل، تلفن، آدرس، شبکهٔ اجتماعی، نشان و دامنهٔ تأییدنشده‌ای به‌عنوان
   واقعیت درج نشده است.
-- [x] حذف وابستگی build به Google Fonts در layout؛ فونت فارسی محلی استفاده
-  می‌شود تا build به دسترسی خارجی به fonts.googleapis.com وابسته نباشد.
 
 ## پذیرش محلی/خودکار
 
@@ -29,9 +27,10 @@
 - [x] TypeScript: `npx tsc --noEmit --pretty false` موفق.
 - [x] ESLint روی فایل‌های تغییرکردهٔ TypeScript/TSX موفق؛ `git diff --check`
   موفق.
-- [x] Build: کامپایل بهینه‌شده و بررسی TypeScript موفق شدند، اما تولید صفحات
-  ایستا متوقف شد چون PostgreSQL محلی در دسترس نیست (`ECONNREFUSED` هنگام
-  prerender صفحهٔ اصلی). وضعیت DB محلی: down؛ Docker در sandbox موجود نیست.
+- [ ] Build محلی: به‌علت محدودیت دسترسی sandbox به `fonts.googleapis.com`،
+  دریافت Baloo از `next/font/google` پیش از کامپایل ناموفق است. وضعیت PostgreSQL
+  محلی نیز down است و Docker در sandbox موجود نیست؛ پذیرش build در CI جداگانه
+  بررسی می‌شود.
 
 ## پذیرش مرورگر و انتشار
 
