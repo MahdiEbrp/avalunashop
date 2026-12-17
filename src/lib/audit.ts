@@ -20,6 +20,7 @@ type Tx = Prisma.TransactionClient
 
 /** The admin operations the trail covers. */
 export type AuditAction =
+   | 'CONTENT_UPDATE'
    | 'PRODUCT_CREATE'
    | 'PRODUCT_UPDATE'
    | 'PRODUCT_DELETE'
@@ -61,12 +62,7 @@ export type AuditAction =
 
 /** The entity an action applies to. */
 export type AuditEntityType =
-   | 'Product'
-   | 'Order'
-   | 'Refund'
-   | 'User'
-   | 'AppSetting'
-   | 'Ticket'
+   'Product' | 'Order' | 'Refund' | 'User' | 'AppSetting' | 'Ticket'
 
 /**
  * Field names that must never reach the trail, lowercased for comparison.
@@ -97,7 +93,9 @@ export function redactSecrets(value: unknown): unknown {
    const source = value as Record<string, unknown>
    const result: Record<string, unknown> = {}
    for (const [key, entry] of Object.entries(source)) {
-      result[key] = SECRET_FIELD_PATTERN.test(key) ? REDACTED : redactSecrets(entry)
+      result[key] = SECRET_FIELD_PATTERN.test(key)
+         ? REDACTED
+         : redactSecrets(entry)
    }
    return result
 }
@@ -226,6 +224,7 @@ export function scanAuditableFields(
    row: Record<string, unknown>
 ): Record<string, unknown> {
    const picked: Record<string, unknown> = {}
-   for (const field of AUDITABLE_PRODUCT_FIELDS) picked[field] = row[field] ?? null
+   for (const field of AUDITABLE_PRODUCT_FIELDS)
+      picked[field] = row[field] ?? null
    return picked
 }

@@ -1,14 +1,13 @@
+'use client'
+
+import { ContactDetails } from '@/components/content/contact-details'
+import { ContentIcon } from '@/components/content/content-icon'
+import { useStorefrontContent } from '@/components/content/content-provider'
 import config from '@/config/site'
-import { InstagramLogoIcon } from '@radix-ui/react-icons'
+import { visibleMenu } from '@/lib/content-schema'
 import { getYear } from 'date-fns-jalali'
-import {
-   BookOpenIcon,
-   CircleHelpIcon,
-   RotateCcwIcon,
-   TruckIcon,
-} from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import Link from 'next/link'
+import Image from 'next/image'
 
 import { type FooterLinkGroup, FooterLinkGroups } from './footer-link-groups'
 import { Logo } from './logo'
@@ -21,68 +20,46 @@ import { NewsletterForm } from './newsletter-form'
  */
 export default function Footer() {
    const t = useTranslations('footer')
-
-   const groups: FooterLinkGroup[] = [
-      {
-         title: t('buyingGuide'),
-         links: [
-            { title: t('faq'), href: '/faq' },
-            { title: t('terms'), href: '/terms' },
-            { title: t('shippingPolicy'), href: '/shipping' },
-            { title: t('returnsPolicy'), href: '/returns' },
-            { title: t('privacy'), href: '/privacy' },
-         ],
-      },
-      {
-         title: config.name,
-         links: [
-            { title: t('aboutUs'), href: '/about' },
-            { title: t('contactUs'), href: '/contact' },
-            { title: t('blog'), href: '/blog' },
-         ],
-      },
-      {
-         title: t('support'),
-         links: [
-            { title: t('trackOrder'), href: '/profile/orders' },
-            { title: t('supportTickets'), href: '/profile/tickets' },
-            { title: t('wishlist'), href: '/wishlist' },
-            { title: t('myAddresses'), href: '/profile/addresses' },
-         ],
-      },
-   ]
-
-   const trust = [
-      { icon: BookOpenIcon, label: t('terms'), href: '/terms' },
-      { icon: RotateCcwIcon, label: t('returnsPolicy'), href: '/returns' },
-      { icon: TruckIcon, label: t('shippingPolicy'), href: '/shipping' },
-      { icon: CircleHelpIcon, label: t('faq'), href: '/faq' },
-   ]
+   const { content } = useStorefrontContent()
+   const groupsByName = new Map<string, FooterLinkGroup['links']>()
+   for (const item of visibleMenu(content, 'footer')) {
+      const group = item.group.trim() || 'پیوندهای فروشگاه'
+      groupsByName.set(group, [
+         ...(groupsByName.get(group) ?? []),
+         { title: item.label, href: item.href, icon: item.icon },
+      ])
+   }
+   const groups: FooterLinkGroup[] = Array.from(
+      groupsByName,
+      ([title, links]) => ({ title, links })
+   )
 
    return (
       <footer className="mt-12 w-full border-t border-border bg-card" dir="rtl">
-         {/* Policy navigation */}
-         <div className="border-b border-border">
-            <div className="mx-auto grid max-w-screen-2xl grid-cols-2 gap-3 px-4 py-5 sm:grid-cols-4 lg:px-24 xl:px-32 2xl:px-48">
-               {trust.map(({ icon: Icon, label, href }) => (
-                  <Link
-                     key={label}
-                     href={href}
-                     className="flex items-center gap-2 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                     <span
-                        aria-hidden="true"
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-digikala-soft text-digikala"
+         {content.trust.length > 0 ? (
+            <div className="border-b border-border">
+               <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-center gap-4 px-4 py-5 lg:px-24">
+                  {content.trust.map((mark) => (
+                     <a
+                        key={mark.id}
+                        href={mark.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 rounded-xl"
                      >
-                        <Icon className="h-5 w-5" />
-                     </span>
-                     <span className="text-xs font-bold leading-4 text-foreground md:text-2xs">
-                        {label}
-                     </span>
-                  </Link>
-               ))}
+                        <Image
+                           src={mark.image}
+                           alt={mark.label}
+                           width={80}
+                           height={80}
+                           className="h-12 w-12 object-contain"
+                        />
+                        <span className="text-xs font-bold">{mark.label}</span>
+                     </a>
+                  ))}
+               </div>
             </div>
-         </div>
+         ) : null}
 
          {/* Links + newsletter */}
          <div className="mx-auto grid max-w-screen-2xl gap-6 px-4 py-8 md:grid-cols-12 lg:px-24 xl:px-32 2xl:px-48">
@@ -91,6 +68,7 @@ export default function Footer() {
                <p className="mt-3 max-w-xs text-2xs leading-6 text-muted-foreground">
                   {t('tagline')}
                </p>
+               <ContactDetails />
                <p className="mt-3 text-xs leading-5 text-muted-foreground">
                   {t('copyright', {
                      year: String(getYear(new Date())),
@@ -99,27 +77,35 @@ export default function Footer() {
                </p>
             </div>
             <div className="md:col-span-6">
-               <FooterLinkGroups groups={groups} />
+               <FooterLinkGroups
+                  groups={groups}
+                  className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+               />
             </div>
             <div className="md:col-span-3">
                <NewsletterForm />
             </div>
          </div>
 
-         {/* Social row */}
-         <div className="border-t border-border">
-            <div className="mx-auto flex max-w-screen-2xl items-center justify-end gap-3 px-4 py-4 lg:px-24 xl:px-32 2xl:px-48">
-               <a
-                  href={config.links.instagram}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={t('instagramAria')}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-secondary hover:text-digikala"
-               >
-                  <InstagramLogoIcon className="h-5 w-5" />
-               </a>
+         {content.socials.length > 0 ? (
+            <div className="border-t border-border">
+               <div className="mx-auto flex max-w-screen-2xl items-center justify-end gap-3 px-4 py-4 lg:px-24">
+                  {content.socials.map((social) => (
+                     <a
+                        key={social.id}
+                        href={social.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={social.label}
+                        className="inline-flex h-10 items-center gap-2 rounded-xl px-3 text-muted-foreground transition hover:bg-secondary hover:text-digikala"
+                     >
+                        <ContentIcon name={social.icon} />
+                        {social.label}
+                     </a>
+                  ))}
+               </div>
             </div>
-         </div>
+         ) : null}
       </footer>
    )
 }

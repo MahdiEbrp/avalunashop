@@ -1,3 +1,4 @@
+import { ContentProvider } from '@/components/content/content-provider'
 import { AppInstallBanner } from '@/components/layout/app-install-banner'
 import { BackToTopButton } from '@/components/layout/back-to-top-button'
 import Footer from '@/components/layout/footer'
@@ -5,12 +6,15 @@ import Header from '@/components/layout/header'
 import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav'
 import { MobileCategoryDrawer } from '@/components/layout/mobile-category-drawer'
 import { PromoTopBanner } from '@/components/layout/promo-top-banner'
+import config from '@/config/site'
 import { applyCategoryMenu } from '@/lib/category-menu'
 import { getCategoryMenuSettings } from '@/lib/category-menu-settings'
 import { getCategoryPreviewProducts } from '@/lib/category-preview-products'
 import { requireInstallation } from '@/lib/install-guard'
 import { getStorefrontCategories } from '@/lib/storefront-categories'
 import { storefrontCategoryTree } from '@/lib/storefront-category-tree'
+import { getStorefrontContent } from '@/lib/storefront-content'
+import { storefrontStructuredData } from '@/lib/storefront-structured-data'
 import { CartContextProvider } from '@/state/Cart'
 import { MobileMenuProvider } from '@/state/MobileMenu'
 import { UserContextProvider } from '@/state/User'
@@ -27,7 +31,10 @@ export default async function DashboardLayout({
 }>) {
    await requireInstallation()
 
-   const categories = await getStorefrontCategories().catch(() => [])
+   const [categories, contentDocument] = await Promise.all([
+      getStorefrontCategories().catch(() => []),
+      getStorefrontContent(),
+   ])
 
    const menuTree = applyCategoryMenu(
       storefrontCategoryTree(categories),
@@ -40,7 +47,13 @@ export default async function DashboardLayout({
       .filter((category) => !parents.has(category.id))
       .map((category) => category.id)
    const products = await getCategoryPreviewProducts(leafIds).catch(() => [])
-   const rail = menuTree.map((category) => ({
+   const addCategoryIcons = (items: typeof menuTree): typeof menuTree =>
+      items.map((category) => ({
+         ...category,
+         iconName: contentDocument.content.categoryIcons[category.id],
+         children: addCategoryIcons(category.children),
+      }))
+   const rail = addCategoryIcons(menuTree).map((category) => ({
       ...category,
       products: products
          .filter((product) => product.categoryId === category.id)
@@ -48,31 +61,45 @@ export default async function DashboardLayout({
    }))
 
    return (
-      <UserContextProvider>
-         <CartContextProvider>
-            <MobileMenuProvider>
-               <a
-                  href="#storefront-main"
-                  className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:p-3 focus:text-primary-foreground"
-               >
-                  رفتن به محتوای اصلی
-               </a>
-               <PromoTopBanner />
-               <AppInstallBanner />
-               <Header categories={rail} />
-               <MobileCategoryDrawer categories={rail} />
-               <main
-                  id="storefront-main"
-                  tabIndex={-1}
-                  className="mx-auto w-full max-w-screen-2xl px-3 pb-20 pt-3 sm:px-5 md:px-6 md:pt-5 lg:px-10 lg:pb-0 xl:px-16 2xl:px-24"
-               >
-                  {children}
-               </main>
-               <Footer />
-               <MobileBottomNav />
-               <BackToTopButton />
-            </MobileMenuProvider>
-         </CartContextProvider>
-      </UserContextProvider>
+      <ContentProvider document={contentDocument}>
+         <UserContextProvider>
+            <CartContextProvider>
+               <MobileMenuProvider>
+                  <script
+                     type="application/ld+json"
+                     dangerouslySetInnerHTML={{
+                        __html: JSON.stringify(
+                           storefrontStructuredData(
+                              contentDocument,
+                              config.url,
+                              config.name
+                           )
+                        ).replaceAll('<', String.raw`\u003c`),
+                     }}
+                  />
+                  <a
+                     href="#storefront-main"
+                     className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:p-3 focus:text-primary-foreground"
+                  >
+                     رفتن به محتوای اصلی
+                  </a>
+                  <PromoTopBanner />
+                  <AppInstallBanner />
+                  <Header categories={rail} />
+                  <MobileCategoryDrawer categories={rail} />
+                  <main
+                     id="storefront-main"
+                     tabIndex={-1}
+                     className="mx-auto w-full max-w-screen-2xl px-3 pb-20 pt-3 sm:px-5 md:px-6 md:pt-5 lg:px-10 lg:pb-0 xl:px-16 2xl:px-24"
+                  >
+                     {children}
+                  </main>
+                  <Footer />
+                  <MobileBottomNav />
+                  <BackToTopButton />
+               </MobileMenuProvider>
+            </CartContextProvider>
+         </UserContextProvider>
+      </ContentProvider>
    )
 }

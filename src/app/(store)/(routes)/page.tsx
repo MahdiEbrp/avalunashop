@@ -22,6 +22,7 @@ import {
    categoryHref,
    storefrontCategoryTree,
 } from '@/lib/storefront-category-tree'
+import { getStorefrontContent } from '@/lib/storefront-content'
 import type {
    AmazingOffer,
    BrandItem,
@@ -150,7 +151,9 @@ export default async function Index() {
    const rootCategories = storefrontCategoryTree(categoryIndex)
    const categories = rootCategories.slice(0, 12)
 
+   const contentDocument = await getStorefrontContent()
    const categoryTiles: CategoryTile[] = categories.map((category) => ({
+      iconName: contentDocument.content.categoryIcons[category.id],
       id: category.id,
       title: category.title,
       href: categoryHref(category.id),
@@ -161,7 +164,10 @@ export default async function Index() {
    const shortcuts: ShortcutItem[] = buildHomeShortcuts(
       rootCategories,
       await getHomeShortcutSettings()
-   )
+   ).map((item) => ({
+      ...item,
+      iconName: contentDocument.content.categoryIcons[item.id],
+   }))
 
    const brandItems: BrandItem[] = brands.map((brand) => ({
       id: brand.id,

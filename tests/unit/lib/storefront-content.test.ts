@@ -1,0 +1,241 @@
+import {
+   announcementVisible,
+   contentSchema,
+   defaultContent,
+   isSafeContentLink,
+   visibleMenu,
+} from '@/lib/content-schema'
+import { storefrontStructuredData } from '@/lib/storefront-structured-data'
+
+describe('safe storefront content contract', () => {
+   it('accepts internal paths and credential-free HTTPS links, including encoded route segments', () => {
+      expect(isSafeContentLink('/products?category=cat%2Fid')).toBe(true)
+      expect(isSafeContentLink('https://social.example/store')).toBe(true)
+      expect(isSafeContentLink('https://user:pass@social.example')).toBe(false)
+      expect(isSafeContentLink('javascript:alert(1)')).toBe(false)
+      expect(isSafeContentLink('https:example.com')).toBe(false)
+      expect(isSafeContentLink('https://[invalid')).toBe(false)
+      expect(isSafeContentLink('//outside.example')).toBe(false)
+      expect(isSafeContentLink(String.raw`/\outside.example`)).toBe(false)
+      expect(isSafeContentLink('/bad route')).toBe(false)
+   })
+
+   it('keeps the default contract strict and does not invent contact or trust data', () => {
+      expect(contentSchema.parse(defaultContent)).toEqual(defaultContent)
+      expect(defaultContent.contact).toEqual({
+         email: '',
+         phone: '',
+         hours: '',
+         address: '',
+      })
+      expect(defaultContent.socials).toEqual([])
+      expect(defaultContent.trust).toEqual([])
+      expect(
+         contentSchema.safeParse({
+            ...defaultContent,
+            injected: '<svg onload=alert(1)>',
+         }).success
+      ).toBe(false)
+   })
+
+   it('rejects invalid announcement text and inverted schedules', () => {
+      expect(
+         contentSchema.safeParse({
+            ...defaultContent,
+            announcement: {
+               ...defaultContent.announcement,
+               enabled: true,
+               text: '  ',
+            },
+         }).success
+      ).toBe(false)
+      expect(
+         contentSchema.safeParse({
+            ...defaultContent,
+            announcement: {
+               ...defaultContent.announcement,
+               startsAt: '2026-01-02T00:00:00Z',
+               endsAt: '2026-01-01T00:00:00Z',
+            },
+         }).success
+      ).toBe(false)
+      expect(
+         contentSchema.safeParse({
+            ...defaultContent,
+            announcement: {
+               ...defaultContent.announcement,
+               href: 'javascript:alert(1)',
+            },
+         }).success
+      ).toBe(false)
+   })
+
+   it('requires unique menu identities and all invariant bottom actions', () => {
+      const dupeMenu = {
+         ...defaultContent,
+         menus: {
+            ...defaultContent.menus,
+            header: [
+               defaultContent.menus.header[0],
+               { ...defaultContent.menus.header[0], label: 'duplicate' },
+            ],
+         },
+      }
+      expect(contentSchema.safeParse(dupeMenu).success).toBe(false)
+      const unsafeAction = {
+         ...defaultContent,
+         menus: {
+            ...defaultContent.menus,
+            header: [
+               { ...defaultContent.menus.header[0], action: 'cart' as const },
+            ],
+         },
+      }
+      expect(contentSchema.safeParse(unsafeAction).success).toBe(false)
+      const missingCart = {
+         ...defaultContent,
+         menus: {
+            ...defaultContent.menus,
+            bottom: defaultContent.menus.bottom.filter(
+               (x) => x.action !== 'cart'
+            ),
+         },
+      }
+      expect(contentSchema.safeParse(missingCart).success).toBe(false)
+      const hiddenAccount = {
+         ...defaultContent,
+         menus: {
+            ...defaultContent.menus,
+            bottom: defaultContent.menus.bottom.map((x) =>
+               x.action === 'account' ? { ...x, visible: false } : x
+            ),
+         },
+      }
+      expect(contentSchema.safeParse(hiddenAccount).success).toBe(false)
+      const duplicatedSocial = {
+         ...defaultContent,
+         socials: [
+            {
+               id: 'ig',
+               label: 'شبکه',
+               href: 'https://social.example',
+               icon: 'link' as const,
+            },
+            { id: 'ig', label: 'دوم', href: '/', icon: 'link' as const },
+         ],
+      }
+      expect(contentSchema.safeParse(duplicatedSocial).success).toBe(false)
+      const duplicatedTrust = {
+         ...defaultContent,
+         trust: [
+            { id: 't', label: 'A', href: '/', image: '/badge.webp' },
+            { id: 't', label: 'B', href: '/', image: '/badge.webp' },
+         ],
+      }
+      expect(contentSchema.safeParse(duplicatedTrust).success).toBe(false)
+   })
+
+   it('sorts visible menu items deterministically and checks schedule boundaries', () => {
+      const content = {
+         ...defaultContent,
+         menus: {
+            ...defaultContent.menus,
+            header: defaultContent.menus.header.map((item, index) => ({
+               ...item,
+               sortOrder: 5 - index,
+               visible: index !== 1,
+            })),
+         },
+      }
+      const menu = visibleMenu(content, 'header')
+      expect(menu.every((item) => item.visible)).toBe(true)
+      expect(menu.map((item) => item.sortOrder)).toEqual(
+         [...menu.map((item) => item.sortOrder)].toSorted((a, b) => a - b)
+      )
+      const scheduled = {
+         ...defaultContent,
+         announcement: {
+            ...defaultContent.announcement,
+            enabled: true,
+            text: 'پیشنهاد',
+            startsAt: '2026-01-01T00:00:00Z',
+            endsAt: '2026-01-02T00:00:00Z',
+         },
+      }
+      expect(
+         announcementVisible(scheduled, Date.parse('2026-01-01T00:00:00Z'))
+      ).toBe(true)
+      expect(
+         announcementVisible(scheduled, Date.parse('2026-01-02T00:00:00Z'))
+      ).toBe(false)
+      expect(announcementVisible(defaultContent, Date.now())).toBe(false)
+   })
+
+   it('exposes verified contact and social data in JSON-LD only when configured', () => {
+      expect(
+         storefrontStructuredData(
+            { revision: 'r1', content: defaultContent },
+            'https://shop.example',
+            'Shop'
+         )
+      ).toEqual({
+         '@context': 'https://schema.org',
+         '@type': 'OnlineStore',
+         name: 'Shop',
+         url: 'https://shop.example',
+      })
+      const content = {
+         ...defaultContent,
+         contact: {
+            ...defaultContent.contact,
+            email: 'support@example.test',
+            phone: '+201234567890',
+         },
+         socials: [
+            {
+               id: 'ig',
+               label: 'Instagram',
+               href: 'https://social.example/shop',
+               icon: 'instagram' as const,
+            },
+         ],
+      }
+      expect(
+         storefrontStructuredData(
+            { revision: 'r2', content },
+            'https://shop.example',
+            'Shop'
+         )
+      ).toMatchObject({
+         sameAs: ['https://social.example/shop'],
+         contactPoint: [
+            { email: 'support@example.test', telephone: '+201234567890' },
+         ],
+      })
+   })
+})
+
+describe('individual public metadata channels', () => {
+   it.each([
+      [
+         { email: 'owner@example.test', phone: '' },
+         [{ email: 'owner@example.test' }],
+      ],
+      [{ email: '', phone: '+201234567890' }, [{ telephone: '+201234567890' }]],
+   ])(
+      'omits the empty contact channel from structured metadata',
+      (contact, expected) => {
+         const content = {
+            ...defaultContent,
+            contact: { ...defaultContent.contact, ...contact },
+         }
+         expect(
+            storefrontStructuredData(
+               { revision: 'single-channel', content },
+               'https://shop.example',
+               'Store'
+            )
+         ).toMatchObject({ contactPoint: expected })
+      }
+   )
+})

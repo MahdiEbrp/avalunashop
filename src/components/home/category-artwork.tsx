@@ -1,3 +1,5 @@
+import { ContentIcon } from '@/components/content/content-icon'
+import type { ContentIconName } from '@/lib/content-schema'
 import { isSafeMediaUrl } from '@/lib/media-url'
 import type { LucideIcon } from 'lucide-react'
 import Image from 'next/image'
@@ -12,11 +14,13 @@ export function CategoryArtwork({
    image,
    label,
    icon: Icon,
+   iconName,
    sizes,
 }: Readonly<{
    image?: string | null
    label: string
    icon?: LucideIcon
+   iconName?: ContentIconName
    sizes: string
 }>) {
    if (image && isSafeMediaUrl(image))
@@ -29,6 +33,8 @@ export function CategoryArtwork({
             className="object-contain p-1"
          />
       )
+   if (iconName && iconName !== 'none')
+      return <ContentIcon name={iconName} className="h-6 w-6 md:h-7 md:w-7" />
    if (Icon)
       return <Icon className="h-6 w-6 md:h-7 md:w-7" aria-hidden="true" />
    return (

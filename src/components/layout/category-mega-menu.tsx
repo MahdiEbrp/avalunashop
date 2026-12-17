@@ -22,6 +22,7 @@ export interface MegaMenuCategory {
    id: string
    title: string
    image?: string | null
+   iconName?: import('@/lib/content-schema').ContentIconName
    productCount: number
    /** Up to a few latest product titles for the preview pane. */
    products?: { id: string; title: string }[]
@@ -204,7 +205,9 @@ export function CategoryMegaMenu({
                            variant="ghost"
                            className="w-full"
                            aria-expanded={expanded}
-                           onClick={() => { setExpanded((value) => !value); }}
+                           onClick={() => {
+                              setExpanded((value) => !value)
+                           }}
                         >
                            {menuT(expanded ? 'less' : 'more')}
                         </Button>

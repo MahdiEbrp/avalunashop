@@ -10,8 +10,9 @@ import ShippingPolicyPage, {
 import TermsPage, {
    generateMetadata as termsMetadata,
 } from '@/app/(store)/(routes)/terms/page'
+import { ContentProvider } from '@/components/content/content-provider'
 import { PolicyPage, policySections } from '@/components/native/policy-page'
-import config from '@/config/site'
+import { defaultContent } from '@/lib/content-schema'
 import messages from '@/message/fa.json'
 import { render, screen } from '@testing-library/react'
 
@@ -48,26 +49,38 @@ describe('policy page shell', () => {
       expect(screen.getByText('متن دو')).toBeInTheDocument()
    })
 
-   it('renders extra content and always shows the support email and phone', async () => {
+   it('renders owner-configured contact information without built-in sample addresses', async () => {
+      const document = {
+         revision: 'test',
+         content: {
+            ...defaultContent,
+            contact: {
+               email: 'support@example.test',
+               phone: '+201234567890',
+               hours: 'پاسخگویی آزمایشی',
+               address: 'نشانی آزمایشی',
+            },
+         },
+      }
       render(
-         await PolicyPage({
-            namespace: 'returnsPolicy',
-            sections: [],
-            extra: <p>اطلاعات تماس</p>,
-         })
+         <ContentProvider document={document}>
+            {await PolicyPage({
+               namespace: 'returnsPolicy',
+               sections: [],
+               extra: <p>اطلاعات تماس</p>,
+            })}
+         </ContentProvider>
       )
-
       expect(screen.getByText('اطلاعات تماس')).toBeInTheDocument()
-
-      const supportLink = screen.getByRole('link', {
-         name: config.supportEmail,
-      })
-      expect(supportLink).toHaveAttribute('href', config.links.support)
-
-      const phoneLink = screen.getByRole('link', {
-         name: config.supportPhone,
-      })
-      expect(phoneLink).toHaveAttribute('href', `tel:${config.supportPhone}`)
+      expect(
+         screen.getByRole('link', { name: 'support@example.test' })
+      ).toHaveAttribute('href', 'mailto:support@example.test')
+      expect(
+         screen.getByRole('link', { name: '+201234567890' })
+      ).toHaveAttribute('href', 'tel:+201234567890')
+      expect(screen.getByText('پاسخگویی آزمایشی')).toBeInTheDocument()
+      expect(screen.getByText('نشانی آزمایشی')).toBeInTheDocument()
+      expect(screen.queryByText(/hello@avalunashop/)).not.toBeInTheDocument()
    })
 
    it('builds one section per requested slot from the namespace copy', async () => {
@@ -162,35 +175,41 @@ describe('policy routes', () => {
       ).toBeInTheDocument()
    })
 
-   it('contact page lists all four support channels', async () => {
+   it('contact page renders only owner-confirmed public channels', async () => {
       const shell = await shellOf(ContactPage)
-
       expect(shell.props.namespace).toBe('contactPage')
       expect(shell.props.sections).toHaveLength(2)
       expect(shell.props.extra).toBeTruthy()
-
+      const document = {
+         revision: 'test-contact',
+         content: {
+            ...defaultContent,
+            contact: {
+               email: 'support@example.test',
+               phone: '+201234567890',
+               hours: 'شنبه تا پنجشنبه',
+               address: 'نشانی آزمایشی',
+            },
+         },
+      }
       render(
-         await PolicyPage({
-            namespace: 'contactPage',
-            sections: shell.props.sections,
-            extra: shell.props.extra,
-         })
+         <ContentProvider document={document}>
+            {await PolicyPage({
+               namespace: 'contactPage',
+               sections: shell.props.sections,
+               extra: shell.props.extra,
+            })}
+         </ContentProvider>
       )
-      expect(
-         screen.getByText(messages.contactPage.emailLabel)
-      ).toBeInTheDocument()
-      expect(
-         screen.getByText(messages.contactPage.phoneLabel)
-      ).toBeInTheDocument()
-      expect(
-         screen.getByText(messages.contactPage.hoursLabel)
-      ).toBeInTheDocument()
-      expect(
-         screen.getByText(messages.contactPage.addressLabel)
-      ).toBeInTheDocument()
-      expect(screen.getByText(config.supportHours)).toBeInTheDocument()
-      expect(screen.getByText(config.address)).toBeInTheDocument()
+      expect(screen.getByText('ایمیل:')).toBeInTheDocument()
+      expect(screen.getByText('تلفن:')).toBeInTheDocument()
+      expect(screen.getByText('ساعات پاسخگویی:')).toBeInTheDocument()
+      expect(screen.getByText('نشانی:')).toBeInTheDocument()
+      expect(screen.getByText('شنبه تا پنجشنبه')).toBeInTheDocument()
+      expect(screen.getByText('نشانی آزمایشی')).toBeInTheDocument()
+      expect(screen.queryByText(/hello@avalunashop/)).not.toBeInTheDocument()
    })
+
    it.each([
       ['terms', termsMetadata, messages.terms],
       ['shipping', shippingMetadata, messages.shippingPolicy],

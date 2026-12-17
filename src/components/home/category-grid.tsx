@@ -45,6 +45,7 @@ export function CategoryGrid({
                   >
                      <CategoryArtwork
                         image={category.image}
+                        iconName={category.iconName}
                         label={category.title}
                         sizes="(min-width: 768px) 80px, 64px"
                      />

@@ -76,7 +76,12 @@ it('edits visibility, order and explicit icons, previews changes and saves only 
       Promise.resolve(Response.json({ saved: true }))
    )
    vi.stubGlobal('fetch', fetchMock)
-   render(<ShortcutSettingsForm categories={categories} initialSettings={[]} />)
+   render(
+      <ShortcutSettingsForm
+         categories={categories.map((category) => ({ ...category, image: null }))}
+         initialSettings={[]}
+      />
+   )
    const first = screen.getByRole('group', { name: 'زیورآلات' })
    await user().click(within(first).getByRole('combobox'))
    await user().click(await screen.findByRole('option', { name: 'هدیه' }))

@@ -1,18 +1,11 @@
 'use client'
 
+import { ContentMenu } from '@/components/content/content-menu'
 import { CategoryLabel } from '@/components/layout/category-label'
 import { Button } from '@/components/ui/button'
 import { Drawer } from '@/components/ui/drawer'
 import { categoryHref } from '@/lib/storefront-category-tree'
 import { useMobileMenu } from '@/state/MobileMenu'
-import {
-   HelpCircleIcon,
-   HomeIcon,
-   InfoIcon,
-   MailIcon,
-   PackageIcon,
-   PhoneIcon,
-} from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -22,6 +15,7 @@ export interface DrawerCategory {
    id: string
    title: string
    image?: string | null
+   iconName?: import('@/lib/content-schema').ContentIconName
    productCount: number
    children?: DrawerCategory[]
 }
@@ -47,14 +41,6 @@ export function MobileCategoryDrawer({
       close()
    }, [pathname, close])
 
-   const links = [
-      { href: '/', label: t('home'), icon: HomeIcon },
-      { href: '/products', label: t('allProducts'), icon: PackageIcon },
-      { href: '/about', label: t('about'), icon: InfoIcon },
-      { href: '/contact', label: t('contact'), icon: PhoneIcon },
-      { href: '/faq', label: t('faq'), icon: HelpCircleIcon },
-   ]
-
    return (
       <Drawer
          isOpen={isOpen}
@@ -75,7 +61,9 @@ export function MobileCategoryDrawer({
                <Button
                   variant="ghost"
                   aria-expanded={expanded}
-                  onClick={() => { setExpanded((value) => !value); }}
+                  onClick={() => {
+                     setExpanded((value) => !value)
+                  }}
                >
                   {menuT(expanded ? 'less' : 'more')}
                </Button>
@@ -84,35 +72,11 @@ export function MobileCategoryDrawer({
             <p className="mt-4 px-2 pb-1 text-xs font-bold uppercase tracking-normal text-muted-foreground">
                {t('pagesLabel')}
             </p>
-            <ul className="flex flex-col">
-               {links.map((link) => {
-                  const Icon = link.icon
-                  return (
-                     <li key={link.href}>
-                        <Link
-                           href={link.href}
-                           className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-secondary"
-                        >
-                           <Icon
-                              className="h-5 w-5 text-muted-foreground"
-                              aria-hidden="true"
-                           />
-                           {link.label}
-                        </Link>
-                     </li>
-                  )
-               })}
-            </ul>
-
-            <div className="mt-auto border-t border-border p-3">
-               <Link
-                  href="/contact"
-                  className="flex items-center gap-2 text-xs text-muted-foreground transition hover:text-digikala"
-               >
-                  <MailIcon className="h-4 w-4" aria-hidden="true" />
-                  {t('contactHint')}
-               </Link>
-            </div>
+            <ContentMenu
+               region="drawer"
+               className="flex flex-col"
+               itemClassName="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-secondary"
+            />
          </nav>
       </Drawer>
    )

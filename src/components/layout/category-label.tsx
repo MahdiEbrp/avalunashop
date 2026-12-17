@@ -4,7 +4,11 @@ import { CategoryArtwork } from '@/components/home/category-artwork'
 export function CategoryLabel({
    category,
 }: Readonly<{
-   category: { title: string; image?: string | null }
+   category: {
+      title: string
+      image?: string | null
+      iconName?: import('@/lib/content-schema').ContentIconName
+   }
 }>) {
    return (
       <span className="flex min-w-0 items-center gap-2">
@@ -14,6 +18,7 @@ export function CategoryLabel({
          >
             <CategoryArtwork
                image={category.image}
+               iconName={category.iconName}
                label={category.title}
                sizes="32px"
             />

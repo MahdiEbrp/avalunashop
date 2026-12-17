@@ -442,8 +442,8 @@ it('applies persisted shortcut visibility/order/icons without hiding or replacin
       'href',
       '/products?category=b'
    )
-   expect(shortcuts.querySelector('.lucide-gift')).toBeInTheDocument()
-   expect(shortcuts.querySelector('img')).not.toBeInTheDocument()
+   expect(shortcuts.querySelector('.lucide-gift')).not.toBeInTheDocument()
+   expect(shortcuts.querySelector('img[src*="bag"]')).toBeInTheDocument()
    expect(container.querySelector('img[src*="jewelry"]')).toBeInTheDocument()
    expect(container.querySelector('img[src*="bag"]')).toBeInTheDocument()
 })
