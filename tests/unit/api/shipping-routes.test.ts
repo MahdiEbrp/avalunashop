@@ -150,7 +150,7 @@ describe('GET /api/shipping-methods', () => {
       expect(body[0]).toMatchObject({
          id: 'sm-carrier',
          available: false,
-         unavailableReason: 'CARRIER_QUOTE_UNAVAILABLE',
+         unavailableReason: 'CARRIER_CITY_CODE_MISSING',
       })
       expect(body[1]).toMatchObject({ id: 'sm-flat', available: true })
    })

@@ -89,7 +89,19 @@ const banner = {
    linkUrl: null,
    isActive: true,
    sortOrder: 0,
-   categories: [{ id: 'c1', title: 'Shoes', parentId: null, description: 'd', image: null, isActive: true, sortOrder: 0, createdAt: new Date('2024-01-01'), updatedAt: new Date('2024-01-01') }],
+   categories: [
+      {
+         id: 'c1',
+         title: 'Shoes',
+         parentId: null,
+         description: 'd',
+         image: null,
+         isActive: true,
+         sortOrder: 0,
+         createdAt: new Date('2024-01-01'),
+         updatedAt: new Date('2024-01-01'),
+      },
+   ],
    createdAt: new Date('2024-01-02'),
    updatedAt: new Date('2024-01-02'),
 }
@@ -258,9 +270,7 @@ describe('admin list pages', () => {
       prismaMock.brand.findMany.mockResolvedValue([brand])
       prismaMock.brand.count.mockResolvedValue(13)
 
-      render(
-         await BrandsPage({ searchParams: Promise.resolve({ page: '2' }) })
-      )
+      render(await BrandsPage({ searchParams: Promise.resolve({ page: '2' }) }))
 
       expect(screen.getByText('صفحه ۲ از ۲')).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'قبلی' })).toHaveAttribute(
@@ -302,15 +312,48 @@ describe('admin list pages', () => {
       expect(screen.queryAllByText('ریشه 12')).toHaveLength(0)
       expect(screen.getAllByText('ریشه 13').length).toBeGreaterThan(0)
       expect(screen.getByRole('link', { name: 'قبلی' })).toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: 'بعدی' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('link', { name: 'بعدی' })
+      ).not.toBeInTheDocument()
    })
 
    it('categories list prunes the tree by status and reports the visible count', async () => {
       prismaMock.category.findMany.mockResolvedValue([
-         { ...category, id: 'r1', title: 'زیورآلات', isActive: true, parentId: null, _count: { products: 2 } },
-         { ...category, id: 'c1', title: 'گردنبند', isActive: true, parentId: 'r1', sortOrder: 0, _count: { products: 1 } },
-         { ...category, id: 'c2', title: 'گوشواره', isActive: false, parentId: 'r1', sortOrder: 1, _count: { products: 0 } },
-         { ...category, id: 'r2', title: 'کیف', isActive: false, parentId: null, sortOrder: 1, _count: { products: 0 } },
+         {
+            ...category,
+            id: 'r1',
+            title: 'زیورآلات',
+            isActive: true,
+            parentId: null,
+            _count: { products: 2 },
+         },
+         {
+            ...category,
+            id: 'c1',
+            title: 'گردنبند',
+            isActive: true,
+            parentId: 'r1',
+            sortOrder: 0,
+            _count: { products: 1 },
+         },
+         {
+            ...category,
+            id: 'c2',
+            title: 'گوشواره',
+            isActive: false,
+            parentId: 'r1',
+            sortOrder: 1,
+            _count: { products: 0 },
+         },
+         {
+            ...category,
+            id: 'r2',
+            title: 'کیف',
+            isActive: false,
+            parentId: null,
+            sortOrder: 1,
+            _count: { products: 0 },
+         },
       ])
 
       render(
@@ -328,9 +371,32 @@ describe('admin list pages', () => {
 
    it('categories list prunes the tree by search query, keeping ancestors', async () => {
       prismaMock.category.findMany.mockResolvedValue([
-         { ...category, id: 'r1', title: 'زیورآلات', isActive: true, parentId: null, _count: { products: 2 } },
-         { ...category, id: 'c1', title: 'گردنبند', isActive: true, parentId: 'r1', sortOrder: 0, _count: { products: 1 } },
-         { ...category, id: 'r2', title: 'کیف', isActive: true, parentId: null, sortOrder: 1, _count: { products: 4 } },
+         {
+            ...category,
+            id: 'r1',
+            title: 'زیورآلات',
+            isActive: true,
+            parentId: null,
+            _count: { products: 2 },
+         },
+         {
+            ...category,
+            id: 'c1',
+            title: 'گردنبند',
+            isActive: true,
+            parentId: 'r1',
+            sortOrder: 0,
+            _count: { products: 1 },
+         },
+         {
+            ...category,
+            id: 'r2',
+            title: 'کیف',
+            isActive: true,
+            parentId: null,
+            sortOrder: 1,
+            _count: { products: 4 },
+         },
       ])
 
       render(
@@ -648,7 +714,9 @@ describe('admin list pages', () => {
       )
 
       expect(screen.getByRole('link', { name: 'بعدی' })).toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: 'قبلی' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('link', { name: 'قبلی' })
+      ).not.toBeInTheDocument()
       first.unmount()
 
       prismaMock.payment.findMany.mockClear()
@@ -657,7 +725,9 @@ describe('admin list pages', () => {
       )
 
       expect(screen.getByRole('link', { name: 'قبلی' })).toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: 'بعدی' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('link', { name: 'بعدی' })
+      ).not.toBeInTheDocument()
       last.unmount()
    })
 
@@ -713,7 +783,10 @@ describe('admin list pages', () => {
 
       render(
          await PaymentsPage({
-            searchParams: Promise.resolve({ from: '2026-12-10', to: '2026-12-01' }),
+            searchParams: Promise.resolve({
+               from: '2026-12-10',
+               to: '2026-12-01',
+            }),
          })
       )
       const where = prismaMock.payment.findMany.mock.calls[1][0].where
@@ -851,7 +924,13 @@ describe('admin detail pages', () => {
       expect(screen.getByText('هویت و تماس')).toBeInTheDocument()
       /* Each tab is a counted link — the count is in the label, so the match is
          a substring rather than an exact name. */
-      for (const tab of ['سفارش‌ها', 'آدرس‌ها', 'پرداخت‌ها', 'نظرات', 'فعالیت']) {
+      for (const tab of [
+         'سفارش‌ها',
+         'آدرس‌ها',
+         'پرداخت‌ها',
+         'نظرات',
+         'فعالیت',
+      ]) {
          expect(
             screen.getByRole('link', {
                name: (accessibleName: string) => accessibleName.includes(tab),
@@ -947,7 +1026,15 @@ describe('storefront product pages', () => {
    })
 
    it('narrows the catalogue to a single accessory category', async () => {
-      prismaMock.$queryRaw.mockResolvedValue([{ id: 'c1', title: 'زیورآلات', parentId: null, sortOrder: 0, productCount: 1 }])
+      prismaMock.$queryRaw.mockResolvedValue([
+         {
+            id: 'c1',
+            title: 'زیورآلات',
+            parentId: null,
+            sortOrder: 0,
+            productCount: 1,
+         },
+      ])
       prismaMock.product.findMany.mockResolvedValue([])
 
       render(
@@ -1074,9 +1161,10 @@ describe('storefront product pages', () => {
       /* PriceTag renders «۱۵» and «تومان» in nested spans with no whitespace
          between them in textContent. */
       expect(
-         screen.getAllByText((_, element) =>
-            element?.tagName === 'SPAN' &&
-            (element.textContent ?? '').replaceAll(/\s+/g, '') === '۱۵تومان'
+         screen.getAllByText(
+            (_, element) =>
+               element?.tagName === 'SPAN' &&
+               (element.textContent ?? '').replaceAll(/\s+/g, '') === '۱۵تومان'
          ).length
       ).toBeGreaterThan(0)
    })
@@ -1098,7 +1186,9 @@ describe('storefront product pages', () => {
          searchParams: Promise.resolve({}),
       } as never)
 
-      expect(metadata.alternates?.canonical).toEqual(expect.stringContaining('/product/p1/runner'))
+      expect(metadata.alternates?.canonical).toEqual(
+         expect.stringContaining('/product/p1/runner')
+      )
       expect(metadata.openGraph?.url).toEqual(metadata.alternates?.canonical)
       expect(metadata.title).toBe('Runner')
       expect(metadata.openGraph?.images).toEqual(['/r.png'])
@@ -1415,3 +1505,44 @@ describe('wishlist page', () => {
    })
 })
 
+it('renders the immutable shipping address for administrator and customer', async () => {
+   const snapshot = {
+      city: 'تهران',
+      province: 'تهران',
+      address: 'خیابان تاریخی سفارش',
+      phone: '09120000000',
+      postalCode: '1234567890',
+      country: 'IRI',
+      capturedAt: '2026-12-04T00:00:00.000Z',
+   }
+   prismaMock.order.findUnique.mockResolvedValue({
+      ...order,
+      shippingAddressSnapshot: snapshot,
+   })
+   const admin = render(
+      await OrderPage({ params: Promise.resolve({ orderId: 'o1' }) })
+   )
+   expect(screen.getByText(/خیابان تاریخی سفارش/)).toBeInTheDocument()
+   admin.unmount()
+   signIn()
+   vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+         Promise.resolve(
+            Response.json({
+               id: 'o1',
+               status: 'Processing',
+               shippingMethodName: null,
+               shippingCarrierName: null,
+               shippingTrackingNumber: null,
+               shippingAddressSnapshot: snapshot,
+            })
+         )
+      )
+   )
+   await act(async () => {
+      render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />)
+      await Promise.resolve()
+   })
+   expect(await screen.findByText(/خیابان تاریخی سفارش/)).toBeInTheDocument()
+})

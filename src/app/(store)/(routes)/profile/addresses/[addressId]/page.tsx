@@ -50,6 +50,8 @@ export default async function AddressPage({
          country: true,
          address: true,
          city: true,
+         cityId: true,
+         provinceId: true,
          phone: true,
          postalCode: true,
       },

@@ -45,7 +45,10 @@
       "test:unit:watch": "vitest",
       "test:unit:coverage": "vitest run --coverage",
       "db:migrate-metadata": "tsx scripts/run-migrate-product-metadata.ts --dry-run",
-      "db:migrate-metadata:apply": "tsx scripts/run-migrate-product-metadata.ts --apply"
+      "db:migrate-metadata:apply": "tsx scripts/run-migrate-product-metadata.ts --apply",
+      "test:phase-two": "node tests/phase-two.mjs",
+      "db:reconcile-addresses": "tsx scripts/run-reconcile-address-geography.ts --dry-run",
+      "db:reconcile-addresses:apply": "tsx scripts/run-reconcile-address-geography.ts --apply"
    },
    "dependencies": {
       "@hookform/resolvers": "^7.0.6",

@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useAuthPolicy } from '@/hooks/use-auth-policy'
 import { getLocalCart, writeLocalCart } from '@/lib/cart'
 import { toLatinDigits } from '@/lib/digits'
 import { safeNextPath } from '@/lib/site-url'
@@ -16,6 +17,21 @@ import * as React from 'react'
 type UserAuthFormProps = React.HTMLAttributes<HTMLDivElement> & {
    /** Embedded login keeps method state local and returns here after sign-in. */
    returnTo?: string
+}
+
+async function authFailureMessage(response: Response, fallback: string) {
+   if (response.status !== 403) return fallback
+   try {
+      const body = (await response.json()) as {
+         code?: unknown
+         message?: unknown
+      }
+      return body.code === 'AUTH_DISABLED' && typeof body.message === 'string'
+         ? body.message
+         : fallback
+   } catch {
+      return fallback
+   }
 }
 
 type RequestScope = React.RefObject<AbortController | null>
@@ -35,8 +51,12 @@ export function UserAuthForm({
    const pathname = usePathname()
    const searchParams = useSearchParams()
    const [localMethod, setLocalMethod] = React.useState('email')
+   const { policy, policyFailed } = useAuthPolicy()
    const embedded = returnTo !== undefined
-   const method = embedded ? localMethod : searchParams.get('method')
+   const requestedMethod = embedded ? localMethod : searchParams.get('method')
+   let method = requestedMethod
+   if (policy && !policy.emailLoginEnabled) method = 'phone'
+   else if (policy && !policy.phoneLoginEnabled) method = 'email'
    const next = embedded ? returnTo : searchParams.get('next')
    const requestScope = React.useRef<AbortController | null>(null)
    React.useEffect(() => {
@@ -66,6 +86,15 @@ export function UserAuthForm({
    const [email, setEmail] = React.useState('')
    const [phone, setPhone] = React.useState('')
    const [otp, setOtp] = React.useState('')
+
+   if (policyFailed)
+      return <p role="alert">خواندن وضعیت ورود ناموفق بود. دوباره تلاش کنید.</p>
+   if (!policy) return <p role="status">در حال دریافت وضعیت ورود…</p>
+   if (
+      !policy.loginEnabled ||
+      (!policy.emailLoginEnabled && !policy.phoneLoginEnabled)
+   )
+      return <p role="alert">{policy.authBlockedMessage}</p>
 
    return (
       <div
@@ -121,7 +150,11 @@ export function UserAuthForm({
                   </div>
                </div>
                <ChangeMethodButton
-                  isLoading={isLoading}
+                  isLoading={
+                     isLoading ||
+                     !policy.emailLoginEnabled ||
+                     !policy.phoneLoginEnabled
+                  }
                   method={method}
                   onChange={changeMethod}
                />
@@ -213,7 +246,7 @@ function TryComponents({
          if (response.ok) {
             setFetchedOTP(true)
          } else {
-            setError(t('requestFailed'))
+            setError(await authFailureMessage(response, t('requestFailed')))
          }
       } catch (error) {
          if (!signal?.aborted) {
@@ -243,7 +276,7 @@ function TryComponents({
          if (response.ok) {
             setFetchedOTP(true)
          } else {
-            setError(t('requestFailed'))
+            setError(await authFailureMessage(response, t('requestFailed')))
          }
       } catch (error) {
          if (!signal?.aborted) {
@@ -399,7 +432,9 @@ function VerifyComponents({
                globalThis.location.reload()
             else globalThis.location.assign(target)
          } else {
-            setError(t('verificationFailed'))
+            setError(
+               await authFailureMessage(response, t('verificationFailed'))
+            )
          }
       } catch (error) {
          if (!signal?.aborted) {

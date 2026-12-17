@@ -1,4 +1,6 @@
 import type { Prisma } from '@/generated/prisma/client'
+import { carrierCityCode } from '@/lib/carrier-city-code'
+import { resolveLocation } from '@/lib/geography'
 import prisma from '@/lib/prisma'
 import { resolveShippingCarrierProvider } from '@/lib/providers/shipping-carrier'
 import {
@@ -378,7 +380,12 @@ async function reserveInventory(tx: Tx, items: CartLine[]) {
 
 /* Distinguish "you forgot to pick one" from "we do not deliver to this city",
    which is a dead end the customer must be told about. */
-async function shippingSelectionError(tx: Tx, city: string) {
+async function shippingSelectionError(
+   tx: Tx,
+   city: string,
+   cityId?: string,
+   provinceId?: string
+) {
    /* Carrier methods are excluded on purpose. This probe answers "did the shop
       have any deliverable option at all", and a carrier's deliverability is
       whatever its adapter says — an adapter call per city, inside a transaction,
@@ -392,11 +399,13 @@ async function shippingSelectionError(tx: Tx, city: string) {
          amount: true,
          freeAbove: true,
          allowedCities: true,
+         allowedCityIds: true,
+         allowedProvinceIds: true,
       },
    })
    const deliverable = candidates.some(
       (candidate: ShippingMethodQuoteInput) =>
-         quoteShipping(candidate, city, 0).available
+         quoteShipping({ ...candidate, cityId, provinceId }, city, 0).available
    )
    return new Error(
       deliverable
@@ -411,6 +420,8 @@ async function resolveShipping(
       activeMethodCount: number
       shippingMethodId: string | null
       city: string
+      cityId?: string
+      provinceId?: string
       items: CartLine[]
       coupon: Coupon | null
    }
@@ -419,7 +430,12 @@ async function resolveShipping(
       has no quote yet, so counting it would block every order. */
    if (!input.shippingMethodId) {
       if (input.activeMethodCount > 0) {
-         throw await shippingSelectionError(tx, input.city)
+         throw await shippingSelectionError(
+            tx,
+            input.city,
+            input.cityId,
+            input.provinceId
+         )
       }
       return { shippingMethod: null, shippingAmount: 0 }
    }
@@ -445,6 +461,17 @@ async function resolveShipping(
    const quote = await quoteShippingWithCarrier(
       {
          ...shippingMethod,
+         carrierCityCode:
+            shippingMethod.carrier &&
+            input.cityId &&
+            shippingMethod.carrier.mode === 'Live'
+               ? await carrierCityCode(
+                    shippingMethod.carrier.code,
+                    input.cityId
+                 )
+               : null,
+         cityId: input.cityId,
+         provinceId: input.provinceId,
          carrier: shippingMethod.carrier
             ? {
                  code: shippingMethod.carrier.code,
@@ -477,6 +504,25 @@ interface OrderInput {
 
 /* Inventory, coupon usage, shipping quote and order totals are committed atomically. */
 async function createOrderInTransaction(tx: Tx, input: OrderInput) {
+   const deliveryAddress = await tx.address.findFirst({
+      where: { id: input.addressId, userId: input.userId },
+   })
+   if (!deliveryAddress) throw new Error('SHIPPING_METHOD_UNAVAILABLE')
+   const location = resolveLocation({
+      city: deliveryAddress.city,
+      cityId: deliveryAddress.cityId ?? undefined,
+      provinceId: deliveryAddress.provinceId ?? undefined,
+   })
+   if (!location) throw new Error('SHIPPING_METHOD_UNAVAILABLE')
+   const { address, postalCode, phone, country } = deliveryAddress
+   const shippingAddressSnapshot = {
+      ...location,
+      address,
+      postalCode,
+      phone,
+      country,
+      capturedAt: input.now.toISOString(),
+   }
    /* The coupon's own floor is checked against the same subtotal the shipping
       quote uses, so the cart it prices is the cart the customer saw. */
    const { subtotalAfterDiscount: subtotalAfterProductDiscount } =
@@ -496,7 +542,9 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
    const { shippingMethod, shippingAmount } = await resolveShipping(tx, {
       activeMethodCount,
       shippingMethodId: input.shippingMethodId,
-      city: input.city,
+      city: location.city,
+      cityId: location.cityId,
+      provinceId: location.provinceId,
       items: input.items,
       coupon,
    })
@@ -529,6 +577,7 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
          shippingCarrierName: shippingMethod?.carrier?.title,
          discountCodeId: coupon?.id,
          addressId: input.addressId,
+         shippingAddressSnapshot,
          orderItems: {
             create: input.items.map((item) => ({
                count: item.count,

@@ -161,7 +161,11 @@ describe('profile AddressForm', () => {
 
       expect(screen.getByText('افزودن نشانی')).toBeInTheDocument()
 
-      await user().type(screen.getByPlaceholderText('تهران'), 'Shiraz')
+      await user().selectOptions(screen.getByLabelText('استان'), 'amar-p-23')
+      await user().selectOptions(
+         screen.getByLabelText('شهر'),
+         'amar-c-2301021576'
+      )
       await user().type(
          screen.getByPlaceholderText('۰۹۱۲۳۴۵۶۷۸۹'),
          '09120000000'

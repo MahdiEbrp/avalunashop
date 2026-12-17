@@ -220,7 +220,7 @@ describe('quoteShipping edge cases', () => {
    }
 
    it('serves every city when the allow-list is empty', () => {
-      expect(quoteShipping(flat, 'هر شهری', 0)).toEqual({
+      expect(quoteShipping(flat, 'شیراز', 0)).toEqual({
          available: true,
          amount: 35,
       })
@@ -378,6 +378,7 @@ describe('quoteShippingWithCarrier', () => {
       const quote = await quoteShippingWithCarrier(
          {
             ...method,
+            carrierCityCode: 'carrier-supplied-test-code',
             carrier: {
                code: 'Tipax' as const,
                provider: new LiveShippingCarrierProvider('Tipax'),

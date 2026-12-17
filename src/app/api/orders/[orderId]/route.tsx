@@ -29,6 +29,7 @@ export async function GET(
             isPaid: true,
             payable: true,
             shipping: true,
+            shippingAddressSnapshot: true,
             createdAt: true,
             shippingTrackingNumber: true,
             shippingCarrierName: true,

@@ -1,6 +1,7 @@
+import { cities, provinces } from '@/lib/geography'
 import { MAX_TOMAN } from '@/lib/money'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
@@ -31,6 +32,20 @@ const patchSchema = z
       freeAbove: z.number().int().min(0).max(MAX_TOMAN).nullable().optional(),
       isActive: z.boolean().optional(),
       sortOrder: z.number().int().min(0).max(10_000).optional(),
+      allowedProvinceIds: z
+         .array(
+            z
+               .string()
+               .refine((id) => provinces.some((entry) => entry.id === id))
+         )
+         .max(31)
+         .optional(),
+      allowedCityIds: z
+         .array(
+            z.string().refine((id) => cities.some((entry) => entry.id === id))
+         )
+         .max(2000)
+         .optional(),
       allowedCities: z
          .array(z.string().trim().min(1).max(80))
          .max(200)
@@ -86,8 +101,7 @@ function patchData(input: PatchInput) {
 }
 
 export async function PATCH(req: Request, { params }: Context) {
-   if (!(await isAdmin(req)))
-      return forbidden()
+   if (!(await isAdmin(req))) return forbidden()
    const { methodId } = await params
 
    try {
@@ -138,8 +152,7 @@ export async function PATCH(req: Request, { params }: Context) {
 }
 
 export async function DELETE(req: Request, { params }: Context) {
-   if (!(await isAdmin(req)))
-      return forbidden()
+   if (!(await isAdmin(req))) return forbidden()
    const { methodId } = await params
 
    try {

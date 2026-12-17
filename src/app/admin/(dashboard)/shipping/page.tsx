@@ -1,7 +1,7 @@
 'use client'
-
-import { FiltersCard } from '@/components/admin/filters-card'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
+import { FiltersCard } from '@/components/admin/filters-card'
+import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
@@ -18,7 +18,8 @@ import { createTranslator, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useState } from 'react'
-import { AdminNote } from '@/components/admin/shared/note'
+
+import { CarrierMappings } from './components/carrier-mappings'
 
 interface Method {
    id: string
@@ -230,6 +231,7 @@ function ShippingContent() {
                </Button>
             }
          />
+         <CarrierMappings />
          <AdminStats
             items={[
                {
@@ -268,9 +270,7 @@ function ShippingContent() {
          {/* Live carrier pricing is not connected: the operator must know that
              every method here is a hand-entered rate, or they will wait for a
              quote the shop cannot produce. */}
-         <AdminNote>
-            {t('manualOnlyNotice')}
-         </AdminNote>
+         <AdminNote>{t('manualOnlyNotice')}</AdminNote>
 
          {message && (
             <p

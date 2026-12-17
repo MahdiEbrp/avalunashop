@@ -713,6 +713,7 @@ model Order {
   discountCodeId String?
   address        Address?      @relation(fields: [addressId], references: [id])
   addressId      String?
+  shippingAddressSnapshot Json?
   user           User          @relation(fields: [userId], references: [id])
   userId         String
 
@@ -765,6 +766,9 @@ model Address {
   country    String @default("IRI")
   address    String
   city       String
+  provinceId String?
+  cityId     String?
+  province   String?
   phone      String
   postalCode String
 
@@ -911,6 +915,11 @@ model StoreSetting {
   taxRate    Float    @default(0.09)
   taxLabel   String   @default("مالیات بر ارزش افزوده")
   currency   String   @default("IRT")
+  loginEnabled Boolean @default(true)
+  signupEnabled Boolean @default(true)
+  emailLoginEnabled Boolean @default(true)
+  phoneLoginEnabled Boolean @default(true)
+  authBlockedMessage String @default("ورود یا ثبت‌نام در حال حاضر غیرفعال است")
   updatedAt  DateTime @updatedAt
 }
 
@@ -927,6 +936,8 @@ model ShippingMethod {
   isActive      Boolean            @default(true)
   sortOrder     Int                @default(0)
   allowedCities String[]           @default([])
+  allowedProvinceIds String[] @default([])
+  allowedCityIds String[] @default([])
 
   carrier   ShippingCarrier? @relation(fields: [carrierId], references: [id], onDelete: SetNull)
   carrierId String?
@@ -1182,4 +1193,15 @@ enum TicketPriority {
   NORMAL
   HIGH
   URGENT
+}
+
+/// Codes are imported from the carrier, never derived from statistical IDs.
+model CarrierCityMapping {
+  carrierCode ShippingCarrierCode
+  cityId String
+  code String
+  source String
+  updatedAt DateTime @updatedAt
+  @@id([carrierCode, cityId])
+  @@unique([carrierCode, code])
 }

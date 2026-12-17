@@ -1,9 +1,9 @@
 'use client'
-
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { LocationPicker } from '@/components/ui/location-picker'
 import { Textarea } from '@/components/ui/textarea'
 import {
    normalizeIranianMobile,
@@ -27,6 +27,8 @@ import {
 } from 'react'
 
 interface Address {
+   cityId?: string
+   provinceId?: string
    id: string
    address: string
    city: string
@@ -148,6 +150,8 @@ function isShippingMethod(value: unknown): value is ShippingMethod {
 
 function methodNote(method: ShippingMethod) {
    if (!method.available) {
+      if (method.unavailableReason === 'CARRIER_CITY_CODE_MISSING')
+         return 'کد شهر برای این شرکت حمل ثبت نشده است'
       return method.unavailableReason === 'CITY_NOT_SUPPORTED'
          ? checkoutT('noteCityUnsupported')
          : checkoutT('noteCarrierOffline')
@@ -287,6 +291,8 @@ function CheckoutContent() {
    const [showAddressForm, setShowAddressForm] = useState(false)
    const [form, setForm] = useState({
       city: '',
+      cityId: '',
+      provinceId: '',
       address: '',
       phone: '',
       postalCode: '',
@@ -384,7 +390,7 @@ function CheckoutContent() {
 
       Promise.all([
          fetch(
-            `/api/shipping-methods?city=${encodeURIComponent(address.city)}`,
+            `/api/shipping-methods?city=${encodeURIComponent(address.city)}&cityId=${encodeURIComponent(address.cityId ?? '')}&provinceId=${encodeURIComponent(address.provinceId ?? '')}`,
             { cache: 'no-store' }
          ),
          fetch('/api/store-settings', { cache: 'no-store' }),
@@ -488,6 +494,8 @@ function CheckoutContent() {
          here; the server repeats the check because a body is never trusted. */
       const payload = {
          city: normalizePersianText(form.city),
+         cityId: form.cityId,
+         provinceId: form.provinceId,
          address: normalizePersianText(form.address),
          phone: normalizeIranianMobile(form.phone),
          postalCode: normalizeIranianPostalCode(form.postalCode),
@@ -516,7 +524,14 @@ function CheckoutContent() {
          setAddresses((current) => [...current, address])
          setSelectedAddress(address.id)
          setShowAddressForm(false)
-         setForm({ city: '', address: '', phone: '', postalCode: '' })
+         setForm({
+            city: '',
+            cityId: '',
+            provinceId: '',
+            address: '',
+            phone: '',
+            postalCode: '',
+         })
       } catch (error_: unknown) {
          setError(
             error_ instanceof Error
@@ -757,14 +772,16 @@ function CheckoutContent() {
                         >
                            <div className="space-y-1">
                               <Label htmlFor="city">{t('cityLabel')}</Label>
-                              <Input
-                                 id="city"
-                                 required
+                              <LocationPicker
+                                 cityId={form.cityId}
+                                 provinceId={form.provinceId}
                                  value={form.city}
-                                 onChange={(event) => {
+                                 onChange={(city, cityId, provinceId) => {
                                     setForm({
                                        ...form,
-                                       city: event.target.value,
+                                       city,
+                                       cityId,
+                                       provinceId,
                                     })
                                  }}
                               />
@@ -849,7 +866,7 @@ function CheckoutContent() {
                            {t('noShippingDefined')}
                         </p>
                      )}
-                     {sectionState === 'list' &&
+                     {(sectionState === 'list' || sectionState === 'blocked') &&
                         shippingMethods.map((method) => (
                            <label
                               key={method.id}

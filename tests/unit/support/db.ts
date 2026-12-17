@@ -52,6 +52,7 @@ export interface PrismaMock {
    paymentProvider: TableMock
    storeSetting: TableMock
    shippingMethod: TableMock
+   carrierCityMapping: TableMock
    shippingCarrier: TableMock
    taxRate: TableMock
    installationState: TableMock
@@ -106,6 +107,7 @@ const TABLES = [
    'storeSetting',
    'shippingMethod',
    'shippingCarrier',
+   'carrierCityMapping',
    'taxRate',
    'installationState',
    'mailSetting',

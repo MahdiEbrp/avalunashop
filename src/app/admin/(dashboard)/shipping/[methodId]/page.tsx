@@ -21,6 +21,8 @@ export default async function EditShippingPage({
          freeAbove: true,
          sortOrder: true,
          allowedCities: true,
+         allowedProvinceIds: true,
+         allowedCityIds: true,
       },
    })
    if (!method || method.type === 'CarrierCalculated') notFound()

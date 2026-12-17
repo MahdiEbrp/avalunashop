@@ -12,11 +12,12 @@
  * real carrier is enabled.
  */
 import { roundToman } from '@/lib/money'
-import { isFakeAllowed, type ProviderMode } from '@/lib/providers/mode'
+import { type ProviderMode, isFakeAllowed } from '@/lib/providers/mode'
 
 export type CarrierCode = 'Post' | 'Tipax' | 'Chapar'
 
 export interface CarrierQuoteInput {
+   cityCode?: string
    city: string
    /** Weight in grams; the sum of the cart's products. */
    weightGrams: number
