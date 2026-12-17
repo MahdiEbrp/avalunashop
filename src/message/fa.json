@@ -327,6 +327,9 @@
   },
   "blog": {
     "heading": "مقالات وبلاگ",
+    "pagination": "صفحه‌بندی وبلاگ",
+    "previous": "صفحه قبل",
+    "next": "صفحه بعد",
     "magazineSubtitle": "مجله آموزشی آوالونا شاپ",
     "coverImageAlt": "تصویر کاور مقاله"
   },

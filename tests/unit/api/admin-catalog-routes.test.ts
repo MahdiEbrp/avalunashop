@@ -576,6 +576,15 @@ describe('/api/admin/brands/quick-create', () => {
 })
 
 describe('/api/admin/categories/quick-create', () => {
+   it('scopes root lookup explicitly and returns conflict for a concurrent sibling insert', async () => {
+      prismaMock.category.findFirst.mockResolvedValue(null)
+      prismaMock.category.create.mockRejectedValue({ code: 'P2002' })
+      const response = await categoriesQuickCreatePOST(json({ title: 'موبایل' }, ADMIN))
+      expect(prismaMock.category.findFirst).toHaveBeenCalledWith({ where: { parentId: null, title: { equals: 'موبایل', mode: 'insensitive' } } })
+      expect(response.status).toBe(409)
+      expect(await response.json()).toEqual({ message: 'CATEGORY_SIBLING_CONFLICT' })
+   })
+
    it('finds an existing category without creating', async () => {
       prismaMock.category.findFirst.mockResolvedValue({ id: 'cat-1', title: 'موبایل' })
 
@@ -599,6 +608,7 @@ describe('/api/admin/categories/quick-create', () => {
       )
 
       expect(response.status).toBe(201)
+      expect(prismaMock.category.findFirst).toHaveBeenCalledWith({ where: { parentId: 'parent-1', title: { equals: 'گوشی', mode: 'insensitive' } } })
       expect(prismaMock.category.create).toHaveBeenCalledWith({
          data: expect.objectContaining({
             title: 'گوشی',

@@ -294,3 +294,85 @@ not a rollback plan.
 - Record the release in the team log: schema diff, backup filename, who ran what, verification result.
 - If the diff was empty, say so — that is a useful fact.
 - Delete staging databases created for the test; keep the production dump per the retention policy.
+
+
+---
+
+# Phase-one release supplement
+
+No command in this document is deployment authorization. Production schema and
+customer data were not changed during phase-one implementation.
+
+## Category sibling-title change (PostgreSQL 15+)
+
+1. Agree a maintenance window and obtain explicit approval, a tested database
+   backup/restore point, the deployed code version, and a schema-only dump.
+2. In a disposable staging clone, inspect Prisma's schema diff. Do not accept
+   unrelated drops, type rewrites, or `--accept-data-loss` automatically. This
+   repository uses reviewed `db:push`, not Prisma migrations.
+3. Preflight:
+   ```sql
+   SHOW server_version_num;
+   SELECT "parentId", title, count(*) FROM "Category"
+   GROUP BY "parentId", title HAVING count(*) > 1;
+   SELECT title, count(*) FROM "Category" GROUP BY title HAVING count(*) > 1;
+   ```
+   The first duplicate query must return zero rows. Never silently rename,
+   delete, or reparent categories. Review ambiguous legacy title bookmarks:
+   use category IDs in new links; ambiguous titles now return no results.
+4. Pause category writes. Review and apply
+   `docs/release-sql/category-sibling-titles.sql` in staging first. It creates
+   the stronger sibling index **before** removing global title uniqueness.
+   Root uniqueness requires `NULLS NOT DISTINCT`; Prisma's composite unique
+   declaration alone is insufficient. The SQL is intentionally outside
+   `prisma/sql` so automatic release scripts do not apply it.
+5. Inspect `pg_indexes` and `pg_constraint`: the sibling index must be unique,
+   valid, and have `NULLS NOT DISTINCT`. `IF NOT EXISTS` is not validation of an
+   existing index. After any later `db:push`, repeat this inspection; stop if
+   Prisma proposes replacing it with ordinary nullable uniqueness.
+6. On disposable staging data verify: same title under two different parents
+   succeeds; duplicate under one parent or two roots fails; moving a category
+   into a conflicting parent fails without partial updates. Tests cover these
+   rules using PostgreSQL-compatible PGlite, not production PostgreSQL.
+7. Release code only after the index gate. Confirm quick-create, create/edit,
+   listing filters, and cache eviction after category/menu/product writes.
+   Resume writes only after acceptance. Never run this acceptance by making
+   test orders, OTPs, payments, or synthetic records on production.
+
+### Rollback
+
+Before reverting the code/schema, inspect global duplicate titles. If none,
+restore the global unique index before removing sibling uniqueness. If titles
+now repeat in different branches, **do not** restore global uniqueness or
+silently modify data. Keep the compatible code/index, or restore the approved
+backup during maintenance with an explicit data-loss assessment. A code-only
+rollback cannot safely recreate the former global constraint in that state.
+
+## Cache and connection gates
+
+Catalog categories: 60s tagged cache; category menu settings: 60s with a dedicated
+tag; discovery counts: 30s catalog-tagged cache. Admin writes invalidate these
+tags immediately. Unit tests simulate tag eviction; they are not proof of
+multi-instance/CDN propagation. Confirm a second request sees saved changes in
+staging, including a second instance if applicable. Keep database pool size
+within provider limits (`DATABASE_POOL_MAX` is per process); use the provider's
+pooled URL, never browser-facing localhost URLs.
+
+## Phase-one acceptance
+
+- Desktop and mobile: deep category breadcrumbs, all roots beyond nine,
+  independent four-product leaf previews, empty categories, more/less and search.
+- Brand checkboxes combine as OR, category and other filters as AND; navigation,
+  refresh and back restore selections. Changing brands resets page, retaining
+  search, category, sort and numeric/attribute filters.
+- Contextual category counts exclude only category selection; brand counts
+  exclude only brand selection. Each product counts once in a category ancestor.
+- Catalog count reads use batches of 500 memberships and 30-second caching.
+  Cold work remains O(matching products × category depth); measure representative
+  catalog sizes and concurrent distinct filter combinations before release.
+  This is bounded-memory processing, **not** a claim of constant-cost queries.
+- Cart consumers share parent state; real login/cart merge acceptance is phase 2.
+- Blog reads at most 25 rows per page, renders 24, stable createdAt/slug ordering.
+- Run application/test typechecks, changed-file lint, unit suite, Tailwind check,
+  production build, then isolated browser acceptance. Coverage thresholds stay
+  unchanged. Record environmental blockers rather than claiming a green gate.

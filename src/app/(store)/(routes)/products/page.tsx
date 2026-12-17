@@ -1,5 +1,13 @@
 import { Heading } from '@/components/native/heading'
 import { ProductCard } from '@/components/product/product-card'
+import {
+   parseBrandSelection,
+   resolveBrandSelection,
+} from '@/lib/brand-selection'
+import {
+   getDiscoveryBrandCounts,
+   getDiscoveryCategoryCounts,
+} from '@/lib/catalog-discovery-counts'
 import { resolveEffectiveAttributes } from '@/lib/effective-attributes'
 import prisma from '@/lib/prisma'
 import {
@@ -123,7 +131,7 @@ function searchOrClauses(query: string | undefined) {
 function buildProductsWhere(
    isAvailable: string | undefined,
    subtreeIds: string[] | undefined,
-   brand: string | undefined,
+   brand: string[] | undefined,
    query: string | undefined
 ) {
    const or = searchOrClauses(query)
@@ -136,7 +144,13 @@ function buildProductsWhere(
       ...(subtreeIds
          ? { categories: { some: { id: { in: subtreeIds } } } }
          : {}),
-      ...(brand === undefined ? {} : { brand: { is: { id: brand } } }),
+      ...(brand === undefined
+         ? {}
+         : {
+              brand: {
+                 is: { id: brand.length === 1 ? brand[0] : { in: brand } },
+              },
+           }),
       ...(or.length > 0 ? { OR: or } : {}),
    }
 }
@@ -249,7 +263,7 @@ function parseListingParams(params: ProductsSearchParams) {
       orderBy,
       isAvailable: toFilterValue(params.isAvailable),
       category: toFilterValue(params.category),
-      brand: toFilterValue(params.brand),
+      brand: parseBrandSelection(params.brand).join(',') || undefined,
       query: toSearchQuery(params.q),
       requestedPage: toPage(params.page),
    }
@@ -427,11 +441,8 @@ export default async function Products({
          orderBy: { title: 'asc' },
       }),
    ])
-   const selectedBrandId = brand
-      ? ((
-           brands.find((item) => item.id === brand) ??
-           brands.find((item) => item.title === brand)
-        )?.id ?? '')
+   const selectedBrandIds = brand
+      ? resolveBrandSelection(parseBrandSelection(brand), brands)
       : undefined
    const { categoryId, subtreeIds } = resolveStorefrontCategory(
       categories,
@@ -440,7 +451,7 @@ export default async function Products({
    const baseWhere = buildProductsWhere(
       isAvailable,
       subtreeIds,
-      selectedBrandId,
+      selectedBrandIds,
       query
    )
 
@@ -472,6 +483,19 @@ export default async function Products({
          ? baseWhere
          : { ...baseWhere, AND: attributeClauses }
 
+   const categoryCountWhere = Object.fromEntries(
+      Object.entries(where).filter(([key]) => key !== 'categories')
+   )
+   const brandCountWhere = Object.fromEntries(
+      Object.entries(where).filter(([key]) => key !== 'brand')
+   )
+   const [discoveryCategoryCounts, discoveryBrandCounts] = await Promise.all([
+      getDiscoveryCategoryCounts(
+         categoryCountWhere,
+         categories.map(({ id, parentId }) => ({ id, parentId }))
+      ),
+      getDiscoveryBrandCounts(brandCountWhere),
+   ])
    const totalProducts = await prisma.product.count({ where })
 
    const totalPages = Math.max(1, Math.ceil(totalProducts / PAGE_SIZE))
@@ -605,13 +629,21 @@ export default async function Products({
          <div className="lg:grid lg:grid-cols-(--grid-listing) lg:items-start lg:gap-6">
             <ResponsiveFilters title={t('filtersTitle')}>
                <CatalogFilters
-                  categories={storefrontCategoryTree(categories)}
+                  categories={storefrontCategoryTree(
+                     categories.map((row) => ({
+                        ...row,
+                        productCount: discoveryCategoryCounts[row.id] ?? 0,
+                     }))
+                  )}
                   selectedId={categoryId}
                   categoryLabel={t('categoryFilterLabel')}
                   allCategoriesLabel={t('allCategories')}
                   brandLabel={t('brandFilterLabel')}
-                  brands={brands}
-                  brand={brand}
+                  brands={brands.map((row) => ({
+                     ...row,
+                     productCount: discoveryBrandCounts[row.id] ?? 0,
+                  }))}
+                  brand={selectedBrandIds?.filter(Boolean).join(',')}
                   isAvailable={isAvailable}
                   query={facetQuery}
                />

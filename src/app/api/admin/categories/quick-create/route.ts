@@ -1,7 +1,7 @@
 import { CATALOG_TAG } from '@/lib/catalog'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import { mediaUrlSchema } from '@/lib/media-url'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -11,7 +11,7 @@ import { ZodError, z } from 'zod'
  *
  * The wizard's "category not in the tree? create it" action — including
  * subcategories (`parentId`). Find-or-create by title (exact match, trimmed,
- * case-insensitive, global): if the category already exists it is returned
+ * case-insensitive, within the same parent): if the category already exists it is returned
  * with `created: false`, so the form auto-selects it without a second tab.
  */
 
@@ -23,13 +23,17 @@ const quickCreateSchema = z.object({
 })
 
 export async function POST(req: Request) {
-   if (!(await requirePermission(req, 'categories', 'write'))) return forbidden()
+   if (!(await requirePermission(req, 'categories', 'write')))
+      return forbidden()
 
    try {
       const input = quickCreateSchema.parse(await req.json())
 
       const existing = await prisma.category.findFirst({
-         where: { title: { equals: input.title, mode: 'insensitive' } },
+         where: {
+            parentId: input.parentId ?? null,
+            title: { equals: input.title, mode: 'insensitive' },
+         },
       })
       if (existing) {
          return NextResponse.json({ ...existing, created: false })
@@ -65,7 +69,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ ...category, created: true }, { status: 201 })
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
-         return NextResponse.json({ message: 'INVALID_CATEGORY' }, { status: 400 })
+         return NextResponse.json(
+            { message: 'INVALID_CATEGORY' },
+            { status: 400 }
+         )
+      }
+      if (
+         typeof error === 'object' &&
+         error !== null &&
+         'code' in error &&
+         error.code === 'P2002'
+      ) {
+         return NextResponse.json(
+            { message: 'CATEGORY_SIBLING_CONFLICT' },
+            { status: 409 }
+         )
       }
       console.error('[ADMIN_CATEGORIES_QUICK_CREATE]', error)
       return NextResponse.json(

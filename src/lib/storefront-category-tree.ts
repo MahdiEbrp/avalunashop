@@ -38,9 +38,9 @@ export function resolveStorefrontCategory(
    selection?: string
 ): { categoryId: string | undefined; subtreeIds: string[] | undefined } {
    if (!selection) return { categoryId: undefined, subtreeIds: undefined }
-   const category =
-      categories.find((item) => item.id === selection) ??
-      categories.find((item) => item.title === selection)
+   const byId = categories.find((item) => item.id === selection)
+   const titles = categories.filter((item) => item.title === selection)
+   const category = byId ?? (titles.length === 1 ? titles[0] : undefined)
    return {
       categoryId: category?.id,
       subtreeIds: category

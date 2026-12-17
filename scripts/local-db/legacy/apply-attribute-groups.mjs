@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import pg from 'pg'
-import { splitStatements } from './scripts/split-sql.mjs'
+import { splitStatements } from '../../split-sql.mjs'
 const c = new pg.Client({ connectionString: 'postgresql://shop:shop@127.0.0.1:5432/avalunashop?schema=public' })
 await c.connect()
 const sql = readFileSync('prisma/sql/2026-12-09-attribute-groups.sql','utf8')

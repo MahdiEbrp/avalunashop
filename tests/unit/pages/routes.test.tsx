@@ -185,7 +185,7 @@ describe('home page', () => {
 })
 
 describe('blog', () => {
-   it('lists every post', async () => {
+   it('lists a bounded page of posts', async () => {
       prismaMock.blog.findMany.mockResolvedValue([
          {
             slug: 'post',
@@ -195,7 +195,7 @@ describe('blog', () => {
          },
       ])
 
-      render(await BlogIndex())
+      render(await BlogIndex({}))
 
       expect(screen.getByText('مقالات وبلاگ')).toBeInTheDocument()
       expect(screen.getByText('Post')).toBeInTheDocument()
@@ -835,4 +835,18 @@ describe('metadata routes', () => {
          `${process.env.NEXT_PUBLIC_URL}/blog/post`,
       ])
    })
+})
+
+it('paginates blog posts deterministically without silently losing older posts', async () => {
+   prismaMock.blog.findMany.mockResolvedValue(Array.from({ length: 25 }, (_, index) => ({ slug: `post-${index}`, title: `Article ${index}`, image: '/post.png', author: { name: 'Ada' } })))
+   render(await BlogIndex({ searchParams: Promise.resolve({ page: '2' }) }))
+   expect(prismaMock.blog.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 24, take: 25, orderBy: [{ createdAt: 'desc' }, { slug: 'asc' }] }))
+   expect(screen.getByRole('link', { name: 'صفحه قبل' })).toHaveAttribute('href', '/blog?page=1')
+   expect(screen.getByRole('link', { name: 'صفحه بعد' })).toHaveAttribute('href', '/blog?page=3')
+   expect(screen.queryByText('Article 24')).not.toBeInTheDocument()
+})
+
+it.each(['invalid', '0', '-1', '1.5', '10001'])('bounds invalid blog pagination: %s', async (page) => {
+   await BlogIndex({ searchParams: Promise.resolve({ page }) })
+   expect(prismaMock.blog.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 0, take: 25 }))
 })

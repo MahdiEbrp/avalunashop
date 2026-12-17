@@ -3,7 +3,8 @@ import { categoryNavigationParams } from '@/lib/category-navigation'
 import type { StorefrontCategoryNode } from '@/lib/storefront-category-tree'
 import Link from 'next/link'
 
-import { AvailableToggle, BrandsCombobox } from './options'
+import { BrandChoices } from './brand-choices'
+import { AvailableToggle } from './options'
 
 function selectionHref(query: string, id?: string): string {
    const params = categoryNavigationParams(new URLSearchParams(query))
@@ -77,7 +78,7 @@ export function CatalogFilters({
    categoryLabel: string
    allCategoriesLabel: string
    brandLabel: string
-   brands: { id: string; title: string }[]
+   brands: { id: string; title: string; productCount?: number }[]
    brand?: string
    isAvailable?: string
    query: string
@@ -101,12 +102,12 @@ export function CatalogFilters({
                selectedId={selectedId}
             />
             <p className="mt-2 text-xs text-muted-foreground">
-               تعداد کل کالاهای منتشرشده در هر شاخه
+               تعداد کالاهای هر شاخه با سایر فیلترهای انتخاب‌شده
             </p>
          </div>
          <div>
             <h2 className="mb-2 text-sm font-semibold">{brandLabel}</h2>
-            <BrandsCombobox initialBrand={brand} brands={brands} />
+            <BrandChoices selected={brand} brands={brands} />
          </div>
          <AvailableToggle initialData={isAvailable} />
          <Link

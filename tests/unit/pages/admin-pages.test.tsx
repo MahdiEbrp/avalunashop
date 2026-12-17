@@ -941,7 +941,7 @@ describe('storefront product pages', () => {
       )
 
       expect(screen.getByText('فروشگاه اکسسوری')).toBeInTheDocument()
-      expect(prismaMock.product.findMany.mock.calls[0][0].orderBy).toEqual({
+      expect(prismaMock.product.findMany.mock.lastCall?.[0].orderBy).toEqual({
          price: 'asc',
       })
    })
@@ -959,7 +959,7 @@ describe('storefront product pages', () => {
          })
       )
 
-      const where = prismaMock.product.findMany.mock.calls[0][0].where
+      const where = prismaMock.product.findMany.mock.lastCall?.[0].where
       expect(where.isAvailable).toBe(true)
       /* Legacy title resolves to the stable database id and its subtree. */
       expect(where.categories).toEqual({ some: { id: { in: ['c1'] } } })
@@ -971,7 +971,7 @@ describe('storefront product pages', () => {
 
       render(await ProductsListPage({ searchParams: Promise.resolve({}) }))
 
-      const where = prismaMock.product.findMany.mock.calls[0][0].where
+      const where = prismaMock.product.findMany.mock.lastCall?.[0].where
       expect(where.isAvailable).toBeUndefined()
       /* Without a filter there is no `categories` clause at all — every
          product in the shop is listable. */
@@ -994,7 +994,7 @@ describe('storefront product pages', () => {
          })
       )
 
-      expect(prismaMock.product.findMany.mock.calls[0][0].skip).toBe(0)
+      expect(prismaMock.product.findMany.mock.lastCall?.[0].skip).toBe(0)
    })
 
    it('caps an enormous page number', async () => {
@@ -1008,7 +1008,7 @@ describe('storefront product pages', () => {
          })
       )
 
-      expect(prismaMock.product.findMany.mock.calls[0][0].skip).toBe(
+      expect(prismaMock.product.findMany.mock.lastCall?.[0].skip).toBe(
          (100_000 - 1) * 12
       )
    })
@@ -1024,7 +1024,7 @@ describe('storefront product pages', () => {
          })
       )
 
-      expect(prismaMock.product.findMany.mock.calls[0][0].skip).toBe(0)
+      expect(prismaMock.product.findMany.mock.lastCall?.[0].skip).toBe(0)
    })
 
    it('treats a negative page as the first page', async () => {
@@ -1038,7 +1038,7 @@ describe('storefront product pages', () => {
          })
       )
 
-      expect(prismaMock.product.findMany.mock.calls[0][0].skip).toBe(0)
+      expect(prismaMock.product.findMany.mock.lastCall?.[0].skip).toBe(0)
    })
 
    it('renders a product with its breadcrumbs and data', async () => {

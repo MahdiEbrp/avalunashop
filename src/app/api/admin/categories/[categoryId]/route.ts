@@ -1,8 +1,8 @@
 import { CATALOG_TAG } from '@/lib/catalog'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import { wouldCreateCycle } from '@/lib/category-cycle'
 import { mediaUrlSchema } from '@/lib/media-url'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -56,7 +56,8 @@ export async function GET(req: Request, context: RouteContext) {
 }
 
 export async function PATCH(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'categories', 'write'))) return forbidden()
+   if (!(await requirePermission(req, 'categories', 'write')))
+      return forbidden()
 
    try {
       const { categoryId } = await context.params
@@ -119,7 +120,8 @@ export async function PATCH(req: Request, context: RouteContext) {
 }
 
 export async function DELETE(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'categories', 'write'))) return forbidden()
+   if (!(await requirePermission(req, 'categories', 'write')))
+      return forbidden()
 
    try {
       const { categoryId } = await context.params
@@ -152,6 +154,17 @@ export async function DELETE(req: Request, context: RouteContext) {
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json({ deleted: true })
    } catch (error) {
+      if (
+         typeof error === 'object' &&
+         error !== null &&
+         'code' in error &&
+         error.code === 'P2002'
+      ) {
+         return NextResponse.json(
+            { message: 'CATEGORY_SIBLING_CONFLICT' },
+            { status: 409 }
+         )
+      }
       console.error('[ADMIN_CATEGORY_DELETE]', error)
       return NextResponse.json(
          { message: 'CATEGORY_DELETE_FAILED' },

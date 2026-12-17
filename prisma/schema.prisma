@@ -630,7 +630,7 @@ model VariantOptionValue {
 
 model Category {
   id          String  @id @default(cuid())
-  title       String  @unique
+  title       String
   description String?
   image       String?
 
@@ -649,6 +649,7 @@ model Category {
   updatedAt DateTime @updatedAt
 
   @@index([parentId, sortOrder])
+  @@unique([parentId, title], map: "Category_parentId_title_key")
 }
 
 model ProductReview {
