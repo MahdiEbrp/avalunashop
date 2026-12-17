@@ -15,6 +15,18 @@ import { present } from '../support/assert'
 import { stubLocation } from '../support/location'
 import { routerMock } from '../support/navigation'
 
+vi.mock('@/hooks/use-auth-policy', () => ({
+   useAuthPolicy: () => ({
+      policy: {
+         loginEnabled: true,
+         emailLoginEnabled: true,
+         phoneLoginEnabled: true,
+         authBlockedMessage: 'بسته',
+      },
+      policyFailed: false,
+   }),
+}))
+
 const session = vi.hoisted<{ authenticated: boolean; pathname: string | null }>(
    () => ({
       authenticated: false,

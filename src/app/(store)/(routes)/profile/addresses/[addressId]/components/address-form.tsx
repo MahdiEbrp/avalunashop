@@ -1,5 +1,4 @@
 'use client'
-
 import { AlertModal } from '@/components/modals/alert-modal'
 import { Heading } from '@/components/native/heading'
 import { Button } from '@/components/ui/button'
@@ -12,6 +11,7 @@ import {
    FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { LocationPicker } from '@/components/ui/location-picker'
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -35,6 +35,8 @@ const IRANIAN_MOBILE = /^09\d{9}$/
 const IRANIAN_POSTAL_CODE = /^\d{10}$/
 
 const formSchema = z.object({
+   cityId: z.string().optional(),
+   provinceId: z.string().optional(),
    city: z
       .string()
       .transform(normalizePersianText)
@@ -59,6 +61,8 @@ type AddressFormValues = z.input<typeof formSchema>
 interface EditableAddress {
    id: string
    city: string
+   cityId?: string | null
+   provinceId?: string | null
    address: string
    phone: string
    postalCode: string
@@ -88,6 +92,8 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
       defaultValues: initialData
          ? {
               city: initialData.city,
+              cityId: initialData.cityId ?? undefined,
+              provinceId: initialData.provinceId ?? undefined,
               address: initialData.address,
               phone: initialData.phone,
               postalCode: initialData.postalCode,
@@ -120,7 +126,8 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
 
          /* `fetch` resolves for 4xx/5xx too; without this check the customer
             saw the success toast after a rejected save. */
-         if (!response.ok) throw new Error(`ADDRESS_SAVE_FAILED:${response.status}`)
+         if (!response.ok)
+            throw new Error(`ADDRESS_SAVE_FAILED:${response.status}`)
 
          router.refresh()
          router.push(`/profile/addresses`)
@@ -148,7 +155,8 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
             }
          )
 
-         if (!response.ok) throw new Error(`ADDRESS_DELETE_FAILED:${response.status}`)
+         if (!response.ok)
+            throw new Error(`ADDRESS_DELETE_FAILED:${response.status}`)
 
          router.refresh()
          router.push(`/profile/addresses`)
@@ -205,11 +213,18 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
                         <FormItem>
                            <FormLabel>{t('colCity')}</FormLabel>
                            <FormControl>
-                              <Input
+                              <LocationPicker
+                                 cityId={initialData?.cityId ?? undefined}
+                                 provinceId={
+                                    initialData?.provinceId ?? undefined
+                                 }
                                  disabled={loading}
-                                 autoComplete="address-level2"
-                                 placeholder={t('cityPlaceholder')}
-                                 {...field}
+                                 value={field.value}
+                                 onChange={(city, cityId, provinceId) => {
+                                    field.onChange(city)
+                                    form.setValue('cityId', cityId)
+                                    form.setValue('provinceId', provinceId)
+                                 }}
                               />
                            </FormControl>
                            <FormMessage />

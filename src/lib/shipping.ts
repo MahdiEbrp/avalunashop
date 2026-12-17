@@ -1,3 +1,4 @@
+import { resolveLocation } from '@/lib/geography'
 import { roundToman } from '@/lib/money'
 import type {
    CarrierCode as ShippingCarrierCodeName,
@@ -25,13 +26,21 @@ export interface ShippingMethodQuoteInput {
    type: ShippingMethodType
    amount: number
    freeAbove: number | null
+   allowedProvinceIds?: string[]
+   allowedCityIds?: string[]
+   carrierCityCode?: string | null
+   cityId?: string
+   provinceId?: string
    allowedCities: string[]
 }
 
 export interface ShippingQuote {
    available: boolean
    amount: number
-   reason?: 'CITY_NOT_SUPPORTED' | 'CARRIER_QUOTE_UNAVAILABLE'
+   reason?:
+      | 'CITY_NOT_SUPPORTED'
+      | 'CARRIER_QUOTE_UNAVAILABLE'
+      | 'CARRIER_CITY_CODE_MISSING'
 }
 
 /* Arabic and Persian share letters that render alike but differ by code point,
@@ -123,6 +132,20 @@ export function quoteShipping(
    city: string,
    discountedSubtotal: number
 ): ShippingQuote {
+   const location = resolveLocation({
+      city,
+      cityId: method.cityId,
+      provinceId: method.provinceId,
+   })
+   if (
+      !location ||
+      ((method.allowedProvinceIds?.length ?? 0) > 0 &&
+         !method.allowedProvinceIds?.includes(location.provinceId)) ||
+      ((method.allowedCityIds?.length ?? 0) > 0 &&
+         !method.allowedCityIds?.includes(location.cityId))
+   ) {
+      return { available: false, amount: 0, reason: 'CITY_NOT_SUPPORTED' }
+   }
    if (
       method.allowedCities.length > 0 &&
       !method.allowedCities.some(
@@ -231,7 +254,10 @@ export function calculateOrderTotals(
  */
 export async function quoteShippingWithCarrier(
    method: ShippingMethodQuoteInput & {
-      carrier?: { code: ShippingCarrierCodeName; provider: ShippingCarrierProvider } | null
+      carrier?: {
+         code: ShippingCarrierCodeName
+         provider: ShippingCarrierProvider
+      } | null
       weightGrams?: number
    },
    city: string,
@@ -247,6 +273,20 @@ export async function quoteShippingWithCarrier(
       return quoteShipping(method, city, discountedSubtotal)
    }
 
+   const location = resolveLocation({
+      city,
+      cityId: method.cityId,
+      provinceId: method.provinceId,
+   })
+   if (
+      !location ||
+      ((method.allowedProvinceIds?.length ?? 0) > 0 &&
+         !method.allowedProvinceIds?.includes(location.provinceId)) ||
+      ((method.allowedCityIds?.length ?? 0) > 0 &&
+         !method.allowedCityIds?.includes(location.cityId))
+   ) {
+      return { available: false, amount: 0, reason: 'CITY_NOT_SUPPORTED' }
+   }
    if (
       method.allowedCities.length > 0 &&
       !method.allowedCities.some(
@@ -266,8 +306,17 @@ export async function quoteShippingWithCarrier(
       }
    }
 
+   // Fake carriers are local test services; real carrier codes must be sourced.
+   const code = method.carrierCityCode
+   if (method.carrier.provider.name !== 'fake' && !code)
+      return {
+         available: false,
+         amount: 0,
+         reason: 'CARRIER_CITY_CODE_MISSING',
+      }
    try {
       const quote = await method.carrier.provider.quote({
+         cityCode: code ?? undefined,
          city,
          weightGrams: method.weightGrams ?? 0,
          subtotal: discountedSubtotal,

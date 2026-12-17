@@ -15,6 +15,7 @@ import { getTranslations } from 'next-intl/server'
 import { headers } from 'next/headers'
 import Link from 'next/link'
 
+import { AuthPolicyForm } from './components/auth-policy-form'
 import { SettingsTable } from './components/settings-table'
 
 export const dynamic = 'force-dynamic'
@@ -52,7 +53,7 @@ export default async function SettingsPage() {
    const missing = settings.filter((row) => row.source === 'missing').length
 
    return (
-      <div className="space-y-4 py-5 sm:py-6" dir="rtl">
+      <div className="min-w-0 max-w-full space-y-4 py-5 sm:py-6" dir="rtl">
          <AdminPageHeader
             title={t('title')}
             description={t('keysSectionDesc')}
@@ -182,7 +183,10 @@ export default async function SettingsPage() {
          </section>
 
          {canManage ? (
-            <SettingsTable initial={settings} />
+            <>
+               <AuthPolicyForm />
+               <SettingsTable initial={settings} />
+            </>
          ) : (
             <p className="rounded-lg border p-4 text-sm">
                {commonT('genericError')}

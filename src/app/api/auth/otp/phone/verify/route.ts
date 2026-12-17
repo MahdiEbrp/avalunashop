@@ -1,3 +1,4 @@
+import { rejectAuthPolicy } from '@/lib/auth-policy'
 import { mergeGuestCart, parseGuestCart } from '@/lib/cart-merge'
 import { digitsOf } from '@/lib/digits'
 import {
@@ -34,6 +35,8 @@ const CHALLENGE_SELECT = {
    otpExpiresAt: true,
    otpAttempts: true,
    isBanned: true,
+   isPhoneVerified: true,
+   isEmailVerified: true,
 } as const
 
 export async function POST(req: NextRequest) {
@@ -44,7 +47,10 @@ export async function POST(req: NextRequest) {
 
       const attemptKey = limitKey('otp-verify-phone', ip, number)
       const verdict = await consumeAll([
-         { key: limitKey('otp-verify-ip', ip, 'phone'), policy: AUTH_VERIFY_IP_POLICY },
+         {
+            key: limitKey('otp-verify-ip', ip, 'phone'),
+            policy: AUTH_VERIFY_IP_POLICY,
+         },
          { key: attemptKey, policy: AUTH_VERIFY_POLICY },
       ])
 
@@ -54,6 +60,12 @@ export async function POST(req: NextRequest) {
          where: { phone: number },
          select: CHALLENGE_SELECT,
       })
+
+      const policyError = await rejectAuthPolicy(
+         'phone',
+         user?.isPhoneVerified === true || user?.isEmailVerified === true
+      )
+      if (policyError) return policyError
 
       if (!user || user.isBanned || !isOtpUsable(user)) {
          return getErrorResponse(401, 'INVALID OTP')

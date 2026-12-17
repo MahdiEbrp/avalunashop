@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Loader } from '@/components/ui/loader'
 import { useAuthenticated } from '@/hooks/useAuthentication'
+import { readAddressSnapshot } from '@/lib/address-snapshot'
 import { ORDER_STATUS_LABELS, type OrderStatus } from '@/lib/order-status'
 import { format } from 'date-fns-jalali'
 import {
@@ -37,6 +38,7 @@ export interface OrderTrackingView {
    shippingTrackingNumber: string | null
    shippingCarrierName: string | null
    shippingMethodName: string | null
+   shippingAddressSnapshot?: unknown
    refund?: {
       id: string
       amount: number
@@ -293,6 +295,7 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
                </CardHeader>
                <CardContent>
                   <div className="space-y-3 text-sm">
+                     <OrderAddress value={order.shippingAddressSnapshot} />
                      <div>
                         {t('shippingMethodLine', {
                            method: order.shippingMethodName ?? '—',
@@ -381,3 +384,17 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
 }
 
 export default ProductPage
+
+function OrderAddress({ value }: Readonly<{ value: unknown }>) {
+   const snapshot = readAddressSnapshot(value)
+   return snapshot ? (
+      <p>
+         {snapshot.province}، {snapshot.city}، {snapshot.address} —{' '}
+         {snapshot.postalCode}
+      </p>
+   ) : (
+      <p className="text-muted-foreground">
+         نسخهٔ تاریخی نشانی برای این سفارش قدیمی موجود نیست.
+      </p>
+   )
+}

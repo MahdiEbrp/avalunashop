@@ -71,7 +71,8 @@ export async function POST(req: Request) {
 
       const parsed = await readAddressInput(req)
       if (parsed instanceof NextResponse) return parsed
-      const { address, city, phone, postalCode } = parsed
+      const { address, city, phone, postalCode, province, provinceId, cityId } =
+         parsed
 
       const count = await prisma.address.count({ where: { userId } })
       if (count >= MAX_ADDRESSES_PER_USER) {
@@ -89,6 +90,9 @@ export async function POST(req: Request) {
                },
             },
             city,
+            province,
+            provinceId,
+            cityId,
             address,
             phone,
             postalCode,

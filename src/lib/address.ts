@@ -1,4 +1,5 @@
 import { toLatinDigits } from '@/lib/digits'
+import { resolveLocation } from '@/lib/geography'
 import { z } from 'zod'
 
 /**
@@ -82,6 +83,8 @@ export const ADDRESS_FIELD_ERRORS = {
  */
 const rawAddressSchema = z.object({
    city: z.string().max(200),
+   cityId: z.string().max(80).optional(),
+   provinceId: z.string().max(80).optional(),
    address: z.string().max(800),
    phone: z.string().max(32),
    postalCode: z.string().max(32),
@@ -96,7 +99,8 @@ const rawAddressSchema = z.object({
  */
 export const addressInputSchema = rawAddressSchema
    .transform((raw) => ({
-      city: normalizePersianText(raw.city),
+      ...resolveLocation(raw),
+      city: resolveLocation(raw)?.city ?? '',
       address: normalizePersianText(raw.address),
       phone: normalizeIranianMobile(raw.phone),
       postalCode: normalizeIranianPostalCode(raw.postalCode),

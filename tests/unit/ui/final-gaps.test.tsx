@@ -118,7 +118,9 @@ describe('guest cart line APIs', () => {
       })
 
       await waitFor(() => {
-         expect(screen.getByRole('alert')).toHaveTextContent('سبد خرید به‌روزرسانی نشد')
+         expect(screen.getByRole('alert')).toHaveTextContent(
+            'سبد خرید به‌روزرسانی نشد'
+         )
          expect(cartValue.dispatchCart).not.toHaveBeenCalled()
       })
       vi.unstubAllGlobals()
@@ -186,9 +188,6 @@ describe('guest cart line APIs', () => {
    })
 })
 
-
-
-
 describe('admin forms request failures', () => {
    it('banner create failure is reported', async () => {
       vi.stubGlobal(
@@ -201,7 +200,10 @@ describe('admin forms request failures', () => {
 
       render(<BannerForm initialData={null} />)
       widgetStateSuccess()
-      await user().type(screen.getByPlaceholderText('مثلاً حراج زمستانه'), 'Sale')
+      await user().type(
+         screen.getByPlaceholderText('مثلاً حراج زمستانه'),
+         'Sale'
+      )
       await user().click(screen.getByRole('button', { name: 'ایجاد بنر' }))
 
       await waitFor(() => {
@@ -367,7 +369,11 @@ describe('address form create failure', () => {
 
       render(<AddressForm initialData={null} />)
 
-      await user().type(screen.getByPlaceholderText('تهران'), 'Shiraz')
+      await user().selectOptions(screen.getByLabelText('استان'), 'amar-p-23')
+      await user().selectOptions(
+         screen.getByLabelText('شهر'),
+         'amar-c-2301021576'
+      )
       await user().type(
          screen.getByPlaceholderText('۰۹۱۲۳۴۵۶۷۸۹'),
          '09120000000'
@@ -433,7 +439,6 @@ describe('orders table', () => {
    })
 })
 
-
 describe('native modal', () => {
    it('closes when the dialog reports closed', async () => {
       const onClose = vi.fn()
@@ -462,7 +467,6 @@ describe('native modal', () => {
       expect(screen.queryByText('There')).not.toBeInTheDocument()
    })
 })
-
 
 function widgetStateSuccess() {
    widgetStateSuccessAll({

@@ -1,6 +1,9 @@
 'use client'
 
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
+import { Button } from '@/components/admin/ui/button'
+import { Input } from '@/components/admin/ui/input'
+import { type Status, StatusBadge } from '@/components/admin/ui/status-badge'
 import {
    DropdownMenu,
    DropdownMenuContent,
@@ -8,12 +11,6 @@ import {
    DropdownMenuSeparator,
    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Button } from '@/components/admin/ui/button'
-import { Input } from '@/components/admin/ui/input'
-import {
-   StatusBadge,
-   type Status,
-} from '@/components/admin/ui/status-badge'
 import {
    EyeIcon,
    EyeOffIcon,
@@ -211,7 +208,8 @@ export function SettingsTable({
       setBusy(true)
       setProblem('')
 
-      const creating = draft.key !== '' && !rows.some((row) => row.key === draft.key)
+      const creating =
+         draft.key !== '' && !rows.some((row) => row.key === draft.key)
       try {
          const response = await fetch('/api/admin/settings/keys', {
             method: creating ? 'POST' : 'PATCH',
@@ -266,7 +264,9 @@ export function SettingsTable({
       <section className="space-y-4 rounded-xl border p-5">
          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-               <h2 className="text-lg font-semibold">{t('keysSectionTitle')}</h2>
+               <h2 className="text-lg font-semibold">
+                  {t('keysSectionTitle')}
+               </h2>
                <p className="mt-1 text-sm text-muted-foreground">
                   {t('keysSectionDesc')}
                </p>
@@ -289,7 +289,7 @@ export function SettingsTable({
          {groupNames.map((group) => (
             <div key={group} className="space-y-2">
                <h3 className="text-sm font-semibold">{group}</h3>
-               <div className="overflow-x-auto rounded-lg border">
+               <div className="relative overflow-x-auto rounded-lg border">
                   <table className="w-full text-sm">
                      <caption className="sr-only">{group}</caption>
                      <thead className="bg-muted/40 text-xs text-muted-foreground">

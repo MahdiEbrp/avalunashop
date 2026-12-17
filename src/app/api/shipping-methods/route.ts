@@ -1,3 +1,5 @@
+import { carrierCityCode } from '@/lib/carrier-city-code'
+import { resolveLocation } from '@/lib/geography'
 import prisma from '@/lib/prisma'
 import { resolveShippingCarrierProvider } from '@/lib/providers/shipping-carrier'
 import { canOfferCarrierRate, quoteShippingWithCarrier } from '@/lib/shipping'
@@ -19,7 +21,11 @@ function carrierProviderFor(
 ) {
    if (!carrier) return null
 
-   return resolveShippingCarrierProvider(carrier.code, carrier.mode, carrier.settings)
+   return resolveShippingCarrierProvider(
+      carrier.code,
+      carrier.mode,
+      carrier.settings
+   )
 }
 
 export async function GET(req: Request) {
@@ -46,7 +52,7 @@ export async function GET(req: Request) {
          `Promise.all` keeps the endpoint answering once rather than making the
          caller guess which methods are cheap. */
       const quotes = await Promise.all(
-         methods.map((method) => {
+         methods.map(async (method) => {
             /* Bound to a local first: `method.carrier` appears in both the
                condition and the value, and narrowing does not survive into the
                object literal otherwise. */
@@ -55,7 +61,30 @@ export async function GET(req: Request) {
             const carrier =
                provider && row ? { code: row.code, provider } : null
 
-            return quoteShippingWithCarrier({ ...method, carrier }, city, 0)
+            const location = resolveLocation({
+               city,
+               cityId: new URL(req.url).searchParams.get('cityId') || undefined,
+               provinceId:
+                  new URL(req.url).searchParams.get('provinceId') || undefined,
+            })
+            const code =
+               row && location && row.mode === 'Live'
+                  ? await carrierCityCode(row.code, location.cityId)
+                  : null
+            return quoteShippingWithCarrier(
+               {
+                  ...method,
+                  carrier,
+                  carrierCityCode: code,
+                  cityId:
+                     new URL(req.url).searchParams.get('cityId') || undefined,
+                  provinceId:
+                     new URL(req.url).searchParams.get('provinceId') ||
+                     undefined,
+               },
+               city,
+               0
+            )
          })
       )
 

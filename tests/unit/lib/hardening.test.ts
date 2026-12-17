@@ -12,8 +12,8 @@ import {
    MAX_TOMAN,
    RIAL_PER_TOMAN,
    assertToman,
-   isTomanAmount,
    findPriceRuleViolation,
+   isTomanAmount,
    roundToman,
    tomanToRial,
 } from '@/lib/money'
@@ -301,6 +301,9 @@ describe('Iranian address normalization', () => {
       })
 
       expect(parsed).toEqual({
+         cityId: 'amar-c-2301021576',
+         provinceId: 'amar-p-23',
+         province: 'تهران',
          city: 'تهران',
          address: 'خیابان ولیعصر، پلاک ۱۲',
          phone: '09121234567',

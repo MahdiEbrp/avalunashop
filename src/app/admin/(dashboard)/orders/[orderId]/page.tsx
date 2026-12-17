@@ -1,3 +1,4 @@
+import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import {
    Accordion,
    AccordionContent,
@@ -5,7 +6,7 @@ import {
    AccordionTrigger,
 } from '@/components/admin/ui/accordion'
 import { Card, CardContent, CardFooter } from '@/components/admin/ui/card'
-import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { readAddressSnapshot } from '@/lib/address-snapshot'
 import prisma from '@/lib/prisma'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
@@ -60,6 +61,7 @@ const ProductPage = async ({
    })
 
    if (!order) notFound()
+   const addressSnapshot = readAddressSnapshot(order.shippingAddressSnapshot)
 
    function UserCard() {
       return (
@@ -175,6 +177,25 @@ const ProductPage = async ({
                   description={t('detailDesc')}
                />
             </div>
+            <section className="space-y-2 rounded-xl border p-4">
+               <h2 className="font-bold">نشانی ثبت‌شده هنگام سفارش</h2>
+               {addressSnapshot ? (
+                  <>
+                     <p>
+                        {addressSnapshot.province}، {addressSnapshot.city}،{' '}
+                        {addressSnapshot.address}
+                     </p>
+                     <p>
+                        {addressSnapshot.postalCode} — {addressSnapshot.phone}
+                     </p>
+                  </>
+               ) : (
+                  <p>
+                     این سفارش قدیمی فاقد نسخهٔ تاریخی نشانی است؛ نشانی فعلی
+                     مشتری مدرک نشانی زمان سفارش نیست.
+                  </p>
+               )}
+            </section>
             {UserCard()}
             {RefundCard()}
             {EditOrderCard()}

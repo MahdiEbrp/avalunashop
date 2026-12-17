@@ -1,3 +1,4 @@
+import { rejectAuthPolicy } from '@/lib/auth-policy'
 import { digitsOf } from '@/lib/digits'
 import { deliverNotification } from '@/lib/notifications'
 import { generateOtp, isOtpCoolingDown, otpFields } from '@/lib/otp'
@@ -59,8 +60,20 @@ export async function POST(req: NextRequest) {
 
       const existing = await prisma.user.findUnique({
          where: { phone: number },
-         select: { otpExpiresAt: true, isBanned: true },
+         select: {
+            isEmailVerified: true,
+            otpExpiresAt: true,
+            isBanned: true,
+            isPhoneVerified: true,
+         },
       })
+
+      const policyError = await rejectAuthPolicy(
+         'phone',
+         existing?.isPhoneVerified === true ||
+            existing?.isEmailVerified === true
+      )
+      if (policyError) return policyError
 
       if (
          existing?.isBanned ||

@@ -26,15 +26,16 @@ import {
 } from '@/app/api/wishlist/route'
 import { generateUnsubscribeToken } from '@/lib/unsubscribe'
 
-import { mockUserReads,
+import {
    USER,
    call,
    get,
    json,
+   mockUserReads,
    prismaMock,
    silenceConsole,
    statusOf,
- } from './helpers'
+} from './helpers'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -316,6 +317,9 @@ describe('/api/addresses', () => {
       expect(prismaMock.address.create).toHaveBeenCalledWith({
          data: {
             user: { connect: { id: 'user-1' } },
+            cityId: 'amar-c-2301021576',
+            provinceId: 'amar-p-23',
+            province: 'تهران',
             city: 'تهران',
             address: 'خیابان ولیعصر، کوچه دوم، پلاک ۱۲',
             phone: '09121234567',
@@ -457,7 +461,12 @@ describe('/api/addresses/[addressId]', () => {
       expect(response.status).toBe(200)
       expect(prismaMock.address.updateMany).toHaveBeenCalledWith({
          where: { id: 'ad1', userId: 'user-1' },
-         data: VALID,
+         data: {
+            ...VALID,
+            cityId: 'amar-c-2301021576',
+            provinceId: 'amar-p-23',
+            province: 'تهران',
+         },
       })
       await expect(response.json()).resolves.toEqual({
          id: 'ad1',

@@ -7,6 +7,18 @@ import { stubLocation } from '../support/location'
 import { routerMock } from '../support/navigation'
 import { noop } from '../support/noop'
 
+vi.mock('@/hooks/use-auth-policy', () => ({
+   useAuthPolicy: () => ({
+      policy: {
+         loginEnabled: true,
+         emailLoginEnabled: true,
+         phoneLoginEnabled: true,
+         authBlockedMessage: 'بسته',
+      },
+      policyFailed: false,
+   }),
+}))
+
 /* The storefront form reads navigation state (`method` and safe `next`).
    Contact details and the code live in component state. */
 const params = new URLSearchParams()

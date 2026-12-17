@@ -1,6 +1,7 @@
 'use client'
-
+import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { cities, provinces } from '@/lib/geography'
 import { parseAllowedCities } from '@/lib/shipping'
 import messages from '@/message/fa.json'
 import { createTranslator, useTranslations } from 'next-intl'
@@ -8,7 +9,6 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
-import { AdminNote } from '@/components/admin/shared/note'
 
 interface Draft {
    code: string
@@ -19,6 +19,8 @@ interface Draft {
    freeAbove: string
    sortOrder: string
    allowedCities: string
+   allowedProvinceIds: string[]
+   allowedCityIds: string[]
 }
 
 interface SubmitEvent {
@@ -66,6 +68,8 @@ const emptyDraft: Draft = {
    freeAbove: '',
    sortOrder: '0',
    allowedCities: '',
+   allowedProvinceIds: [],
+   allowedCityIds: [],
 }
 
 const inputClass =
@@ -81,6 +85,8 @@ export interface ShippingFormData {
    freeAbove: number | null
    sortOrder: number
    allowedCities: string[]
+   allowedProvinceIds?: string[]
+   allowedCityIds?: string[]
 }
 
 export function ShippingForm({
@@ -104,6 +110,8 @@ export function ShippingForm({
                     : String(initialData.freeAbove),
               sortOrder: String(initialData.sortOrder),
               allowedCities: initialData.allowedCities.join(', '),
+              allowedProvinceIds: initialData.allowedProvinceIds ?? [],
+              allowedCityIds: initialData.allowedCityIds ?? [],
            }
          : emptyDraft
    )
@@ -125,6 +133,8 @@ export function ShippingForm({
          sortOrder: Number(draft.sortOrder || 0),
          ...(editingId ? {} : { isActive: true }),
          allowedCities: parseAllowedCities(draft.allowedCities),
+         allowedProvinceIds: draft.allowedProvinceIds,
+         allowedCityIds: draft.allowedCityIds,
       }
 
       try {
@@ -163,9 +173,7 @@ export function ShippingForm({
             backHref="/admin/shipping"
             backLabel={t('title')}
          />
-         <AdminNote>
-            {t('manualOnlyNotice')}
-         </AdminNote>
+         <AdminNote>{t('manualOnlyNotice')}</AdminNote>
          {message && (
             <p role="alert" className="rounded-lg border p-3 text-sm">
                {message}
@@ -262,6 +270,56 @@ export function ShippingForm({
                         setDraft({ ...draft, sortOrder: event.target.value })
                      }}
                   />
+               </label>
+               <label className="grid gap-2">
+                  استان‌های تحت پوشش (خالی = همه)
+                  <select
+                     multiple
+                     className={inputClass}
+                     value={draft.allowedProvinceIds}
+                     onChange={(event) => {
+                        setDraft({
+                           ...draft,
+                           allowedProvinceIds: Array.from(
+                              event.target.selectedOptions,
+                              (option) => option.value
+                           ),
+                        })
+                     }}
+                  >
+                     {provinces.map((entry) => (
+                        <option key={entry.id} value={entry.id}>
+                           {entry.name}
+                        </option>
+                     ))}
+                  </select>
+               </label>
+               <label className="grid gap-2">
+                  شهرهای تحت پوشش (خالی = همه؛ همراه استان، اشتراک دو محدوده)
+                  <select
+                     multiple
+                     className={inputClass}
+                     value={draft.allowedCityIds}
+                     onChange={(event) => {
+                        setDraft({
+                           ...draft,
+                           allowedCityIds: Array.from(
+                              event.target.selectedOptions,
+                              (option) => option.value
+                           ),
+                        })
+                     }}
+                  >
+                     {cities.map((entry) => (
+                        <option key={entry.id} value={entry.id}>
+                           {
+                              provinces.find((p) => p.id === entry.provinceId)
+                                 ?.name
+                           }{' '}
+                           — {entry.name}
+                        </option>
+                     ))}
+                  </select>
                </label>
                <label className="space-y-1 text-sm sm:col-span-2">
                   <span>{t('allowedCitiesLabel')}</span>

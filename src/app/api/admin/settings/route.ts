@@ -1,6 +1,6 @@
+import { isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { adminActor, forbidden } from '@/lib/require-permission'
-import { isPrimaryAdministrator } from '@/lib/permissions'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
@@ -9,7 +9,12 @@ import { ZodError, z } from 'zod'
    written in. Keeping one field in one place is the whole point of the
    split — a second editor for `taxRate` was how the two drifted. */
 const updateSchema = z.object({
-   currency: z.literal('IRT'),
+   currency: z.literal('IRT').optional(),
+   loginEnabled: z.boolean().optional(),
+   signupEnabled: z.boolean().optional(),
+   emailLoginEnabled: z.boolean().optional(),
+   phoneLoginEnabled: z.boolean().optional(),
+   authBlockedMessage: z.string().trim().min(1).max(500).optional(),
 })
 
 /**
@@ -46,6 +51,11 @@ export async function GET(req: Request) {
 
       return NextResponse.json({
          currency: store.currency,
+         loginEnabled: store.loginEnabled,
+         signupEnabled: store.signupEnabled,
+         emailLoginEnabled: store.emailLoginEnabled,
+         phoneLoginEnabled: store.phoneLoginEnabled,
+         authBlockedMessage: store.authBlockedMessage,
          /* The two summary counts let this page point at the new screens with
             a real number instead of an empty link. */
          activeTaxRates: money[0],
@@ -71,8 +81,8 @@ export async function PUT(req: Request) {
 
       await prisma.storeSetting.upsert({
          where: { id: 'default' },
-         create: { id: 'default', currency: input.currency },
-         update: { currency: input.currency },
+         create: { id: 'default', ...input },
+         update: input,
       })
 
       return NextResponse.json({ saved: true })

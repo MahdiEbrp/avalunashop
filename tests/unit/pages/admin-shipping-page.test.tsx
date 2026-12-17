@@ -7,6 +7,7 @@ import {
    waitFor,
    within,
 } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { toast } from 'react-hot-toast'
 
 import { present } from '../support/assert'
@@ -346,7 +347,9 @@ describe('admin shipping page', () => {
          within(dialog).getByRole('button', { name: 'حذف / توقف' })
       ).toBeInTheDocument()
 
-      fireEvent.click(within(dialog).getByRole('button', { name: 'حذف / توقف' }))
+      fireEvent.click(
+         within(dialog).getByRole('button', { name: 'حذف / توقف' })
+      )
 
       await waitFor(() => {
          expect(fetchMock.mock.calls[1][1]?.method).toBe('DELETE')
@@ -379,7 +382,9 @@ describe('admin shipping page', () => {
 
       fireEvent.click(await screen.findByRole('button', { name: 'حذف / توقف' }))
       const dialog = await screen.findByRole('dialog')
-      fireEvent.click(within(dialog).getByRole('button', { name: 'حذف / توقف' }))
+      fireEvent.click(
+         within(dialog).getByRole('button', { name: 'حذف / توقف' })
+      )
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'غیرفعال‌سازی روش ارسال انجام نشد.'
@@ -668,4 +673,24 @@ describe('disable dialog dismissal', () => {
       expect(await screen.findByRole('dialog')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'انصراف' }))
    })
+})
+
+it('edits province and city coverage using canonical IDs', async () => {
+   render(<ShippingForm />)
+   await userEvent
+      .setup()
+      .selectOptions(screen.getByLabelText(/استان‌های تحت پوشش/), 'amar-p-23')
+   await userEvent
+      .setup()
+      .selectOptions(
+         screen.getByLabelText(/شهرهای تحت پوشش/),
+         'amar-c-2301021576'
+      )
+   expect(
+      (
+         screen.getByRole<HTMLOptionElement>('option', {
+            name: 'تهران — تهران',
+         })
+      ).selected
+   ).toBe(true)
 })

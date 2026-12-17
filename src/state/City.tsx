@@ -1,5 +1,5 @@
 'use client'
-
+import { cities } from '@/lib/geography'
 import {
    createContext,
    useCallback,
@@ -14,28 +14,7 @@ import {
  * picker, address modal and delivery estimates all read one source of truth.
  */
 
-export const IRANIAN_CITIES = [
-   'تهران',
-   'مشهد',
-   'اصفهان',
-   'کرج',
-   'شیراز',
-   'تبریز',
-   'قم',
-   'اهواز',
-   'کرمانشاه',
-   'ارومیه',
-   'رشت',
-   'کرمان',
-   'یزد',
-   'همدان',
-   'زنجان',
-   'قزوین',
-   'ساری',
-   'بوشهر',
-   'سنندج',
-   'بندرعباس',
-] as const
+export const IRANIAN_CITIES = [...new Set(cities.map((city) => city.name))]
 
 const STORAGE_KEY = 'avalunashop:city'
 const DEFAULT_CITY = 'تهران'

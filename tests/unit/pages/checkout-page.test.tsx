@@ -306,7 +306,11 @@ describe('checkout — address selection', () => {
       await user().click(
          screen.getByRole('button', { name: 'افزودن نشانی جدید' })
       )
-      await user().type(screen.getByLabelText('شهر'), 'تهران')
+      await user().selectOptions(screen.getByLabelText('استان'), 'amar-p-23')
+      await user().selectOptions(
+         screen.getByLabelText('شهر'),
+         'amar-c-2301021576'
+      )
       await user().type(screen.getByLabelText('نشانی کامل'), 'خیابان ولیعصر')
       await user().type(screen.getByLabelText('شماره تماس'), '09120000000')
       await user().type(screen.getByLabelText('کد پستی'), '1234567890')
@@ -319,6 +323,8 @@ describe('checkout — address selection', () => {
                method: 'POST',
                body: JSON.stringify({
                   city: 'تهران',
+                  cityId: 'amar-c-2301021576',
+                  provinceId: 'amar-p-23',
                   address: 'خیابان ولیعصر',
                   phone: '09120000000',
                   postalCode: '1234567890',
@@ -354,7 +360,11 @@ describe('checkout — address selection', () => {
       )
       /* The form validates Iranian formats before calling the API, so a
          well-formed address is needed to reach the rejected-save branch. */
-      await user().type(screen.getByLabelText('شهر'), 'تهران')
+      await user().selectOptions(screen.getByLabelText('استان'), 'amar-p-23')
+      await user().selectOptions(
+         screen.getByLabelText('شهر'),
+         'amar-c-2301021576'
+      )
       await user().type(
          screen.getByLabelText('نشانی کامل'),
          'خیابان ولیعصر، پلاک ۱۲'
@@ -1397,6 +1407,8 @@ describe('checkout — defensive branches', () => {
                jsonResponse({
                   id: 'ad-new',
                   city: 'تهران',
+                  cityId: 'amar-c-2301021576',
+                  provinceId: 'amar-p-23',
                   address: 'خیابان ولیعصر، پلاک ۱۲',
                   phone: '09121234567',
                   postalCode: '1234567890',
@@ -2108,4 +2120,13 @@ describe('checkout — shipping edge cases', () => {
       })
       expect(summaryRow('مبلغ نهایی تقریبی')).toContain('۴۵٬۲۶۲')
    })
+})
+it('explains a missing city mapping instead of offering unpriced shipping', async () => {
+   vi.stubGlobal('fetch', vi.fn((url: string) => {
+      if (url === '/api/addresses') return Promise.resolve(jsonResponse([address]))
+      if (url.startsWith('/api/shipping-methods')) return Promise.resolve(jsonResponse([{ ...shippingMethod, available: false, unavailableReason: 'CARRIER_CITY_CODE_MISSING' }]))
+      return Promise.resolve(jsonResponse({ taxEnabled: false, taxRate: 0, taxLabel: 'مالیات', currency: 'IRT' }))
+   }))
+   render(<CheckoutPage />)
+   expect(await screen.findByText('کد شهر برای این شرکت حمل ثبت نشده است')).toBeInTheDocument()
 })

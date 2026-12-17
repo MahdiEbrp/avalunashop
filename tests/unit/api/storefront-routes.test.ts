@@ -38,7 +38,9 @@ beforeEach(() => {
 
 describe('GET /api/health', () => {
    it('reports reachable with no cache headers', async () => {
-      const response = await healthGET(new Request('https://shop.test/api/health'))
+      const response = await healthGET(
+         new Request('https://shop.test/api/health')
+      )
 
       expect(response.status).toBe(200)
       expect(response.headers.get('cache-control')).toBe('no-store')
@@ -51,7 +53,9 @@ describe('GET /api/health', () => {
    it('answers 503 when the database is unreachable', async () => {
       prismaMock.$queryRaw.mockRejectedValue(new Error('down'))
 
-      const response = await healthGET(new Request('https://shop.test/api/health'))
+      const response = await healthGET(
+         new Request('https://shop.test/api/health')
+      )
 
       expect(response.status).toBe(503)
       await expect(response.json()).resolves.toEqual({
@@ -579,11 +583,31 @@ describe('POST /api/orders', () => {
 
    /* Every request now has to clear the address-ownership gate first. */
    const stubSuccess = () => {
-      prismaMock.address.findFirst.mockResolvedValue({ id: 'ad1' })
+      prismaMock.address.findFirst.mockResolvedValue({
+         id: 'ad1',
+         city: 'تهران',
+         address: 'خیابان آزمایشی',
+         phone: '09120000000',
+         postalCode: '1234567890',
+         country: 'IRI',
+      })
       prismaMock.cart.findUnique.mockResolvedValue(cart)
       prismaMock.product.updateMany.mockResolvedValue({ count: 1 })
       prismaMock.order.create.mockResolvedValue({ id: 'o1', number: 42 })
    }
+
+   it.each([null, { city: 'UNKNOWN' }])(
+      'rejects an address removed or invalidated before the order transaction',
+      async (changedAddress) => {
+         stubSuccess()
+         prismaMock.address.findFirst
+            .mockResolvedValueOnce({ id: 'ad1', city: 'تهران' })
+            .mockResolvedValueOnce(changedAddress)
+         const response = await ordersPOST(json({ addressId: 'ad1' }, USER))
+         expect(response.status).toBe(409)
+         expect(prismaMock.order.create).not.toHaveBeenCalled()
+      }
+   )
 
    it('rejects an anonymous caller', async () => {
       const ordersPOSTResult = await ordersPOST(json({ addressId: 'ad1' }))
@@ -811,6 +835,14 @@ describe('POST /api/orders', () => {
 
    it('rejects a selection that does not serve the delivery city', async () => {
       stubSuccess()
+      prismaMock.address.findFirst.mockResolvedValue({
+         id: 'ad1',
+         city: 'شیراز',
+         address: 'خیابان آزمایشی',
+         phone: '09120000000',
+         postalCode: '1234567890',
+         country: 'IRI',
+      })
       prismaMock.shippingMethod.findFirst.mockResolvedValue({
          id: 'sm1',
          title: 'فقط تهران',
@@ -834,6 +866,14 @@ describe('POST /api/orders', () => {
 
    it('reports an undeliverable city separately from a missing selection', async () => {
       stubSuccess()
+      prismaMock.address.findFirst.mockResolvedValue({
+         id: 'ad1',
+         city: 'شیراز',
+         address: 'خیابان آزمایشی',
+         phone: '09120000000',
+         postalCode: '1234567890',
+         country: 'IRI',
+      })
       prismaMock.shippingMethod.count.mockResolvedValue(1)
       prismaMock.shippingMethod.findMany.mockResolvedValue([
          {
@@ -1054,7 +1094,14 @@ describe('POST /api/orders', () => {
    })
 
    it('answers 409 before writing when a line cannot be fulfilled', async () => {
-      prismaMock.address.findFirst.mockResolvedValue({ id: 'ad1' })
+      prismaMock.address.findFirst.mockResolvedValue({
+         id: 'ad1',
+         city: 'تهران',
+         address: 'خیابان آزمایشی',
+         phone: '09120000000',
+         postalCode: '1234567890',
+         country: 'IRI',
+      })
       prismaMock.cart.findUnique.mockResolvedValue({
          items: [
             {
@@ -1082,7 +1129,14 @@ describe('POST /api/orders', () => {
    })
 
    it('answers 409 for an unavailable product', async () => {
-      prismaMock.address.findFirst.mockResolvedValue({ id: 'ad1' })
+      prismaMock.address.findFirst.mockResolvedValue({
+         id: 'ad1',
+         city: 'تهران',
+         address: 'خیابان آزمایشی',
+         phone: '09120000000',
+         postalCode: '1234567890',
+         country: 'IRI',
+      })
       prismaMock.cart.findUnique.mockResolvedValue({
          items: [
             {
@@ -1304,7 +1358,14 @@ describe('POST /api/orders', () => {
    })
 
    it('answers 400 when the cart is empty or missing', async () => {
-      prismaMock.address.findFirst.mockResolvedValue({ id: 'ad1' })
+      prismaMock.address.findFirst.mockResolvedValue({
+         id: 'ad1',
+         city: 'تهران',
+         address: 'خیابان آزمایشی',
+         phone: '09120000000',
+         postalCode: '1234567890',
+         country: 'IRI',
+      })
       prismaMock.cart.findUnique.mockResolvedValue(null)
 
       const response = await ordersPOST(json({ addressId: 'ad1' }, USER))
@@ -1314,7 +1375,14 @@ describe('POST /api/orders', () => {
    })
 
    it('answers 400 for a cart with no items', async () => {
-      prismaMock.address.findFirst.mockResolvedValue({ id: 'ad1' })
+      prismaMock.address.findFirst.mockResolvedValue({
+         id: 'ad1',
+         city: 'تهران',
+         address: 'خیابان آزمایشی',
+         phone: '09120000000',
+         postalCode: '1234567890',
+         country: 'IRI',
+      })
       prismaMock.cart.findUnique.mockResolvedValue({ items: [] })
 
       const ordersPOSTResult4 = await ordersPOST(
@@ -1324,7 +1392,14 @@ describe('POST /api/orders', () => {
    })
 
    it('answers 500 on an unexpected database failure', async () => {
-      prismaMock.address.findFirst.mockResolvedValue({ id: 'ad1' })
+      prismaMock.address.findFirst.mockResolvedValue({
+         id: 'ad1',
+         city: 'تهران',
+         address: 'خیابان آزمایشی',
+         phone: '09120000000',
+         postalCode: '1234567890',
+         country: 'IRI',
+      })
       prismaMock.cart.findUnique.mockRejectedValue(new Error('down'))
 
       const response = await ordersPOST(json({ addressId: 'ad1' }, USER))

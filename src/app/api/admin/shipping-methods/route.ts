@@ -1,6 +1,7 @@
+import { cities, provinces } from '@/lib/geography'
 import { MAX_TOMAN } from '@/lib/money'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
@@ -33,6 +34,20 @@ const methodSchema = z
       freeAbove: z.number().int().min(0).max(MAX_TOMAN).nullable().optional(),
       isActive: z.boolean().default(true),
       sortOrder: z.number().int().min(0).max(10_000).default(0),
+      allowedProvinceIds: z
+         .array(
+            z
+               .string()
+               .refine((id) => provinces.some((entry) => entry.id === id))
+         )
+         .max(31)
+         .optional(),
+      allowedCityIds: z
+         .array(
+            z.string().refine((id) => cities.some((entry) => entry.id === id))
+         )
+         .max(2000)
+         .optional(),
       allowedCities: z
          .array(z.string().trim().min(1).max(80))
          .max(200)
@@ -71,8 +86,7 @@ async function isAdmin(req: Request) {
 }
 
 export async function GET(req: Request) {
-   if (!(await isAdmin(req)))
-      return forbidden()
+   if (!(await isAdmin(req))) return forbidden()
 
    try {
       const methods = await prisma.shippingMethod.findMany({
@@ -103,8 +117,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-   if (!(await isAdmin(req)))
-      return forbidden()
+   if (!(await isAdmin(req))) return forbidden()
 
    try {
       const input = methodSchema.parse(await req.json())
@@ -121,7 +134,8 @@ export async function POST(req: Request) {
       const method = await prisma.shippingMethod.create({
          data: {
             ...input,
-            carrierId: input.type === 'CarrierCalculated' ? input.carrierId : null,
+            carrierId:
+               input.type === 'CarrierCalculated' ? input.carrierId : null,
             amount:
                input.type === 'Free' || input.type === 'CarrierCalculated'
                   ? 0
