@@ -1,6 +1,7 @@
 'use client'
 
 import { CategoryLabel } from '@/components/layout/category-label'
+import { Button } from '@/components/ui/button'
 import { Drawer } from '@/components/ui/drawer'
 import { categoryHref } from '@/lib/storefront-category-tree'
 import { useMobileMenu } from '@/state/MobileMenu'
@@ -15,7 +16,7 @@ import {
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 
 export interface DrawerCategory {
    id: string
@@ -36,6 +37,8 @@ export function MobileCategoryDrawer({
    categories,
 }: Readonly<{ categories: DrawerCategory[] }>) {
    const t = useTranslations('mobileMenu')
+   const menuT = useTranslations('adminCategoryMenu')
+   const [expanded, setExpanded] = useState(false)
    const { isOpen, close } = useMobileMenu()
    const pathname = usePathname()
 
@@ -64,7 +67,19 @@ export function MobileCategoryDrawer({
             <p className="px-2 pb-1 pt-1 text-xs font-bold uppercase tracking-normal text-muted-foreground">
                {t('categoriesLabel')}
             </p>
-            <DrawerCategoryTree categories={categories} onNavigate={close} />
+            <DrawerCategoryTree
+               categories={expanded ? categories : categories.slice(0, 9)}
+               onNavigate={close}
+            />
+            {categories.length > 9 && (
+               <Button
+                  variant="ghost"
+                  aria-expanded={expanded}
+                  onClick={() => { setExpanded((value) => !value); }}
+               >
+                  {menuT(expanded ? 'less' : 'more')}
+               </Button>
+            )}
 
             <p className="mt-4 px-2 pb-1 text-xs font-bold uppercase tracking-normal text-muted-foreground">
                {t('pagesLabel')}

@@ -89,6 +89,14 @@ export default async function SettingsPage() {
             ]}
          />
 
+         {isPrimaryAdministrator(viewerRoles) && (
+            <Link
+               href="/admin/settings/category-menu"
+               className="block rounded-xl border bg-card p-5 font-medium hover:bg-muted/40"
+            >
+               {t('categoryMenu')}
+            </Link>
+         )}
          {canManage && (
             <Link
                href="/admin/settings/shortcuts"

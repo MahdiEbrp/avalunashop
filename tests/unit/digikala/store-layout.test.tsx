@@ -77,3 +77,13 @@ describe('storefront layout category rail', () => {
       expect(screen.getByText('store child')).toBeInTheDocument()
    })
 })
+
+it('applies persisted menu-only hiding without changing category eligibility queries', async () => {
+   prismaMock.$queryRaw.mockResolvedValue([category])
+   prismaMock.appSetting.findUnique.mockResolvedValue({ kind: 'Setting', isActive: true, value: JSON.stringify([{ categoryId: 'c1', showInMenu: false, sortOrder: 0 }]) })
+   render(await StoreLayout({ children: <p>store child</p> }))
+   expect(screen.queryByRole('button', { name: 'دسته‌بندی کالاها' })).not.toBeInTheDocument()
+   expect(screen.getByText('store child')).toBeInTheDocument()
+   expect(prismaMock.category.update).not.toHaveBeenCalled()
+   expect(prismaMock.$queryRaw).toHaveBeenCalled()
+})

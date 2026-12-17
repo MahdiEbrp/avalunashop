@@ -190,3 +190,25 @@ it('cancels a pending hover-close on Escape and handles a category without previ
       vi.useRealTimers()
    }
 })
+
+it('makes the tenth root reachable through explicit more controls on desktop and mobile', async () => {
+   const roots = Array.from({ length: 11 }, (_, index) => ({ ...tree[0], id: `root-${index}`, title: `گروه ${index}`, children: [] }))
+   const user = userEvent.setup()
+   const desktop = render(<CategoryMegaMenu categories={roots} />)
+   await user.click(screen.getByRole('button', { name: 'دسته‌بندی کالاها' }))
+   expect(screen.queryByRole('link', { name: /گروه 10/ })).not.toBeInTheDocument()
+   await user.click(screen.getByRole('button', { name: 'بیشتر…' }))
+   expect(screen.getByRole('link', { name: /گروه 10/ })).toHaveAttribute('href', '/products?category=root-10')
+   await user.click(screen.getByRole('button', { name: 'نمایش کمتر' }))
+   expect(screen.queryByRole('link', { name: /گروه 10/ })).not.toBeInTheDocument()
+   desktop.unmount()
+   function ManyRoots() {
+      const { toggle } = useMobileMenu()
+      return <><button onClick={toggle}>بازکردن</button><MobileCategoryDrawer categories={roots} /></>
+   }
+   render(<MobileMenuProvider><ManyRoots /></MobileMenuProvider>)
+   await user.click(screen.getByRole('button', { name: 'بازکردن' }))
+   expect(screen.queryByRole('link', { name: /گروه 10/ })).not.toBeInTheDocument()
+   await user.click(screen.getByRole('button', { name: 'بیشتر…' }))
+   expect(screen.getByRole('link', { name: /گروه 10/ })).toHaveAttribute('href', '/products?category=root-10')
+})
