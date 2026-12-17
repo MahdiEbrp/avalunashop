@@ -116,3 +116,25 @@ from deprecated `message` to equivalent `error` (validation text unchanged); the
 was attempted but stopped after exceeding the execution budget; it is not claimed
 as passing. No staging/production writes, deployment, real login issuance, or
 new PR/commit were performed during this follow-up.
+
+## Follow-up: PR168 CI failure and complete regression run
+
+PR168 CI run `49858528114` finished with server unit tests and lint passing,
+but client tests and quality failing. GitHub check annotations identified seven
+empty-admin-list cases in `tests/unit/ui/gaps-b.test.tsx`: their shared caller
+still invoked pages without props. Its `as () => Promise<never>` assertion hid
+that mismatch from test TypeScript. Replaced that assertion/call with `Page({})`,
+so the actual page signatures are checked and the framework-supplied props shape
+is respected. No application behavior or coverage thresholds changed.
+
+Local validation after this correction:
+
+- Affected file: 33 tests passed.
+- Complete `npm run test:unit:coverage`: **304 files / 5,147 tests passed**;
+  statements, branches, functions, and lines all **100%**. The complete run took
+  approximately 13 minutes; it was run once, not repeatedly polled/restarted.
+- Application and test TypeScript, changed-file ESLint, and diff check passed.
+
+This closes the known local regression from PR168. It does not retroactively
+make that historical CI run green or replace a fresh CI run on the next PR.
+No deployment, real store writes, or new commit/PR was performed in this follow-up.
