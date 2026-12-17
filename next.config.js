@@ -62,6 +62,9 @@ const securityHeaders = [
 ]
 
 module.exports = withNextIntl({
+   ...(process.env.NEXT_SHARED_CACHE_DIR
+      ? { cacheHandler: require.resolve('./scripts/shared-cache-handler.mjs'), cacheMaxMemorySize: 0 }
+      : {}),
    // Do not advertise the framework version to scanners.
    poweredByHeader: false,
    // Traces only the files the server needs, so the runtime image stays small.

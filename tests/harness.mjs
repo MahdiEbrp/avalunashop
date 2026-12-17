@@ -6,7 +6,7 @@
  */
 import { spawn } from 'node:child_process'
 import { createHmac } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -176,6 +176,7 @@ export async function mintToken(sub, role = 'user') {
  * ------------------------------------------------------------------ */
 
 let child = null
+let serverLog = []
 
 /** True if something is already answering on the test port. */
 async function portInUse() {
@@ -205,7 +206,7 @@ export async function startServer() {
 
    child = spawn(
       process.execPath,
-      [nextBin, 'start', '-p', String(PORT), '-H', '127.0.0.1'],
+      [nextBin, 'start', '-p', String(PORT), '-H', '0.0.0.0'],
       {
          cwd: APP,
          env: {
@@ -214,12 +215,14 @@ export async function startServer() {
             PORT: String(PORT),
             DATABASE_URL,
             JWT_SECRET_KEY: JWT_SECRET,
+            OTP_PEPPER,
          },
          stdio: ['ignore', 'pipe', 'pipe'],
       }
    )
 
    const log = []
+   serverLog = log
    child.stdout.on('data', (d) => log.push(d.toString()))
    child.stderr.on('data', (d) => log.push(d.toString()))
    child.on('exit', (code) => log.push(`[server exited: ${code}]`))
@@ -246,6 +249,8 @@ export async function startServer() {
 }
 
 export function stopServer() {
+   mkdirSync(join(ROOT, 'artifacts'), { recursive: true })
+   writeFileSync(join(ROOT, 'artifacts', 'e2e-server.log'), serverLog.join(''))
    if (!child) return
    try {
       child.kill('SIGTERM')

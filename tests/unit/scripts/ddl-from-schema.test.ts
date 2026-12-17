@@ -214,3 +214,10 @@ model Child {
       expect(ddl).not.toContain('"Parent_child_fkey"')
    })
 })
+
+it('emits the explicitly named implicit wishlist relation used by the real profile query', () => {
+   const sql = ddlFromSchema(SOURCE)
+   expect(sql).toContain('CREATE TABLE "_Wishlist"')
+   expect(sql).toContain('ON "_Wishlist" ("B")')
+   expect(sql).not.toContain('CREATE TABLE "_ProductToUser"')
+})

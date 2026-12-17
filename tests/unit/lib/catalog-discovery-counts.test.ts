@@ -92,3 +92,15 @@ it('invalidates discovery counts through the catalog tag used by admin writes', 
    revalidateTag('catalog', { expire: 0 })
    expect(await getDiscoveryBrandCounts({})).toEqual({ a: 2 })
 })
+
+it('ignores missing memberships, unknown branches and cycles without inflating counts', async () => {
+   prismaMock.product.findMany.mockResolvedValue([
+      { id: 'none', categories: null },
+      { id: 'unknown', categories: [{ id: 'missing' }] },
+      { id: 'cycle', categories: [{ id: 'a' }, { id: 'b' }] },
+   ])
+   expect(await getDiscoveryCategoryCounts({}, [
+      { id: 'a', parentId: 'b' },
+      { id: 'b', parentId: 'a' },
+   ])).toEqual({ a: 1, b: 1 })
+})

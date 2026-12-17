@@ -638,3 +638,27 @@ describe('admin categories', () => {
       expect(categoryPATCHResult6.status).toBe(500)
    })
 })
+
+it('rejects deleting a parent when SET NULL would create duplicate root titles', async () => {
+   prismaMock.category.findUnique.mockResolvedValue({ id: 'parent' })
+   prismaMock.product.count.mockResolvedValue(0)
+   prismaMock.category.delete.mockRejectedValue({ code: 'P2002' })
+   const response = await categoryDEL(get(ADMIN), call({ categoryId: 'parent' }))
+   expect(response.status).toBe(409)
+   expect(await response.json()).toEqual({ message: 'CATEGORY_SIBLING_CONFLICT' })
+})
+
+it('rejects a parent cycle when moving a category', async () => {
+   prismaMock.category.findUnique.mockResolvedValue({ id: 'child', parentId: null })
+   const response = await categoryPATCH(json({ parentId: 'child' }, ADMIN), call({ categoryId: 'child' }))
+   expect(response.status).toBe(400)
+   expect(await response.json()).toEqual({ message: 'CATEGORY_CYCLE' })
+   expect(prismaMock.category.update).not.toHaveBeenCalled()
+})
+
+it('moves a category back to the root with an explicit null parent', async () => {
+   prismaMock.category.update.mockResolvedValue({ id: 'child', parentId: null })
+   const response = await categoryPATCH(json({ parentId: null }, ADMIN), call({ categoryId: 'child' }))
+   expect(response.status).toBe(200)
+   expect(prismaMock.category.update).toHaveBeenCalledWith({ where: { id: 'child' }, data: { parentId: null } })
+})

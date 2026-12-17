@@ -166,3 +166,11 @@ it('applies multi-brand OR selection together with category descendants', async 
    expect(prismaMock.product.count).toHaveBeenCalledWith({ where: expect.objectContaining({ categories: { some: { id: { in: ['electronics', 'mobile', 'samsung'] } } }, brand: { is: { id: { in: ['a', 'b'] } } } }) })
    expect(prismaMock.product.groupBy).toHaveBeenCalledWith(expect.objectContaining({ where: expect.not.objectContaining({ brand: expect.anything() }) }))
 })
+
+it('shows zero rather than an undefined count if a discovery cache entry lacks a category', async () => {
+   const discovery = await import('@/lib/catalog-discovery-counts')
+   vi.spyOn(discovery, 'getDiscoveryCategoryCounts').mockResolvedValueOnce({})
+   render(await ProductsPage({ searchParams: Promise.resolve({}) }))
+   const panel = screen.getByTestId('listing-filters')
+   expect(within(panel).getByRole('link', { name: /الکترونیک/ })).toHaveTextContent('۰')
+})

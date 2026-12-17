@@ -241,6 +241,7 @@ jobs:
       OTP_PEPPER: ci-only-otp-pepper-at-least-32-characters-long
       CRON_SECRET: ci-only-cron-secret-at-least-16-characters
       TEST_PORT: '3100'
+      NEXT_SHARED_CACHE_DIR: /tmp/avaluashop-e2e-cache
 
     steps:
       - name: Checkout
@@ -275,6 +276,13 @@ jobs:
       # to see first.
       - name: Stress suite
         run: npm run test:stress
+
+      # This database is the disposable PostgreSQL service above, never live.
+      - name: Phase-one catalog and cross-process cache acceptance
+        env:
+          TEST_DISPOSABLE_DB: '1'
+        run: npm run test:phase-one
+
 
       # The suite already writes throughput, latency percentiles and the RSS
       # curve to tests/stress-report.json, which is gitignored. Uploading it on
