@@ -493,13 +493,13 @@ describe('storefront numeric range facets', () => {
          })
       )
 
-      expect(prismaMock.product.findMany.mock.calls[0][0].where).toEqual(
+      expect(prismaMock.product.findMany.mock.lastCall?.[0].where).toEqual(
          expect.objectContaining({
             isAvailable: true,
             brand: { is: { id: 'b1' } },
          })
       )
-      expect(prismaMock.product.findMany.mock.calls[0][0].skip).toBe(0)
+      expect(prismaMock.product.findMany.mock.lastCall?.[0].skip).toBe(0)
       /* The filter form has to carry both back, or applying a facet drops
          them from the URL. */
       expect(

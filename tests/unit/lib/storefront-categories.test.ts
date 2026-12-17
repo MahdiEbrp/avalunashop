@@ -125,3 +125,13 @@ it('Samsung A15 linked only to Samsung is counted and found through both ancesto
       await db.close()
    }
 })
+
+it('shares category reads across requests and reloads after catalog invalidation', async () => {
+   const { revalidateTag } = await import('next/cache')
+   prismaMock.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'new-root' }])
+   expect(await getStorefrontCategories()).toEqual([])
+   expect(await getStorefrontCategories()).toEqual([])
+   expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(1)
+   revalidateTag('catalog', { expire: 0 })
+   expect(await getStorefrontCategories()).toEqual([{ id: 'new-root' }])
+})

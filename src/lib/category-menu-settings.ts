@@ -1,5 +1,6 @@
 import { categoryMenuSchema } from '@/lib/category-menu'
 import prisma from '@/lib/prisma'
+import { unstable_cache } from 'next/cache'
 
 export const CATEGORY_MENU_KEY = 'storefront-category-menu'
 
@@ -13,10 +14,16 @@ export async function readCategoryMenuSettings() {
    return categoryMenuSchema.parse(JSON.parse(row.value ?? 'null'))
 }
 
-export async function getCategoryMenuSettings() {
+async function loadCategoryMenuSettings() {
    try {
       return await readCategoryMenuSettings()
    } catch {
       return []
    }
 }
+
+export const getCategoryMenuSettings = unstable_cache(
+   loadCategoryMenuSettings,
+   ['category-menu-v1'],
+   { revalidate: 60, tags: ['category-menu'] }
+)

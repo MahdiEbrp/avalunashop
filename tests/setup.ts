@@ -1,9 +1,11 @@
+vi.mock('next/cache', () => import('./unit/support/cache'))
 import { resetRateLimitForTests } from '@/lib/rate-limit'
 import { resetSessionStoreForTests } from '@/lib/session-store'
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 
+import { resetCacheMock } from './unit/support/cache'
 import { resetPrismaMock } from './unit/support/db'
 import { noop } from './unit/support/noop'
 
@@ -19,6 +21,7 @@ afterEach(() => {
       values, so a stub left behind by one test silently changed the outcome of
       the next one. */
    resetPrismaMock()
+   resetCacheMock()
    resetRateLimitForTests()
    resetSessionStoreForTests()
    cleanup()

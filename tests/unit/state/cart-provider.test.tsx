@@ -187,3 +187,12 @@ describe('state/User exports', () => {
       expect(useUserContext().loading).toBe(false)
    })
 })
+
+it('shares signed-in cart state through nested provider wrappers', () => {
+   userState.user = { id: 'u1', cart: serverCart }
+   const view = render(<CartContextProvider><CartProbe /><CartContextProvider><CartProbe /></CartContextProvider></CartContextProvider>)
+   expect(screen.getAllByTestId('cart').map((element) => element.textContent)).toEqual([JSON.stringify(exposedCart), JSON.stringify(exposedCart)])
+   act(() => { screen.getAllByText('dispatch')[0].click() })
+   expect(screen.getAllByTestId('cart').map((element) => element.textContent)).toEqual([JSON.stringify({ items: [{ productId: 'p2', count: 1 }] }), JSON.stringify({ items: [{ productId: 'p2', count: 1 }] })])
+   view.unmount()
+})

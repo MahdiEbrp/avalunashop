@@ -4,7 +4,7 @@ import { isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { adminActor, forbidden } from '@/lib/require-permission'
 import { getErrorResponse } from '@/lib/utils'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
 
@@ -41,6 +41,7 @@ export async function PUT(req: Request) {
          create: { key: CATEGORY_MENU_KEY, ...data },
          update: data,
       })
+      revalidateTag('category-menu', { expire: 0 })
       revalidatePath('/', 'layout')
       revalidatePath('/admin/settings/category-menu')
       return NextResponse.json({ saved: true })

@@ -1,5 +1,7 @@
+import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
 import type { StorefrontCategory } from '@/lib/storefront-category-tree'
+import { unstable_cache } from 'next/cache'
 import { cache } from 'react'
 
 /** Only root-reachable active branches, counting published products once per
@@ -34,5 +36,11 @@ async function loadStorefrontCategories(): Promise<StorefrontCategory[]> {
    `
 }
 
-// Deduplicate layout + listing reads within a request; no stale cross-request cache.
-export const getStorefrontCategories = cache(loadStorefrontCategories)
+// Share a short-lived result across requests and deduplicate layout/listing reads.
+// Every existing catalog/category write invalidates CATALOG_TAG immediately.
+export const getStorefrontCategories = cache(
+   unstable_cache(loadStorefrontCategories, ['storefront-category-tree-v1'], {
+      revalidate: 60,
+      tags: [CATALOG_TAG],
+   })
+)

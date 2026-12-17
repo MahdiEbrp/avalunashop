@@ -76,8 +76,8 @@ it.each(['electronics', 'الکترونیک'])(
          within(panel).getByRole('link', { name: /الکترونیک/ })
       ).toHaveAttribute('aria-current', 'page')
       expect(
-         within(panel).getByRole('combobox', { name: 'فیلتر برند' })
-      ).toHaveTextContent('برند تست')
+         within(panel).getByRole('checkbox', { name: /برند تست/ })
+      ).toBeChecked()
       const child = within(panel).getByRole('link', {
          name: /موبایل/,
          hidden: true,
@@ -158,4 +158,11 @@ it('prefers a brand id over another brand with that title', async () => {
    expect(prismaMock.product.count).toHaveBeenCalledWith({
       where: expect.objectContaining({ brand: { is: { id: 'brand-1' } } }),
    })
+})
+
+it('applies multi-brand OR selection together with category descendants', async () => {
+   prismaMock.brand.findMany.mockResolvedValue([{ id: 'a', title: 'الف' }, { id: 'b', title: 'ب' }])
+   await ProductsPage({ searchParams: Promise.resolve({ category: 'electronics', brand: 'a,b' }) })
+   expect(prismaMock.product.count).toHaveBeenCalledWith({ where: expect.objectContaining({ categories: { some: { id: { in: ['electronics', 'mobile', 'samsung'] } } }, brand: { is: { id: { in: ['a', 'b'] } } } }) })
+   expect(prismaMock.product.groupBy).toHaveBeenCalledWith(expect.objectContaining({ where: expect.not.objectContaining({ brand: expect.anything() }) }))
 })

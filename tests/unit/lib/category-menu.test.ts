@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache'
 import { applyCategoryMenu, categoryMenuSchema } from '@/lib/category-menu'
 import { getCategoryMenuSettings, readCategoryMenuSettings } from '@/lib/category-menu-settings'
 
@@ -31,8 +32,21 @@ it('reads defaults and valid settings, refuses corruption for admin but keeps na
    await expect(readCategoryMenuSettings()).rejects.toThrow('INVALID_MENU_SETTINGS_KIND')
    prismaMock.appSetting.findUnique.mockResolvedValue({ isActive: true, kind: 'Setting', value: null })
    expect(await getCategoryMenuSettings()).toEqual([])
+   revalidateTag('category-menu', { expire: 0 })
    prismaMock.appSetting.findUnique.mockResolvedValue({ isActive: true, kind: 'Setting', value: '[]' })
    expect(await getCategoryMenuSettings()).toEqual([])
+   revalidateTag('category-menu', { expire: 0 })
    prismaMock.appSetting.findUnique.mockRejectedValue(new Error('offline'))
    expect(await getCategoryMenuSettings()).toEqual([])
+})
+
+
+it('caches menu reads until the dedicated tag is invalidated', async () => {
+   prismaMock.appSetting.findUnique.mockResolvedValue({ isActive: true, kind: 'Setting', value: '[]' })
+   expect(await getCategoryMenuSettings()).toEqual([])
+   expect(await getCategoryMenuSettings()).toEqual([])
+   expect(prismaMock.appSetting.findUnique).toHaveBeenCalledTimes(1)
+   revalidateTag('category-menu', { expire: 0 })
+   expect(await getCategoryMenuSettings()).toEqual([])
+   expect(prismaMock.appSetting.findUnique).toHaveBeenCalledTimes(2)
 })

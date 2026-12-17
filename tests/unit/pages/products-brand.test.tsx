@@ -48,8 +48,8 @@ describe('storefront brand filter', () => {
       })
       /* The control is rendered with every brand as an option. */
       expect(
-         screen.getByRole('combobox', { name: 'فیلتر برند' })
-      ).toHaveTextContent('همه برندها')
+         screen.getByRole('checkbox', { name: /Acme/ })
+      ).not.toBeChecked()
    })
 
    it('shows the active brand on the control and keeps it across pagination', async () => {
@@ -64,8 +64,8 @@ describe('storefront brand filter', () => {
       )
 
       expect(
-         screen.getByRole('combobox', { name: 'فیلتر برند' })
-      ).toHaveTextContent('Acme')
+         screen.getByRole('checkbox', { name: /Acme/ })
+      ).toBeChecked()
       expect(screen.getByRole('link', { name: 'بعدی' })).toHaveAttribute(
          'href',
          expect.stringContaining('brand=Acme')

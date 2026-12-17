@@ -165,7 +165,7 @@ describe('empty storefront listings reveal their empty states', () => {
          })
       )
 
-      expect(prismaMock.product.findMany.mock.calls[0][0].orderBy).toEqual([
+      expect(prismaMock.product.findMany.mock.lastCall?.[0].orderBy).toEqual([
          { isFeatured: 'desc' },
          { createdAt: 'desc' },
       ])
@@ -181,7 +181,7 @@ describe('empty storefront listings reveal their empty states', () => {
          })
       )
 
-      expect(prismaMock.product.findMany.mock.calls[0][0].orderBy).toEqual({
+      expect(prismaMock.product.findMany.mock.lastCall?.[0].orderBy).toEqual({
          price: 'desc',
       })
    })
@@ -198,7 +198,7 @@ describe('empty storefront listings reveal their empty states', () => {
 
       /* An unknown ordering falls back to the featured shelf, never to no sort
          at all, so the catalogue stays deterministic. */
-      expect(prismaMock.product.findMany.mock.calls[0][0].orderBy).toEqual([
+      expect(prismaMock.product.findMany.mock.lastCall?.[0].orderBy).toEqual([
          { isFeatured: 'desc' },
          { createdAt: 'desc' },
       ])
