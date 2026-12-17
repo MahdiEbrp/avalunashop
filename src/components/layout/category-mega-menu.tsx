@@ -1,6 +1,7 @@
 'use client'
 
 import { CategoryLabel } from '@/components/layout/category-label'
+import { Button } from '@/components/ui/button'
 import { productPath } from '@/lib/product-url'
 import {
    type StorefrontCategoryNode,
@@ -42,6 +43,8 @@ export function CategoryMegaMenu({
    className?: string
 }>) {
    const t = useTranslations('megaMenu')
+   const menuT = useTranslations('adminCategoryMenu')
+   const [expanded, setExpanded] = useState(false)
    const [open, setOpen] = useState(false)
    const [activeId, setActiveId] = useState<string | null>(
       categories[0]?.id ?? null
@@ -107,8 +110,10 @@ export function CategoryMegaMenu({
 
    if (categories.length === 0) return null
 
+   const visibleCategories = expanded ? categories : categories.slice(0, 9)
    const active =
-      categories.find((category) => category.id === activeId) ?? categories[0]
+      visibleCategories.find((category) => category.id === activeId) ??
+      categories[0]
 
    return (
       <div
@@ -161,7 +166,7 @@ export function CategoryMegaMenu({
                   className="w-64 shrink-0 overflow-y-auto border-e border-border bg-secondary/40 p-2"
                   aria-label={t('listLabel')}
                >
-                  {categories.map((category) => {
+                  {visibleCategories.map((category) => {
                      const isActive = category.id === active.id
                      return (
                         <li key={category.id}>
@@ -193,6 +198,18 @@ export function CategoryMegaMenu({
                         </li>
                      )
                   })}
+                  {categories.length > 9 && (
+                     <li>
+                        <Button
+                           variant="ghost"
+                           className="w-full"
+                           aria-expanded={expanded}
+                           onClick={() => { setExpanded((value) => !value); }}
+                        >
+                           {menuT(expanded ? 'less' : 'more')}
+                        </Button>
+                     </li>
+                  )}
                </ul>
 
                {/* Preview pane for the hovered category */}

@@ -5,6 +5,8 @@ import Header from '@/components/layout/header'
 import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav'
 import { MobileCategoryDrawer } from '@/components/layout/mobile-category-drawer'
 import { PromoTopBanner } from '@/components/layout/promo-top-banner'
+import { applyCategoryMenu } from '@/lib/category-menu'
+import { getCategoryMenuSettings } from '@/lib/category-menu-settings'
 import { requireInstallation } from '@/lib/install-guard'
 import prisma from '@/lib/prisma'
 import { getStorefrontCategories } from '@/lib/storefront-categories'
@@ -64,11 +66,14 @@ export default async function DashboardLayout({
       }
    }
 
-   const rail = storefrontCategoryTree(
-      categories.map((category) => ({
-         ...category,
-         products: productsByCategory.get(category.id) ?? [],
-      }))
+   const rail = applyCategoryMenu(
+      storefrontCategoryTree(
+         categories.map((category) => ({
+            ...category,
+            products: productsByCategory.get(category.id) ?? [],
+         }))
+      ),
+      await getCategoryMenuSettings()
    )
 
    return (

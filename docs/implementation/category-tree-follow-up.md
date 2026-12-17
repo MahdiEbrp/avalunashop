@@ -63,3 +63,49 @@ Full repository lint was started but stopped after exceeding the targeted
 validation time budget; it is not reported as passed. PR170's historical CI run
 `50000134439` has completed successfully; that result does not cover these new
 changes. A fresh full coverage/CI run remains required before merge.
+
+## Next phase: independent menu settings and explicit expansion
+
+Added owner-only `/admin/settings/category-menu` and
+`PUT /api/admin/settings/category-menu`. Settings use the existing AppSetting
+key `storefront-category-menu` with strict `{ categoryId, showInMenu, sortOrder }`
+entries; no schema or production SQL changes. Only overrides are saved; resetting
+requires Save and stores `[]`. Saved actor and timestamp metadata follow the
+existing settings convention. Unknown ids, duplicate ids, malformed JSON, extra
+properties, invalid booleans and invalid sort orders are rejected. Mutation
+permissions are checked server-side. Persisted settings for inactive categories
+are allowed but do not reactivate them.
+
+The editor displays category paths at all levels, not a flat ambiguous label.
+It refuses editing when the complete category set exceeds 500, displaying an
+explicit limit rather than silently truncating and overwriting unseen entries.
+The administration reader refuses malformed active settings; navigation falls
+back to normal category order if settings cannot be read. This favors navigation
+availability; menu visibility is **not** an access-control/privacy boundary.
+
+Settings apply only after the existing storefront tree is built, immediately
+before passing it to desktop/mobile navigation. Hiding a parent prunes its menu
+branch without promoting children to roots. Counts, category activity, homepage
+shortcuts/grid, and product listing eligibility are unchanged. Order overrides
+are sibling-local and retain original tie ordering. A root menu's first nine
+entries are shown initially, with accessible “more / less” buttons exposing all
+remaining roots in desktop and mobile; the tenth item is no longer unreachable.
+Nested mobile expansion and stable id links are preserved.
+
+Validation for this phase:
+
+- 42 tests / seven targeted suites passed, including permissions, invalid input,
+  saves/reset, failure/retry, refreshed form props, size limits, menu-only hiding,
+  listing-filter regressions, and desktop/mobile access to roots 10 and 11.
+- Five new production modules (schema/tree transformation, reader, route, page,
+  form): 100% focused statements/branches/functions/lines coverage.
+- Application and test TypeScript, changed-file ESLint and diff check passed.
+- `npm run tailwind:check` passed; no package update required.
+- PR171 CI run `50015492656` remained in progress at the final check; no success
+  is claimed for that historical run or for full CI on these changes.
+
+Real local AppSetting roundtrip/browser save-reload, visual RTL/mobile acceptance,
+production build and full repository coverage/lint remain gates for this phase;
+unit Prisma doubles are not evidence of those. The existing 72-candidate latest
+product preview query is unchanged. No live-store writes, deployment, commit,
+or pull request was performed.
