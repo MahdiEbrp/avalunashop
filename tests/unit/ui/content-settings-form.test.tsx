@@ -228,6 +228,62 @@ describe('owner content settings editing workflow', () => {
          expect.objectContaining({ method: 'PUT' })
       )
    })
+   it('edits homepage layout and long-form page copy through the versioned content API', async () => {
+      const pageDefaults = {
+         about: {
+            title: 'درباره پیش‌فرض',
+            intro: 'مقدمه پیش‌فرض',
+            updatedAt: null,
+            sections: [
+               {
+                  id: 'section-1',
+                  heading: 'بخش پیش‌فرض',
+                  body: 'متن بلند',
+                  group: '',
+               },
+            ],
+         },
+      }
+      render(
+         <ContentSettingsForm
+            initialDocument={initial}
+            categories={categories}
+            pageDefaults={pageDefaults}
+         />
+      )
+      fireEvent.change(screen.getByLabelText('عنوان بخش بنر اصلی'), {
+         target: { value: 'ویترین تابستانی' },
+      })
+      fireEvent.click(
+         screen.getAllByRole('checkbox', { name: 'نمایش این بخش' })[0]
+      )
+      fireEvent.change(screen.getByLabelText('عنوان درباره ما'), {
+         target: { value: 'داستان ما' },
+      })
+      fireEvent.change(screen.getByLabelText('متن درباره ما، بخش 1'), {
+         target: { value: 'متن سادهٔ چندخطی\nبا محتوای امن' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      expect(
+         await screen.findByText('تغییرات ذخیره شد و در فروشگاه اعمال می‌شود.')
+      ).toBeInTheDocument()
+      const [, request] = vi.mocked(globalThis.fetch).mock.calls[0]
+      if (typeof request?.body !== 'string')
+         throw new Error('Expected JSON request body')
+      const payload = JSON.parse(request.body) as {
+         content: typeof defaultContent
+      }
+      expect(payload.content.homepage.sections[0]).toMatchObject({
+         id: 'hero',
+         visible: false,
+         heading: 'ویترین تابستانی',
+      })
+      expect(payload.content.pages.about).toMatchObject({
+         title: 'داستان ما',
+         sections: [{ body: 'متن سادهٔ چندخطی\nبا محتوای امن' }],
+      })
+      expect(payload.content.pages.about.updatedAt).toBeTruthy()
+   })
    it('renders empty visible menu state and reports fallback server save errors', async () => {
       globalThis.fetch = vi
          .fn()

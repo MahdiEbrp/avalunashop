@@ -38,6 +38,53 @@ describe('safe storefront content contract', () => {
       ).toBe(false)
    })
 
+   it('validates the homepage section set/order and safe editable page copy', () => {
+      expect(defaultContent.homepage.sections).toHaveLength(10)
+      expect(defaultContent.pages).toEqual({})
+      const duplicateOrder = {
+         ...defaultContent,
+         homepage: {
+            sections: defaultContent.homepage.sections.map((section, index) =>
+               index === 1 ? { ...section, sortOrder: 0 } : section
+            ),
+         },
+      }
+      expect(contentSchema.safeParse(duplicateOrder).success).toBe(false)
+      const editablePage = {
+         title: 'راهنما',
+         intro: 'متن ساده',
+         updatedAt: null,
+         sections: [
+            {
+               id: 'section-1',
+               heading: 'پرسش',
+               body: '<script>alert(1)</script>',
+               group: 'خرید',
+            },
+         ],
+      }
+      expect(
+         contentSchema.safeParse({
+            ...defaultContent,
+            pages: { faq: editablePage },
+         }).success
+      ).toBe(true)
+      expect(
+         contentSchema.safeParse({
+            ...defaultContent,
+            pages: {
+               faq: {
+                  ...editablePage,
+                  sections: [
+                     ...editablePage.sections,
+                     { ...editablePage.sections[0], id: 'section-1' },
+                  ],
+               },
+            },
+         }).success
+      ).toBe(false)
+   })
+
    it('rejects invalid announcement text and inverted schedules', () => {
       expect(
          contentSchema.safeParse({

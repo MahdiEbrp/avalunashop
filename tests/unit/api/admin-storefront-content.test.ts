@@ -133,6 +133,48 @@ it('creates an initial owner-managed document, audits it, and invalidates storef
    expect(revalidateTag).toHaveBeenCalledWith(CONTENT_TAG, { expire: 0 })
    expect(revalidatePath).toHaveBeenCalledWith('/', 'layout')
 })
+it('sets page revision dates on the server and audits which legal copy changed', async () => {
+   prismaMock.appSetting.findUnique.mockResolvedValue(null)
+   const content = {
+      ...defaultContent,
+      pages: {
+         about: {
+            title: 'درباره فروشگاه',
+            intro: 'معرفی',
+            updatedAt: '2000-01-01T00:00:00.000Z',
+            sections: [
+               {
+                  id: 'section-1',
+                  heading: 'داستان',
+                  body: 'متن امن',
+                  group: '',
+               },
+            ],
+         },
+      },
+   }
+   const response = await PUT(request({ revision: 'initial', content }))
+   expect(response.status).toBe(200)
+   const document = (await response.json()) as {
+      content: {
+         pages: { about: { updatedAt: string | null } }
+      }
+   }
+   expect(document.content.pages.about.updatedAt).not.toBe(
+      content.pages.about.updatedAt
+   )
+   expect(
+      new Date(document.content.pages.about.updatedAt ?? '').getTime()
+   ).toBeGreaterThan(Date.parse('2001-01-01T00:00:00.000Z'))
+   expect(prismaMock.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+         data: expect.objectContaining({
+            metadata: expect.objectContaining({ changedPageIds: ['about'] }),
+         }),
+      })
+   )
+})
+
 it('uses compare-and-swap revision checks to reject stale edits', async () => {
    prismaMock.appSetting.findUnique.mockResolvedValue({
       key: STOREFRONT_CONTENT_KEY,

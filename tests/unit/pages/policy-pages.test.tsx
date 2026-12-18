@@ -83,6 +83,33 @@ describe('policy page shell', () => {
       expect(screen.queryByText(/hello@avalunashop/)).not.toBeInTheDocument()
    })
 
+   it('groups FAQ entries accessibly and emits escaped FAQ structured data', async () => {
+      const html = await PolicyPage({
+         namespace: 'faqPage',
+         sections: [
+            {
+               title: 'پرداخت چگونه است؟',
+               body: 'پاسخ <script>alert(1)</script>',
+               group: 'خرید',
+            },
+            { title: 'ارسال چه زمانی است؟', body: 'پاسخ دوم', group: 'ارسال' },
+         ],
+      })
+      const { container } = render(html)
+      expect(screen.getByRole('heading', { name: 'خرید' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'ارسال' })).toBeInTheDocument()
+      expect(screen.getByText('پرداخت چگونه است؟').tagName).toBe('SUMMARY')
+      expect(
+         container.querySelector('script[type="application/ld+json"]')
+            ?.textContent
+      ).toContain(String.raw`\u003cscript>`)
+      expect(container.querySelectorAll('details')).toHaveLength(2)
+      expect(
+         container.querySelector('script[type="application/ld+json"]')
+            ?.textContent
+      ).toContain('"@type":"FAQPage"')
+   })
+
    it('builds one section per requested slot from the namespace copy', async () => {
       const sections = await policySections('shippingPolicy', 5)
 

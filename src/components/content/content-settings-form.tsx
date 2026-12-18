@@ -6,6 +6,8 @@ import {
    type ContentIconName,
    type ContentMenuItem,
    type ContentRegion,
+   type EditablePage,
+   type EditablePageId,
    type StorefrontContent,
    visibleMenu,
 } from '@/lib/content-schema'
@@ -13,6 +15,8 @@ import { useState } from 'react'
 
 import { ContentIcon } from './content-icon'
 import { ContentPreview } from './content-preview'
+import { EditablePagesEditor } from './editable-pages-editor'
+import { HomeSectionsEditor } from './home-sections-editor'
 import { IconPicker } from './icon-picker'
 import { LinkPicker } from './link-picker'
 
@@ -51,9 +55,11 @@ function newItem(i: number): ContentMenuItem {
 export function ContentSettingsForm({
    initialDocument,
    categories,
+   pageDefaults = {},
 }: Readonly<{
    initialDocument: ContentDocument
    categories: { id: string; title: string }[]
+   pageDefaults?: Partial<Record<EditablePageId, EditablePage>>
 }>) {
    const [document, setDocument] = useState(initialDocument)
    const [busy, setBusy] = useState(false)
@@ -351,6 +357,19 @@ export function ContentSettingsForm({
                </label>
             ))}
          </section>
+         <HomeSectionsEditor
+            sections={c.homepage.sections}
+            onChange={(sections) => {
+               patchContent({ homepage: { sections } })
+            }}
+         />
+         <EditablePagesEditor
+            defaults={pageDefaults}
+            pages={c.pages}
+            onChange={(pages) => {
+               patchContent({ pages })
+            }}
+         />
          <section className="grid gap-3 rounded-xl border bg-card p-5 md:grid-cols-2">
             <h2 className="text-lg font-bold md:col-span-2">
                اطلاعات تماس تأییدشده

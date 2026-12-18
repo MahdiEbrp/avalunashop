@@ -1,5 +1,6 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { ContentSettingsForm } from '@/components/content/content-settings-form'
+import { getEditablePageDefaults } from '@/lib/editable-page-defaults'
 import { isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { adminActor } from '@/lib/require-permission'
@@ -15,23 +16,25 @@ export default async function StoreContentSettingsPage() {
       })
    )
    if (!actor || !isPrimaryAdministrator(actor.roles)) notFound()
-   const [document, categories] = await Promise.all([
+   const [document, categories, pageDefaults] = await Promise.all([
       readContentDocument(),
       prisma.category.findMany({
          select: { id: true, title: true },
          orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
          take: 200,
       }),
+      getEditablePageDefaults(),
    ])
    return (
       <div dir="rtl" className="space-y-6 py-5">
          <AdminPageHeader
             title="محتوای فروشگاه"
-            description="منوها، اطلاعیه زمان‌بندی‌شده، دسته‌بندی‌ها و اطلاعات عمومی بدون نیاز به انتشار نسخه جدید."
+            description="چیدمان صفحهٔ اصلی، صفحات و FAQ، منوها، اطلاعیهٔ زمان‌بندی‌شده و اطلاعات عمومی؛ بدون نیاز به انتشار نسخهٔ جدید."
          />
          <ContentSettingsForm
             initialDocument={document}
             categories={categories}
+            pageDefaults={pageDefaults}
          />
       </div>
    )
