@@ -1,4 +1,8 @@
-import { GET, PUT } from '@/app/api/admin/settings/content/route'
+import {
+   GET,
+   PUT,
+   versionPageCopy,
+} from '@/app/api/admin/settings/content/route'
 import { defaultContent } from '@/lib/content-schema'
 import { CONTENT_TAG, STOREFRONT_CONTENT_KEY } from '@/lib/storefront-content'
 
@@ -83,6 +87,35 @@ it('validates inputs and verifies referenced category identities before changes'
    expect(missingCategoryResponse.status).toBe(400)
    expect(prismaMock.$transaction).not.toHaveBeenCalled()
 })
+it('skips missing optional page values while calculating changed page ids', () => {
+   const malformedContent = {
+      ...defaultContent,
+      pages: { about: undefined },
+   } as unknown as typeof defaultContent
+   const result = versionPageCopy(malformedContent, defaultContent)
+   expect(result.changedPageIds).toEqual([])
+   expect(result.content.pages).toEqual({ about: undefined })
+})
+
+it('rejects a null value encountered by the transactional revision check', async () => {
+   const validRead = {
+      key: STOREFRONT_CONTENT_KEY,
+      value: JSON.stringify({ revision: 'r1', content: defaultContent }),
+      kind: 'Setting',
+      isActive: true,
+   }
+   const nullTransactionValue = { ...validRead, value: null }
+   prismaMock.appSetting.findUnique
+      .mockResolvedValueOnce(validRead)
+      .mockResolvedValueOnce(nullTransactionValue)
+   const response = await PUT(
+      request({ revision: 'r1', content: defaultContent })
+   )
+   expect(response.status).toBe(400)
+   expect(await response.json()).toEqual({ message: 'INVALID_CONTENT' })
+   expect(prismaMock.appSetting.updateMany).not.toHaveBeenCalled()
+})
+
 it('handles null legacy setting values as invalid and maps database unique conflicts', async () => {
    prismaMock.appSetting.findUnique.mockResolvedValue({
       key: STOREFRONT_CONTENT_KEY,
@@ -170,6 +203,52 @@ it('sets page revision dates on the server and audits which legal copy changed',
       expect.objectContaining({
          data: expect.objectContaining({
             metadata: expect.objectContaining({ changedPageIds: ['about'] }),
+         }),
+      })
+   )
+})
+
+it('preserves the server edit date when saved page copy is unchanged', async () => {
+   const previousPage = {
+      title: 'درباره فروشگاه',
+      intro: 'معرفی',
+      updatedAt: '2024-04-10T12:00:00.000Z',
+      sections: [
+         { id: 'section-1', heading: 'داستان', body: 'متن امن', group: '' },
+      ],
+   }
+   const content = { ...defaultContent, pages: { about: previousPage } }
+   const row = {
+      key: STOREFRONT_CONTENT_KEY,
+      value: JSON.stringify({ revision: 'r1', content }),
+      kind: 'Setting',
+      isActive: true,
+   }
+   prismaMock.appSetting.findUnique.mockResolvedValue(row)
+   prismaMock.appSetting.updateMany.mockResolvedValue({ count: 1 })
+   const response = await PUT(
+      request({
+         revision: 'r1',
+         content: {
+            ...content,
+            pages: {
+               about: {
+                  ...previousPage,
+                  updatedAt: '2000-01-01T00:00:00.000Z',
+               },
+            },
+         },
+      })
+   )
+   expect(response.status).toBe(200)
+   const body = (await response.json()) as {
+      content: { pages: { about: { updatedAt: string | null } } }
+   }
+   expect(body.content.pages.about.updatedAt).toBe(previousPage.updatedAt)
+   expect(prismaMock.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+         data: expect.objectContaining({
+            metadata: expect.objectContaining({ changedPageIds: [] }),
          }),
       })
    )

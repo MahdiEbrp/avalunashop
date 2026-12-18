@@ -49,14 +49,15 @@ export function EditablePagesEditor({
                         className="w-full rounded-lg border bg-background p-2"
                         value={page.title}
                         maxLength={160}
-                        onChange={(event) => { updatePage(
+                        onChange={(event) => {
+                           updatePage(
                               id,
                               { title: event.target.value },
                               page,
                               pages,
                               onChange
-                           ); }
-                        }
+                           )
+                        }}
                      />
                   </label>
                   <label className="block space-y-1">
@@ -66,14 +67,15 @@ export function EditablePagesEditor({
                         className="min-h-20 w-full rounded-lg border bg-background p-2"
                         value={page.intro}
                         maxLength={1000}
-                        onChange={(event) => { updatePage(
+                        onChange={(event) => {
+                           updatePage(
                               id,
                               { intro: event.target.value },
                               page,
                               pages,
                               onChange
-                           ); }
-                        }
+                           )
+                        }}
                      />
                   </label>
                   {page.sections.map((section, index) => (
@@ -92,7 +94,8 @@ export function EditablePagesEditor({
                      type="button"
                      variant="outline"
                      disabled={page.sections.length >= 40}
-                     onClick={() => { updatePage(
+                     onClick={() => {
+                        updatePage(
                            id,
                            {
                               sections: [
@@ -108,8 +111,8 @@ export function EditablePagesEditor({
                            page,
                            pages,
                            onChange
-                        ); }
-                     }
+                        )
+                     }}
                   >
                      افزودن بخش
                   </Button>
@@ -168,8 +171,9 @@ function PageSectionEditor({
                className="w-full rounded-lg border bg-background p-2"
                value={section.heading}
                maxLength={160}
-               onChange={(event) => { updateSection({ heading: event.target.value }); }
-               }
+               onChange={(event) => {
+                  updateSection({ heading: event.target.value })
+               }}
             />
          </label>
          {pageId === 'faq' ? (
@@ -180,8 +184,9 @@ function PageSectionEditor({
                   className="w-full rounded-lg border bg-background p-2"
                   value={section.group}
                   maxLength={100}
-                  onChange={(event) => { updateSection({ group: event.target.value }); }
-                  }
+                  onChange={(event) => {
+                     updateSection({ group: event.target.value })
+                  }}
                />
             </label>
          ) : null}
@@ -192,7 +197,9 @@ function PageSectionEditor({
                className="min-h-28 w-full rounded-lg border bg-background p-2"
                value={section.body}
                maxLength={10_000}
-               onChange={(event) => { updateSection({ body: event.target.value }); }}
+               onChange={(event) => {
+                  updateSection({ body: event.target.value })
+               }}
             />
          </label>
          <div className="flex flex-wrap gap-2">
@@ -200,8 +207,9 @@ function PageSectionEditor({
                type="button"
                variant="outline"
                disabled={index === 0}
-               onClick={() => { moveSection(pageId, index, -1, page, pages, onChange); }
-               }
+               onClick={() => {
+                  movePageSection(pageId, index, -1, page, pages, onChange)
+               }}
             >
                جابجایی بخش به بالا
             </Button>
@@ -209,8 +217,9 @@ function PageSectionEditor({
                type="button"
                variant="outline"
                disabled={index === page.sections.length - 1}
-               onClick={() => { moveSection(pageId, index, 1, page, pages, onChange); }
-               }
+               onClick={() => {
+                  movePageSection(pageId, index, 1, page, pages, onChange)
+               }}
             >
                جابجایی بخش به پایین
             </Button>
@@ -218,7 +227,8 @@ function PageSectionEditor({
                type="button"
                variant="outline"
                disabled={page.sections.length <= 1}
-               onClick={() => { updatePage(
+               onClick={() => {
+                  updatePage(
                      pageId,
                      {
                         sections: page.sections.filter(
@@ -228,8 +238,8 @@ function PageSectionEditor({
                      page,
                      pages,
                      onChange
-                  ); }
-               }
+                  )
+               }}
             >
                حذف بخش
             </Button>
@@ -256,7 +266,7 @@ function updatePage(
    })
 }
 
-function moveSection(
+export function movePageSection(
    id: EditablePageId,
    index: number,
    direction: -1 | 1,
@@ -265,6 +275,7 @@ function moveSection(
    onChange: (pages: Partial<Record<EditablePageId, EditablePage>>) => void
 ) {
    const target = index + direction
+   if (target < 0 || target >= page.sections.length) return
    const sections = [...page.sections]
    const [item] = sections.splice(index, 1)
    if (!item) return

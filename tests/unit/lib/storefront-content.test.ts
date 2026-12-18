@@ -50,6 +50,15 @@ describe('safe storefront content contract', () => {
          },
       }
       expect(contentSchema.safeParse(duplicateOrder).success).toBe(false)
+      const duplicateSectionIds = {
+         ...defaultContent,
+         homepage: {
+            sections: defaultContent.homepage.sections.map((section, index) =>
+               index === 1 ? { ...section, id: 'hero' as const } : section
+            ),
+         },
+      }
+      expect(contentSchema.safeParse(duplicateSectionIds).success).toBe(false)
       const editablePage = {
          title: 'راهنما',
          intro: 'متن ساده',

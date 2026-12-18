@@ -27,7 +27,7 @@ function withoutUpdateDate<T extends { updatedAt: string | null }>({
    return value
 }
 
-function versionPageCopy(
+export function versionPageCopy(
    content: StorefrontContent,
    previousContent: StorefrontContent
 ) {

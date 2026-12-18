@@ -18,6 +18,20 @@ const labels: Record<StorefrontHomeSection['id'], string> = {
    seo: 'معرفی فروشگاه',
 }
 
+export function reorderHomeSections(
+   sections: StorefrontHomeSection[],
+   index: number,
+   direction: -1 | 1
+): StorefrontHomeSection[] {
+   const target = index + direction
+   if (target < 0 || target >= sections.length) return sections
+   const next = [...sections]
+   const [item] = next.splice(index, 1)
+   if (!item) return sections
+   next.splice(target, 0, item)
+   return next.map((section, sortOrder) => ({ ...section, sortOrder }))
+}
+
 export function HomeSectionsEditor({
    sections,
    onChange,
@@ -36,13 +50,7 @@ export function HomeSectionsEditor({
       )
    }
    function move(index: number, direction: -1 | 1) {
-      const target = index + direction
-      if (target < 0 || target >= sections.length) return
-      const next = [...sections]
-      const [item] = next.splice(index, 1)
-      if (!item) return
-      next.splice(target, 0, item)
-      onChange(next.map((section, sortOrder) => ({ ...section, sortOrder })))
+      onChange(reorderHomeSections(sections, index, direction))
    }
    return (
       <section className="space-y-4 rounded-xl border bg-card p-5">
@@ -67,8 +75,9 @@ export function HomeSectionsEditor({
                      <input
                         type="checkbox"
                         checked={section.visible}
-                        onChange={(event) => { update(section.id, { visible: event.target.checked }); }
-                        }
+                        onChange={(event) => {
+                           update(section.id, { visible: event.target.checked })
+                        }}
                      />
                      نمایش این بخش
                   </label>
@@ -77,7 +86,9 @@ export function HomeSectionsEditor({
                         type="button"
                         variant="outline"
                         disabled={index === 0}
-                        onClick={() => { move(index, -1); }}
+                        onClick={() => {
+                           move(index, -1)
+                        }}
                      >
                         بالا
                      </Button>
@@ -85,7 +96,9 @@ export function HomeSectionsEditor({
                         type="button"
                         variant="outline"
                         disabled={index === sections.length - 1}
-                        onClick={() => { move(index, 1); }}
+                        onClick={() => {
+                           move(index, 1)
+                        }}
                      >
                         پایین
                      </Button>
@@ -97,8 +110,9 @@ export function HomeSectionsEditor({
                         className="w-full rounded-lg border bg-background p-2"
                         maxLength={120}
                         value={section.heading}
-                        onChange={(event) => { update(section.id, { heading: event.target.value }); }
-                        }
+                        onChange={(event) => {
+                           update(section.id, { heading: event.target.value })
+                        }}
                      />
                   </label>
                   <label className="space-y-1">
@@ -108,17 +122,19 @@ export function HomeSectionsEditor({
                         className="min-h-20 w-full rounded-lg border bg-background p-2"
                         maxLength={1000}
                         value={section.description}
-                        onChange={(event) => { update(section.id, {
+                        onChange={(event) => {
+                           update(section.id, {
                               description: event.target.value,
-                           }); }
-                        }
+                           })
+                        }}
                      />
                   </label>
                   <LinkPicker
                      label={`پیوند بخش ${labels[section.id]}`}
                      value={section.href ?? ''}
-                     onChange={(href) => { update(section.id, { href: href || null }); }
-                     }
+                     onChange={(href) => {
+                        update(section.id, { href: href || null })
+                     }}
                   />
                   <label className="space-y-1">
                      <span>عنوان پیوند {labels[section.id]}</span>
@@ -127,8 +143,9 @@ export function HomeSectionsEditor({
                         className="w-full rounded-lg border bg-background p-2"
                         maxLength={80}
                         value={section.linkLabel}
-                        onChange={(event) => { update(section.id, { linkLabel: event.target.value }); }
-                        }
+                        onChange={(event) => {
+                           update(section.id, { linkLabel: event.target.value })
+                        }}
                      />
                   </label>
                </fieldset>

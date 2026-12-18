@@ -20,7 +20,7 @@ export type PolicyNamespace =
    | 'faqPage'
    | 'privacy'
 
-const pageIdForNamespace: Partial<Record<PolicyNamespace, EditablePageId>> = {
+const pageIdForNamespace: Record<PolicyNamespace, EditablePageId> = {
    terms: 'terms',
    shippingPolicy: 'shipping',
    returnsPolicy: 'returns',
@@ -96,7 +96,7 @@ export async function PolicyPage({
       getStorefrontContent(),
    ])
    const pageId = pageIdForNamespace[namespace]
-   const page = pageId ? document.content.pages[pageId] : undefined
+   const page = document.content.pages[pageId]
    const pageTitle = page?.title ?? t('title')
    const intro = page?.intro ?? t('intro')
    const pageSections =

@@ -335,7 +335,7 @@ export default async function Index() {
    } satisfies Record<HomeSectionId, ReactNode>
    const orderedHomeSections = contentDocument.content.homepage.sections
       .filter((section) => section.visible)
-      .toSorted((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id))
+      .toSorted((a, b) => a.sortOrder - b.sortOrder)
       .map((section) => homeNodes[section.id])
 
    return (

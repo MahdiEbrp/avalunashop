@@ -3,7 +3,9 @@ import BlogIndex from '@/app/(store)/(routes)/blog/page'
 import CartPage from '@/app/(store)/(routes)/cart/page'
 import CheckoutPage from '@/app/(store)/(routes)/checkout/page'
 import Index from '@/app/(store)/(routes)/page'
-import PrivacyPage from '@/app/(store)/(routes)/privacy/page'
+import PrivacyPage, {
+   generateMetadata as privacyMetadata,
+} from '@/app/(store)/(routes)/privacy/page'
 import StoreLayout from '@/app/(store)/layout'
 import AdminDashboard from '@/app/admin/(dashboard)/(index)/page'
 import AdminError from '@/app/admin/(dashboard)/error'
@@ -313,6 +315,9 @@ describe('static storefront pages', () => {
       render(await PolicyPage(shell.props))
 
       expect(screen.getByText('سیاست حریم خصوصی')).toBeInTheDocument()
+      const metadata = await privacyMetadata()
+      expect(metadata.title).toBeTruthy()
+      expect(metadata.description).toBeTruthy()
       expect(
          screen.getByText('۱. اطلاعاتی که جمع‌آوری می‌کنیم')
       ).toBeInTheDocument()

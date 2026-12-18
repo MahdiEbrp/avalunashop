@@ -16,12 +16,19 @@ import { defaultContent } from '@/lib/content-schema'
 import messages from '@/message/fa.json'
 import { render, screen } from '@testing-library/react'
 
+const storefrontContentMock = vi.hoisted(() => ({
+   document: null as import('@/lib/content-schema').ContentDocument | null,
+}))
+
 vi.mock('@/lib/storefront-content', async (importOriginal) => {
    const actual =
       await importOriginal<typeof import('@/lib/storefront-content')>()
    return {
       ...actual,
-      getStorefrontContent: () => Promise.resolve(actual.emptyContentDocument),
+      getStorefrontContent: () =>
+         Promise.resolve(
+            storefrontContentMock.document ?? actual.emptyContentDocument
+         ),
    }
 })
 
@@ -36,6 +43,10 @@ vi.mock('@/lib/storefront-content', async (importOriginal) => {
  * page.
  */
 describe('policy page shell', () => {
+   beforeEach(() => {
+      storefrontContentMock.document = null
+   })
+
    it('renders the title, the intro and every numbered section', async () => {
       render(
          await PolicyPage({
@@ -117,6 +128,58 @@ describe('policy page shell', () => {
          container.querySelector('script[type="application/ld+json"]')
             ?.textContent
       ).toContain('"@type":"FAQPage"')
+   })
+
+   it('uses server-stored edit dates and current page copy in structured data', async () => {
+      storefrontContentMock.document = {
+         revision: 'edited-page',
+         content: {
+            ...defaultContent,
+            pages: {
+               faq: {
+                  title: 'پرسش‌های به‌روز',
+                  intro: 'مقدمهٔ به‌روز',
+                  updatedAt: '2026-05-14T10:30:00.000Z',
+                  sections: [
+                     {
+                        id: 'section-1',
+                        heading: 'آیا ارسال دارید؟',
+                        body: 'بله، در سراسر کشور.',
+                        group: 'ارسال',
+                     },
+                  ],
+               },
+            },
+         },
+      }
+      const { container } = render(
+         await PolicyPage({
+            namespace: 'faqPage',
+            sections: [{ title: 'پرسش پیش‌فرض', body: 'پاسخ پیش‌فرض' }],
+         })
+      )
+      expect(
+         screen.getByRole('heading', { level: 1, name: 'پرسش‌های به‌روز' })
+      ).toBeInTheDocument()
+      expect(screen.getByText(/^آخرین ویرایش:/)).toBeInTheDocument()
+      expect(
+         container.querySelector('script[type="application/ld+json"]')
+            ?.textContent
+      ).toContain('"dateModified":"2026-05-14T10:30:00.000Z"')
+      expect(
+         container.querySelector('script[type="application/ld+json"]')
+            ?.textContent
+      ).toContain('"@type":"Question"')
+      const hiddenDate = render(
+         await PolicyPage({
+            namespace: 'faqPage',
+            showUpdated: false,
+            sections: [],
+         })
+      )
+      expect(
+         hiddenDate.container.querySelector('header')?.textContent
+      ).not.toContain('آخرین ویرایش:')
    })
 
    it('builds one section per requested slot from the namespace copy', async () => {
