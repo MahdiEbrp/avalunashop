@@ -1,5 +1,9 @@
 import { recordAudit } from '@/lib/audit'
-import { contentSchema } from '@/lib/content-schema'
+import {
+   type EditablePageId,
+   type StorefrontContent,
+   contentSchema,
+} from '@/lib/content-schema'
 import { isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { adminActor, forbidden } from '@/lib/require-permission'
@@ -15,6 +19,37 @@ import { z } from 'zod'
 const inputSchema = z
    .object({ revision: z.string().min(1).max(64), content: contentSchema })
    .strict()
+
+function withoutUpdateDate<T extends { updatedAt: string | null }>({
+   updatedAt: _updatedAt,
+   ...value
+}: T) {
+   return value
+}
+
+export function versionPageCopy(
+   content: StorefrontContent,
+   previousContent: StorefrontContent
+) {
+   const pages = { ...content.pages }
+   const changedPageIds: EditablePageId[] = []
+   for (const pageId of Object.keys(pages) as EditablePageId[]) {
+      const page = pages[pageId]
+      if (!page) continue
+      const previousPage = previousContent.pages[pageId]
+      const changed =
+         !previousPage ||
+         JSON.stringify(withoutUpdateDate(page)) !==
+            JSON.stringify(withoutUpdateDate(previousPage))
+      if (changed) changedPageIds.push(pageId)
+      pages[pageId] = {
+         ...page,
+         updatedAt: changed ? new Date().toISOString() : previousPage.updatedAt,
+      }
+   }
+   return { content: { ...content, pages }, changedPageIds }
+}
+
 export async function GET(req: Request) {
    const actor = await adminActor(req)
    if (!actor || !isPrimaryAdministrator(actor.roles)) return forbidden()
@@ -45,7 +80,15 @@ export async function PUT(req: Request) {
             { message: 'UNKNOWN_CATEGORY' },
             { status: 400 }
          )
-      const document = { revision: crypto.randomUUID(), content: input.content }
+      const previousDocument = await readContentDocument()
+      const { content, changedPageIds } = versionPageCopy(
+         input.content,
+         previousDocument.content
+      )
+      const document = {
+         revision: crypto.randomUUID(),
+         content,
+      }
       await prisma.$transaction(async (tx) => {
          const previous = await tx.appSetting.findUnique({
             where: { key: STOREFRONT_CONTENT_KEY },
@@ -85,6 +128,7 @@ export async function PUT(req: Request) {
             metadata: {
                previousRevision: revision,
                revision: document.revision,
+               changedPageIds,
             },
          })
       })

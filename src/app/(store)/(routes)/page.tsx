@@ -9,6 +9,7 @@ import { SeoTextBlock } from '@/components/home/seo-text-block'
 import { ShortcutIcons } from '@/components/home/shortcut-icons'
 import { buildAmazingOffers } from '@/lib/amazing-offers'
 import { bannerHref } from '@/lib/banner-link'
+import type { HomeSectionId } from '@/lib/content-schema'
 import { selectHomeDiscounts } from '@/lib/home-discounts'
 import { getHomeShortcutSettings } from '@/lib/home-shortcut-settings'
 import { buildHomeShortcuts } from '@/lib/home-shortcuts'
@@ -34,6 +35,7 @@ import type {
 } from '@/types/home'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 
 export const revalidate = 60
 
@@ -192,98 +194,153 @@ export default async function Index() {
       toProductSummary(product, ratings.get(product.id))
    )
 
-   return (
-      <div className="flex flex-col gap-5 pb-6 md:gap-8" dir="rtl">
-         {heroBanners.length > 0 ? (
-            <h1 className="sr-only">{t('heroTitle')}</h1>
-         ) : null}
-         <HeroSlider
-            banners={heroBanners}
-            ariaLabel={t('heroSliderLabel')}
-            previousLabel={t('prevSlide')}
-            nextLabel={t('nextSlide')}
-         />
+   const sectionSettings = new Map(
+      contentDocument.content.homepage.sections.map((section) => [
+         section.id,
+         section,
+      ])
+   )
+   const sectionHeading = (id: HomeSectionId, fallback: string) =>
+      sectionSettings.get(id)?.heading || fallback
+   const sectionDescription = (id: HomeSectionId, fallback: string) =>
+      sectionSettings.get(id)?.description || fallback
+   const sectionHref = (id: HomeSectionId, fallback: string) =>
+      sectionSettings.get(id)?.href || fallback
+   const sectionLinkLabel = (id: HomeSectionId, fallback: string) =>
+      sectionSettings.get(id)?.linkLabel || fallback
 
-         {/* Fallback hero when the admin has not added any banner yet. */}
-         {heroBanners.length === 0 ? (
-            <section className="relative isolate overflow-hidden rounded-3xl border border-primary/10 bg-gradient-to-l from-secondary via-background to-muted px-6 py-12 text-center md:py-16">
-               <h1 className="mx-auto max-w-2xl text-2xl font-black leading-relaxed text-foreground md:text-4xl">
-                  {t('heroTitle')}
+   const homeNodes = {
+      hero: (
+         <section key="hero" className="space-y-4">
+            {heroBanners.length > 0 ? (
+               <h1 className="sr-only">
+                  {sectionHeading('hero', t('heroTitle'))}
                </h1>
-               <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-muted-foreground">
-                  {t('heroSubtitle')}
-               </p>
-               <Link
-                  href="/products"
-                  className="mt-6 inline-flex h-12 items-center rounded-xl bg-digikala px-6 text-sm font-bold text-white transition hover:bg-crimson"
-               >
-                  {t('browseShop')}
-               </Link>
-            </section>
-         ) : null}
-
-         <ShortcutIcons items={shortcuts} ariaLabel={t('shortcutsLabel')} />
-
+            ) : null}
+            <HeroSlider
+               banners={heroBanners}
+               ariaLabel={sectionHeading('hero', t('heroSliderLabel'))}
+               previousLabel={t('prevSlide')}
+               nextLabel={t('nextSlide')}
+            />
+            {heroBanners.length === 0 ? (
+               <div className="relative isolate overflow-hidden rounded-3xl border border-primary/10 bg-gradient-to-l from-secondary via-background to-muted px-6 py-12 text-center md:py-16">
+                  <h1 className="mx-auto max-w-2xl text-2xl font-black leading-relaxed text-foreground md:text-4xl">
+                     {sectionHeading('hero', t('heroTitle'))}
+                  </h1>
+                  <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-muted-foreground">
+                     {sectionDescription('hero', t('heroSubtitle'))}
+                  </p>
+                  <Link
+                     href={sectionHref('hero', '/products')}
+                     className="mt-6 inline-flex h-12 items-center rounded-xl bg-digikala px-6 text-sm font-bold text-white transition hover:bg-crimson"
+                  >
+                     {sectionLinkLabel('hero', t('browseShop'))}
+                  </Link>
+               </div>
+            ) : null}
+         </section>
+      ),
+      shortcuts: (
+         <ShortcutIcons
+            key="shortcuts"
+            items={shortcuts}
+            ariaLabel={sectionHeading('shortcuts', t('shortcutsLabel'))}
+         />
+      ),
+      offers: (
          <AmazingOffersSection
+            key="offers"
             offers={offers}
-            title={t('amazingTitle')}
+            title={sectionHeading('offers', t('amazingTitle'))}
             endsInLabel={t('amazingEndsIn')}
-            seeAllHref="#discounted-products"
-            seeAllLabel={t('discountSelection')}
+            seeAllHref={sectionHref('offers', '#discounted-products')}
+            seeAllLabel={sectionLinkLabel('offers', t('discountSelection'))}
             soldLabel={t('amazingSold')}
          />
-
-         <div id="discounted-products" className="scroll-mt-20">
+      ),
+      discounted: (
+         <div
+            key="discounted"
+            id="discounted-products"
+            className="scroll-mt-20"
+         >
             <ProductCarouselSection
-               title={t('discountedTitle')}
+               title={sectionHeading('discounted', t('discountedTitle'))}
                products={discountedProducts}
-               actionLabel={t('browseShop')}
-               actionHref="/products"
+               actionLabel={sectionLinkLabel('discounted', t('browseShop'))}
+               actionHref={sectionHref('discounted', '/products')}
             />
          </div>
+      ),
+      promos: (
          <PromoBannerGrid
+            key="promos"
             banners={promoBanners}
-            ariaLabel={t('promoGridLabel')}
+            ariaLabel={sectionHeading('promos', t('promoGridLabel'))}
          />
-
+      ),
+      categories: (
          <CategoryGrid
+            key="categories"
             categories={categoryTiles}
-            title={t('categoriesTitle2')}
-            actionLabel={t('discountedSeeAll')}
-            actionHref="/products"
+            title={sectionHeading('categories', t('categoriesTitle2'))}
+            actionLabel={sectionLinkLabel('categories', t('discountedSeeAll'))}
+            actionHref={sectionHref('categories', '/products')}
             countLabel={t.raw('categoryCount') as string}
          />
-
+      ),
+      newArrivals: (
          <ProductCarouselSection
-            title={t('newArrivalsTitle')}
+            key="newArrivals"
+            title={sectionHeading('newArrivals', t('newArrivalsTitle'))}
             products={featuredProducts}
-            actionLabel={t('newArrivalsSeeAll')}
-            actionHref="/products"
+            actionLabel={sectionLinkLabel(
+               'newArrivals',
+               t('newArrivalsSeeAll')
+            )}
+            actionHref={sectionHref('newArrivals', '/products')}
          />
-
+      ),
+      brands: (
          <BrandStrip
+            key="brands"
             brands={brandItems}
-            title={t('brandsTitle')}
-            ariaLabel={t('brandsLabel')}
+            title={sectionHeading('brands', t('brandsTitle'))}
+            ariaLabel={sectionHeading('brands', t('brandsLabel'))}
          />
-
+      ),
+      magazine: (
          <MagSection
+            key="magazine"
             articles={magArticles}
-            title={t('magTitle')}
-            seeAllLabel={t('magSeeAll')}
-            seeAllHref="/blog"
-            ariaLabel={t('magLabel')}
+            title={sectionHeading('magazine', t('magTitle'))}
+            seeAllLabel={sectionLinkLabel('magazine', t('magSeeAll'))}
+            seeAllHref={sectionHref('magazine', '/blog')}
+            ariaLabel={sectionHeading('magazine', t('magLabel'))}
          />
-
+      ),
+      seo: (
          <SeoTextBlock
+            key="seo"
             content={{
-               title: t('seoTitle'),
-               body: t('seoBody'),
-               href: '/products',
+               title: sectionHeading('seo', t('seoTitle')),
+               body: sectionDescription('seo', t('seoBody')),
+               href: sectionHref('seo', '/products'),
             }}
             expandLabel={t('seoExpand')}
             collapseLabel={t('seoCollapse')}
          />
+      ),
+   } satisfies Record<HomeSectionId, ReactNode>
+   const orderedHomeSections = contentDocument.content.homepage.sections
+      .filter((section) => section.visible)
+      .toSorted((a, b) => a.sortOrder - b.sortOrder)
+      .map((section) => homeNodes[section.id])
+
+   return (
+      <div className="flex flex-col gap-5 pb-6 md:gap-8" dir="rtl">
+         {orderedHomeSections}
       </div>
    )
 }

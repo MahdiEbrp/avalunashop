@@ -1,5 +1,10 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- Test fixtures use known indices from the rendered default settings. */
 import { ContentSettingsForm } from '@/components/content/content-settings-form'
+import { movePageSection } from '@/components/content/editable-pages-editor'
+import {
+   HomeSectionsEditor,
+   reorderHomeSections,
+} from '@/components/content/home-sections-editor'
 import { type ContentDocument, defaultContent } from '@/lib/content-schema'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 
@@ -228,6 +233,178 @@ describe('owner content settings editing workflow', () => {
          expect.objectContaining({ method: 'PUT' })
       )
    })
+   it('edits homepage layout and long-form page copy through the versioned content API', async () => {
+      const pageDefaults = {
+         about: {
+            title: 'درباره پیش‌فرض',
+            intro: 'مقدمه پیش‌فرض',
+            updatedAt: null,
+            sections: [
+               {
+                  id: 'section-1',
+                  heading: 'بخش پیش‌فرض',
+                  body: 'متن بلند',
+                  group: '',
+               },
+               {
+                  id: 'section-2',
+                  heading: 'بخش دوم',
+                  body: 'متن دوم',
+                  group: '',
+               },
+            ],
+         },
+         faq: {
+            title: 'پرسش‌های پیش‌فرض',
+            intro: 'مقدمه پرسش‌ها',
+            updatedAt: null,
+            sections: [
+               {
+                  id: 'section-1',
+                  heading: 'پرسش یک',
+                  body: 'پاسخ یک',
+                  group: '',
+               },
+               {
+                  id: 'section-2',
+                  heading: 'پرسش دو',
+                  body: 'پاسخ دو',
+                  group: 'ارسال',
+               },
+            ],
+         },
+      }
+      render(
+         <ContentSettingsForm
+            initialDocument={initial}
+            categories={categories}
+            pageDefaults={pageDefaults}
+         />
+      )
+      fireEvent.change(screen.getByLabelText('عنوان بخش بنر اصلی'), {
+         target: { value: 'ویترین تابستانی' },
+      })
+      fireEvent.change(screen.getByLabelText('متن بخش بنر اصلی'), {
+         target: { value: 'توضیح ویترین' },
+      })
+      fireEvent.change(screen.getByLabelText('پیوند بخش بنر اصلی'), {
+         target: { value: '' },
+      })
+      fireEvent.change(screen.getByLabelText('پیوند بخش بنر اصلی'), {
+         target: { value: '/products' },
+      })
+      fireEvent.change(screen.getByLabelText('عنوان پیوند بنر اصلی'), {
+         target: { value: 'دیدن محصولات' },
+      })
+      fireEvent.click(
+         screen.getAllByRole('checkbox', { name: 'نمایش این بخش' })[0]
+      )
+      const shortcutsGroup = screen.getByRole('group', {
+         name: 'دسته‌بندی‌های سریع',
+      })
+      fireEvent.click(
+         within(shortcutsGroup).getByRole('button', { name: 'بالا' })
+      )
+      fireEvent.click(
+         within(shortcutsGroup).getByRole('button', { name: 'پایین' })
+      )
+
+      fireEvent.change(screen.getByLabelText('عنوان درباره ما'), {
+         target: { value: 'داستان ما' },
+      })
+      fireEvent.change(screen.getByLabelText('مقدمه درباره ما'), {
+         target: { value: 'مقدمه ویرایش‌شده' },
+      })
+      fireEvent.change(screen.getByLabelText('متن درباره ما، بخش 1'), {
+         target: { value: 'متن سادهٔ چندخطی\nبا محتوای امن' },
+      })
+      const aboutSectionCard = (index: number) =>
+         screen
+            .getByLabelText(`عنوان درباره ما، بخش ${index}`)
+            .closest('label')!.parentElement!
+      fireEvent.click(
+         within(aboutSectionCard(1)).getByRole('button', {
+            name: 'جابجایی بخش به پایین',
+         })
+      )
+      fireEvent.click(
+         within(aboutSectionCard(2)).getByRole('button', {
+            name: 'جابجایی بخش به بالا',
+         })
+      )
+      const aboutGroup = screen.getByRole('group', { name: 'درباره ما' })
+      fireEvent.click(
+         within(aboutGroup).getByRole('button', { name: 'افزودن بخش' })
+      )
+      fireEvent.change(screen.getByLabelText('عنوان درباره ما، بخش 3'), {
+         target: { value: 'بخش افزوده' },
+      })
+      fireEvent.change(screen.getByLabelText('متن درباره ما، بخش 3'), {
+         target: { value: 'متن بخش افزوده' },
+      })
+      fireEvent.click(
+         within(aboutSectionCard(3)).getByRole('button', { name: 'حذف بخش' })
+      )
+      fireEvent.click(
+         within(aboutSectionCard(2)).getByRole('button', { name: 'حذف بخش' })
+      )
+      expect(
+         within(aboutSectionCard(1)).getByRole('button', { name: 'حذف بخش' })
+      ).toBeDisabled()
+
+      const faqGroup = screen.getByRole('group', { name: 'پرسش‌های متداول' })
+      const faqSectionCard = (index: number) =>
+         screen
+            .getByLabelText(`عنوان پرسش‌های متداول، بخش ${index}`)
+            .closest('label')!.parentElement!
+      fireEvent.click(
+         within(faqSectionCard(2)).getByRole('button', {
+            name: 'جابجایی بخش به بالا',
+         })
+      )
+      fireEvent.change(screen.getByLabelText('گروه پرسش‌های متداول، بخش 1'), {
+         target: { value: 'خرید' },
+      })
+      fireEvent.click(
+         within(faqSectionCard(2)).getByRole('button', { name: 'حذف بخش' })
+      )
+      expect(
+         within(faqSectionCard(1)).getByRole('button', { name: 'حذف بخش' })
+      ).toBeDisabled()
+      expect(faqGroup).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      expect(
+         await screen.findByText('تغییرات ذخیره شد و در فروشگاه اعمال می‌شود.')
+      ).toBeInTheDocument()
+      const [, request] = vi.mocked(globalThis.fetch).mock.calls[0]
+      if (typeof request?.body !== 'string')
+         throw new Error('Expected JSON request body')
+      const payload = JSON.parse(request.body) as {
+         content: typeof defaultContent
+      }
+      const hero = payload.content.homepage.sections.find(
+         (section) => section.id === 'hero'
+      )
+      expect(hero).toMatchObject({
+         visible: false,
+         heading: 'ویترین تابستانی',
+         description: 'توضیح ویترین',
+         href: '/products',
+         linkLabel: 'دیدن محصولات',
+      })
+      const aboutPage = payload.content.pages.about
+      expect(aboutPage).toBeDefined()
+      if (!aboutPage) throw new Error('Expected edited about page')
+      expect(aboutPage).toMatchObject({
+         title: 'داستان ما',
+         intro: 'مقدمه ویرایش‌شده',
+         sections: [{ body: 'متن سادهٔ چندخطی\nبا محتوای امن' }],
+      })
+      expect(aboutPage.updatedAt).toBeTruthy()
+      const faqPage = payload.content.pages.faq
+      expect(faqPage?.sections[0]).toMatchObject({ group: 'خرید' })
+   })
    it('renders empty visible menu state and reports fallback server save errors', async () => {
       globalThis.fetch = vi
          .fn()
@@ -304,6 +481,69 @@ describe('owner content settings editing workflow', () => {
             .getAllByRole('button', { name: 'حذف' })
             .filter((button) => (button as HTMLButtonElement).disabled)
       ).toHaveLength(3)
+   })
+})
+
+describe('storefront section ordering helper boundaries', () => {
+   it('clears an optional homepage destination link', () => {
+      const onChange = vi.fn()
+      render(
+         <HomeSectionsEditor
+            sections={defaultContent.homepage.sections.map((section) =>
+               section.id === 'hero'
+                  ? { ...section, href: '/products' }
+                  : section
+            )}
+            onChange={onChange}
+         />
+      )
+      fireEvent.change(screen.getByLabelText('پیوند بخش بنر اصلی'), {
+         target: { value: '' },
+      })
+      expect(onChange).toHaveBeenCalledWith(
+         expect.arrayContaining([
+            expect.objectContaining({ id: 'hero', href: null }),
+         ])
+      )
+   })
+
+   it('reorders bounded homepage and page sections and ignores invalid indexes', () => {
+      const homeSections = defaultContent.homepage.sections
+      expect(reorderHomeSections(homeSections, 0, -1)).toBe(homeSections)
+      expect(reorderHomeSections(homeSections, homeSections.length, 1)).toBe(
+         homeSections
+      )
+      expect(reorderHomeSections(homeSections, homeSections.length, -1)).toBe(
+         homeSections
+      )
+      const movedHome = reorderHomeSections(homeSections, 1, -1)
+      expect(movedHome[0]?.id).toBe(homeSections[1]?.id)
+      expect(movedHome.map((section) => section.sortOrder)).toEqual(
+         homeSections.map((_, index) => index)
+      )
+
+      const page = {
+         title: 'درباره',
+         intro: '',
+         updatedAt: null,
+         sections: [
+            { id: 'one', heading: 'یک', body: 'متن', group: '' },
+            { id: 'two', heading: 'دو', body: 'متن', group: '' },
+         ],
+      }
+      const onChange = vi.fn()
+      movePageSection('about', 0, -1, page, {}, onChange)
+      expect(onChange).not.toHaveBeenCalled()
+      movePageSection('about', page.sections.length, -1, page, {}, onChange)
+      expect(onChange).not.toHaveBeenCalled()
+      movePageSection('about', 1, -1, page, {}, onChange)
+      expect(onChange).toHaveBeenCalledWith(
+         expect.objectContaining({
+            about: expect.objectContaining({
+               sections: [page.sections[1], page.sections[0]],
+            }),
+         })
+      )
    })
 })
 /* eslint-enable @typescript-eslint/no-non-null-assertion -- Scope assertion exception to the test file only. */

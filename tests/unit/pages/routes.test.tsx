@@ -3,11 +3,13 @@ import BlogIndex from '@/app/(store)/(routes)/blog/page'
 import CartPage from '@/app/(store)/(routes)/cart/page'
 import CheckoutPage from '@/app/(store)/(routes)/checkout/page'
 import Index from '@/app/(store)/(routes)/page'
-import PrivacyPage from '@/app/(store)/(routes)/privacy/page'
+import PrivacyPage, {
+   generateMetadata as privacyMetadata,
+} from '@/app/(store)/(routes)/privacy/page'
 import StoreLayout from '@/app/(store)/layout'
+import AdminDashboard from '@/app/admin/(dashboard)/(index)/page'
 import AdminError from '@/app/admin/(dashboard)/error'
 import AdminDashboardLayout from '@/app/admin/(dashboard)/layout'
-import AdminDashboard from '@/app/admin/(dashboard)/(index)/page'
 import AdminLoginLayout from '@/app/admin/login/layout'
 import AdminLoginPage from '@/app/admin/login/page'
 import StorefrontError from '@/app/error'
@@ -17,14 +19,16 @@ import LoginPage from '@/app/login/page'
 import NotFound from '@/app/not-found'
 import robots from '@/app/robots'
 import sitemap from '@/app/sitemap'
+import { PolicyPage } from '@/components/native/policy-page'
 import { resolveDashboardRange } from '@/lib/dashboard-range'
 import { signJWT } from '@/lib/jwt'
 import { revokeTokenJti } from '@/lib/session-store'
 import { render, screen } from '@testing-library/react'
+import { serialize } from 'next-mdx-remote/serialize'
+import type { ComponentProps, ReactElement } from 'react'
 
 import { resetCacheMock } from '../support/cache'
 import { prismaMock } from '../support/db'
-import { serialize } from 'next-mdx-remote/serialize'
 import { setCookies, setHeaders } from '../support/headers'
 import { NotFoundError, RedirectError, redirect } from '../support/navigation'
 
@@ -96,19 +100,34 @@ describe('storefront shell', () => {
       expect(screen.getByText('store child')).toBeInTheDocument()
       expect(screen.getByRole('banner')).toBeInTheDocument()
       expect(screen.getByRole('contentinfo')).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'رفتن به محتوای اصلی' })).toHaveAttribute('href', '#storefront-main')
+      expect(
+         screen.getByRole('link', { name: 'رفتن به محتوای اصلی' })
+      ).toHaveAttribute('href', '#storefront-main')
       expect(screen.getByRole('main')).toHaveAttribute('id', 'storefront-main')
       expect(screen.getByRole('main')).toHaveAttribute('tabindex', '-1')
    })
 
    it('keeps draft/unavailable products out of navigation preview queries', async () => {
-      prismaMock.installationState.findUnique.mockResolvedValue({ completedAt: new Date() })
-      prismaMock.$queryRaw.mockResolvedValue([{ id: 'c1', title: 'کیف', parentId: null, sortOrder: 0, productCount: 1 }])
+      prismaMock.installationState.findUnique.mockResolvedValue({
+         completedAt: new Date(),
+      })
+      prismaMock.$queryRaw.mockResolvedValue([
+         {
+            id: 'c1',
+            title: 'کیف',
+            parentId: null,
+            sortOrder: 0,
+            productCount: 1,
+         },
+      ])
       prismaMock.product.findMany.mockResolvedValue([])
       await StoreLayout({ children: <p>child</p> })
       expect(prismaMock.$queryRaw).toHaveBeenCalled()
-      const query = prismaMock.$queryRaw.mock.calls[1][0] as TemplateStringsArray
-      expect(query.join('')).toContain(`p."status" = 'PUBLISHED' AND p."isAvailable" = true`)
+      const query = prismaMock.$queryRaw.mock
+         .calls[1][0] as TemplateStringsArray
+      expect(query.join('')).toContain(
+         `p."status" = 'PUBLISHED' AND p."isAvailable" = true`
+      )
       expect(query.join('')).toContain('LIMIT 4')
       expect(prismaMock.product.findMany).not.toHaveBeenCalled()
    })
@@ -289,10 +308,16 @@ describe('blog', () => {
 })
 
 describe('static storefront pages', () => {
-   it('privacy policy has content', () => {
-      render(<PrivacyPage />)
+   it('privacy policy has content', async () => {
+      const shell = (await PrivacyPage()) as ReactElement<
+         ComponentProps<typeof PolicyPage>
+      >
+      render(await PolicyPage(shell.props))
 
       expect(screen.getByText('سیاست حریم خصوصی')).toBeInTheDocument()
+      const metadata = await privacyMetadata()
+      expect(metadata.title).toBeTruthy()
+      expect(metadata.description).toBeTruthy()
       expect(
          screen.getByText('۱. اطلاعاتی که جمع‌آوری می‌کنیم')
       ).toBeInTheDocument()
@@ -380,9 +405,7 @@ describe('dashboard shell', () => {
       setHeaders({ 'x-user-role': 'admin', 'x-user-id': 'owner-1' })
       prismaMock.order.count.mockResolvedValueOnce(7)
 
-      render(
-         await AdminDashboardLayout({ children: <p>pill child</p> })
-      )
+      render(await AdminDashboardLayout({ children: <p>pill child</p> }))
 
       expect(prismaMock.order.count).toHaveBeenCalledWith({
          where: { status: 'PendingPayment' },
@@ -398,11 +421,11 @@ describe('dashboard shell', () => {
          a badge. Before the `.catch`, a database hiccup on this query took the
          whole admin down with it. */
       setHeaders({ 'x-user-role': 'admin', 'x-user-id': 'owner-1' })
-      prismaMock.order.count.mockRejectedValueOnce(new Error('count unavailable'))
-
-      render(
-         await AdminDashboardLayout({ children: <p>resilient child</p> })
+      prismaMock.order.count.mockRejectedValueOnce(
+         new Error('count unavailable')
       )
+
+      render(await AdminDashboardLayout({ children: <p>resilient child</p> }))
 
       expect(screen.getByText('resilient child')).toBeInTheDocument()
    })
@@ -469,99 +492,110 @@ describe('dashboard shell', () => {
 
    it('renders the redesigned premium dashboard with live data', async () => {
       const range = resolveDashboardRange({})
-      const daysAgo = (days: number) =>
-         new Date(Date.now() - days * 86_400_000)
+      const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000)
       const paidAt = daysAgo(2)
       const previousPaidAt = new Date(range.previousFrom.getTime() + 3_600_000)
 
-      prismaMock.order.findMany.mockImplementation((args?: {
-         select?: Record<string, unknown>
-         where?: { createdAt?: { gte?: Date; lt?: Date }; isPaid?: boolean }
-      }) => {
-         const select = args?.select ?? {}
-         // «سفارش‌های اخیر» می‌پرسد user را join کند
-         if (select.user) {
-            return Promise.resolve([
-               {
-                  id: 'order-1',
-                  number: 4321,
-                  payable: 900_000,
-                  status: 'Processing',
-                  isPaid: true,
-                  createdAt: paidAt,
-                  user: { name: 'علی رضایی', email: 'a@example.com', phone: null },
+      prismaMock.order.findMany.mockImplementation(
+         (args?: {
+            select?: Record<string, unknown>
+            where?: { createdAt?: { gte?: Date; lt?: Date }; isPaid?: boolean }
+         }) => {
+            const select = args?.select ?? {}
+            // «سفارش‌های اخیر» می‌پرسد user را join کند
+            if (select.user) {
+               return Promise.resolve([
+                  {
+                     id: 'order-1',
+                     number: 4321,
+                     payable: 900_000,
+                     status: 'Processing',
+                     isPaid: true,
+                     createdAt: paidAt,
+                     user: {
+                        name: 'علی رضایی',
+                        email: 'a@example.com',
+                        phone: null,
+                     },
+                  },
+               ])
+            }
+            // «فعالیت اخیر»
+            if (select.number && !select.payable) {
+               return Promise.resolve([
+                  { id: 'order-act', number: 555, createdAt: paidAt },
+               ])
+            }
+            // نمای کلی درآمد: پنجرهٔ فعلی یا قبلی
+            const gte = args?.where?.createdAt?.gte?.getTime() ?? 0
+            return Promise.resolve(
+               gte >= range.from.getTime()
+                  ? [{ createdAt: paidAt, payable: 250_000 }]
+                  : [{ createdAt: previousPaidAt, payable: 100_000 }]
+            )
+         }
+      )
+      prismaMock.order.aggregate.mockImplementation(
+         (args?: { where?: { createdAt?: { gte?: Date } } }) => {
+            const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
+            return Promise.resolve({
+               _sum: {
+                  payable: gte >= range.from.getTime() ? 250_000 : 100_000,
                },
-            ])
+            })
          }
-         // «فعالیت اخیر»
-         if (select.number && !select.payable) {
-            return Promise.resolve([
-               { id: 'order-act', number: 555, createdAt: paidAt },
-            ])
+      )
+      prismaMock.order.count.mockImplementation(
+         (args?: {
+            where?: {
+               status?: string
+               isPaid?: boolean
+               createdAt?: { gte?: Date; lt?: Date }
+            }
+         }) => {
+            const where = args?.where
+            if (!where) return Promise.resolve(3)
+            if (where.status === 'Processing') {
+               return Promise.resolve(where.createdAt?.gte ? 2 : 3)
+            }
+            if (where.isPaid) {
+               const gte = where.createdAt?.gte?.getTime() ?? 0
+               return Promise.resolve(gte >= range.from.getTime() ? 4 : 2)
+            }
+            return Promise.resolve(0)
          }
-         // نمای کلی درآمد: پنجرهٔ فعلی یا قبلی
-         const gte = args?.where?.createdAt?.gte?.getTime() ?? 0
-         return Promise.resolve(
-            gte >= range.from.getTime()
-               ? [{ createdAt: paidAt, payable: 250_000 }]
-               : [{ createdAt: previousPaidAt, payable: 100_000 }]
-         )
-      })
-      prismaMock.order.aggregate.mockImplementation((args?: {
-         where?: { createdAt?: { gte?: Date } }
-      }) => {
-         const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
-         return Promise.resolve({
-            _sum: { payable: gte >= range.from.getTime() ? 250_000 : 100_000 },
-         })
-      })
-      prismaMock.order.count.mockImplementation((args?: {
-         where?: {
-            status?: string
-            isPaid?: boolean
-            createdAt?: { gte?: Date; lt?: Date }
+      )
+      prismaMock.payment.count.mockImplementation(
+         (args?: {
+            where?: {
+               status?: { in?: string[] }
+               isSuccessful?: boolean
+               createdAt?: { gte?: Date }
+            }
+         }) => {
+            const where = args?.where
+            if (where?.status?.in) return Promise.resolve(1)
+            if (where?.isSuccessful) {
+               const gte = where.createdAt?.gte?.getTime() ?? 0
+               return Promise.resolve(gte >= range.from.getTime() ? 6 : 3)
+            }
+            return Promise.resolve(0)
          }
-      }) => {
-         const where = args?.where
-         if (!where) return Promise.resolve(3)
-         if (where.status === 'Processing') {
-            return Promise.resolve(where.createdAt?.gte ? 2 : 3)
+      )
+      prismaMock.user.count.mockImplementation(
+         (args?: { where?: { createdAt?: { gte?: Date } } }) => {
+            const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
+            return Promise.resolve(gte >= range.from.getTime() ? 9 : 5)
          }
-         if (where.isPaid) {
-            const gte = where.createdAt?.gte?.getTime() ?? 0
-            return Promise.resolve(gte >= range.from.getTime() ? 4 : 2)
+      )
+      prismaMock.product.count.mockImplementation(
+         (args?: { where?: { stock?: { lte?: number; gt?: number } } }) => {
+            const where = args?.where
+            if (!where) return Promise.resolve(5)
+            if (where.stock?.lte !== undefined) return Promise.resolve(2)
+            return Promise.resolve(4)
          }
-         return Promise.resolve(0)
-      })
-      prismaMock.payment.count.mockImplementation((args?: {
-         where?: {
-            status?: { in?: string[] }
-            isSuccessful?: boolean
-            createdAt?: { gte?: Date }
-         }
-      }) => {
-         const where = args?.where
-         if (where?.status?.in) return Promise.resolve(1)
-         if (where?.isSuccessful) {
-            const gte = where.createdAt?.gte?.getTime() ?? 0
-            return Promise.resolve(gte >= range.from.getTime() ? 6 : 3)
-         }
-         return Promise.resolve(0)
-      })
-      prismaMock.user.count.mockImplementation((args?: {
-         where?: { createdAt?: { gte?: Date } }
-      }) => {
-         const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
-         return Promise.resolve(gte >= range.from.getTime() ? 9 : 5)
-      })
-      prismaMock.product.count.mockImplementation((args?: {
-         where?: { stock?: { lte?: number; gt?: number } }
-      }) => {
-         const where = args?.where
-         if (!where) return Promise.resolve(5)
-         if (where.stock?.lte !== undefined) return Promise.resolve(2)
-         return Promise.resolve(4)
-      })
+      )
       prismaMock.category.count.mockResolvedValue(7)
       prismaMock.brand.count.mockResolvedValue(6)
       prismaMock.banner.count.mockResolvedValue(3)
@@ -597,9 +631,7 @@ describe('dashboard shell', () => {
       ).toBeInTheDocument()
       // ۲) نوار «نیازمند توجه»
       expect(screen.getByText('نیازمند توجه')).toBeInTheDocument()
-      expect(
-         screen.getByText('سفارش‌های در انتظار پردازش')
-      ).toBeInTheDocument()
+      expect(screen.getByText('سفارش‌های در انتظار پردازش')).toBeInTheDocument()
       expect(screen.getByText('ارسال‌های معوق')).toBeInTheDocument()
       expect(screen.getByText('پرداخت‌های ناموفق')).toBeInTheDocument()
       expect(screen.getByText('محصولات با موجودی کم')).toBeInTheDocument()
@@ -645,15 +677,17 @@ describe('dashboard shell', () => {
       })
       const paidAt = new Date(range.from.getTime() + 2 * 86_400_000)
 
-      prismaMock.order.findMany.mockImplementation((args?: {
-         select?: Record<string, unknown>
-      }) => {
-         const select = args?.select ?? {}
-         if (select.user) return Promise.resolve([])
-         if (select.number && !select.payable) return Promise.resolve([])
-         return Promise.resolve([{ createdAt: paidAt, payable: 80_000 }])
+      prismaMock.order.findMany.mockImplementation(
+         (args?: { select?: Record<string, unknown> }) => {
+            const select = args?.select ?? {}
+            if (select.user) return Promise.resolve([])
+            if (select.number && !select.payable) return Promise.resolve([])
+            return Promise.resolve([{ createdAt: paidAt, payable: 80_000 }])
+         }
+      )
+      prismaMock.order.aggregate.mockResolvedValue({
+         _sum: { payable: 80_000 },
       })
-      prismaMock.order.aggregate.mockResolvedValue({ _sum: { payable: 80_000 } })
       prismaMock.orderItem.groupBy.mockResolvedValue([])
       prismaMock.product.count.mockResolvedValue(2)
 
@@ -694,39 +728,48 @@ describe('dashboard shell', () => {
       const range = resolveDashboardRange({})
       const paidAt = new Date(Date.now() - 2 * 86_400_000)
 
-      prismaMock.order.findMany.mockImplementation((args?: {
-         select?: Record<string, unknown>
-         where?: { createdAt?: { gte?: Date } }
-      }) => {
-         const select = args?.select ?? {}
-         if (select.user) {
-            return Promise.resolve([
-               {
-                  id: 'order-1',
-                  number: 9001,
-                  payable: 100_000,
-                  status: 'Delivered',
-                  isPaid: true,
-                  createdAt: paidAt,
-                  user: { name: null, email: 'nobody@example.com', phone: null },
-               },
-            ])
+      prismaMock.order.findMany.mockImplementation(
+         (args?: {
+            select?: Record<string, unknown>
+            where?: { createdAt?: { gte?: Date } }
+         }) => {
+            const select = args?.select ?? {}
+            if (select.user) {
+               return Promise.resolve([
+                  {
+                     id: 'order-1',
+                     number: 9001,
+                     payable: 100_000,
+                     status: 'Delivered',
+                     isPaid: true,
+                     createdAt: paidAt,
+                     user: {
+                        name: null,
+                        email: 'nobody@example.com',
+                        phone: null,
+                     },
+                  },
+               ])
+            }
+            if (select.number && !select.payable) return Promise.resolve([])
+            return Promise.reject(new Error('connection reset'))
          }
-         if (select.number && !select.payable) return Promise.resolve([])
-         return Promise.reject(new Error('connection reset'))
-      })
-      prismaMock.order.aggregate.mockImplementation((args?: {
-         where?: { createdAt?: { gte?: Date } }
-      }) => {
-         const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
-         return Promise.resolve({
-            _sum: { payable: gte >= range.from.getTime() ? 250_000 : 100_000 },
-         })
-      })
+      )
+      prismaMock.order.aggregate.mockImplementation(
+         (args?: { where?: { createdAt?: { gte?: Date } } }) => {
+            const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
+            return Promise.resolve({
+               _sum: {
+                  payable: gte >= range.from.getTime() ? 250_000 : 100_000,
+               },
+            })
+         }
+      )
       prismaMock.orderItem.groupBy.mockResolvedValue([])
-      prismaMock.product.count.mockImplementation((args?: {
-         where?: { stock?: { lte?: number; gt?: number } }
-      }) => Promise.resolve(args?.where ? 1 : 5))
+      prismaMock.product.count.mockImplementation(
+         (args?: { where?: { stock?: { lte?: number; gt?: number } } }) =>
+            Promise.resolve(args?.where ? 1 : 5)
+      )
       prismaMock.shippingMethod.count.mockResolvedValue(1)
       prismaMock.paymentProvider.count.mockResolvedValue(1)
 
@@ -838,15 +881,39 @@ describe('metadata routes', () => {
 })
 
 it('paginates blog posts deterministically without silently losing older posts', async () => {
-   prismaMock.blog.findMany.mockResolvedValue(Array.from({ length: 25 }, (_, index) => ({ slug: `post-${index}`, title: `Article ${index}`, image: '/post.png', author: { name: 'Ada' } })))
+   prismaMock.blog.findMany.mockResolvedValue(
+      Array.from({ length: 25 }, (_, index) => ({
+         slug: `post-${index}`,
+         title: `Article ${index}`,
+         image: '/post.png',
+         author: { name: 'Ada' },
+      }))
+   )
    render(await BlogIndex({ searchParams: Promise.resolve({ page: '2' }) }))
-   expect(prismaMock.blog.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 24, take: 25, orderBy: [{ createdAt: 'desc' }, { slug: 'asc' }] }))
-   expect(screen.getByRole('link', { name: 'صفحه قبل' })).toHaveAttribute('href', '/blog?page=1')
-   expect(screen.getByRole('link', { name: 'صفحه بعد' })).toHaveAttribute('href', '/blog?page=3')
+   expect(prismaMock.blog.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+         skip: 24,
+         take: 25,
+         orderBy: [{ createdAt: 'desc' }, { slug: 'asc' }],
+      })
+   )
+   expect(screen.getByRole('link', { name: 'صفحه قبل' })).toHaveAttribute(
+      'href',
+      '/blog?page=1'
+   )
+   expect(screen.getByRole('link', { name: 'صفحه بعد' })).toHaveAttribute(
+      'href',
+      '/blog?page=3'
+   )
    expect(screen.queryByText('Article 24')).not.toBeInTheDocument()
 })
 
-it.each(['invalid', '0', '-1', '1.5', '10001'])('bounds invalid blog pagination: %s', async (page) => {
-   await BlogIndex({ searchParams: Promise.resolve({ page }) })
-   expect(prismaMock.blog.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 0, take: 25 }))
-})
+it.each(['invalid', '0', '-1', '1.5', '10001'])(
+   'bounds invalid blog pagination: %s',
+   async (page) => {
+      await BlogIndex({ searchParams: Promise.resolve({ page }) })
+      expect(prismaMock.blog.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({ skip: 0, take: 25 })
+      )
+   }
+)

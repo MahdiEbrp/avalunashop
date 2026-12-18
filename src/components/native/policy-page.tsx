@@ -1,10 +1,14 @@
 import { ContactDetails } from '@/components/content/contact-details'
+import type { EditablePageId } from '@/lib/content-schema'
+import { getStorefrontContent } from '@/lib/storefront-content'
 import { getTranslations } from 'next-intl/server'
 
 /** A titled block of policy copy, already translated. */
 export interface PolicySectionData {
+   id?: string
    title: string
    body: string
+   group?: string
 }
 
 export type PolicyNamespace =
@@ -14,6 +18,56 @@ export type PolicyNamespace =
    | 'contactPage'
    | 'aboutPage'
    | 'faqPage'
+   | 'privacy'
+
+const pageIdForNamespace: Record<PolicyNamespace, EditablePageId> = {
+   terms: 'terms',
+   shippingPolicy: 'shipping',
+   returnsPolicy: 'returns',
+   contactPage: 'contact',
+   aboutPage: 'about',
+   faqPage: 'faq',
+   privacy: 'privacy',
+}
+
+function renderPolicySections(sections: PolicySectionData[], faq = false) {
+   if (!faq)
+      return sections.map((section, index) => (
+         <section
+            key={section.id ?? `${section.title}-${index}`}
+            className="space-y-2"
+         >
+            <h2 className="text-lg font-bold">{section.title}</h2>
+            <p className="whitespace-pre-line text-sm leading-8 text-muted-foreground">
+               {section.body}
+            </p>
+         </section>
+      ))
+
+   const groups = new Map<string, PolicySectionData[]>()
+   for (const section of sections) {
+      const group = section.group?.trim() ?? ''
+      groups.set(group, [...(groups.get(group) ?? []), section])
+   }
+   return [...groups].map(([group, items]) => (
+      <section key={group || 'faq'} className="space-y-3">
+         {group ? <h2 className="text-xl font-bold">{group}</h2> : null}
+         {items.map((section, index) => (
+            <details
+               key={section.id ?? `${section.title}-${index}`}
+               className="group rounded-xl border border-border bg-card p-4"
+            >
+               <summary className="cursor-pointer font-bold marker:text-primary">
+                  {section.title}
+               </summary>
+               <p className="mt-3 whitespace-pre-line text-sm leading-8 text-muted-foreground">
+                  {section.body}
+               </p>
+            </details>
+         ))}
+      </section>
+   ))
+}
 
 /**
  * Shared shell for the storefront policy pages (terms, shipping, returns,
@@ -37,40 +91,82 @@ export async function PolicyPage({
    showUpdated?: boolean
    extra?: React.ReactNode
 }>) {
-   const t = await getTranslations(namespace)
+   const [t, document] = await Promise.all([
+      getTranslations(namespace),
+      getStorefrontContent(),
+   ])
+   const pageId = pageIdForNamespace[namespace]
+   const page = document.content.pages[pageId]
+   const pageTitle = page?.title ?? t('title')
+   const intro = page?.intro ?? t('intro')
+   const pageSections =
+      page?.sections.map((section) => ({
+         id: section.id,
+         title: section.heading,
+         body: section.body,
+         group: section.group,
+      })) ?? sections
+   let dateLabel: string | null = null
+   if (page?.updatedAt)
+      dateLabel = `آخرین ویرایش: ${new Date(page.updatedAt).toLocaleDateString('fa-IR')}`
+   else if (t.has('lastUpdated')) dateLabel = t('lastUpdated')
+   const structuredData = {
+      '@context': 'https://schema.org',
+      '@type': namespace === 'faqPage' ? 'FAQPage' : 'WebPage',
+      name: pageTitle,
+      description: intro,
+      inLanguage: 'fa-IR',
+      ...(page?.updatedAt ? { dateModified: page.updatedAt } : {}),
+      ...(namespace === 'faqPage'
+         ? {
+              mainEntity: pageSections.map((section) => ({
+                 '@type': 'Question',
+                 name: section.title,
+                 acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: section.body,
+                 },
+              })),
+           }
+         : {}),
+   }
 
    return (
-      <div dir="rtl" className="mx-auto max-w-3xl px-4 py-10">
-         <header className="mb-8 space-y-2">
-            <h1 className="text-3xl font-bold leading-relaxed">{t('title')}</h1>
-            <p className="text-sm leading-7 text-muted-foreground">
-               {t('intro')}
-            </p>
-            {showUpdated ? (
-               <p className="text-xs text-muted-foreground">
-                  {t('lastUpdated')}
+      <>
+         <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+               __html: JSON.stringify(structuredData).replaceAll(
+                  '<',
+                  String.raw`\u003c`
+               ),
+            }}
+         />
+         <div dir="rtl" className="mx-auto max-w-3xl px-4 py-10">
+            <header className="mb-8 space-y-2">
+               <h1 className="text-3xl font-bold leading-relaxed">
+                  {pageTitle}
+               </h1>
+               <p className="text-sm leading-7 text-muted-foreground">
+                  {intro}
                </p>
-            ) : null}
-         </header>
+               {showUpdated && dateLabel ? (
+                  <p className="text-xs text-muted-foreground">{dateLabel}</p>
+               ) : null}
+            </header>
 
-         <div className="space-y-6">
-            {sections.map((section) => (
-               <section key={section.title} className="space-y-2">
-                  <h2 className="text-lg font-bold">{section.title}</h2>
-                  <p className="whitespace-pre-line text-sm leading-8 text-muted-foreground">
-                     {section.body}
-                  </p>
-               </section>
-            ))}
-            {extra}
+            <div className="space-y-6">
+               {renderPolicySections(pageSections, namespace === 'faqPage')}
+               {extra}
+            </div>
+
+            {namespace === 'contactPage' ? null : (
+               <footer className="mt-10 space-y-1 rounded-xl border border-border bg-muted/40 p-4 text-sm leading-7">
+                  <ContactDetails />
+               </footer>
+            )}
          </div>
-
-         {namespace === 'contactPage' ? null : (
-            <footer className="mt-10 space-y-1 rounded-xl border border-border bg-muted/40 p-4 text-sm leading-7">
-               <ContactDetails />
-            </footer>
-         )}
-      </div>
+      </>
    )
 }
 

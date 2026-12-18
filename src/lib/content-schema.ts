@@ -60,8 +60,78 @@ export const contentMenuItemSchema = z
       action: z.enum(['link', 'categories', 'cart', 'account']),
    })
    .strict()
+export const HOME_SECTION_IDS = [
+   'hero',
+   'shortcuts',
+   'offers',
+   'discounted',
+   'promos',
+   'categories',
+   'newArrivals',
+   'brands',
+   'magazine',
+   'seo',
+] as const
+export type HomeSectionId = (typeof HOME_SECTION_IDS)[number]
+const homeSectionSchema = z
+   .object({
+      id: z.enum(HOME_SECTION_IDS),
+      visible: z.boolean(),
+      sortOrder: z.number().int().min(0).max(100_000),
+      heading: optionalText(120),
+      description: optionalText(1000),
+      href: contentLinkSchema.nullable(),
+      linkLabel: optionalText(80),
+   })
+   .strict()
+const pageSectionSchema = z
+   .object({
+      id: z.string().regex(/^[a-z0-9-]{1,64}$/),
+      heading: z.string().trim().min(1).max(160),
+      body: z.string().trim().min(1).max(10_000),
+      group: optionalText(100),
+   })
+   .strict()
+export const editablePageSchema = z
+   .object({
+      title: z.string().trim().min(1).max(160),
+      intro: z.string().trim().max(1000),
+      updatedAt: z.iso.datetime({ offset: true }).nullable(),
+      sections: z.array(pageSectionSchema).min(1).max(40),
+   })
+   .strict()
+export const EDITABLE_PAGE_IDS = [
+   'about',
+   'faq',
+   'terms',
+   'shipping',
+   'returns',
+   'privacy',
+   'contact',
+] as const
+export type EditablePageId = (typeof EDITABLE_PAGE_IDS)[number]
+const defaultHomeSections = HOME_SECTION_IDS.map((id, sortOrder) => ({
+   id,
+   visible: true,
+   sortOrder,
+   heading: '',
+   description: '',
+   href: null,
+   linkLabel: '',
+}))
 export const contentSchema = z
    .object({
+      homepage: z
+         .object({
+            sections: z
+               .array(homeSectionSchema)
+               .length(HOME_SECTION_IDS.length),
+         })
+         .strict()
+         .default({ sections: defaultHomeSections }),
+      pages: z
+         .partialRecord(z.enum(EDITABLE_PAGE_IDS), editablePageSchema)
+         .default({}),
       announcement: z
          .object({
             enabled: z.boolean(),
@@ -133,6 +203,11 @@ export const contentSchema = z
    })
    .strict()
    .superRefine((value, ctx) => {
+      for (const issue of contentStructureIssues(
+         value.homepage.sections,
+         value.pages
+      ))
+         ctx.addIssue({ code: 'custom', ...issue })
       for (const [region, items] of Object.entries(value.menus)) {
          if (new Set(items.map((item) => item.id)).size !== items.length)
             ctx.addIssue({
@@ -174,8 +249,46 @@ export const contentSchema = z
             })
    })
 export type StorefrontContent = z.infer<typeof contentSchema>
+export type StorefrontHomeSection = z.infer<typeof homeSectionSchema>
+export type EditablePage = z.infer<typeof editablePageSchema>
+export type EditablePageSection = z.infer<typeof pageSectionSchema>
 export type ContentMenuItem = z.infer<typeof contentMenuItemSchema>
 export type ContentRegion = keyof StorefrontContent['menus']
+
+function contentStructureIssues(
+   homeSections: StorefrontHomeSection[],
+   pages: Partial<Record<EditablePageId, EditablePage>>
+): { path: (string | number)[]; message: string }[] {
+   const issues: { path: (string | number)[]; message: string }[] = []
+   if (
+      new Set(homeSections.map((section) => section.id)).size !==
+      HOME_SECTION_IDS.length
+   )
+      issues.push({
+         path: ['homepage', 'sections'],
+         message: 'INVALID_HOME_SECTION_SET',
+      })
+   if (
+      new Set(homeSections.map((section) => section.sortOrder)).size !==
+      homeSections.length
+   )
+      issues.push({
+         path: ['homepage', 'sections'],
+         message: 'DUPLICATE_HOME_SECTION_ORDER',
+      })
+   for (const [pageId, page] of Object.entries(pages)) {
+      if (
+         page &&
+         new Set(page.sections.map((section) => section.id)).size !==
+            page.sections.length
+      )
+         issues.push({
+            path: ['pages', pageId, 'sections'],
+            message: 'DUPLICATE_PAGE_SECTION_ID',
+         })
+   }
+   return issues
+}
 export interface ContentDocument {
    revision: string
    content: StorefrontContent
@@ -194,6 +307,8 @@ const links = (
       action: 'link',
    }))
 export const defaultContent: StorefrontContent = {
+   homepage: { sections: defaultHomeSections },
+   pages: {},
    announcement: {
       enabled: false,
       text: '',
