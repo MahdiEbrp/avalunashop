@@ -278,11 +278,14 @@ describe('owner content settings editing workflow', () => {
          visible: false,
          heading: 'ویترین تابستانی',
       })
-      expect(payload.content.pages.about).toMatchObject({
+      const aboutPage = payload.content.pages.about
+      expect(aboutPage).toBeDefined()
+      if (!aboutPage) throw new Error('Expected edited about page')
+      expect(aboutPage).toMatchObject({
          title: 'داستان ما',
          sections: [{ body: 'متن سادهٔ چندخطی\nبا محتوای امن' }],
       })
-      expect(payload.content.pages.about.updatedAt).toBeTruthy()
+      expect(aboutPage.updatedAt).toBeTruthy()
    })
    it('renders empty visible menu state and reports fallback server save errors', async () => {
       globalThis.fetch = vi

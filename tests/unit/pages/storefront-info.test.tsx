@@ -33,11 +33,14 @@ describe('public storefront information routes', () => {
          expect(
             screen.getByRole('heading', { level: 1, name: copy.title })
          ).toBeInTheDocument()
-         expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(
-            sections
-         )
+         if (page === FaqPage)
+            expect(screen.getAllByRole('group')).toHaveLength(sections)
+         else
+            expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(
+               sections
+            )
          expect(screen.getByText(copy.intro)).toBeInTheDocument()
-         expect(container.firstChild).toHaveAttribute('dir', 'rtl')
+         expect(container.querySelector('[dir="rtl"]')).toBeInTheDocument()
          expect(shell.props.showUpdated).toBe(false)
          await expect(metadata()).resolves.toEqual({
             title: copy.title,

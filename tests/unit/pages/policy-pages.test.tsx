@@ -16,6 +16,15 @@ import { defaultContent } from '@/lib/content-schema'
 import messages from '@/message/fa.json'
 import { render, screen } from '@testing-library/react'
 
+vi.mock('@/lib/storefront-content', async (importOriginal) => {
+   const actual =
+      await importOriginal<typeof import('@/lib/storefront-content')>()
+   return {
+      ...actual,
+      getStorefrontContent: () => Promise.resolve(actual.emptyContentDocument),
+   }
+})
+
 /**
  * The legal / policy surface.
  *
