@@ -40,6 +40,36 @@ describe('MediaPicker', () => {
       expect(fetchMock).toHaveBeenCalledTimes(2)
    })
 
+   it('sends the entered search term to the media API', async () => {
+      const fetchMock = vi
+         .fn()
+         .mockResolvedValueOnce(jsonResponse({ sources: ['blob'] }))
+         .mockResolvedValueOnce(jsonResponse({ assets: [], nextCursor: null }))
+         .mockResolvedValueOnce(
+            jsonResponse({ assets: [image('hero.webp')], nextCursor: null })
+         )
+      vi.stubGlobal('fetch', fetchMock)
+      render(<MediaPicker onSelect={vi.fn()} />)
+      fireEvent.click(screen.getByRole('button', { name: 'کتابخانهٔ رسانه' }))
+
+      const search = await screen.findByRole('textbox', {
+         name: 'جست‌وجو بر اساس نام یا نشانی تصویر',
+      })
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledTimes(2)
+      })
+      fireEvent.change(search, { target: { value: 'hero' } })
+      fireEvent.click(
+         screen.getByRole('button', {
+            name: 'جست‌وجو بر اساس نام یا نشانی تصویر',
+         })
+      )
+      expect(
+         await screen.findByRole('button', { name: 'انتخاب تصویر hero.webp' })
+      ).toBeVisible()
+      expect(fetchMock.mock.calls[2]?.[0]).toContain('q=hero')
+   })
+
    it('shows a recoverable error when the provider list cannot be loaded', async () => {
       const fetchMock = vi.fn().mockRejectedValue(new Error('offline'))
       vi.stubGlobal('fetch', fetchMock)

@@ -57,6 +57,11 @@ const fetchMock = (responses: (() => Promise<Response>)[]) => {
          if (url.includes('/api/admin/uploads/sources')) {
             return Response.json({ blob: false, cloudinary: true })
          }
+         if (url.includes('/api/admin/media/register')) {
+            return Response.json({
+               url: 'https://res.cloudinary.com/demo/image/upload/v1/avalunashop/x.png',
+            })
+         }
 
          const next = responses.shift()
          if (!next) throw new Error('unexpected fetch call')
@@ -75,7 +80,9 @@ const bodyOf = (init: RequestInit | undefined) =>
    interactions these tests queue or assert on. */
 const interactionCalls = (fetch: ReturnType<typeof fetchMock>) =>
    fetch.mock.calls.filter(
-      (call) => !call[0].includes('/api/admin/uploads/sources')
+      (call) =>
+         !call[0].includes('/api/admin/uploads/sources') &&
+         !call[0].includes('/api/admin/media/register')
    )
 
 beforeEach(() => {
@@ -291,11 +298,13 @@ describe('BannerForm dialog mode', () => {
    })
 })
 
-const uploadBoth = () => {
-   act(() => {
-      widgetStateSuccessAll({
+const uploadBoth = async () => {
+   await act(async () => {
+      await widgetStateSuccessAll({
          info: {
-            secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/x.png',
+            public_id: 'avalunashop/x',
+            version: 1,
+            signature: 'a'.repeat(40),
          },
       })
    })
@@ -311,7 +320,7 @@ describe('BannerFormFields interactions', () => {
          screen.getByPlaceholderText('مثلاً حراج زمستانه'),
          'Sale'
       )
-      uploadBoth()
+      await uploadBoth()
 
       const desktopTab = screen.getByRole('tab', { name: 'پیش‌نمایش دسکتاپ' })
       const mobileTab = screen.getByRole('tab', { name: 'پیش‌نمایش موبایل' })
@@ -335,7 +344,7 @@ describe('BannerFormFields interactions', () => {
          screen.getByPlaceholderText('مثلاً حراج زمستانه'),
          'Sale'
       )
-      uploadBoth()
+      await uploadBoth()
 
       const destructive = screen
          .getAllByRole('button')
@@ -364,7 +373,7 @@ describe('BannerFormFields interactions', () => {
          screen.getByPlaceholderText('مثلاً حراج زمستانه'),
          'Sale'
       )
-      uploadBoth()
+      await uploadBoth()
 
       const child = screen.getByRole('checkbox', { name: /کفش ورزشی/ })
 
@@ -394,7 +403,7 @@ describe('BannerFormFields interactions', () => {
          screen.getByPlaceholderText('https://… یا /products'),
          ' '.repeat(3)
       )
-      uploadBoth()
+      await uploadBoth()
 
       await user().click(screen.getByRole('button', { name: 'ایجاد بنر' }))
 

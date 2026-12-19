@@ -1,4 +1,4 @@
-import { uploadImageToBlob, uploadErrorMessage } from '@/lib/upload-blob'
+import { uploadErrorMessage, uploadImageToBlob } from '@/lib/upload-blob'
 
 import { resetBlobStub, uploadMock } from '../../stubs/vercel-blob'
 
@@ -31,22 +31,72 @@ describe('uploadImageToBlob', () => {
       })
    })
 
+   it('forwards provider upload percentage events to its caller', async () => {
+      const onProgress = vi.fn()
+      await uploadImageToBlob(file(), undefined, onProgress)
+      const options = uploadMock.mock.calls[0][2] as {
+         onUploadProgress: (event: { percentage: number }) => void
+      }
+
+      options.onUploadProgress({ percentage: 42 })
+      expect(onProgress).toHaveBeenCalledWith(42)
+   })
+
+   it('overwrites the existing Blob key with a scoped asset payload', async () => {
+      const result = await uploadImageToBlob(file(), {
+         id: 'media-1',
+         pathname: 'avalunashop/photo.png',
+         mime: 'image/png',
+      })
+
+      expect(result.ok).toBe(true)
+      expect(uploadMock).toHaveBeenCalledWith(
+         'avalunashop/photo.png',
+         expect.any(File),
+         expect.objectContaining({
+            handleUploadUrl: '/api/admin/media/media-1/replace',
+            clientPayload: JSON.stringify({ assetId: 'media-1' }),
+            contentType: 'image/png',
+         })
+      )
+   })
+
+   it('refuses replacement with a different MIME type', async () => {
+      const result = await uploadImageToBlob(file('photo.webp', 'image/webp'), {
+         id: 'media-1',
+         pathname: 'avalunashop/photo.png',
+         mime: 'image/png',
+      })
+
+      expect(result).toEqual({
+         ok: false,
+         message: 'REPLACEMENT_FORMAT_MISMATCH',
+      })
+      expect(uploadMock).not.toHaveBeenCalled()
+   })
+
    it('refuses a file over the size limit without calling the store', async () => {
-      const result = await uploadImageToBlob(file('photo.png', 'image/png', 6 * 1024 * 1024))
+      const result = await uploadImageToBlob(
+         file('photo.png', 'image/png', 6 * 1024 * 1024)
+      )
 
       expect(result).toEqual({ ok: false, message: 'FILE_TOO_LARGE' })
       expect(uploadMock).not.toHaveBeenCalled()
    })
 
    it('refuses an extension that is not an allowed image', async () => {
-      const result = await uploadImageToBlob(file('invoice.pdf', 'application/pdf'))
+      const result = await uploadImageToBlob(
+         file('invoice.pdf', 'application/pdf')
+      )
 
       expect(result).toEqual({ ok: false, message: 'UNSUPPORTED_IMAGE_FORMAT' })
       expect(uploadMock).not.toHaveBeenCalled()
    })
 
    it('maps the route refusals to their messages', async () => {
-      uploadMock.mockRejectedValueOnce(new Error('BLOB_CREDENTIALS_NOT_CONFIGURED'))
+      uploadMock.mockRejectedValueOnce(
+         new Error('BLOB_CREDENTIALS_NOT_CONFIGURED')
+      )
       await expect(uploadImageToBlob(file())).resolves.toEqual({
          ok: false,
          message: 'BLOB_CREDENTIALS_NOT_CONFIGURED',

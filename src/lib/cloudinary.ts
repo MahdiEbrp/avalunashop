@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, timingSafeEqual } from 'node:crypto'
 
 import { ALLOWED_IMAGE_FORMATS, UPLOAD_FOLDER } from './media-url'
 
@@ -96,4 +96,24 @@ export function signCloudinaryUpload(
       folder: UPLOAD_FOLDER,
       allowedFormats: enforcedParams.allowed_formats,
    }
+}
+
+/** Verify Cloudinary's SHA-1 response signature before accepting widget data. */
+export function verifyCloudinaryUploadSignature(
+   publicId: string,
+   version: number,
+   signature: string,
+   apiSecret = process.env.CLOUDINARY_API_SECRET?.trim()
+): boolean {
+   if (!apiSecret || !/^[a-f0-9]{40}$/i.test(signature)) return false
+   // Cloudinary signs upload responses with SHA-1; this protocol-mandated digest
+   // is paired with a strict hex check and constant-time comparison below.
+   // eslint-disable-next-line sonarjs/hashing -- Cloudinary mandates SHA-1 for this protocol.
+   const expected = createHash('sha1')
+      .update(`public_id=${publicId}&version=${version}${apiSecret}`)
+      .digest()
+   const supplied = Buffer.from(signature, 'hex')
+   return (
+      supplied.length === expected.length && timingSafeEqual(expected, supplied)
+   )
 }

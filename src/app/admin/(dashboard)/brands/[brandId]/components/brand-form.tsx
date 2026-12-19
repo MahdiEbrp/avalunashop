@@ -1,6 +1,8 @@
 'use client'
 
 import { AlertModal } from '@/components/admin/modals/alert-modal'
+import { MediaField } from '@/components/admin/shared/media-field'
+import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
 import {
    Form,
@@ -11,10 +13,8 @@ import {
    FormLabel,
    FormMessage,
 } from '@/components/admin/ui/form'
-import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Input } from '@/components/admin/ui/input'
 import { Separator } from '@/components/admin/ui/separator'
-import type { Brand } from '@/generated/prisma/client'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -37,8 +37,15 @@ const formSchema = z.object({
 
 type BrandFormValues = z.infer<typeof formSchema>
 
+interface BrandRecord {
+   id: string
+   title: string
+   description: string | null
+   logo: string | null
+}
+
 interface BrandFormProps {
-   initialData: Brand | null
+   initialData: BrandRecord | null
 }
 
 export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
@@ -198,13 +205,15 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                         <FormItem>
                            <FormLabel>{t('logoLabel')}</FormLabel>
                            <FormControl>
-                              <Input
+                              <MediaField
                                  disabled={loading}
-                                 dir="ltr"
-                                 placeholder="https://example.com/logo.png"
-                                 {...field}
-                                 /* the schema allows null; the input does not */
-                                 value={field.value ?? ''}
+                                 value={field.value ? [field.value] : []}
+                                 onChange={(url) => {
+                                    field.onChange(url)
+                                 }}
+                                 onRemove={() => {
+                                    field.onChange('')
+                                 }}
                               />
                            </FormControl>
                            <FormDescription>{t('logoHint')}</FormDescription>

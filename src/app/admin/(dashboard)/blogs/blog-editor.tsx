@@ -187,20 +187,6 @@ export function BlogEditor({
             />
          </div>
          <label className="block space-y-1">
-            <span>نشانی تصویر جلد (نشانی مستقیم)</span>
-            <input
-               required
-               maxLength={2048}
-               className={fieldClass}
-               dir="ltr"
-               type="text"
-               value={values.image}
-               onChange={(event) => {
-                  update('image', event.target.value)
-               }}
-            />
-         </label>
-         <label className="block space-y-1">
             <span>خلاصه</span>
             <textarea
                required

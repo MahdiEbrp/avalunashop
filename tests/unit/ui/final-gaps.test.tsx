@@ -192,14 +192,28 @@ describe('admin forms request failures', () => {
    it('banner create failure is reported', async () => {
       vi.stubGlobal(
          'fetch',
-         vi.fn(() => {
+         vi.fn((url: string) => {
+            if (url.includes('/api/admin/uploads/sources')) {
+               return Promise.resolve(
+                  Response.json({ blob: false, cloudinary: true })
+               )
+            }
+            if (url.includes('/api/admin/media/register')) {
+               return Promise.resolve(
+                  Response.json({
+                     url: 'https://res.cloudinary.com/demo/image/upload/v1/avalunashop/x.png',
+                  })
+               )
+            }
             return Promise.reject(new Error('x'))
          })
       )
       const { toast } = await import('react-hot-toast')
 
       render(<BannerForm initialData={null} />)
-      widgetStateSuccess()
+      await act(async () => {
+         await widgetStateSuccess()
+      })
       await user().type(
          screen.getByPlaceholderText('مثلاً حراج زمستانه'),
          'Sale'
@@ -224,10 +238,6 @@ describe('admin forms request failures', () => {
       render(<BrandForm initialData={null} />)
       await user().type(screen.getByPlaceholderText('نام برند'), 'Acme')
       await user().type(screen.getByPlaceholderText('توضیحات برند'), 'Shoes')
-      await user().type(
-         screen.getByPlaceholderText('https://example.com/logo.png'),
-         'https://x/l.png'
-      )
       await user().click(screen.getByRole('button', { name: 'ایجاد برند' }))
 
       await waitFor(() => {
@@ -247,9 +257,7 @@ describe('admin forms request failures', () => {
 
       render(
          <CategoryForm
-            initialData={
-               { id: 'c1', title: 'Shoes', description: 'b1' } as never
-            }
+            initialData={{ id: 'c1', title: 'Shoes', description: 'b1' }}
          />
       )
 
@@ -287,22 +295,20 @@ describe('admin forms request failures', () => {
          <ProductForm
             categories={[{ id: 'c1', title: 'Shoes' }] as never}
             brands={[] as never}
-            initialData={
-               {
-                  id: 'p1',
-                  title: 'Runner',
-                  description: 'Fast',
-                  price: 20,
-                  discount: 0,
-                  stock: 3,
-                  images: [],
-                  categories: [{ id: 'c1', title: 'Shoes' }],
-                  categoryId: 'c1',
-                  brandId: null,
-                  isAvailable: true,
-                  isFeatured: false,
-               } as never
-            }
+            initialData={{
+               id: 'p1',
+               title: 'Runner',
+               description: 'Fast',
+               price: 20,
+               discount: 0,
+               stock: 3,
+               images: [],
+               categories: [{ id: 'c1', title: 'Shoes' }],
+               categoryId: 'c1',
+               brandId: null,
+               isAvailable: true,
+               isFeatured: false,
+            }}
          />
       )
 
@@ -469,9 +475,11 @@ describe('native modal', () => {
 })
 
 function widgetStateSuccess() {
-   widgetStateSuccessAll({
+   return widgetStateSuccessAll({
       info: {
-         secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/x.png',
+         public_id: 'avalunashop/x',
+         version: 1,
+         signature: 'a'.repeat(40),
       },
    })
 }

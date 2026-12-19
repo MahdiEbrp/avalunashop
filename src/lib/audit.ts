@@ -60,6 +60,10 @@ export type AuditAction =
    | 'TICKET_STATUS_CHANGE'
    | 'TICKET_PRIORITY_CHANGE'
    | 'CONTACT_INQUIRY_STATUS_CHANGE'
+   | 'MEDIA_UPLOAD'
+   | 'MEDIA_UPDATE'
+   | 'MEDIA_DELETE'
+   | 'MEDIA_PURGE'
 
 /** The entity an action applies to. */
 export type AuditEntityType =
@@ -70,6 +74,7 @@ export type AuditEntityType =
    | 'AppSetting'
    | 'Ticket'
    | 'ContactInquiry'
+   | 'MediaAsset'
 
 /**
  * Field names that must never reach the trail, lowercased for comparison.

@@ -1,4 +1,3 @@
-import { forbidden } from '@/lib/require-permission'
 import { signCloudinaryUpload } from '@/lib/cloudinary'
 import {
    ADMIN_WRITE_POLICY,
@@ -7,7 +6,7 @@ import {
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
-import { adminId } from '@/lib/require-admin'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
@@ -18,13 +17,11 @@ const signRequestSchema = z.object({
 })
 
 export async function POST(req: Request) {
-   const actor = adminId(req)
-   if (!actor) {
-      return forbidden()
-   }
+   const actor = await requirePermission(req, 'media', 'write')
+   if (!actor) return forbidden()
 
    const verdict = await consume(
-      limitKey('admin-upload-sign', clientIp(req), actor),
+      limitKey('admin-upload-sign', clientIp(req), actor.id),
       ADMIN_WRITE_POLICY
    )
    if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)

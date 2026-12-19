@@ -1,7 +1,6 @@
 import { readSecret } from '@/lib/app-secrets'
 import { isCloudinaryUploadConfigured } from '@/lib/media-url'
-import { adminId } from '@/lib/require-admin'
-import { forbidden } from '@/lib/require-permission'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
 
 /**
@@ -19,7 +18,7 @@ import { NextResponse } from 'next/server'
  * service worker would outlive a token rotation.
  */
 export async function GET(req: Request) {
-   if (!adminId(req)) return forbidden()
+   if (!(await requirePermission(req, 'media', 'write'))) return forbidden()
    const blobToken =
       (await readSecret('blob-read-write-token')) ??
       process.env.BLOB_READ_WRITE_TOKEN?.trim()

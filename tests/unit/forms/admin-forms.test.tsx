@@ -1,16 +1,16 @@
 import { BannerForm } from '@/app/admin/(dashboard)/banners/components/banner-form'
 import { BrandForm } from '@/app/admin/(dashboard)/brands/[brandId]/components/brand-form'
 import { CategoryForm } from '@/app/admin/(dashboard)/categories/[categoryId]/components/category-form'
-import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
 import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
+import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
+import type { Brand, Category } from '@/generated/prisma/client'
+import type { BannerWithIncludes, ProductWizardData } from '@/types/prisma'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { widgetState, widgetStateSuccessAll } from '../../stubs/next-cloudinary'
 import { uploadMock } from '../../stubs/vercel-blob'
 import { last, present } from '../support/assert'
-import type { BannerWithIncludes, ProductWizardData } from '@/types/prisma'
-import type { Brand, Category } from '@/generated/prisma/client'
 
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
@@ -58,7 +58,9 @@ const categoryRow = (over: Partial<Category> = {}): Category => ({
    ...over,
 })
 
-const bannerRow = (over: Partial<BannerWithIncludes> = {}): BannerWithIncludes => ({
+const bannerRow = (
+   over: Partial<BannerWithIncludes> = {}
+): BannerWithIncludes => ({
    id: 'b1',
    label: 'Sale',
    image: 'https://cdn/x.png',
@@ -116,8 +118,6 @@ const productRow = (
    ...over,
 })
 
-
-
 /** The one file input the Blob branch renders; throws if it is missing. */
 const blobFileInput = (): HTMLInputElement => {
    const found = document.querySelector<HTMLInputElement>('input[type="file"]')
@@ -143,6 +143,11 @@ function spyResponse(url: string, ok: boolean): Response {
    if (url.includes('/api/admin/attributes')) return Response.json([])
    if (url.includes('/api/admin/uploads/sources')) {
       return Response.json({ blob: false, cloudinary: true })
+   }
+   if (url.includes('/api/admin/media/register')) {
+      return Response.json({
+         url: 'https://res.cloudinary.com/demo/image/upload/v1/avalunashop/x.png',
+      })
    }
 
    return new Response('{}', { status: ok ? 200 : 500 })
@@ -190,14 +195,18 @@ describe('admin BannerForm', () => {
          screen.getByRole('heading', { name: 'ایجاد بنر' })
       ).toBeInTheDocument()
 
-      await user().type(screen.getByPlaceholderText('مثلاً حراج زمستانه'), 'Sale')
+      await user().type(
+         screen.getByPlaceholderText('مثلاً حراج زمستانه'),
+         'Sale'
+      )
 
       /* The image field is driven by the (stubbed) upload widget. */
-      act(() => {
-         widgetStateSuccessAll({
+      await act(async () => {
+         await widgetStateSuccessAll({
             info: {
-               secure_url:
-                  'https://res.cloudinary.com/demo/image/upload/v1/x.png',
+               public_id: 'avalunashop/x',
+               version: 1,
+               signature: 'a'.repeat(40),
             },
          })
       })
@@ -218,13 +227,7 @@ describe('admin BannerForm', () => {
       const fetchMock = fetchSpy()
       vi.stubGlobal('fetch', fetchMock)
 
-      render(
-         <BannerForm
-            initialData={
-               bannerRow()
-            }
-         />
-      )
+      render(<BannerForm initialData={bannerRow()} />)
 
       expect(screen.getByText('ویرایش بنر')).toBeInTheDocument()
 
@@ -244,13 +247,7 @@ describe('admin BannerForm', () => {
       vi.stubGlobal('fetch', fetchMock)
       const { toast } = await import('react-hot-toast')
 
-      render(
-         <BannerForm
-            initialData={
-               bannerRow()
-            }
-         />
-      )
+      render(<BannerForm initialData={bannerRow()} />)
 
       const destructive = present(
          screen
@@ -288,13 +285,7 @@ describe('admin BannerForm', () => {
          /* noop */
       })
 
-      render(
-         <BannerForm
-            initialData={
-               bannerRow()
-            }
-         />
-      )
+      render(<BannerForm initialData={bannerRow()} />)
 
       await user().click(
          present(
@@ -303,9 +294,7 @@ describe('admin BannerForm', () => {
                .find((button) => button.className.includes('destructive'))
          )
       )
-      await user().click(
-         screen.getByRole('button', { name: 'تأیید و ادامه' })
-      )
+      await user().click(screen.getByRole('button', { name: 'تأیید و ادامه' }))
 
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith(
@@ -322,6 +311,7 @@ describe('admin BrandForm', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       render(<BrandForm initialData={null} />)
+      await screen.findByRole('button', { name: 'بارگذاری تصویر' })
 
       expect(
          screen.getByRole('heading', { name: 'ایجاد برند' })
@@ -329,38 +319,38 @@ describe('admin BrandForm', () => {
 
       await user().type(screen.getByPlaceholderText('نام برند'), 'Acme')
       await user().type(screen.getByPlaceholderText('توضیحات برند'), 'Shoes')
-      await user().type(
-         screen.getByPlaceholderText('https://example.com/logo.png'),
-         'https://cdn/logo.png'
-      )
-
       await user().click(screen.getByRole('button', { name: 'ایجاد برند' }))
 
       await waitFor(() => {
-         expect(fetchMock).toHaveBeenCalled()
+         expect(fetchMock.mock.calls.map((call) => call[0])).toContain(
+            '/api/admin/brands'
+         )
       })
-      expect(fetchMock.mock.calls.map((call) => call[0])).toContain(
-         '/api/admin/brands'
-      )
       vi.unstubAllGlobals()
    })
 
-   it('explains each brand field instead of leaving it bare', () => {
+   it('explains each brand field instead of leaving it bare', async () => {
       vi.stubGlobal('fetch', fetchSpy())
 
       render(<BrandForm initialData={null} />)
+      await screen.findByRole('button', { name: 'بارگذاری تصویر' })
 
       expect(
-         screen.getByText('همین نام در فهرست برندها و کنار محصولات دیده می‌شود.')
+         screen.getByText(
+            'همین نام در فهرست برندها و کنار محصولات دیده می‌شود.'
+         )
       ).toBeInTheDocument()
       expect(
          screen.getByText('اختیاری؛ یک یا دو جمله دربارهٔ برند.')
       ).toBeInTheDocument()
-      /* The logo field takes a URL, so it is the one field that should be
-         LTR even inside this RTL form. */
       expect(
-         screen.getByPlaceholderText('https://example.com/logo.png')
-      ).toHaveAttribute('dir', 'ltr')
+         screen.getByText(
+            'از کتابخانه رسانه انتخاب کنید یا تصویر تازه‌ای بارگذاری کنید.'
+         )
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('button', { name: 'کتابخانهٔ رسانه' })
+      ).toBeInTheDocument()
 
       vi.unstubAllGlobals()
    })
@@ -370,6 +360,7 @@ describe('admin BrandForm', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       render(<BrandForm initialData={null} />)
+      await screen.findByRole('button', { name: 'بارگذاری تصویر' })
 
       /* Two spaces pass a bare `min(2)` and then reach the API, which trims
          and rejects them — the user gets a generic failure for something the
@@ -377,9 +368,9 @@ describe('admin BrandForm', () => {
       await user().type(screen.getByPlaceholderText('نام برند'), ' '.repeat(3))
       await user().click(screen.getByRole('button', { name: 'ایجاد برند' }))
 
-      await waitFor(() => {
-         expect(fetchMock).not.toHaveBeenCalled()
-      })
+      expect(
+         fetchMock.mock.calls.some(([url]) => url === '/api/admin/brands')
+      ).toBe(false)
       vi.unstubAllGlobals()
    })
 
@@ -387,11 +378,7 @@ describe('admin BrandForm', () => {
       const fetchMock = fetchSpy()
       vi.stubGlobal('fetch', fetchMock)
 
-      render(
-         <BrandForm
-            initialData={brandRow()}
-         />
-      )
+      render(<BrandForm initialData={brandRow()} />)
 
       expect(screen.getByText('ویرایش برند')).toBeInTheDocument()
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
@@ -467,9 +454,7 @@ describe('admin BrandForm', () => {
                .find((button) => button.className.includes('destructive'))
          )
       )
-      await user().click(
-         screen.getByRole('button', { name: 'تأیید و ادامه' })
-      )
+      await user().click(screen.getByRole('button', { name: 'تأیید و ادامه' }))
 
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalledWith(
@@ -520,13 +505,7 @@ describe('admin CategoryForm', () => {
 
    it('renders an empty description when the category stores null', () => {
       /* `description` is nullable in the schema; the input is not. */
-      render(
-         <CategoryForm
-            initialData={
-               categoryRow()
-            }
-         />
-      )
+      render(<CategoryForm initialData={categoryRow()} />)
 
       expect(screen.queryByDisplayValue('null')).not.toBeInTheDocument()
    })
@@ -535,13 +514,7 @@ describe('admin CategoryForm', () => {
       const fetchMock = fetchSpy()
       vi.stubGlobal('fetch', fetchMock)
 
-      render(
-         <CategoryForm
-            initialData={
-               categoryRow({ description: 'b1' })
-            }
-         />
-      )
+      render(<CategoryForm initialData={categoryRow({ description: 'b1' })} />)
 
       expect(screen.getByText('ویرایش دسته‌بندی')).toBeInTheDocument()
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
@@ -560,13 +533,7 @@ describe('admin CategoryForm', () => {
       vi.stubGlobal('fetch', fetchMock)
       const { toast } = await import('react-hot-toast')
 
-      render(
-         <CategoryForm
-            initialData={
-               categoryRow({ description: 'b1' })
-            }
-         />
-      )
+      render(<CategoryForm initialData={categoryRow({ description: 'b1' })} />)
 
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       await waitFor(() => {
@@ -661,21 +628,17 @@ describe('admin CategoryForm', () => {
 
       render(
          <CategoryForm
-            initialData={
-               categoryRow({
-                  title: 'والد',
-                  description: 'd',
-                  parentId: 'r1',
-               })
-            }
+            initialData={categoryRow({
+               title: 'والد',
+               description: 'd',
+               parentId: 'r1',
+            })}
             tree={tree as never}
          />
       )
 
       /* c1 and its child are hidden; the unrelated subtree stays offered. */
-      await user().click(
-         screen.getByRole('combobox', { name: 'دستهٔ والد' })
-      )
+      await user().click(screen.getByRole('combobox', { name: 'دستهٔ والد' }))
       const options = await screen.findAllByRole('option')
 
       expect(options.map((option) => option.textContent)).toEqual([
@@ -726,21 +689,13 @@ describe('admin CategoryForm', () => {
          />
       )
 
-      await user().click(
-         screen.getByRole('combobox', { name: 'دستهٔ والد' })
-      )
+      await user().click(screen.getByRole('combobox', { name: 'دستهٔ والد' }))
       await user().click(
          await screen.findByRole('option', { name: 'بدون والد (دستهٔ اصلی)' })
       )
-      await user().click(
-         screen.getByRole('combobox', { name: 'دستهٔ والد' })
-      )
-      await user().click(
-         await screen.findByRole('option', { name: 'ریشه' })
-      )
-      await user().click(
-         screen.getByRole('combobox', { name: 'دستهٔ والد' })
-      )
+      await user().click(screen.getByRole('combobox', { name: 'دستهٔ والد' }))
+      await user().click(await screen.findByRole('option', { name: 'ریشه' }))
+      await user().click(screen.getByRole('combobox', { name: 'دستهٔ والد' }))
       await user().click(
          await screen.findByRole('option', { name: 'بدون والد (دستهٔ اصلی)' })
       )
@@ -753,13 +708,17 @@ describe('admin CategoryForm', () => {
          (call) => call[0] === '/api/admin/categories/c1'
       )
       expect(save).toBeDefined()
-      expect(JSON.parse(present(present(save)[1]).body as string).parentId).toBeNull()
+      expect(
+         JSON.parse(present(present(save)[1]).body as string).parentId
+      ).toBeNull()
       vi.unstubAllGlobals()
    })
 
    it('shows the cycle toast when the API reports CATEGORY_CYCLE', async () => {
       const fetchMock = vi.fn(() =>
-         Promise.resolve(Response.json({ message: 'CATEGORY_CYCLE' }, { status: 400 }))
+         Promise.resolve(
+            Response.json({ message: 'CATEGORY_CYCLE' }, { status: 400 })
+         )
       )
       vi.stubGlobal('fetch', fetchMock)
       const { toast } = await import('react-hot-toast')
@@ -820,13 +779,7 @@ describe('admin CategoryForm', () => {
       const fetchMock = fetchSpy()
       vi.stubGlobal('fetch', fetchMock)
 
-      render(
-         <CategoryForm
-            initialData={
-               categoryRow({ description: 'b1' })
-            }
-         />
-      )
+      render(<CategoryForm initialData={categoryRow({ description: 'b1' })} />)
 
       await user().click(
          present(
@@ -835,9 +788,7 @@ describe('admin CategoryForm', () => {
                .find((button) => button.className.includes('destructive'))
          )
       )
-      await user().click(
-         screen.getByRole('button', { name: 'تأیید و ادامه' })
-      )
+      await user().click(screen.getByRole('button', { name: 'تأیید و ادامه' }))
 
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalledWith(
@@ -891,9 +842,7 @@ describe('admin ProductForm', () => {
          review. */
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
-      await user().click(
-         screen.getByRole('button', { name: 'ذخیره و انتشار' })
-      )
+      await user().click(screen.getByRole('button', { name: 'ذخیره و انتشار' }))
 
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalled()
@@ -937,9 +886,9 @@ describe('admin ProductForm', () => {
       for (let index = 0; index < 6; index += 1) {
          await user().click(screen.getByRole('button', { name: /^بعدی: / }))
          await waitFor(() => {
-            expect(screen.queryAllByRole('button', { name: /^بعدی: / })).toHaveLength(
-               index === 5 ? 0 : 1
-            )
+            expect(
+               screen.queryAllByRole('button', { name: /^بعدی: / })
+            ).toHaveLength(index === 5 ? 0 : 1)
          })
       }
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
@@ -956,33 +905,31 @@ describe('admin ProductForm', () => {
    it('handles non-OK save/delete and archived product deletion on ProductForm', async () => {
       const { toast } = await import('react-hot-toast')
       const queued = vi
-            .fn()
-            /* 1 — brand quick-create */
-            .mockResolvedValueOnce(
-               Response.json({ id: 'br2', title: 'Nova', created: true })
-            )
-            /* 2 — the category quick-create network failure */
-            .mockRejectedValueOnce(new Error('offline'))
-            /* 2b — the category quick-create success */
-            .mockResolvedValueOnce(
-               Response.json({ id: 'c3', title: 'Hats', created: true })
-            )
-            /* 3, 4 — the save POST and the definitions GET fail */
-            .mockResolvedValueOnce(new Response('{}', { status: 500 }))
-            .mockResolvedValueOnce(new Response('{}', { status: 500 }))
-            /* 5 — the first delete attempt fails */
-            .mockResolvedValueOnce(new Response('{}', { status: 500 }))
-            /* 6 — the archived delete */
-            .mockResolvedValueOnce(
-               Response.json({ archived: true }, { status: 200 })
-            )
+         .fn()
+         /* 1 — brand quick-create */
+         .mockResolvedValueOnce(
+            Response.json({ id: 'br2', title: 'Nova', created: true })
+         )
+         /* 2 — the category quick-create network failure */
+         .mockRejectedValueOnce(new Error('offline'))
+         /* 2b — the category quick-create success */
+         .mockResolvedValueOnce(
+            Response.json({ id: 'c3', title: 'Hats', created: true })
+         )
+         /* 3, 4 — the save POST and the definitions GET fail */
+         .mockResolvedValueOnce(new Response('{}', { status: 500 }))
+         .mockResolvedValueOnce(new Response('{}', { status: 500 }))
+         /* 5 — the first delete attempt fails */
+         .mockResolvedValueOnce(new Response('{}', { status: 500 }))
+         /* 6 — the archived delete */
+         .mockResolvedValueOnce(
+            Response.json({ archived: true }, { status: 200 })
+         )
       /* The uploader's own probe is not one of the numbered steps above; it
          answers from the side so the queue keeps its original meaning. */
       const fetchMock = vi.fn((url: string, init?: RequestInit) =>
          url.includes('/api/admin/uploads/sources')
-            ? Promise.resolve(
-                 Response.json({ blob: false, cloudinary: true })
-              )
+            ? Promise.resolve(Response.json({ blob: false, cloudinary: true }))
             : queued(url, init)
       )
       vi.stubGlobal('fetch', fetchMock)
@@ -1013,19 +960,17 @@ describe('admin ProductForm', () => {
       /* The organisation step requires one category before review unlocks. */
       await user().click(screen.getByRole('checkbox', { name: 'Shoes' }))
       /* A network failure in the category quick-create dialog toasts too. */
-      await user().click(
-         screen.getByRole('button', { name: /دسته‌بندی جدید/ })
-      )
+      await user().click(screen.getByRole('button', { name: /دسته‌بندی جدید/ }))
       await user().type(await screen.findByLabelText('عنوان'), 'Hats')
       await user().click(screen.getByRole('button', { name: 'ایجاد' }))
-      await waitFor(() => { expect(toast.error).toHaveBeenCalled() })
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalled()
+      })
       /* The dialog stays open with the rejected value. */
       await user().click(screen.getByRole('button', { name: 'انصراف' }))
       /* A successful category quick-create runs onCategoryCreated →
          router.refresh and checks the new id. */
-      await user().click(
-         screen.getByRole('button', { name: /دسته‌بندی جدید/ })
-      )
+      await user().click(screen.getByRole('button', { name: /دسته‌بندی جدید/ }))
       await user().type(await screen.findByLabelText('عنوان'), 'Hats')
       await user().click(screen.getByRole('button', { name: 'ایجاد' }))
       await waitFor(() => {
@@ -1051,9 +996,7 @@ describe('admin ProductForm', () => {
          await user().click(
             screen.getByRole('button', { name: 'عملیات بیشتر' })
          )
-         await user().click(
-            screen.getByRole('menuitem', { name: /حذف محصول/ })
-         )
+         await user().click(screen.getByRole('menuitem', { name: /حذف محصول/ }))
       }
 
       await openDelete()
@@ -1098,9 +1041,7 @@ describe('admin ProductForm', () => {
 
       /* Delete lives behind the header's ⋯ menu now, and the confirm button
          names the action instead of saying «تأیید و ادامه». */
-      await user().click(
-         screen.getByRole('button', { name: 'عملیات بیشتر' })
-      )
+      await user().click(screen.getByRole('button', { name: 'عملیات بیشتر' }))
       await user().click(screen.getByRole('menuitem', { name: /حذف محصول/ }))
       await user().click(
          screen.getByRole('button', { name: 'حذف محصول', hidden: true })
@@ -1134,31 +1075,42 @@ describe('ImageUpload widgets', () => {
       return Promise.resolve()
    })
 
-   it('opens the widget and forwards a safe Cloudinary upload while ignoring unsafe hosts/SVGs', async () => {
+   it('uses only the server-registered Cloudinary URL and ignores incomplete widget results', async () => {
       const onChange = vi.fn()
       vi.stubGlobal(
          'fetch',
-         vi.fn(() =>
-            Promise.resolve(Response.json({ blob: false, cloudinary: true }))
+         vi.fn((url: string) =>
+            Promise.resolve(
+               url.includes('/api/admin/uploads/sources')
+                  ? Response.json({ blob: false, cloudinary: true })
+                  : Response.json({
+                       url: 'https://res.cloudinary.com/demo/image/upload/v1/new.png',
+                    })
+            )
          )
       )
 
-      render(
-         <ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
-      )
+      render(<ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
 
       await waitForUploader()
       fireEvent.click(screen.getByRole('button', { name: /بارگذاری تصویر/i }))
       expect(widgetState.opens).toBe(1)
 
-      widgetState.onSuccess?.({ info: { secure_url: 'https://cdn/evil.svg' } })
+      await act(async () => {
+         await widgetState.onSuccess?.({
+            info: { secure_url: 'https://cdn/evil.svg' },
+         })
+      })
       expect(onChange).not.toHaveBeenCalled()
 
-      widgetState.onSuccess?.({
-         info: {
-            secure_url:
-               'https://res.cloudinary.com/demo/image/upload/v1/new.png',
-         },
+      await act(async () => {
+         await widgetState.onSuccess?.({
+            info: {
+               public_id: 'avalunashop/new',
+               version: 1,
+               signature: 'a'.repeat(40),
+            },
+         })
       })
       expect(onChange).toHaveBeenCalledWith(
          'https://res.cloudinary.com/demo/image/upload/v1/new.png'
@@ -1174,14 +1126,14 @@ describe('ImageUpload widgets', () => {
          )
       )
 
-      render(
-         <ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
-      )
+      render(<ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
 
       await waitForUploader()
 
-      widgetState.onSuccess?.({ info: {} })
-      widgetState.onSuccess?.()
+      await act(async () => {
+         await widgetState.onSuccess?.({ info: {} })
+         await widgetState.onSuccess?.()
+      })
 
       expect(onChange).not.toHaveBeenCalled()
    })
@@ -1232,7 +1184,9 @@ describe('ImageUpload widgets', () => {
          uploadMock.mockResolvedValue({ url: blobUrl })
 
          const onChange = vi.fn()
-         render(<ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
+         render(
+            <ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
+         )
          await waitForUploader()
 
          pickFile()
@@ -1255,7 +1209,9 @@ describe('ImageUpload widgets', () => {
       it('shows a picker when both destinations exist, and Blob is the default', async () => {
          vi.stubGlobal('fetch', fetchWithBlobSpy(true))
 
-         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(
+            <ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />
+         )
 
          await waitForUploader()
 
@@ -1266,7 +1222,9 @@ describe('ImageUpload widgets', () => {
       it('switches to Cloudinary from the picker', async () => {
          vi.stubGlobal('fetch', fetchWithBlobSpy(true))
 
-         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(
+            <ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />
+         )
 
          await waitForUploader()
 
@@ -1286,21 +1244,25 @@ describe('ImageUpload widgets', () => {
             new Error('BLOB_CREDENTIALS_NOT_CONFIGURED')
          )
 
-         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(
+            <ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />
+         )
 
          await waitForUploader()
 
          pickFile()
 
-         expect(
-            await screen.findByRole('alert')
-         ).toHaveTextContent('Blob هنوز به این پروژه وصل نشده است')
+         expect(await screen.findByRole('alert')).toHaveTextContent(
+            'Blob هنوز به این پروژه وصل نشده است'
+         )
       })
 
       it('refuses a file that is too large before any request', async () => {
          vi.stubGlobal('fetch', fetchWithBlobSpy())
 
-         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(
+            <ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />
+         )
 
          await waitForUploader()
 
@@ -1318,7 +1280,9 @@ describe('ImageUpload widgets', () => {
          vi.stubGlobal('fetch', fetchWithBlobSpy())
          uploadMock.mockRejectedValue('not an Error')
 
-         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(
+            <ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />
+         )
 
          await waitForUploader()
 
@@ -1333,7 +1297,9 @@ describe('ImageUpload widgets', () => {
          vi.stubGlobal('fetch', fetchWithBlobSpy())
          uploadMock.mockRejectedValue(new Error('UNSUPPORTED_IMAGE_FORMAT'))
 
-         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(
+            <ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />
+         )
 
          await waitForUploader()
 
@@ -1347,7 +1313,9 @@ describe('ImageUpload widgets', () => {
       it('opens the file picker from the button', async () => {
          vi.stubGlobal('fetch', fetchWithBlobSpy())
 
-         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(
+            <ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />
+         )
 
          await waitForUploader()
 
@@ -1364,7 +1332,9 @@ describe('ImageUpload widgets', () => {
             url: 'https://store1.public.blob.vercel-storage.com/avalunashop/abc12345.png',
          })
 
-         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(
+            <ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />
+         )
 
          await waitForUploader()
 
@@ -1380,7 +1350,9 @@ describe('ImageUpload widgets', () => {
       it('ignores a cancelled picker, which fires change with no file', async () => {
          vi.stubGlobal('fetch', fetchWithBlobSpy())
 
-         render(<ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+         render(
+            <ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />
+         )
 
          await waitForUploader()
 
@@ -1395,7 +1367,9 @@ describe('ImageUpload widgets', () => {
          uploadMock.mockResolvedValue({ url: 'https://evil.test/a.png' })
 
          const onChange = vi.fn()
-         render(<ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
+         render(
+            <ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
+         )
          await waitForUploader()
 
          pickFile()
@@ -1405,14 +1379,18 @@ describe('ImageUpload widgets', () => {
       })
    })
 
-   it('the storefront widget behaves the same way', async () => {
+   it('the storefront widget uses the registered server URL as well', async () => {
       const onChange = vi.fn()
       const onRemove = vi.fn()
       vi.stubGlobal(
          'fetch',
-         vi.fn(() =>
+         vi.fn((url: string) =>
             Promise.resolve(
-               Response.json({ blob: false, cloudinary: true })
+               url.includes('/api/admin/uploads/sources')
+                  ? Response.json({ blob: false, cloudinary: true })
+                  : Response.json({
+                       url: 'https://res.cloudinary.com/demo/image/upload/v1/store.png',
+                    })
             )
          )
       )
@@ -1428,13 +1406,20 @@ describe('ImageUpload widgets', () => {
       await waitForUploader()
       fireEvent.click(last(screen.getAllByRole('button')))
       expect(widgetState.opens).toBe(1)
-      widgetState.onSuccess?.({ info: { secure_url: 'https://cdn/store.svg' } })
+      await act(async () => {
+         await widgetState.onSuccess?.({
+            info: { secure_url: 'https://cdn/store.svg' },
+         })
+      })
       expect(onChange).not.toHaveBeenCalled()
-      widgetState.onSuccess?.({
-         info: {
-            secure_url:
-               'https://res.cloudinary.com/demo/image/upload/v1/store.png',
-         },
+      await act(async () => {
+         await widgetState.onSuccess?.({
+            info: {
+               public_id: 'avalunashop/store',
+               version: 1,
+               signature: 'a'.repeat(40),
+            },
+         })
       })
       expect(onChange).toHaveBeenCalledWith(
          'https://res.cloudinary.com/demo/image/upload/v1/store.png'
