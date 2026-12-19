@@ -77,7 +77,7 @@ describe('products CSV export', () => {
 
       /* EF BB BF — a string-level check would miss it, because TextDecoder
          strips the mark on the way back to UTF-8. */
-      expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xef, 0xbb, 0xbf])
+      expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xEF, 0xBB, 0xBF])
    })
 
    it('quotes a field containing a comma', async () => {

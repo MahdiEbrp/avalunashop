@@ -1,11 +1,14 @@
 import { Item } from '@/app/(store)/(routes)/cart/components/item'
-import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
 import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
+import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { widgetState } from '../../stubs/next-cloudinary'
 import { last } from '../support/assert'
+import {
+   finishSignedImageUpload,
+   stubSignedImageUpload,
+} from '../support/cloudinary-upload'
 import { routerMock } from '../support/navigation'
 import { noop } from '../support/noop'
 
@@ -83,7 +86,11 @@ describe('authenticated cart mutations', () => {
          expect(fetchMock).toHaveBeenCalledWith(
             '/api/cart',
             expect.objectContaining({
-               body: JSON.stringify({ productId: 'p1', count: 2, variantId: null }),
+               body: JSON.stringify({
+                  productId: 'p1',
+                  count: 2,
+                  variantId: null,
+               }),
             })
          )
       })
@@ -112,7 +119,11 @@ describe('authenticated cart mutations', () => {
          expect(fetchMock).toHaveBeenCalledWith(
             '/api/cart',
             expect.objectContaining({
-               body: JSON.stringify({ productId: 'p1', count: 1, variantId: null }),
+               body: JSON.stringify({
+                  productId: 'p1',
+                  count: 1,
+                  variantId: null,
+               }),
             })
          )
       })
@@ -193,12 +204,13 @@ describe('authenticated cart mutations', () => {
       })
 
       await waitFor(() => {
-         expect(screen.getByRole('alert')).toHaveTextContent('سبد خرید به‌روزرسانی نشد')
+         expect(screen.getByRole('alert')).toHaveTextContent(
+            'سبد خرید به‌روزرسانی نشد'
+         )
       })
       vi.unstubAllGlobals()
    })
 })
-
 
 describe('product form image field', () => {
    const categories = [{ id: 'c1', title: 'Shoes' }]
@@ -216,56 +228,54 @@ describe('product form image field', () => {
          <ProductForm
             categories={categories as never}
             brands={[{ id: 'b1', title: 'Acme' }] as never}
-            initialData={
-               {
-                  id: 'p1',
-                  title: 'Shoe',
-                  description: 'Blue',
-                  videoUrl: null,
-                  weightGrams: null,
-                  packagedWeightGrams: null,
-                  preparationDays: null,
-                  price: 100,
-                  discount: 0,
-                  stock: 3,
-                  images: [],
-                  keywords: [],
-                  metadata: null,
-                  status: 'PUBLISHED',
-                  isPhysical: true,
-                  isFastDelivery: false,
-                  categories: [
-                     {
-                        id: 'c1',
-                        title: 'Shoes',
-                        description: null,
-                        image: null,
-                        parentId: null,
-                        sortOrder: 0,
-                        isActive: true,
-                        createdAt: new Date('2026-01-01'),
-                        updatedAt: new Date('2026-01-01'),
-                     },
-                  ],
-                  brandId: 'b1',
-                  /* The page loads these with `include`, so the prop type has
+            initialData={{
+               id: 'p1',
+               title: 'Shoe',
+               description: 'Blue',
+               videoUrl: null,
+               weightGrams: null,
+               packagedWeightGrams: null,
+               preparationDays: null,
+               price: 100,
+               discount: 0,
+               stock: 3,
+               images: [],
+               keywords: [],
+               metadata: null,
+               status: 'PUBLISHED',
+               isPhysical: true,
+               isFastDelivery: false,
+               categories: [
+                  {
+                     id: 'c1',
+                     title: 'Shoes',
+                     description: null,
+                     image: null,
+                     parentId: null,
+                     sortOrder: 0,
+                     isActive: true,
+                     createdAt: new Date('2026-01-01'),
+                     updatedAt: new Date('2026-01-01'),
+                  },
+               ],
+               brandId: 'b1',
+               /* The page loads these with `include`, so the prop type has
                      them. Empty is the honest value for a product nobody has
                      given options, variants or specifications yet. */
-                  brand: {
-                     id: 'b1',
-                     title: 'Acme',
-                     description: null,
-                     logo: null,
-                  },
-                  options: [],
-                  variants: [],
-                  attributeValues: [],
-                  isAvailable: true,
-                  isFeatured: false,
-                  createdAt: new Date('2026-01-01'),
-                  updatedAt: new Date('2026-01-01'),
-               }
-            }
+               brand: {
+                  id: 'b1',
+                  title: 'Acme',
+                  description: null,
+                  logo: null,
+               },
+               options: [],
+               variants: [],
+               attributeValues: [],
+               isAvailable: true,
+               isFeatured: false,
+               createdAt: new Date('2026-01-01'),
+               updatedAt: new Date('2026-01-01'),
+            }}
          />
       )
 
@@ -281,9 +291,10 @@ describe('product form image field', () => {
       for (const label of labels) {
          await user().click(screen.getByRole('button', { name: /^بعدی: / }))
          await waitFor(() => {
-            expect(
-               screen.getByRole('button', { name: label })
-            ).toHaveAttribute('aria-current', 'step')
+            expect(screen.getByRole('button', { name: label })).toHaveAttribute(
+               'aria-current',
+               'step'
+            )
          })
       }
 
@@ -295,17 +306,22 @@ describe('product form image field', () => {
    it('appends an uploaded image and removes it', async () => {
       await openStepViaReview(1)
 
+      const register = stubSignedImageUpload(
+         'https://res.cloudinary.com/demo/image/upload/v1/new.png'
+      )
       act(() => {
-         widgetState.onSuccess?.({
-            info: {
-               secure_url:
-                  'https://res.cloudinary.com/demo/image/upload/v1/new.png',
-            },
-         })
+         finishSignedImageUpload('avalunashop/new')
+      })
+      await waitFor(() => {
+         expect(register).toHaveBeenCalledWith(
+            '/api/admin/media/register',
+            expect.objectContaining({ method: 'POST' })
+         )
       })
 
       const remove = await screen.findByRole('button', { name: 'حذف تصویر' })
       fireEvent.click(remove)
+      vi.unstubAllGlobals()
 
       expect(
          screen.getByRole('heading', { name: 'ویرایش محصول' })

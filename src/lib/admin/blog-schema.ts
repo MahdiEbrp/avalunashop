@@ -33,6 +33,14 @@ export const blogPatchSchema = blogInputSchema
 export type BlogInput = z.infer<typeof blogInputSchema>
 export type BlogPatch = z.infer<typeof blogPatchSchema>
 
+// Creation needs all required fields; PATCH deliberately accepts only a subset.
+// Keep the two contracts distinct instead of widening create data to BlogPatch.
+export function toBlogWriteData(
+   input: BlogInput
+): Omit<BlogInput, 'publishedAt'> & { publishedAt: Date | null }
+export function toBlogWriteData(
+   input: BlogPatch
+): Omit<BlogPatch, 'publishedAt'> & { publishedAt?: Date | null }
 export function toBlogWriteData(input: BlogInput | BlogPatch) {
    const { publishedAt, ...data } = input
    if (publishedAt === undefined) return data

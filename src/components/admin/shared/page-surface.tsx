@@ -21,7 +21,7 @@ export function AdminPageSurface({
    return (
       <div
          className={cn(
-            'admin-page-surface admin-page-shadow rounded-xl border border-border p-4 sm:p-6',
+            'admin-page-shadow rounded-xl border border-border p-4 sm:p-6',
             toneClasses[tone],
             className
          )}

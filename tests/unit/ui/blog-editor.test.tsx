@@ -4,7 +4,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
 vi.mock('@/components/admin/shared/media-field', () => ({
-   MediaField: () => null,
+   MediaField: ({ onChange }: { onChange: (url: string) => void }) => (
+      <button type="button" onClick={() => { onChange('/uploads/new.webp'); }}>
+         انتخاب تصویر جلد
+      </button>
+   ),
 }))
 
 const authors = [{ id: 'a1', name: 'نویسنده', email: 'author@example.test' }]
@@ -43,12 +47,7 @@ describe('admin blog editor', () => {
       fireEvent.change(screen.getByLabelText('عنوان مقاله'), {
          target: { value: 'راهنمای جدید' },
       })
-      fireEvent.change(
-         screen.getByLabelText('نشانی تصویر جلد (نشانی مستقیم)'),
-         {
-            target: { value: '/uploads/new.webp' },
-         }
-      )
+      fireEvent.click(screen.getByRole('button', { name: 'انتخاب تصویر جلد' }))
       fireEvent.change(screen.getByLabelText('خلاصه'), {
          target: { value: 'خلاصه' },
       })
@@ -78,6 +77,7 @@ describe('admin blog editor', () => {
          throw new Error('Expected JSON request body')
       expect(JSON.parse(options.body)).toMatchObject({
          slug: 'راهنمای-جدید',
+         image: '/uploads/new.webp',
          categories: ['راهنما', 'خرید'],
          keywords: ['راهنما', 'فروشگاه'],
          isPublished: false,
@@ -95,12 +95,7 @@ describe('admin blog editor', () => {
       fireEvent.change(screen.getByLabelText('عنوان مقاله'), {
          target: { value: 'راهنما' },
       })
-      fireEvent.change(
-         screen.getByLabelText('نشانی تصویر جلد (نشانی مستقیم)'),
-         {
-            target: { value: '/cover.webp' },
-         }
-      )
+      fireEvent.click(screen.getByRole('button', { name: 'انتخاب تصویر جلد' }))
       fireEvent.change(screen.getByLabelText('خلاصه'), {
          target: { value: 'خلاصه' },
       })
