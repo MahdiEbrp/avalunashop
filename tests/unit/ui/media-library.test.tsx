@@ -57,13 +57,19 @@ describe('media library', () => {
          await screen.findByRole('button', { name: 'جزئیات test.png' })
       ).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'همگام‌سازی' })).toBeDisabled()
+      expect(
+         screen.queryByRole('checkbox', { name: 'انتخاب test.png' })
+      ).toBeNull()
       expect(screen.queryByRole('button', { name: 'حذف نرم رسانه' })).toBeNull()
-      await userEvent
-         .setup()
-         .click(screen.getByRole('button', { name: 'جزئیات test.png' }))
+      const user = userEvent.setup()
+      const detailsButton = screen.getByRole('button', {
+         name: 'جزئیات test.png',
+      })
+      await user.click(detailsButton)
       expect(
          await screen.findByRole('dialog', { name: 'جزئیات رسانه' })
       ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'بستن' })).toHaveFocus()
       expect(screen.getByRole('link', { name: /کالا/ })).toHaveAttribute(
          'href',
          '/admin/products/p1'
@@ -72,6 +78,74 @@ describe('media library', () => {
       expect(fetchMock).toHaveBeenCalledWith('/api/admin/media/media-1', {
          cache: 'no-store',
       })
+      await user.keyboard('{Escape}')
+      await waitFor(() => {
+         expect(
+            screen.queryByRole('dialog', { name: 'جزئیات رسانه' })
+         ).toBeNull()
+      })
+      expect(detailsButton).toHaveFocus()
+   })
+
+   it('allows an editor to move a selection but does not offer delete without delete permission', async () => {
+      const fetchMock = vi.fn((url: string) =>
+         Promise.resolve(
+            Response.json(
+               url === '/api/admin/media'
+                  ? { sources: ['blob'] }
+                  : { assets: [asset], nextCursor: null }
+            )
+         )
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      render(<MediaLibrary canWrite canDelete={false} />)
+      await userEvent
+         .setup()
+         .click(
+            await screen.findByRole('checkbox', { name: 'انتخاب test.png' })
+         )
+      expect(
+         screen.getByRole('button', { name: 'انتقال به پوشهٔ انتخاب‌شده' })
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'حذف نرم' })).toBeNull()
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+   })
+
+   it('offers a clear action when filters hide all files', async () => {
+      const fetchMock = vi.fn((url: string) =>
+         Promise.resolve(
+            Response.json(
+               url === '/api/admin/media'
+                  ? { sources: ['blob'] }
+                  : { assets: [], nextCursor: null }
+            )
+         )
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      render(<MediaLibrary canWrite canDelete />)
+      expect(await screen.findByRole('status')).toHaveTextContent(
+         'هنوز رسانه‌ای ثبت نشده است.'
+      )
+      expect(
+         screen.getByRole('button', { name: 'بارگذاری فایل' })
+      ).toBeEnabled()
+      await userEvent
+         .setup()
+         .click(screen.getByRole('checkbox', { name: 'فقط استفاده‌نشده' }))
+      expect(
+         await screen.findByRole('button', { name: 'پاک‌کردن فیلترها' })
+      ).toBeInTheDocument()
+      await userEvent
+         .setup()
+         .click(screen.getByRole('button', { name: 'پاک‌کردن فیلترها' }))
+      await waitFor(() => {
+         expect(
+            screen.queryByRole('button', { name: 'پاک‌کردن فیلترها' })
+         ).toBeNull()
+      })
+      expect(
+         screen.getByRole('checkbox', { name: 'فقط استفاده‌نشده' })
+      ).not.toBeChecked()
    })
 
    it('reports a failed media source read without exposing write actions', async () => {

@@ -1,5 +1,6 @@
 'use client'
 
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
@@ -8,7 +9,9 @@ import { replaceCloudinaryImage } from '@/lib/cloudinary-replace'
 import { isSafeMediaUrl } from '@/lib/media-url'
 import { uploadErrorMessage, uploadImageToBlob } from '@/lib/upload-blob'
 import { isSafeVideoUrl } from '@/lib/video-media'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
 import {
+   ImageOff,
    ImagePlus,
    LoaderCircle,
    RefreshCw,
@@ -148,6 +151,46 @@ function MediaPreview({
    )
 }
 
+function MediaLibraryEmptyState({
+   filtered,
+   canUpload,
+   onClear,
+   onUpload,
+}: Readonly<{
+   filtered: boolean
+   canUpload: boolean
+   onClear: () => void
+   onUpload: () => void
+}>) {
+   if (filtered) {
+      return (
+         <AdminEmptyState
+            icon={ImageOff}
+            variant="no-results"
+            title="رسانه‌ای با این فیلترها پیدا نشد."
+            action={
+               <Button type="button" variant="outline" onClick={onClear}>
+                  پاک‌کردن فیلترها
+               </Button>
+            }
+         />
+      )
+   }
+   return (
+      <AdminEmptyState
+         icon={ImageOff}
+         title="هنوز رسانه‌ای ثبت نشده است."
+         action={
+            canUpload ? (
+               <Button type="button" onClick={onUpload}>
+                  بارگذاری فایل
+               </Button>
+            ) : null
+         }
+      />
+   )
+}
+
 export function MediaLibrary({
    canWrite,
    canDelete,
@@ -174,6 +217,7 @@ export function MediaLibrary({
    const [draggingFiles, setDraggingFiles] = useState(false)
    const fileInput = useRef<HTMLInputElement>(null)
    const replaceInput = useRef<HTMLInputElement>(null)
+   const detailsTrigger = useRef<HTMLElement | null>(null)
 
    const params = useMemo(() => {
       const value = new URLSearchParams()
@@ -239,6 +283,10 @@ export function MediaLibrary({
    }, [load])
 
    const openDetails = async (asset: MediaAsset) => {
+      detailsTrigger.current =
+         document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null
       setActive(asset)
       setUsage([])
       try {
@@ -711,12 +759,14 @@ export function MediaLibrary({
                   >
                      انتقال به پوشهٔ انتخاب‌شده
                   </Button>
-                  <Button
-                     variant="destructive"
-                     onClick={() => void bulkAction('delete')}
-                  >
-                     حذف نرم
-                  </Button>
+                  {canDelete && (
+                     <Button
+                        variant="destructive"
+                        onClick={() => void bulkAction('delete')}
+                     >
+                        حذف نرم
+                     </Button>
+                  )}
                   <Button
                      variant="ghost"
                      onClick={() => {
@@ -744,11 +794,19 @@ export function MediaLibrary({
                </div>
             )}
             {!loading && assets.length === 0 && (
-               <div className="py-16 text-center text-muted-foreground">
-                  {query || folder || unused || large
-                     ? 'رسانه‌ای با این فیلترها پیدا نشد.'
-                     : 'هنوز رسانه‌ای ثبت نشده است. برای شروع فایل آپلود کنید.'}
-               </div>
+               <MediaLibraryEmptyState
+                  filtered={Boolean(query || folder || unused || large)}
+                  canUpload={canWrite && source === 'blob'}
+                  onClear={() => {
+                     setQuery('')
+                     setSearchValue('')
+                     setFolder('')
+                     setUnused(false)
+                     setLarge(false)
+                     setCursor(null)
+                  }}
+                  onUpload={() => fileInput.current?.click()}
+               />
             )}
             {!loading && assets.length > 0 && (
                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
@@ -763,19 +821,23 @@ export function MediaLibrary({
                               sizes="(min-width: 1280px) 16vw, 50vw"
                               className="absolute h-full w-full object-cover"
                            />
-                           <input
-                              aria-label={`انتخاب ${asset.name}`}
-                              type="checkbox"
-                              className="absolute start-2 top-2 z-10 h-5 w-5"
-                              checked={selected.includes(asset.id)}
-                              onChange={(event) => {
-                                 setSelected((current) =>
-                                    event.target.checked
-                                       ? [...current, asset.id]
-                                       : current.filter((id) => id !== asset.id)
-                                 )
-                              }}
-                           />
+                           {canWrite && (
+                              <input
+                                 aria-label={`انتخاب ${asset.name}`}
+                                 type="checkbox"
+                                 className="absolute start-2 top-2 z-10 h-5 w-5"
+                                 checked={selected.includes(asset.id)}
+                                 onChange={(event) => {
+                                    setSelected((current) =>
+                                       event.target.checked
+                                          ? [...current, asset.id]
+                                          : current.filter(
+                                               (id) => id !== asset.id
+                                            )
+                                    )
+                                 }}
+                              />
+                           )}
                            <button
                               type="button"
                               className="absolute inset-0"
@@ -814,174 +876,189 @@ export function MediaLibrary({
                </div>
             )}
          </section>
-         {active && (
-            <div
-               className="fixed inset-0 z-50 flex justify-end bg-black/40"
-               role="presentation"
-               onMouseDown={(event) => {
-                  if (event.target === event.currentTarget) setActive(null)
-               }}
-            >
-               <aside
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="جزئیات رسانه"
-                  className="h-full w-full max-w-xl overflow-y-auto bg-background p-5 shadow-xl"
-               >
-                  <div className="mb-4 flex items-center justify-between">
-                     <h2 className="text-lg font-semibold">جزئیات رسانه</h2>
-                     <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label="بستن"
-                        onClick={() => {
-                           setActive(null)
-                        }}
-                     >
-                        <X className="h-4 w-4" />
-                     </Button>
-                  </div>
-                  <div className="relative mb-4 aspect-video overflow-hidden rounded-lg bg-muted">
-                     <MediaPreview
-                        asset={active}
-                        sizes="100vw"
-                        className="absolute h-full w-full object-contain"
-                        controls
-                     />
-                  </div>
-                  <div className="space-y-3">
-                     <label htmlFor="media-name" className="block text-sm">
-                        نام
-                        <Input
-                           id="media-name"
-                           disabled={!canWrite}
-                           value={active.name}
-                           onChange={(event) => {
-                              setActive({ ...active, name: event.target.value })
-                           }}
-                        />
-                     </label>
-                     <label htmlFor="media-alt" className="block text-sm">
-                        متن جایگزین
-                        <Input
-                           id="media-alt"
-                           disabled={!canWrite}
-                           value={active.alt ?? ''}
-                           onChange={(event) => {
-                              setActive({
-                                 ...active,
-                                 alt: event.target.value || null,
-                              })
-                           }}
-                        />
-                     </label>
-                     <label className="block text-sm">
-                        پوشه
-                        <select
-                           className="mt-1 h-10 w-full rounded-md border bg-background px-3"
-                           disabled={!canWrite}
-                           value={active.folder ?? ''}
-                           onChange={(event) => {
-                              setActive({
-                                 ...active,
-                                 folder: event.target.value || null,
-                              })
+         <DialogPrimitive.Root
+            open={active !== null}
+            onOpenChange={(open) => {
+               if (!open) setActive(null)
+            }}
+         >
+            {active && (
+               <DialogPrimitive.Portal>
+                  <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40" />
+                  <DialogPrimitive.Content
+                     aria-describedby={undefined}
+                     onCloseAutoFocus={(event) => {
+                        event.preventDefault()
+                        detailsTrigger.current?.focus()
+                     }}
+                     className="fixed inset-y-0 end-0 z-50 h-full w-full max-w-xl overflow-y-auto bg-background p-5 shadow-xl"
+                  >
+                     <div className="mb-4 flex items-center justify-between">
+                        <DialogPrimitive.Title className="text-lg font-semibold">
+                           جزئیات رسانه
+                        </DialogPrimitive.Title>
+                        <Button
+                           variant="ghost"
+                           size="icon"
+                           aria-label="بستن"
+                           onClick={() => {
+                              setActive(null)
                            }}
                         >
-                           <option value="">بدون پوشه</option>
-                           {FOLDERS.map((item) => (
-                              <option key={item} value={item}>
-                                 {FOLDER_LABELS[item]}
-                              </option>
-                           ))}
-                        </select>
-                     </label>
-                     {canWrite && active.mime.startsWith('image/') && (
-                        <div className="space-y-2">
-                           <input
-                              ref={replaceInput}
-                              className="hidden"
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp,image/avif"
+                           <X className="h-4 w-4" />
+                        </Button>
+                     </div>
+                     <div className="relative mb-4 aspect-video overflow-hidden rounded-lg bg-muted">
+                        <MediaPreview
+                           asset={active}
+                           sizes="100vw"
+                           className="absolute h-full w-full object-contain"
+                           controls
+                        />
+                     </div>
+                     <div className="space-y-3">
+                        <label htmlFor="media-name" className="block text-sm">
+                           نام
+                           <Input
+                              id="media-name"
+                              disabled={!canWrite}
+                              value={active.name}
                               onChange={(event) => {
-                                 void replaceActiveFile(event.target.files?.[0])
+                                 setActive({
+                                    ...active,
+                                    name: event.target.value,
+                                 })
                               }}
                            />
-                           <Button
-                              type="button"
-                              variant="outline"
-                              disabled={replacing}
-                              onClick={() => replaceInput.current?.click()}
+                        </label>
+                        <label htmlFor="media-alt" className="block text-sm">
+                           متن جایگزین
+                           <Input
+                              id="media-alt"
+                              disabled={!canWrite}
+                              value={active.alt ?? ''}
+                              onChange={(event) => {
+                                 setActive({
+                                    ...active,
+                                    alt: event.target.value || null,
+                                 })
+                              }}
+                           />
+                        </label>
+                        <label className="block text-sm">
+                           پوشه
+                           <select
+                              className="mt-1 h-10 w-full rounded-md border bg-background px-3"
+                              disabled={!canWrite}
+                              value={active.folder ?? ''}
+                              onChange={(event) => {
+                                 setActive({
+                                    ...active,
+                                    folder: event.target.value || null,
+                                 })
+                              }}
                            >
-                              {replacing ? 'در حال جایگزینی…' : 'جایگزینی فایل'}
+                              <option value="">بدون پوشه</option>
+                              {FOLDERS.map((item) => (
+                                 <option key={item} value={item}>
+                                    {FOLDER_LABELS[item]}
+                                 </option>
+                              ))}
+                           </select>
+                        </label>
+                        {canWrite && active.mime.startsWith('image/') && (
+                           <div className="space-y-2">
+                              <input
+                                 ref={replaceInput}
+                                 className="hidden"
+                                 type="file"
+                                 accept="image/jpeg,image/png,image/webp,image/avif"
+                                 onChange={(event) => {
+                                    void replaceActiveFile(
+                                       event.target.files?.[0]
+                                    )
+                                 }}
+                              />
+                              <Button
+                                 type="button"
+                                 variant="outline"
+                                 disabled={replacing}
+                                 onClick={() => replaceInput.current?.click()}
+                              >
+                                 {replacing
+                                    ? 'در حال جایگزینی…'
+                                    : 'جایگزینی فایل'}
+                              </Button>
+                              <p className="text-xs text-muted-foreground">
+                                 {active.provider === 'blob'
+                                    ? 'قالب فایل باید با رسانهٔ فعلی یکسان باشد تا نشانی و ارجاع‌ها حفظ شوند.'
+                                    : 'در Cloudinary نشانی نسخهٔ تازه در همهٔ ارجاع‌های شناخته‌شده به‌روزرسانی می‌شود.'}
+                              </p>
+                           </div>
+                        )}
+                        {canWrite && (
+                           <Button
+                              disabled={saving}
+                              onClick={() => void saveDetails()}
+                           >
+                              {saving ? 'در حال ذخیره…' : 'ذخیره مشخصات'}
                            </Button>
-                           <p className="text-xs text-muted-foreground">
+                        )}
+                        <div className="rounded-lg border p-3 text-sm">
+                           <p>
+                              {active.width ?? '—'} × {active.height ?? '—'} ·{' '}
+                              {formatBytes(active.size)} · {active.mime}
+                           </p>
+                           <p className="mt-1 break-all text-muted-foreground">
+                              {active.url}
+                           </p>
+                           <p className="mt-1">
+                              منبع:{' '}
                               {active.provider === 'blob'
-                                 ? 'قالب فایل باید با رسانهٔ فعلی یکسان باشد تا نشانی و ارجاع‌ها حفظ شوند.'
-                                 : 'در Cloudinary نشانی نسخهٔ تازه در همهٔ ارجاع‌های شناخته‌شده به‌روزرسانی می‌شود.'}
+                                 ? 'Blob'
+                                 : 'Cloudinary'}{' '}
+                              ·{' '}
+                              {new Date(active.uploadedAt).toLocaleDateString(
+                                 'fa-IR'
+                              )}
                            </p>
                         </div>
-                     )}
-                     {canWrite && (
-                        <Button
-                           disabled={saving}
-                           onClick={() => void saveDetails()}
-                        >
-                           {saving ? 'در حال ذخیره…' : 'ذخیره مشخصات'}
-                        </Button>
-                     )}
-                     <div className="rounded-lg border p-3 text-sm">
-                        <p>
-                           {active.width ?? '—'} × {active.height ?? '—'} ·{' '}
-                           {formatBytes(active.size)} · {active.mime}
-                        </p>
-                        <p className="mt-1 break-all text-muted-foreground">
-                           {active.url}
-                        </p>
-                        <p className="mt-1">
-                           منبع:{' '}
-                           {active.provider === 'blob' ? 'Blob' : 'Cloudinary'}{' '}
-                           ·{' '}
-                           {new Date(active.uploadedAt).toLocaleDateString(
-                              'fa-IR'
+                        <section>
+                           <h3 className="mb-2 font-medium">
+                              محل‌های استفاده ({usage.length})
+                           </h3>
+                           {usage.length === 0 ? (
+                              <p className="text-sm text-muted-foreground">
+                                 در حال حاضر استفاده‌ای ثبت نشده است.
+                              </p>
+                           ) : (
+                              <ul className="space-y-2">
+                                 {usage.map((item) => (
+                                    <li key={`${item.kind}:${item.id}`}>
+                                       <a
+                                          className="text-sm text-primary underline"
+                                          href={item.href}
+                                       >
+                                          {item.label} — {item.kind}
+                                       </a>
+                                    </li>
+                                 ))}
+                              </ul>
                            )}
-                        </p>
-                     </div>
-                     <section>
-                        <h3 className="mb-2 font-medium">
-                           محل‌های استفاده ({usage.length})
-                        </h3>
-                        {usage.length === 0 ? (
-                           <p className="text-sm text-muted-foreground">
-                              در حال حاضر استفاده‌ای ثبت نشده است.
-                           </p>
-                        ) : (
-                           <ul className="space-y-2">
-                              {usage.map((item) => (
-                                 <li key={`${item.kind}:${item.id}`}>
-                                    <a
-                                       className="text-sm text-primary underline"
-                                       href={item.href}
-                                    >
-                                       {item.label} — {item.kind}
-                                    </a>
-                                 </li>
-                              ))}
-                           </ul>
+                        </section>
+                        {canDelete && (
+                           <Button
+                              variant="destructive"
+                              onClick={() => void removeActive()}
+                           >
+                              حذف نرم رسانه
+                           </Button>
                         )}
-                     </section>
-                     {canDelete && (
-                        <Button
-                           variant="destructive"
-                           onClick={() => void removeActive()}
-                        >
-                           حذف نرم رسانه
-                        </Button>
-                     )}
-                  </div>
-               </aside>
-            </div>
-         )}
+                     </div>
+                  </DialogPrimitive.Content>
+               </DialogPrimitive.Portal>
+            )}
+         </DialogPrimitive.Root>
       </main>
    )
 }
