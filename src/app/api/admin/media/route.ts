@@ -30,6 +30,14 @@ interface MediaAsset {
    size: number
 }
 
+interface CloudinaryResource {
+   secure_url?: string
+   public_id?: string
+   format?: string
+   created_at?: string
+   bytes?: number
+}
+
 async function availableSources() {
    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME?.trim()
    const cloudApiKey = process.env.CLOUDINARY_API_KEY?.trim()
@@ -93,41 +101,43 @@ async function listCloudinaryAssets(
       max_results: String(PAGE_SIZE),
    })
    if (cursor) search.set('next_cursor', cursor)
+   const authorization = Buffer.from([apiKey, apiSecret].join(':')).toString(
+      'base64'
+   )
    const response = await fetch(
       `https://api.cloudinary.com/v1_1/${cloudName}/resources/image/upload?${search}`,
       {
-         headers: {
-            Authorization: `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString('base64')}`,
-         },
+         headers: { Authorization: `Basic ${authorization}` },
          cache: 'no-store',
-         signal: AbortSignal.timeout(8_000),
+         signal: AbortSignal.timeout(8000),
       }
    )
    if (!response.ok) throw new Error('MEDIA_LIBRARY_UNAVAILABLE')
 
    const result = (await response.json()) as {
-      resources?: Array<{
-         secure_url?: string
-         public_id?: string
-         format?: string
-         created_at?: string
-         bytes?: number
-      }>
+      resources?: CloudinaryResource[]
       next_cursor?: string
    }
    const allowedFormats = new Set<string>(ALLOWED_IMAGE_FORMATS)
    const assets = (result.resources ?? [])
       .filter(
-         (asset) =>
-            asset.public_id?.startsWith(`${UPLOAD_FOLDER}/`) &&
-            asset.secure_url &&
-            asset.format &&
+         (
+            asset
+         ): asset is CloudinaryResource & {
+            public_id: string
+            secure_url: string
+            format: string
+         } =>
+            typeof asset.public_id === 'string' &&
+            asset.public_id.startsWith(`${UPLOAD_FOLDER}/`) &&
+            typeof asset.secure_url === 'string' &&
+            typeof asset.format === 'string' &&
             allowedFormats.has(asset.format.toLowerCase()) &&
             isSafeMediaUrl(asset.secure_url)
       )
       .map((asset) => ({
-         url: asset.secure_url!,
-         name: `${asset.public_id?.split('/').at(-1) ?? 'image'}.${asset.format}`,
+         url: asset.secure_url,
+         name: `${asset.public_id.split('/').at(-1) ?? 'image'}.${asset.format}`,
          uploadedAt: asset.created_at ?? '',
          size: asset.bytes ?? 0,
       }))
@@ -162,9 +172,9 @@ export async function GET(request: Request) {
    if (!parsed.data.source) {
       return NextResponse.json(
          {
-            sources: Object.entries(sources)
-               .filter(([, enabled]) => enabled)
-               .map(([name]) => name),
+            sources: (['blob', 'cloudinary'] as const).filter(
+               (source) => sources[source]
+            ),
          },
          { headers: { 'Cache-Control': 'no-store' } }
       )

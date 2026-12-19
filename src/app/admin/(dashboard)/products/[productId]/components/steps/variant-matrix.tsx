@@ -3,7 +3,6 @@
 import { MediaPicker } from '@/components/admin/shared/media-picker'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import { Input } from '@/components/admin/ui/input'
-
 import { useTranslations } from 'next-intl'
 
 import { numberOrUndefined } from './attribute-fields'
@@ -187,9 +186,9 @@ export function VariantMatrix({
                            <MediaPicker
                               compact
                               disabled={disabled}
-                              onSelect={(url) =>
+                              onSelect={(url) => {
                                  onPatch(rowIndex, { image: url })
-                              }
+                              }}
                            />
                         </div>
                      </td>

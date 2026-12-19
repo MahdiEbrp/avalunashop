@@ -12,6 +12,7 @@ import {
    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
+   type ProductSearchParams,
    type ProductSortKey,
    type SortDirection,
    buildProductSortHref,
@@ -330,6 +331,53 @@ function AdminTableEmptyState({
             )
          }
       />
+   )
+}
+
+interface SortHeaderProps {
+   columnKey: ProductSortKey
+   label: string
+   className?: string
+   sort: { key: ProductSortKey; dir: SortDirection } | null
+   params: ProductSearchParams
+}
+
+function SortHeader({
+   columnKey,
+   label,
+   className,
+   sort,
+   params,
+}: Readonly<SortHeaderProps>) {
+   const activeDirection = sort?.key === columnKey ? sort.dir : null
+   const ariaSortByDirection = {
+      asc: 'ascending',
+      desc: 'descending',
+   } as const
+   const ariaSort = activeDirection
+      ? ariaSortByDirection[activeDirection]
+      : 'none'
+   let Icon = ArrowUpDownIcon
+   if (activeDirection === 'asc') Icon = ArrowUpIcon
+   else if (activeDirection === 'desc') Icon = ArrowDownIcon
+
+   return (
+      <th
+         scope="col"
+         aria-sort={ariaSort}
+         className={cn(
+            'text-muted-foreground px-3 py-2.5 text-start text-xs font-medium whitespace-nowrap',
+            className
+         )}
+      >
+         <Link
+            href={buildProductSortHref(params, columnKey)}
+            className="inline-flex items-center gap-1.5 hover:text-foreground"
+         >
+            {label}
+            <Icon className="size-3.5" aria-hidden="true" />
+         </Link>
+      </th>
    )
 }
 

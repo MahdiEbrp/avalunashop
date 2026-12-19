@@ -178,8 +178,12 @@ export function BlogEditor({
             <span className="text-sm font-medium">تصویر جلد</span>
             <MediaField
                value={values.image ? [values.image] : []}
-               onChange={(url) => update('image', url)}
-               onRemove={() => update('image', '')}
+               onChange={(url) => {
+                  update('image', url)
+               }}
+               onRemove={() => {
+                  update('image', '')
+               }}
             />
          </div>
          <label className="block space-y-1">

@@ -3,10 +3,13 @@ import { AdminPageSurface } from '@/components/admin/shared/page-surface'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { SearchXIcon } from 'lucide-react'
 import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
-const readRepoFile = (relativePath: string) =>
-   readFileSync(new URL(`../../../${relativePath}`, import.meta.url), 'utf8')
+const readRepoFile = (relativePath: string) => {
+   // eslint-disable-next-line security/detect-non-literal-fs-filename -- callers pass fixed repository paths in this contract test
+   return readFileSync(path.join(process.cwd(), relativePath), 'utf8')
+}
 
 describe('admin UI architecture contract', () => {
    it('mounts a single scoped admin page surface from the dashboard shell', () => {

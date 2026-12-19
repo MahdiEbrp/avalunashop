@@ -3,6 +3,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
+vi.mock('@/components/admin/shared/media-field', () => ({
+   MediaField: () => null,
+}))
 
 const authors = [{ id: 'a1', name: 'نویسنده', email: 'author@example.test' }]
 function editorForm() {
@@ -40,9 +43,12 @@ describe('admin blog editor', () => {
       fireEvent.change(screen.getByLabelText('عنوان مقاله'), {
          target: { value: 'راهنمای جدید' },
       })
-      fireEvent.change(screen.getByLabelText('نشانی تصویر جلد'), {
-         target: { value: '/uploads/new.webp' },
-      })
+      fireEvent.change(
+         screen.getByLabelText('نشانی تصویر جلد (نشانی مستقیم)'),
+         {
+            target: { value: '/uploads/new.webp' },
+         }
+      )
       fireEvent.change(screen.getByLabelText('خلاصه'), {
          target: { value: 'خلاصه' },
       })
@@ -89,9 +95,12 @@ describe('admin blog editor', () => {
       fireEvent.change(screen.getByLabelText('عنوان مقاله'), {
          target: { value: 'راهنما' },
       })
-      fireEvent.change(screen.getByLabelText('نشانی تصویر جلد'), {
-         target: { value: '/cover.webp' },
-      })
+      fireEvent.change(
+         screen.getByLabelText('نشانی تصویر جلد (نشانی مستقیم)'),
+         {
+            target: { value: '/cover.webp' },
+         }
+      )
       fireEvent.change(screen.getByLabelText('خلاصه'), {
          target: { value: 'خلاصه' },
       })
