@@ -275,7 +275,7 @@ build (`next start`) against a live PostgreSQL and talk to it over HTTP.
 
 ```bash
 npm run test:unit            # Vitest unit tests
-npm run test:unit:coverage   # the same, gated at 100% on every metric
+npm run test:unit:coverage   # the same, with a coverage report (no percentage gate)
 npm run test:e2e             # end-to-end tests
 npm run test:stress          # load and concurrency tests
 npm test                     # e2e then stress
@@ -285,8 +285,9 @@ npm test                     # e2e then stress
 `tests/unit/**/*.test.tsx`) with `tests/setup.ts` pinning a deterministic environment. Prisma,
 `next/headers`, `next/navigation`, `next-intl` and the font loader are replaced by doubles in
 `tests/stubs` and `tests/unit/support`, so no database or network is needed. `test:unit:coverage`
-enforces **100% lines, branches, functions and statements** over `src/**`; `v8 ignore` comments are
-reserved for provably unreachable guards and each one says why.
+reports lines, branches, functions and statements over `src/**` without a minimum percentage;
+coverage remains visible but does not fail the run. `v8 ignore` comments are reserved for
+provably unreachable guards and each one says why.
 
 `DATABASE_URL` and a PostgreSQL database are required (`npm run db:push`). The suites create their
 own fixtures: they complete the install wizard on a fresh database (or reuse an existing
