@@ -136,7 +136,7 @@ describe('GET /api/admin/users/export', () => {
       /* `response.text()` strips the BOM as it decodes, so the bytes are the
          only honest way to assert it is there. */
       const bytes = new Uint8Array(await response.arrayBuffer())
-      expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xef, 0xbb, 0xbf])
+      expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xEF, 0xBB, 0xBF])
 
       /* One read: the body stream cannot be consumed twice. */
       const body = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes)

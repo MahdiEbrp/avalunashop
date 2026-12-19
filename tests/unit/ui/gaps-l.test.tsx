@@ -113,10 +113,10 @@ describe('image upload without a secure url', () => {
       )
 
       act(() => {
-         widgetState.onSuccess?.({ info: {} })
+         void widgetState.onSuccess?.({ info: {} })
       })
       act(() => {
-         widgetState.onSuccess?.()
+         void widgetState.onSuccess?.()
       })
 
       expect(onChange).not.toHaveBeenCalled()

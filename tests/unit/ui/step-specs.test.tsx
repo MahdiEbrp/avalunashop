@@ -13,6 +13,38 @@ import {
 import userEvent from '@testing-library/user-event'
 import { type UseFormReturn, useForm } from 'react-hook-form'
 
+// The variant editor uses the shared media control, not a direct URL input.
+vi.mock('@/components/admin/shared/media-field', () => ({
+   MediaField: ({
+      value,
+      onChange,
+      onRemove,
+   }: {
+      value: string[]
+      onChange: (url: string) => void
+      onRemove: (url: string) => void
+   }) => (
+      <div>
+         <button
+            type="button"
+            onClick={() => {
+               onChange('https://cdn.example/black.png')
+            }}
+         >
+            انتخاب تصویر این ترکیب
+         </button>
+         <button
+            type="button"
+            onClick={() => {
+               onRemove(value[0] ?? '')
+            }}
+         >
+            حذف تصویر این ترکیب
+         </button>
+      </div>
+   ),
+}))
+
 vi.mock('react-hot-toast', () => ({
    toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }))
@@ -320,9 +352,15 @@ describe('StepSpecs — attribute value editing', () => {
 
       /* 12 Dey 1404 is 2 January 2026. The form stores ISO; only the picker
          speaks Jalali. */
-      fireEvent.change(screen.getByLabelText('سال'), { target: { value: '1404' } })
-      fireEvent.change(screen.getByLabelText('ماه'), { target: { value: '10' } })
-      fireEvent.change(screen.getByLabelText('روز'), { target: { value: '12' } })
+      fireEvent.change(screen.getByLabelText('سال'), {
+         target: { value: '1404' },
+      })
+      fireEvent.change(screen.getByLabelText('ماه'), {
+         target: { value: '10' },
+      })
+      fireEvent.change(screen.getByLabelText('روز'), {
+         target: { value: '12' },
+      })
 
       expect(probeOf('attributes')).toEqual([
          { definitionId: 'd-date', date: '2026-01-02' },
@@ -345,8 +383,12 @@ describe('StepSpecs — attribute value editing', () => {
       renderAll()
       await screen.findByText('تاریخ')
 
-      fireEvent.change(screen.getByLabelText('سال'), { target: { value: '1404' } })
-      fireEvent.change(screen.getByLabelText('ماه'), { target: { value: '10' } })
+      fireEvent.change(screen.getByLabelText('سال'), {
+         target: { value: '1404' },
+      })
+      fireEvent.change(screen.getByLabelText('ماه'), {
+         target: { value: '10' },
+      })
       /* Dey has 30 days, so 31 must not commit. */
       expect(screen.getByLabelText('روز')).toBeInTheDocument()
 
@@ -372,61 +414,61 @@ describe('StepSpecs — attribute value editing', () => {
       ])
    })
 
-describe('StepSpecs — values from a previous category', () => {
-   it('names a value whose attribute is no longer in scope', async () => {
-      /* The admin moved the product to a category where «حافظه» does not
+   describe('StepSpecs — values from a previous category', () => {
+      it('names a value whose attribute is no longer in scope', async () => {
+         /* The admin moved the product to a category where «حافظه» does not
          apply. The value is still in the form, invisible, and the next save
          would write it — so the step has to say so. */
-      allTypes()
-      renderAll({
-         categoryIds: ['c1'],
-         /* `d-date` is in `allTypes`, `d-gone` is not. */
-         attributes: [
-            { definitionId: 'd-gone', text: '8GB' },
+         allTypes()
+         renderAll({
+            categoryIds: ['c1'],
+            /* `d-date` is in `allTypes`, `d-gone` is not. */
+            attributes: [
+               { definitionId: 'd-gone', text: '8GB' },
+               { definitionId: 'd-text', text: 'ABS' },
+            ],
+         })
+
+         expect(
+            await screen.findByText(/۱ مقدار مربوط به دستهٔ قبلی/)
+         ).toBeInTheDocument()
+         expect(
+            screen.getByRole('checkbox', { name: 'این مقدارها را نگه دار' })
+         ).toBeChecked()
+      })
+
+      it('stays quiet when every value still applies', async () => {
+         allTypes()
+         renderAll({ attributes: [{ definitionId: 'd-text', text: 'ABS' }] })
+
+         await screen.findByText('متن')
+
+         expect(
+            screen.queryByText(/مقدار مربوط به دستهٔ قبلی/)
+         ).not.toBeInTheDocument()
+      })
+
+      it('drops the orphans when the admin unticks «keep»', async () => {
+         const user = userEvent.setup()
+         allTypes()
+         renderAll({
+            attributes: [
+               { definitionId: 'd-gone', text: '8GB' },
+               { definitionId: 'd-text', text: 'ABS' },
+            ],
+         })
+
+         const keep = await screen.findByRole('checkbox', {
+            name: 'این مقدارها را نگه دار',
+         })
+         await user.click(keep)
+
+         /* Only the in-scope draft is left to be submitted. */
+         expect(probeOf('attributes')).toEqual([
             { definitionId: 'd-text', text: 'ABS' },
-         ],
+         ])
       })
-
-      expect(
-         await screen.findByText(/۱ مقدار مربوط به دستهٔ قبلی/)
-      ).toBeInTheDocument()
-      expect(
-         screen.getByRole('checkbox', { name: 'این مقدارها را نگه دار' })
-      ).toBeChecked()
    })
-
-   it('stays quiet when every value still applies', async () => {
-      allTypes()
-      renderAll({ attributes: [{ definitionId: 'd-text', text: 'ABS' }] })
-
-      await screen.findByText('متن')
-
-      expect(
-         screen.queryByText(/مقدار مربوط به دستهٔ قبلی/)
-      ).not.toBeInTheDocument()
-   })
-
-   it('drops the orphans when the admin unticks «keep»', async () => {
-      const user = userEvent.setup()
-      allTypes()
-      renderAll({
-         attributes: [
-            { definitionId: 'd-gone', text: '8GB' },
-            { definitionId: 'd-text', text: 'ABS' },
-         ],
-      })
-
-      const keep = await screen.findByRole('checkbox', {
-         name: 'این مقدارها را نگه دار',
-      })
-      await user.click(keep)
-
-      /* Only the in-scope draft is left to be submitted. */
-      expect(probeOf('attributes')).toEqual([
-         { definitionId: 'd-text', text: 'ABS' },
-      ])
-   })
-})
 
    it('clears the single select when its chip is pressed again', async () => {
       allTypes()
@@ -860,7 +902,8 @@ describe('StepSpecs — quick-create attribute dialog', () => {
       await waitFor(() => {
          expect(
             fetch.mock.calls.some(
-               ([, init]) => (init as RequestInit | undefined)?.method === 'POST'
+               ([, init]) =>
+                  (init as RequestInit | undefined)?.method === 'POST'
             )
          ).toBe(true)
       })
@@ -899,7 +942,8 @@ describe('StepSpecs — quick-create attribute dialog', () => {
       await waitFor(() => {
          expect(
             fetch.mock.calls.some(
-               ([, init]) => (init as RequestInit | undefined)?.method === 'POST'
+               ([, init]) =>
+                  (init as RequestInit | undefined)?.method === 'POST'
             )
          ).toBe(true)
       })
@@ -1183,8 +1227,9 @@ describe('StepSpecs — variant axes and matrix', () => {
       })
       await screen.findByRole('button', { name: 'افزودن مقدار' })
 
-      const input = screen.getByLabelText('تصویر این ترکیب (اختیاری)')
-      await user().type(input, 'https://cdn.example/black.png')
+      await user().click(
+         screen.getByRole('button', { name: 'انتخاب تصویر این ترکیب' })
+      )
       const written = JSON.parse(
          screen.getByTestId('variants').textContent ?? '[]'
       ) as { image?: string | null }[]
@@ -1193,7 +1238,9 @@ describe('StepSpecs — variant axes and matrix', () => {
       /* Clearing the field stores null — "this combination uses the product
          gallery" — rather than the empty string, which the API would have to
          guess about. */
-      await user().clear(input)
+      await user().click(
+         screen.getByRole('button', { name: 'حذف تصویر این ترکیب' })
+      )
       const cleared = JSON.parse(
          screen.getByTestId('variants').textContent ?? '[]'
       ) as { image?: string | null }[]

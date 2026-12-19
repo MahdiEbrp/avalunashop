@@ -153,7 +153,7 @@ export async function POST(request: Request, context: RouteContext) {
          const current = await tx.mediaAsset.findFirst({
             where: { id, provider: 'Cloudinary', deletedAt: null },
          })
-         if (!current || current.url !== before.url) return null
+         if (current?.url !== before.url) return null
 
          const referenceCounts = await replaceMediaUrlReferences(
             tx,

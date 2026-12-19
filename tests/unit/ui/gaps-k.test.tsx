@@ -10,8 +10,11 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { widgetState } from '../../stubs/next-cloudinary'
 import { last } from '../support/assert'
+import {
+   finishSignedImageUpload,
+   stubSignedImageUpload,
+} from '../support/cloudinary-upload'
 import { setCookie } from '../support/cookies'
 import { rejectWith } from '../support/http'
 import { noop } from '../support/noop'
@@ -63,7 +66,14 @@ describe('admin product form image list', () => {
       /* The upload control lives on the media step. Forward pills are gated
          now, so reach media the way the wizard intends: walk to review, then
          press the media row's «ویرایش». */
-      for (const label of ['تصاویر', 'قیمت و موجودی', 'دسته‌بندی و نمایش', 'مشخصات محصول', 'تنوع‌ها', 'بازبینی و انتشار']) {
+      for (const label of [
+         'تصاویر',
+         'قیمت و موجودی',
+         'دسته‌بندی و نمایش',
+         'مشخصات محصول',
+         'تنوع‌ها',
+         'بازبینی و انتشار',
+      ]) {
          await user().click(screen.getByRole('button', { name: /^بعدی: / }))
          await waitFor(() => {
             expect(screen.getByRole('button', { name: label })).toHaveAttribute(
@@ -75,13 +85,11 @@ describe('admin product form image list', () => {
 
       await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[1])
 
+      const register = stubSignedImageUpload(
+         'https://res.cloudinary.com/demo/image/upload/v1/first.png'
+      )
       act(() => {
-         widgetState.onSuccess?.({
-            info: {
-               secure_url:
-                  'https://res.cloudinary.com/demo/image/upload/v1/first.png',
-            },
-         })
+         finishSignedImageUpload('avalunashop/first')
       })
 
       /* One thumbnail now exists, with one trash button. (The header's delete
@@ -95,13 +103,13 @@ describe('admin product form image list', () => {
          ).toHaveLength(1)
       })
 
-      act(() => {
-         widgetState.onSuccess?.({
-            info: {
-               secure_url:
-                  'https://res.cloudinary.com/demo/image/upload/v1/second.png',
-            },
+      register.mockResolvedValueOnce(
+         Response.json({
+            url: 'https://res.cloudinary.com/demo/image/upload/v1/second.png',
          })
+      )
+      act(() => {
+         finishSignedImageUpload('avalunashop/second')
       })
 
       await waitFor(() => {
@@ -111,6 +119,7 @@ describe('admin product form image list', () => {
                .filter((b) => b.className.includes('destructive'))
          ).toHaveLength(2)
       })
+      vi.unstubAllGlobals()
    })
 
    it('reports a failed delete with the generic message', async () => {
@@ -200,9 +209,7 @@ describe('admin product form image list', () => {
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
-      await user().click(
-         screen.getByRole('button', { name: 'ذخیره و انتشار' })
-      )
+      await user().click(screen.getByRole('button', { name: 'ذخیره و انتشار' }))
 
       await waitFor(() => {
          expect(hot.error).toHaveBeenCalledWith(

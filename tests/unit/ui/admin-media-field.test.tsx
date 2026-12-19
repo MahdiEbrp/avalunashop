@@ -13,7 +13,9 @@ vi.mock('@/components/admin/shared/image-upload', () => ({
       <button
          type="button"
          data-gallery={String(showGallery)}
-         onClick={() => onChange('/new.webp')}
+         onClick={() => {
+            onChange('/new.webp')
+         }}
       >
          upload mock
       </button>
