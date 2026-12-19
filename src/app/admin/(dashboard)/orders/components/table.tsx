@@ -1,5 +1,6 @@
 'use client'
 
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Button } from '@/components/admin/ui/button'
 import {
    StatusBadge,
@@ -114,43 +115,34 @@ function RowActions({ id }: Readonly<{ id: string }>) {
    )
 }
 
-function EmptyState({
+function AdminTableEmptyState({
    hasActiveFilters,
 }: Readonly<{ hasActiveFilters: boolean }>) {
-   if (!hasActiveFilters) {
-      return (
-         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
-               <ShoppingCartIcon className="h-7 w-7" aria-hidden="true" />
-            </span>
-            <p className="text-base font-semibold tracking-normal">
-               {ordersT('ordersFreshTitle')}
-            </p>
-            <p className="max-w-md text-sm leading-6 text-muted-foreground">
-               {ordersT('ordersFreshDescription')}
-            </p>
-         </div>
-      )
-   }
-
    return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
-         <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
-            <SearchXIcon className="h-7 w-7" aria-hidden="true" />
-         </span>
-         <p className="text-base font-semibold tracking-normal">
-            {ordersT('ordersEmptyTitle')}
-         </p>
-         <p className="max-w-md text-sm leading-6 text-muted-foreground">
-            {ordersT('ordersEmptyDescription')}
-         </p>
-         <Button size="sm" variant="outline" asChild>
-            <Link href="/admin/orders" className="mt-1">
-               <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
-               {ordersT('ordersEmptyClear')}
-            </Link>
-         </Button>
-      </div>
+      <AdminEmptyState
+         icon={hasActiveFilters ? SearchXIcon : ShoppingCartIcon}
+         title={
+            hasActiveFilters
+               ? ordersT('ordersEmptyTitle')
+               : ordersT('ordersFreshTitle')
+         }
+         description={
+            hasActiveFilters
+               ? ordersT('ordersEmptyDescription')
+               : ordersT('ordersFreshDescription')
+         }
+         variant={hasActiveFilters ? 'no-results' : 'no-data'}
+         action={
+            hasActiveFilters ? (
+               <Button size="sm" variant="outline" asChild>
+                  <Link href="/admin/orders">
+                     <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
+                     {ordersT('ordersEmptyClear')}
+                  </Link>
+               </Button>
+            ) : undefined
+         }
+      />
    )
 }
 
@@ -159,7 +151,7 @@ export function OrderTable({
    hasActiveFilters = false,
 }: Readonly<OrderTableProps>) {
    if (data.length === 0) {
-      return <EmptyState hasActiveFilters={hasActiveFilters} />
+      return <AdminTableEmptyState hasActiveFilters={hasActiveFilters} />
    }
 
    return (

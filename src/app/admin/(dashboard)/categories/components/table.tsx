@@ -1,5 +1,6 @@
 'use client'
 
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
@@ -246,90 +247,36 @@ function TitleCell({
    )
 }
 
-function EmptyState({
+function AdminTableEmptyState({
    hasActiveFilters,
 }: Readonly<{ hasActiveFilters: boolean }>) {
-   if (!hasActiveFilters) {
-      return (
-         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
-               <FolderTreeIcon className="h-7 w-7" aria-hidden="true" />
-            </span>
-            <p className="text-base font-semibold tracking-normal">
-               {categoriesT('categoriesFreshTitle')}
-            </p>
-            <p className="max-w-md text-sm leading-6 text-muted-foreground">
-               {categoriesT('categoriesFreshDescription')}
-            </p>
-         </div>
-      )
-   }
-
    return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
-         <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
-            <SearchXIcon className="h-7 w-7" aria-hidden="true" />
-         </span>
-         <p className="text-base font-semibold tracking-normal">
-            {categoriesT('categoriesEmptyTitle')}
-         </p>
-         <p className="max-w-md text-sm leading-6 text-muted-foreground">
-            {categoriesT('categoriesEmptyDescription')}
-         </p>
-         <Button size="sm" variant="outline" asChild>
-            <Link href="/admin/categories" className="mt-1">
-               <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
-               {categoriesT('categoriesEmptyClear')}
-            </Link>
-         </Button>
-      </div>
+      <AdminEmptyState
+         icon={hasActiveFilters ? SearchXIcon : FolderTreeIcon}
+         title={
+            hasActiveFilters
+               ? categoriesT('categoriesEmptyTitle')
+               : categoriesT('categoriesFreshTitle')
+         }
+         description={
+            hasActiveFilters
+               ? categoriesT('categoriesEmptyDescription')
+               : categoriesT('categoriesFreshDescription')
+         }
+         variant={hasActiveFilters ? 'no-results' : 'no-data'}
+         action={
+            hasActiveFilters ? (
+               <Button size="sm" variant="outline" asChild>
+                  <Link href="/admin/categories">
+                     <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
+                     {categoriesT('categoriesEmptyClear')}
+                  </Link>
+               </Button>
+            ) : undefined
+         }
+      />
    )
 }
-
-export interface CategoryTableProps {
-   /** Page-sliced tree after the URL filters pruned it — what the user sees. */
-   tree: CategoryNode[]
-   /** «default» (sortOrder) enables the reorder buttons. */
-   sort?: CategorySort
-   /** True while any URL filter is active — expands matches and swaps the empty state. */
-   hasActiveFilters?: boolean
-   onQuickEdit: (node: CategoryNode) => void
-   onAddChild: (parentId: string) => void
-   onDeleted: () => void
-   onChanged: () => void
-}
-
-const nf = new Intl.NumberFormat('fa-IR')
-
-function collectIds(nodes: CategoryNode[]): string[] {
-   const ids: string[] = []
-   const walk = (list: CategoryNode[]) => {
-      for (const node of list) {
-         ids.push(node.id)
-         walk(node.children)
-      }
-   }
-   walk(nodes)
-
-   return ids
-}
-
-function flattenVisible(
-   nodes: CategoryNode[],
-   expanded: Set<string>
-): { node: CategoryNode; depth: number }[] {
-   const rows: { node: CategoryNode; depth: number }[] = []
-   const walk = (list: CategoryNode[], depth: number) => {
-      for (const node of list) {
-         rows.push({ node, depth })
-         if (expanded.has(node.id)) walk(node.children, depth + 1)
-      }
-   }
-   walk(nodes, 0)
-
-   return rows
-}
-
 export function CategoryTable({
    tree,
    sort = 'default',
@@ -442,7 +389,7 @@ export function CategoryTable({
    }
 
    if (rows.length === 0) {
-      return <EmptyState hasActiveFilters={hasActiveFilters} />
+      return <AdminTableEmptyState hasActiveFilters={hasActiveFilters} />
    }
 
    return (

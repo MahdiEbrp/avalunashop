@@ -1,5 +1,6 @@
 'use client'
 
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { AlertModal } from '@/components/admin/modals/alert-modal'
 import { Button } from '@/components/admin/ui/button'
 import { useSyncedState } from '@/hooks/use-synced-state'
@@ -96,43 +97,34 @@ function StatusPill({ status }: Readonly<{ status: CodeStatus }>) {
    )
 }
 
-function EmptyState({
+function AdminTableEmptyState({
    hasActiveFilters,
 }: Readonly<{ hasActiveFilters: boolean }>) {
-   if (!hasActiveFilters) {
-      return (
-         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
-               <TagIcon className="h-7 w-7" aria-hidden="true" />
-            </span>
-            <p className="text-base font-semibold tracking-normal">
-               {codesT('codesFreshTitle')}
-            </p>
-            <p className="max-w-md text-sm leading-6 text-muted-foreground">
-               {codesT('codesFreshDescription')}
-            </p>
-         </div>
-      )
-   }
-
    return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
-         <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
-            <SearchXIcon className="h-7 w-7" aria-hidden="true" />
-         </span>
-         <p className="text-base font-semibold tracking-normal">
-            {codesT('codesEmptyTitle')}
-         </p>
-         <p className="max-w-md text-sm leading-6 text-muted-foreground">
-            {codesT('codesEmptyDescription')}
-         </p>
-         <Button size="sm" variant="outline" asChild>
-            <Link href="/admin/codes" className="mt-1">
-               <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
-               {codesT('codesEmptyClear')}
-            </Link>
-         </Button>
-      </div>
+      <AdminEmptyState
+         icon={hasActiveFilters ? SearchXIcon : TagIcon}
+         title={
+            hasActiveFilters
+               ? codesT('codesEmptyTitle')
+               : codesT('codesFreshTitle')
+         }
+         description={
+            hasActiveFilters
+               ? codesT('codesEmptyDescription')
+               : codesT('codesFreshDescription')
+         }
+         variant={hasActiveFilters ? 'no-results' : 'no-data'}
+         action={
+            hasActiveFilters ? (
+               <Button size="sm" variant="outline" asChild>
+                  <Link href="/admin/codes">
+                     <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
+                     {codesT('codesEmptyClear')}
+                  </Link>
+               </Button>
+            ) : undefined
+         }
+      />
    )
 }
 
@@ -329,7 +321,7 @@ export function CodesTable({
    }
 
    if (rows.length === 0) {
-      return <EmptyState hasActiveFilters={hasActiveFilters} />
+      return <AdminTableEmptyState hasActiveFilters={hasActiveFilters} />
    }
 
    const shared = { saving }

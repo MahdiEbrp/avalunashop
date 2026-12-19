@@ -1,5 +1,6 @@
 'use client'
 
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
@@ -294,155 +295,44 @@ function RowActions({ id, title }: Readonly<{ id: string; title: string }>) {
    )
 }
 
-function EmptyState({
+function AdminTableEmptyState({
    hasActiveFilters,
 }: Readonly<{ hasActiveFilters: boolean }>) {
-   if (!hasActiveFilters) {
-      return (
-         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border bg-card px-6 py-14 text-center">
-            <span className="bg-secondary text-muted-foreground grid size-14 place-items-center rounded-lg">
-               <PackageOpenIcon className="size-7" aria-hidden="true" />
-            </span>
-            <p className="text-base font-semibold">
-               {productsT('productsFreshTitle')}
-            </p>
-            <p className="text-muted-foreground max-w-md text-xs">
-               {productsT('productsFreshDescription')}
-            </p>
-            <Button asChild size="sm" className="mt-1">
-               <Link href="/admin/products/new">
-                  <PlusIcon className="size-4" aria-hidden="true" />
-                  {productsT('productsFreshCta')}
-               </Link>
-            </Button>
-         </div>
-      )
-   }
-
    return (
-      <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border bg-card px-6 py-14 text-center">
-         <span className="bg-secondary text-muted-foreground grid size-14 place-items-center rounded-lg">
-            <SearchXIcon className="size-7" aria-hidden="true" />
-         </span>
-         <p className="text-base font-semibold">
-            {productsT('productsEmptyTitle')}
-         </p>
-         <p className="text-muted-foreground max-w-md text-xs">
-            {productsT('productsEmptyDescription')}
-         </p>
-         <Button asChild size="sm" variant="outline" className="mt-1">
-            <Link href="/admin/products">
-               <XIcon className="size-4" aria-hidden="true" />
-               {productsT('productsEmptyClear')}
-            </Link>
-         </Button>
-      </div>
+      <AdminEmptyState
+         icon={hasActiveFilters ? SearchXIcon : PackageOpenIcon}
+         title={
+            hasActiveFilters
+               ? productsT('productsEmptyTitle')
+               : productsT('productsFreshTitle')
+         }
+         description={
+            hasActiveFilters
+               ? productsT('productsEmptyDescription')
+               : productsT('productsFreshDescription')
+         }
+         variant={hasActiveFilters ? 'no-results' : 'no-data'}
+         action={
+            hasActiveFilters ? (
+               <Button size="sm" variant="outline" asChild>
+                  <Link href="/admin/products">
+                     <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
+                     {productsT('productsEmptyClear')}
+                  </Link>
+               </Button>
+            ) : (
+               <Button size="sm" asChild>
+                  <Link href="/admin/products/new">
+                     <PlusIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
+                     {productsT('productsFreshCta')}
+                  </Link>
+               </Button>
+            )
+         }
+      />
    )
 }
 
-/**
- * A column header that sorts, with the direction announced properly.
- *
- * `aria-sort` lives on the `<th>`, not on the button: it is a property of the
- * column, and a screen reader reads it once when it enters the header cell.
- * The button is what a pointer and a keyboard use, so both paths exist without
- * one pretending to be the other.
- *
- * Clicking a column that is already active flips it; clicking a new column
- * starts at that column's own default. That default is not arbitrary — price
- * is interesting most-expensive-first and stock is interesting fewest-first,
- * so each gets the direction a shopper of the list would ask for.
- */
-/**
- * `aria-sort` is a three-valued attribute, and «none» is not the same as
- * absent: on an unsorted column it tells the reader the column *is* sortable.
- */
-function ariaSortValue(
-   active: boolean,
-   dir: SortDirection | undefined
-): 'ascending' | 'descending' | 'none' {
-   if (!active) return 'none'
-   return dir === 'asc' ? 'ascending' : 'descending'
-}
-
-/**
- * The arrow: up, down, or the neutral «this column can be sorted» pair.
- *
- * A plain function returning JSX, not a component. Building `<Icon />` by
- * assigning from a ternary is a component created during render — React
- * remounts it on every keystroke and the icon flickers.
- */
-function sortArrow(active: boolean, dir: SortDirection | undefined) {
-   const className = cn(
-      'size-3.5 shrink-0',
-      active ? 'opacity-100' : 'opacity-40'
-   )
-   if (!active) {
-      return <ArrowUpDownIcon className={className} aria-hidden="true" />
-   }
-   return dir === 'asc' ? (
-      <ArrowUpIcon className={className} aria-hidden="true" />
-   ) : (
-      <ArrowDownIcon className={className} aria-hidden="true" />
-   )
-}
-
-function SortHeader({
-   columnKey,
-   label,
-   className,
-   sort,
-   params,
-}: Readonly<{
-   columnKey: ProductSortKey
-   label: string
-   className?: string
-   sort: { key: ProductSortKey; dir: SortDirection } | null
-   params: Record<string, string | undefined>
-}>) {
-   const active = sort?.key === columnKey
-
-   return (
-      <th
-         scope="col"
-         aria-sort={ariaSortValue(active, sort?.dir)}
-         className={cn(
-            'text-muted-foreground px-3 py-2.5 text-start text-xs font-medium whitespace-nowrap',
-            className
-         )}
-      >
-         <Link
-            href={buildProductSortHref(params, columnKey)}
-            /* The icon is decorative: `aria-sort` on the `<th>` already says
-               which column and which direction, and reading «ascending» twice
-               is noise. `scroll={false}` keeps the header where it was — the
-               list is re-sorted in place, not navigated to. */
-            scroll={false}
-            className={cn(
-               'hover:text-foreground -mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors',
-               active && 'text-foreground'
-            )}
-         >
-            {label}
-            {sortArrow(active, sort?.dir)}
-         </Link>
-      </th>
-   )
-}
-
-/**
- * The products table.
- *
- * Two things were broken at 768–850px: the wrapper had `overflow-hidden`, which
- * cut the action column off instead of scrolling to it, and the action column
- * scrolled away with everything else so a row could not be acted on without
- * scrolling back. It is now `overflow-x-auto` with the action column pinned at
- * the inline-end edge, and the category/brand column is hidden under 900px so
- * the table is narrower before it ever needs to scroll.
- *
- * Rows are 64px, the header is sticky, and hover is a tint — not a lift, which
- * made the row jump under a pointer that was already moving.
- */
 export function ProductsTable({
    data,
    hasActiveFilters = false,
@@ -468,7 +358,7 @@ export function ProductsTable({
    }, [firstId, pageIds.length])
 
    if (data.length === 0) {
-      return <EmptyState hasActiveFilters={hasActiveFilters} />
+      return <AdminTableEmptyState hasActiveFilters={hasActiveFilters} />
    }
 
    /* The handler arrives as an argument rather than being read from the prop,
