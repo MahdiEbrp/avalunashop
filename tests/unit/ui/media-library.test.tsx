@@ -2,6 +2,8 @@ import { MediaLibrary } from '@/app/admin/(dashboard)/media/media-library'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { widgetStateSuccessAll } from '../../stubs/next-cloudinary'
+
 const asset = {
    id: 'media-1',
    provider: 'blob',
@@ -201,6 +203,71 @@ describe('media library', () => {
       ).toBeInTheDocument()
       expect(
          screen.queryByRole('button', { name: 'جزئیات test.png' })
+      ).toBeNull()
+   })
+
+   it('refreshes the Cloudinary library only after signed registration succeeds', async () => {
+      const cloud = {
+         ...asset,
+         id: 'cloud-1',
+         provider: 'cloudinary',
+         name: 'cloud.png',
+         url: 'https://res.cloudinary.com/demo/image/upload/v1/cloud.png',
+      }
+      let registered = false
+      const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+         if (url === '/api/admin/media')
+            return Promise.resolve(
+               Response.json({ sources: ['blob', 'cloudinary'] })
+            )
+         if (url === '/api/admin/uploads/sources')
+            return Promise.resolve(
+               Response.json({ blob: true, cloudinary: true })
+            )
+         if (url === '/api/admin/media/register' && init?.method === 'POST') {
+            registered = true
+            return Promise.resolve(Response.json({ url: cloud.url }))
+         }
+         if (url.includes('source=cloudinary'))
+            return Promise.resolve(
+               Response.json({
+                  assets: registered ? [cloud] : [],
+                  nextCursor: null,
+               })
+            )
+         return Promise.resolve(Response.json({ assets: [], nextCursor: null }))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      render(<MediaLibrary canWrite canDelete />)
+      await userEvent
+         .setup()
+         .selectOptions(
+            await screen.findByRole('combobox', { name: 'منبع' }),
+            'cloudinary'
+         )
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'آپلود چندفایلی Cloudinary' })
+         ).toBeEnabled()
+      )
+      act(() => {
+         void widgetStateSuccessAll({
+            info: {
+               public_id: 'avalunashop/cloud',
+               version: 1,
+               signature: 'a'.repeat(40),
+            },
+         })
+      })
+      expect(
+         await screen.findByRole('button', { name: 'جزئیات cloud.png' })
+      ).toBeInTheDocument()
+      expect(fetchMock).toHaveBeenCalledWith(
+         '/api/admin/media/register',
+         expect.objectContaining({ method: 'POST' })
+      )
+      expect(
+         screen.queryByRole('button', { name: 'آپلود چندفایلی' })
       ).toBeNull()
    })
 

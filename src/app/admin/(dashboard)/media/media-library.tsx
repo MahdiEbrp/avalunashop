@@ -2,6 +2,7 @@
 
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
+import ImageUpload from '@/components/admin/shared/image-upload'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
@@ -642,53 +643,74 @@ export function MediaLibrary({
                      <RefreshCw className="me-2 h-4 w-4" />
                      همگام‌سازی
                   </Button>
-                  <Button
-                     type="button"
-                     aria-label="ناحیهٔ آپلود چندفایلی؛ برای انتخاب کلیک کنید یا فایل‌ها را رها کنید"
-                     className={
-                        draggingFiles ? 'outline outline-2 outline-primary' : ''
-                     }
-                     onClick={() => {
-                        fileInput.current?.click()
-                     }}
-                     onDragEnter={(event) => {
-                        event.preventDefault()
-                        setDraggingFiles(true)
-                     }}
-                     onDragOver={(event) => {
-                        event.preventDefault()
-                     }}
-                     onDragLeave={(event) => {
-                        if (
-                           !event.currentTarget.contains(
-                              event.relatedTarget as Node
-                           )
-                        ) {
-                           setDraggingFiles(false)
-                        }
-                     }}
-                     onDrop={(event) => {
-                        event.preventDefault()
-                        setDraggingFiles(false)
-                        if (canWrite) {
-                           void uploadFiles(event.dataTransfer.files)
-                        }
-                     }}
-                     disabled={!canWrite || source !== 'blob'}
-                  >
-                     <ImagePlus className="me-2 h-4 w-4" />
-                     {draggingFiles ? 'فایل‌ها را رها کنید' : 'آپلود چندفایلی'}
-                  </Button>
-                  <input
-                     ref={fileInput}
-                     className="hidden"
-                     type="file"
-                     accept="image/jpeg,image/png,image/webp,image/avif"
-                     multiple
-                     onChange={(event) => {
-                        void uploadFiles(event.target.files)
-                     }}
-                  />
+                  {source === 'cloudinary' ? (
+                     <ImageUpload
+                        source="cloudinary"
+                        multiple
+                        disabled={!canWrite}
+                        value={[]}
+                        showGallery={false}
+                        onChange={() => {
+                           setSelected([])
+                           if (cursor) setCursor(null)
+                           else void load()
+                        }}
+                     />
+                  ) : (
+                     <>
+                        <Button
+                           type="button"
+                           aria-label="ناحیهٔ آپلود چندفایلی؛ برای انتخاب کلیک کنید یا فایل‌ها را رها کنید"
+                           className={
+                              draggingFiles
+                                 ? 'outline outline-2 outline-primary'
+                                 : ''
+                           }
+                           onClick={() => {
+                              fileInput.current?.click()
+                           }}
+                           onDragEnter={(event) => {
+                              event.preventDefault()
+                              setDraggingFiles(true)
+                           }}
+                           onDragOver={(event) => {
+                              event.preventDefault()
+                           }}
+                           onDragLeave={(event) => {
+                              if (
+                                 !event.currentTarget.contains(
+                                    event.relatedTarget as Node
+                                 )
+                              ) {
+                                 setDraggingFiles(false)
+                              }
+                           }}
+                           onDrop={(event) => {
+                              event.preventDefault()
+                              setDraggingFiles(false)
+                              if (canWrite) {
+                                 void uploadFiles(event.dataTransfer.files)
+                              }
+                           }}
+                           disabled={!canWrite || source !== 'blob'}
+                        >
+                           <ImagePlus className="me-2 h-4 w-4" />
+                           {draggingFiles
+                              ? 'فایل‌ها را رها کنید'
+                              : 'آپلود چندفایلی'}
+                        </Button>
+                        <input
+                           ref={fileInput}
+                           className="hidden"
+                           type="file"
+                           accept="image/jpeg,image/png,image/webp,image/avif"
+                           multiple
+                           onChange={(event) => {
+                              void uploadFiles(event.target.files)
+                           }}
+                        />
+                     </>
+                  )}
                </div>
             }
          />
