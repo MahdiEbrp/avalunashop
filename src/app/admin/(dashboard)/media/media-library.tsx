@@ -218,6 +218,8 @@ export function MediaLibrary({
    const fileInput = useRef<HTMLInputElement>(null)
    const replaceInput = useRef<HTMLInputElement>(null)
    const detailsTrigger = useRef<HTMLElement | null>(null)
+   const latestLoad = useRef(0)
+   const latestDetails = useRef(0)
 
    const params = useMemo(() => {
       const value = new URLSearchParams()
@@ -232,6 +234,7 @@ export function MediaLibrary({
    }, [source, query, folder, unused, large, cursor])
 
    const load = useCallback(async () => {
+      const request = ++latestLoad.current
       setLoading(true)
       setMessage('')
       try {
@@ -241,6 +244,7 @@ export function MediaLibrary({
             })
             if (!response.ok) throw new Error('دریافت منابع رسانه ناموفق بود.')
             const result = (await response.json()) as { sources: Source[] }
+            if (request !== latestLoad.current) return
             setSources(result.sources)
             setSource(result.sources[0] ?? '')
             if (result.sources.length === 0) setAssets([])
@@ -255,6 +259,7 @@ export function MediaLibrary({
             assets: MediaAsset[]
             nextCursor: string | null
          }
+         if (request !== latestLoad.current) return
          setAssets((current) => {
             const page = result.assets
             if (!cursor) return page
@@ -265,11 +270,12 @@ export function MediaLibrary({
          setNextCursor(result.nextCursor)
          setSources((current) => (current.length > 0 ? current : [source]))
       } catch (error) {
+         if (request !== latestLoad.current) return
          setMessage(
             error instanceof Error ? error.message : 'خطا در دریافت رسانه‌ها.'
          )
       } finally {
-         setLoading(false)
+         if (request === latestLoad.current) setLoading(false)
       }
    }, [source, params, cursor])
 
@@ -279,10 +285,17 @@ export function MediaLibrary({
       }, 0)
       return () => {
          globalThis.clearTimeout(timeout)
+         latestLoad.current += 1
       }
    }, [load])
 
+   const closeDetails = () => {
+      latestDetails.current += 1
+      setActive(null)
+   }
+
    const openDetails = async (asset: MediaAsset) => {
+      const request = ++latestDetails.current
       detailsTrigger.current =
          document.activeElement instanceof HTMLElement
             ? document.activeElement
@@ -299,9 +312,11 @@ export function MediaLibrary({
             asset: MediaAsset
             usage: MediaUsage[]
          }
+         if (request !== latestDetails.current) return
          setActive(fromApiAsset(result.asset))
          setUsage(result.usage)
       } catch (error) {
+         if (request !== latestDetails.current) return
          setMessage(
             error instanceof Error ? error.message : 'خطا در دریافت جزئیات.'
          )
@@ -567,13 +582,18 @@ export function MediaLibrary({
             return
          }
          if (!response.ok) throw new Error('حذف رسانه انجام نشد.')
-         setActive(null)
+         closeDetails()
          await load()
       } catch (error) {
          setMessage(
             error instanceof Error ? error.message : 'خطا در حذف رسانه.'
          )
       }
+   }
+
+   const resetFilterPage = () => {
+      setCursor(null)
+      setSelected([])
    }
 
    const exportParams = {
@@ -679,7 +699,7 @@ export function MediaLibrary({
                   onSubmit={(event) => {
                      event.preventDefault()
                      setQuery(searchValue)
-                     setCursor(null)
+                     resetFilterPage()
                   }}
                >
                   <Input
@@ -700,7 +720,7 @@ export function MediaLibrary({
                   value={source}
                   onChange={(event) => {
                      setSource(event.target.value as Source)
-                     setCursor(null)
+                     resetFilterPage()
                   }}
                >
                   {sources.map((item) => (
@@ -715,7 +735,7 @@ export function MediaLibrary({
                   value={folder}
                   onChange={(event) => {
                      setFolder(event.target.value)
-                     setCursor(null)
+                     resetFilterPage()
                   }}
                >
                   <option value="">همهٔ پوشه‌ها</option>
@@ -731,7 +751,7 @@ export function MediaLibrary({
                      checked={unused}
                      onChange={(event) => {
                         setUnused(event.target.checked)
-                        setCursor(null)
+                        resetFilterPage()
                      }}
                   />
                   فقط استفاده‌نشده
@@ -742,7 +762,7 @@ export function MediaLibrary({
                      checked={large}
                      onChange={(event) => {
                         setLarge(event.target.checked)
-                        setCursor(null)
+                        resetFilterPage()
                      }}
                   />
                   بزرگ‌تر از ۱ مگابایت
@@ -803,7 +823,7 @@ export function MediaLibrary({
                      setFolder('')
                      setUnused(false)
                      setLarge(false)
-                     setCursor(null)
+                     resetFilterPage()
                   }}
                   onUpload={() => fileInput.current?.click()}
                />
@@ -879,7 +899,7 @@ export function MediaLibrary({
          <DialogPrimitive.Root
             open={active !== null}
             onOpenChange={(open) => {
-               if (!open) setActive(null)
+               if (!open) closeDetails()
             }}
          >
             {active && (
@@ -902,7 +922,7 @@ export function MediaLibrary({
                            size="icon"
                            aria-label="بستن"
                            onClick={() => {
-                              setActive(null)
+                              closeDetails()
                            }}
                         >
                            <X className="h-4 w-4" />
