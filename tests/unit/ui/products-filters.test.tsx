@@ -7,6 +7,15 @@ import userEvent from '@testing-library/user-event'
  * route with the *filters* (never the page), label itself with the count, and
  * stay honest about being disabled when there is nothing to export.
  */
+const chooseCsv = async (user: {
+   click: (target: Element) => Promise<void>
+}) => {
+   await user.click(screen.getByRole('button'))
+   await user.click(
+      await screen.findByRole('menuitem', { name: 'بارگیری فایل CSV' })
+   )
+}
+
 describe('ExportCsvButton', () => {
    const params = {
       q: 'کفش',
@@ -17,7 +26,9 @@ describe('ExportCsvButton', () => {
    /* The button takes its endpoint, filename and label from the caller now:
       products and users both use it, and the label comes from each page's own
       namespace. These defaults reproduce the products call site. */
-   const Button = (overrides: Partial<Parameters<typeof ExportCsvButton>[0]> = {}) => (
+   const Button = (
+      overrides: Partial<Parameters<typeof ExportCsvButton>[0]> = {}
+   ) => (
       <ExportCsvButton
          count={124}
          params={params}
@@ -70,7 +81,7 @@ describe('ExportCsvButton', () => {
          })
 
       render(<Button count={2} />)
-      await user.click(screen.getByRole('button'))
+      await chooseCsv(user)
 
       const [url] = fetchMock.mock.calls[0] as unknown as [string]
       const query = new URL(url, 'http://localhost').searchParams
@@ -94,6 +105,37 @@ describe('ExportCsvButton', () => {
       vi.unstubAllGlobals()
    })
 
+   it('disables while the server prepares the full export', async () => {
+      const user = userEvent.setup()
+      let resolveResponse: (response: Response) => void = () => {
+         throw new Error('response resolver was not initialized')
+      }
+      const fetchMock = vi.fn(
+         () =>
+            new Promise<Response>((resolve) => {
+               resolveResponse = resolve
+            })
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:csv')
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+         () => undefined
+      )
+
+      render(<Button count={2} />)
+      const trigger = screen.getByRole('button', { name: 'خروجی (۱۲۴ مورد)' })
+      await user.click(trigger)
+      await user.click(
+         await screen.findByRole('menuitem', { name: 'بارگیری فایل CSV' })
+      )
+
+      expect(trigger).toBeDisabled()
+      resolveResponse(new Response('id\r\n', { status: 200 }))
+      await waitFor(() => expect(trigger).not.toBeDisabled())
+      vi.unstubAllGlobals()
+   })
+
    it('does not hand the user a broken file when the server fails', async () => {
       const user = userEvent.setup()
       const fetchMock = vi.fn(() =>
@@ -105,12 +147,15 @@ describe('ExportCsvButton', () => {
          .mockReturnValue('blob:csv')
 
       render(<Button count={2} params={{}} />)
-      await user.click(screen.getByRole('button'))
+      await chooseCsv(user)
 
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalled()
       })
       expect(createObjectURL).not.toHaveBeenCalled()
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'ساخت یا بارگیری فایل خروجی ناموفق بود؛ دوباره تلاش کنید.'
+      )
 
       /* The button is usable again so the operator can retry. */
       expect(screen.getByRole('button')).not.toBeDisabled()
@@ -126,7 +171,7 @@ describe('ExportCsvButton', () => {
       )
 
       render(<Button count={2} params={{}} />)
-      await user.click(screen.getByRole('button'))
+      await chooseCsv(user)
 
       await waitFor(() => {
          expect(globalThis.fetch).toHaveBeenCalled()
@@ -148,12 +193,11 @@ const clickExport = async (element: React.ReactElement) => {
    )
    vi.stubGlobal('fetch', fetchMock)
    render(element)
-   await user.click(screen.getByRole('button'))
+   await chooseCsv(user)
    return fetchMock
 }
 
 describe('ExportCsvButton is not products-only', () => {
-
    it('fetches the endpoint it was given, and saves under its filename', async () => {
       const fetchMock = await clickExport(
          <ExportCsvButton
@@ -168,6 +212,21 @@ describe('ExportCsvButton is not products-only', () => {
       const [url] = fetchMock.mock.calls[0] as unknown as [string]
       expect(url).toBe('/api/admin/users/export?type=admin')
       expect(screen.queryByRole('button')).not.toBeDisabled()
+   })
+
+   it('omits empty filter values and page parameters', async () => {
+      const fetchMock = await clickExport(
+         <ExportCsvButton
+            count={7}
+            params={{ q: '', page: '2' }}
+            endpoint="/api/admin/products/export"
+            filename="products.csv"
+            label="خروجی (۷ مورد)"
+         />
+      )
+
+      const [url] = fetchMock.mock.calls[0] as unknown as [string]
+      expect(url).toBe('/api/admin/products/export?')
    })
 
    it('still reaches the products path for the products page', async () => {

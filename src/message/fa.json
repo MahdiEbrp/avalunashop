@@ -59,6 +59,8 @@
     "uploadSourceBlob": "Vercel Blob",
     "uploadSourceCloudinary": "Cloudinary",
     "blobUploadUnavailable": "Vercel Blob تنظیم نشده است",
+    "exportCsvFile": "بارگیری فایل CSV",
+    "exportFailed": "ساخت یا بارگیری فایل خروجی ناموفق بود؛ دوباره تلاش کنید.",
     "mediaFieldHint": "از کتابخانه انتخاب کنید یا تصویر تازه‌ای بارگذاری کنید.",
     "mediaLibrary": "کتابخانهٔ رسانه",
     "mediaLibraryDescription": "تصاویر ذخیره‌شده در سرویس رسانهٔ متصل را مرور و دوباره استفاده کنید.",

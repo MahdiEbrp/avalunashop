@@ -77,7 +77,7 @@ describe('products CSV export', () => {
 
       /* EF BB BF — a string-level check would miss it, because TextDecoder
          strips the mark on the way back to UTF-8. */
-      expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xEF, 0xBB, 0xBF])
+      expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xef, 0xbb, 0xbf])
    })
 
    it('quotes a field containing a comma', async () => {
@@ -104,11 +104,22 @@ describe('products CSV export', () => {
       const body = await bodyOf(await GET(request()))
       const [header, data] = body.split('\r\n')
 
-      expect(header).toContain('finalPrice')
+      expect(header).toContain('قیمت نهایی (تومان)')
       /* price 500000 - discount 50000 */
       expect(data).toContain('450000')
+      expect(data).toContain('بله')
       /* brand and category are empty strings, not the word "null". */
       expect(data).not.toContain('null')
+   })
+
+   it('localizes an unavailable product in the spreadsheet', async () => {
+      prismaMock.product.findMany.mockResolvedValue([
+         { ...row, isAvailable: false },
+      ])
+
+      const body = await bodyOf(await GET(request()))
+
+      expect(body).toContain(',خیر,')
    })
 
    it('serves the file as a CSV attachment', async () => {

@@ -1,4 +1,4 @@
-import { ExportCsvButton } from '@/components/admin/shared/export-csv-button'
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { userStatusTone } from '@/components/admin/ui/status-badge'
@@ -131,7 +131,7 @@ export default async function UsersPage({
          />
          <div className="flex justify-end gap-2">
             {canWrite ? <NewUserButton canCreateAdmin={canErase} /> : null}
-            <ExportCsvButton
+            <ExportMenu
                count={total}
                params={{
                   ...(query.q ? { q: query.q } : {}),

@@ -15,12 +15,20 @@
  */
 import { GET } from '@/app/api/admin/users/export/route'
 
-import { ADMIN, get, mockUserReads, prismaMock, silenceConsole } from './helpers'
+import {
+   ADMIN,
+   get,
+   mockUserReads,
+   prismaMock,
+   silenceConsole,
+} from './helpers'
 
 import { prismaMock as db } from '../support/db'
 
 const consumeAll = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 vi.mock('@/lib/rate-limit', async (original) => ({
    ...(await original<typeof import('@/lib/rate-limit')>()),
    consumeAll,
@@ -62,7 +70,9 @@ beforeEach(() => {
 
 describe('GET /api/admin/users/export', () => {
    it('refuses a caller without the users section', async () => {
-      const response = await GET(get({}, 'https://localhost/api/admin/users/export'))
+      const response = await GET(
+         get({}, 'https://localhost/api/admin/users/export')
+      )
 
       expect(response.status).toBe(403)
       expect(db.user.findMany).not.toHaveBeenCalled()
@@ -106,7 +116,9 @@ describe('GET /api/admin/users/export', () => {
       await call()
 
       const select = (
-         db.user.findMany.mock.calls[0]?.[0] as { select: Record<string, unknown> }
+         db.user.findMany.mock.calls[0]?.[0] as {
+            select: Record<string, unknown>
+         }
       ).select
 
       for (const forbiddenField of [
@@ -124,38 +136,56 @@ describe('GET /api/admin/users/export', () => {
       /* `response.text()` strips the BOM as it decodes, so the bytes are the
          only honest way to assert it is there. */
       const bytes = new Uint8Array(await response.arrayBuffer())
-      expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xEF, 0xBB, 0xBF])
+      expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xef, 0xbb, 0xbf])
 
       /* One read: the body stream cannot be consumed twice. */
       const body = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes)
       const lines = body.replace('\uFEFF', '').split('\r\n')
       expect(lines[0]).toBe(
-         'id,name,email,phone,type,status,joinedAt,orders,roles'
+         'شناسه کاربر,نام,ایمیل,شماره تماس,نوع حساب,وضعیت,تاریخ عضویت (شمسی),تعداد سفارش‌ها,نقش‌ها'
       )
       expect(lines).toHaveLength(3)
       expect(lines[1]).toContain('u1')
-      expect(lines[1]).toContain('customer')
-      expect(lines[1]).toContain('active')
-      expect(lines[2]).toContain('owner')
+      expect(lines[1]).toContain('مشتری')
+      expect(lines[1]).toContain('فعال')
+      expect(lines[1]).toContain('۱۴۰۳')
+      expect(lines[2]).toContain('مدیر')
+      expect(lines[2]).toContain('مالک')
+   })
+
+   it('keeps unknown role ids available in the localized roles column', async () => {
+      db.user.findMany.mockResolvedValue([
+         {
+            ...administrator,
+            roles: [{ role: { id: 'warehouse', rank: 1 } }],
+         },
+      ])
+
+      const response = await call()
+
+      expect(await response.text()).toContain('warehouse')
    })
 
    it('derives the status with banned first', async () => {
       db.user.findMany.mockResolvedValue([
          { ...customer, isBanned: true, isEmailVerified: false },
-         { ...customer, id: 'u2', isEmailVerified: false, isPhoneVerified: false },
+         {
+            ...customer,
+            id: 'u2',
+            isEmailVerified: false,
+            isPhoneVerified: false,
+         },
       ])
 
       const response = await call()
       const body = await response.text()
 
-      expect(body).toContain('banned')
-      expect(body).toContain('unverified')
+      expect(body).toContain('مسدود')
+      expect(body).toContain('تأییدنشده')
    })
 
    it('quotes a name containing a comma instead of shifting the columns', async () => {
-      db.user.findMany.mockResolvedValue([
-         { ...customer, name: 'سارا, مدیر' },
-      ])
+      db.user.findMany.mockResolvedValue([{ ...customer, name: 'سارا, مدیر' }])
 
       const response = await call()
       const body = await response.text()
@@ -179,6 +209,8 @@ describe('GET /api/admin/users/export', () => {
       const response = await call()
 
       expect(response.status).toBe(500)
-      await expect(response.json()).resolves.toEqual({ message: 'EXPORT_FAILED' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'EXPORT_FAILED',
+      })
    })
 })

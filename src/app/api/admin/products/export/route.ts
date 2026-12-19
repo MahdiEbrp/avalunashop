@@ -3,22 +3,23 @@ import {
    buildProductOrderBy,
    buildProductWhere,
 } from '@/lib/admin/product-filters'
+import { csvCell } from '@/lib/csv'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
 
 /** Column order in the file. Stable because spreadsheets depend on it. */
 const HEADERS = [
-   'id',
-   'title',
-   'price',
-   'discount',
-   'finalPrice',
-   'stock',
-   'sales',
-   'isAvailable',
-   'category',
-   'brand',
+   'شناسه محصول',
+   'نام محصول',
+   'قیمت (تومان)',
+   'تخفیف (تومان)',
+   'قیمت نهایی (تومان)',
+   'موجودی',
+   'تعداد فروش',
+   'قابل فروش',
+   'دسته‌بندی',
+   'برند',
 ] as const
 
 /**
@@ -26,13 +27,6 @@ const HEADERS = [
  * not a spreadsheet, it is a timeout.
  */
 const MAX_EXPORT_ROWS = 5000
-
-/* Call sites coalesce the optional fields to `''` before they get here, so
-   this only ever quotes and escapes. */
-function csvCell(value: string | number | boolean): string {
-   const text = String(value)
-   return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
-}
 
 /**
  * The products CSV for the *current filter*, not the current page.
@@ -95,7 +89,7 @@ export async function GET(req: Request) {
                product.price - product.discount,
                product.stock,
                product._count.orders,
-               product.isAvailable,
+               product.isAvailable ? 'بله' : 'خیر',
                product.categories[0]?.title ?? '',
                product.brand?.title ?? '',
             ]
