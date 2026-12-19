@@ -1,5 +1,5 @@
 import { MediaLibrary } from '@/app/admin/(dashboard)/media/media-library'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const asset = {
@@ -146,6 +146,172 @@ describe('media library', () => {
       expect(
          screen.getByRole('checkbox', { name: 'فقط استفاده‌نشده' })
       ).not.toBeChecked()
+   })
+
+   it('discards an earlier provider response after changing sources', async () => {
+      let finishBlob!: (response: Response) => void
+      const blobResponse = new Promise<Response>((resolve) => {
+         finishBlob = resolve
+      })
+      const fetchMock = vi.fn((url: string) => {
+         if (url === '/api/admin/media')
+            return Promise.resolve(
+               Response.json({ sources: ['blob', 'cloudinary'] })
+            )
+         if (url.includes('source=blob')) return blobResponse
+         if (url.includes('source=cloudinary'))
+            return Promise.resolve(
+               Response.json({
+                  assets: [
+                     {
+                        ...asset,
+                        id: 'cloud-1',
+                        name: 'cloud.png',
+                        provider: 'cloudinary',
+                     },
+                  ],
+                  nextCursor: null,
+               })
+            )
+         return Promise.reject(new Error(`Unexpected request: ${url}`))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      render(<MediaLibrary canWrite canDelete />)
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledWith(
+            expect.stringContaining('source=blob'),
+            { cache: 'no-store' }
+         )
+      })
+      await userEvent
+         .setup()
+         .selectOptions(
+            screen.getByRole('combobox', { name: 'منبع' }),
+            'cloudinary'
+         )
+      expect(
+         await screen.findByRole('button', { name: 'جزئیات cloud.png' })
+      ).toBeInTheDocument()
+      await act(async () => {
+         finishBlob(Response.json({ assets: [asset], nextCursor: null }))
+         await blobResponse
+      })
+      expect(
+         screen.getByRole('button', { name: 'جزئیات cloud.png' })
+      ).toBeInTheDocument()
+      expect(
+         screen.queryByRole('button', { name: 'جزئیات test.png' })
+      ).toBeNull()
+   })
+
+   it('does not show errors from a previous filter after a newer result succeeds', async () => {
+      let failPrevious!: (reason: Error) => void
+      const previous = new Promise<Response>((_resolve, reject) => {
+         failPrevious = reject
+      })
+      const fetchMock = vi.fn((url: string) => {
+         if (url === '/api/admin/media')
+            return Promise.resolve(Response.json({ sources: ['blob'] }))
+         if (url.includes('unused=1')) return previous
+         return Promise.resolve(
+            Response.json({ assets: [asset], nextCursor: null })
+         )
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      render(<MediaLibrary canWrite canDelete />)
+      const user = userEvent.setup()
+      await screen.findByRole('button', { name: 'جزئیات test.png' })
+      await user.click(
+         screen.getByRole('checkbox', { name: 'فقط استفاده‌نشده' })
+      )
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledWith(
+            expect.stringContaining('unused=1'),
+            { cache: 'no-store' }
+         )
+      })
+      await user.click(
+         screen.getByRole('checkbox', { name: 'فقط استفاده‌نشده' })
+      )
+      expect(
+         await screen.findByRole('button', { name: 'جزئیات test.png' })
+      ).toBeInTheDocument()
+      await act(async () => {
+         failPrevious(new Error('stale outage'))
+         await expect(previous).rejects.toThrow('stale outage')
+      })
+      expect(screen.queryByText('stale outage')).toBeNull()
+      expect(
+         screen.getByRole('button', { name: 'جزئیات test.png' })
+      ).toBeInTheDocument()
+   })
+
+   it('does not reopen an obsolete details request after the sheet is closed', async () => {
+      let finishFirst!: (response: Response) => void
+      const firstResponse = new Promise<Response>((resolve) => {
+         finishFirst = resolve
+      })
+      const other = { ...asset, id: 'media-2', name: 'other.png' }
+      const fetchMock = vi.fn((url: string) => {
+         if (url === '/api/admin/media')
+            return Promise.resolve(Response.json({ sources: ['blob'] }))
+         if (url.includes('/api/admin/media?'))
+            return Promise.resolve(
+               Response.json({ assets: [asset, other], nextCursor: null })
+            )
+         if (url === '/api/admin/media/media-1') return firstResponse
+         if (url === '/api/admin/media/media-2')
+            return Promise.resolve(Response.json({ asset: other, usage: [] }))
+         return Promise.reject(new Error(`Unexpected request: ${url}`))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      render(<MediaLibrary canWrite canDelete />)
+      const user = userEvent.setup()
+      await user.click(
+         await screen.findByRole('button', { name: 'جزئیات test.png' })
+      )
+      await user.keyboard('{Escape}')
+      await user.click(screen.getByRole('button', { name: 'جزئیات other.png' }))
+      expect(await screen.findByRole('textbox', { name: 'نام' })).toHaveValue(
+         'other.png'
+      )
+      await act(async () => {
+         finishFirst(Response.json({ asset, usage: [] }))
+         await firstResponse
+      })
+      expect(screen.getByRole('textbox', { name: 'نام' })).toHaveValue(
+         'other.png'
+      )
+   })
+
+   it('clears hidden selections when filters change', async () => {
+      const fetchMock = vi.fn((url: string) =>
+         Promise.resolve(
+            Response.json(
+               url === '/api/admin/media'
+                  ? { sources: ['blob'] }
+                  : { assets: [asset], nextCursor: null }
+            )
+         )
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      render(<MediaLibrary canWrite canDelete />)
+      const user = userEvent.setup()
+      await user.click(
+         await screen.findByRole('checkbox', { name: 'انتخاب test.png' })
+      )
+      expect(
+         screen.getByRole('button', { name: 'حذف نرم' })
+      ).toBeInTheDocument()
+      await user.click(
+         screen.getByRole('checkbox', { name: 'فقط استفاده‌نشده' })
+      )
+      expect(screen.queryByRole('button', { name: 'حذف نرم' })).toBeNull()
+      expect(screen.queryByText('1 مورد انتخاب شده')).toBeNull()
+      expect(fetchMock).not.toHaveBeenCalledWith(
+         '/api/admin/media/bulk',
+         expect.anything()
+      )
    })
 
    it('reports a failed media source read without exposing write actions', async () => {
