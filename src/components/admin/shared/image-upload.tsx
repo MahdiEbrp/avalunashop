@@ -14,7 +14,7 @@ import { ImagePlus, Trash } from 'lucide-react'
 import { CldUploadWidget } from 'next-cloudinary'
 import { useTranslations } from 'next-intl'
 import Image from 'next/image'
-import { useEffect, useRef, useState } from 'react'
+import { type Ref, useEffect, useRef, useState } from 'react'
 
 interface ImageUploadProps {
    disabled?: boolean
@@ -27,6 +27,8 @@ interface ImageUploadProps {
    source?: 'blob' | 'cloudinary'
    /** Allow multiple files in the Cloudinary widget; form fields keep a single selection. */
    multiple?: boolean
+   /** Optional alternate trigger for the media library's empty state. */
+   triggerRef?: Ref<HTMLButtonElement>
 }
 
 const WIDGET_OPTIONS = {
@@ -63,6 +65,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
    showGallery = true,
    source: restrictedSource,
    multiple = false,
+   triggerRef,
 }) => {
    const t = useTranslations('common')
    const isMounted = useIsClient()
@@ -319,6 +322,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
 
                         return (
                            <Button
+                              ref={triggerRef}
                               type="button"
                               disabled={disabled}
                               variant="outline"

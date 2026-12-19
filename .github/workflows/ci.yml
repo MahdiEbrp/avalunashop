@@ -244,6 +244,8 @@ jobs:
         run: npm run build
 
       - name: End-to-end suite
+        env:
+          TEST_DISPOSABLE_DB: '1'
         run: npm run test:e2e
 
       # The stress suite boots the same production build and drives it with a
