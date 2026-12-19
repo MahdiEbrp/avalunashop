@@ -38,12 +38,15 @@ export const SECTIONS = [
       support agent answers questions and a sales agent edits orders; granting one
       should not grant the other. */
    'tickets',
+   'media',
 ] as const
 
 export type Section = (typeof SECTIONS)[number]
 
-/** Read implies the UI; write implies read. There is no "write only". */
-export type Level = 'read' | 'write'
+/** Write implies read; delete implies write and read, but write never grants delete. */
+export type Level = 'read' | 'write' | 'delete'
+
+const LEVEL_ORDER: Record<Level, number> = { read: 0, write: 1, delete: 2 }
 
 /**
  * Role id → section → highest level granted.
@@ -57,12 +60,11 @@ export type Level = 'read' | 'write'
 export const ROLE_MATRIX: Readonly<
    Record<string, Readonly<Partial<Record<Section, Level>>>>
 > = {
-   /* The primary administrator. Everything, including settings. */
-   owner: grantAll('write'),
+   /* The primary administrator. Everything, including settings and media deletion. */
+   owner: ownerGrants(),
 
-   /* A general administrator: everything an owner has except the ability to
-      change deployment-wide settings (mail transport, payment providers),
-      which is where a mistake is hardest to notice and hardest to undo. */
+   /* A general administrator: all sections except deployment-wide settings,
+      plus write-level media access. Deleting media remains owner-only. */
    admin: adminGrants(),
 
    /* Sales staff touch orders, refunds and discount codes and nothing else. */
@@ -80,6 +82,7 @@ export const ROLE_MATRIX: Readonly<
       brands: 'write',
       attributes: 'write',
       'attribute-groups': 'write',
+      media: 'write',
    },
 
    /* Support reads orders and users to answer a question. Deliberately read:
@@ -94,14 +97,21 @@ export const ROLE_MATRIX: Readonly<
 }
 
 /**
- * Everything except `settings`.
+ * Write access to every section except `settings`. Media deletion is elevated
+ * separately to the primary administrator.
  *
  * Written as a filter rather than `{ ...grantAll('write'), settings: undefined }`
  * because the latter leaves a key whose value is `undefined` — truthy on
  * `Object.keys`, falsy in the lookup, and the kind of shape that makes a
  * completeness test lie. `permissions.test.ts` asserts no entry ever holds a
- * value that is not `'read'` or `'write'`, and it caught exactly that.
+ * value outside the supported permission levels.
  */
+function ownerGrants(): Record<Section, Level> {
+   const grants = grantAll('write')
+   grants.media = 'delete'
+   return grants
+}
+
 function adminGrants(): Record<Section, Level> {
    const grants = grantAll('write')
    delete (grants as Partial<Record<Section, Level>>).settings
@@ -131,7 +141,7 @@ export const SYSTEM_ROLE_IDS = Object.keys(ROLE_MATRIX)
  * Write satisfies read, never the other way round.
  */
 export function satisfies(level: Level, required: Level): boolean {
-   return level === 'write' || required === 'read'
+   return LEVEL_ORDER[level] >= LEVEL_ORDER[required]
 }
 
 /**
@@ -151,8 +161,9 @@ export function effectiveLevel(
    for (const roleId of roleIds) {
       const granted = ROLE_MATRIX[roleId]?.[section]
       if (!granted) continue
-      if (granted === 'write') return 'write'
-      best = 'read'
+      if (granted === 'delete') return 'delete'
+      if (granted === 'write') best = 'write'
+      else if (best === null) best = 'read'
    }
 
    return best
