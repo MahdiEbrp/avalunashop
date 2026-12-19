@@ -19,10 +19,14 @@ import { useEffect, useRef, useState } from 'react'
 interface ImageUploadProps {
    disabled?: boolean
    onChange: (value: string) => void
-   onRemove: (value: string) => void
+   onRemove?: (value: string) => void
    value: string[]
    /** Render the built-in thumbnail row. Pass false when the caller renders its own. */
    showGallery?: boolean
+   /** Restrict the uploader to the library's currently selected destination. */
+   source?: 'blob' | 'cloudinary'
+   /** Allow multiple files in the Cloudinary widget; form fields keep a single selection. */
+   multiple?: boolean
 }
 
 const WIDGET_OPTIONS = {
@@ -36,12 +40,29 @@ const ACCEPT = ALLOWED_IMAGE_FORMATS.map((format) => `.${format}`).join(',')
 
 type Source = 'blob' | 'cloudinary'
 
+function availableSources(
+   blobReady: boolean,
+   cloudinaryReady: boolean,
+   restrictedSource?: Source
+): Source[] {
+   return [
+      ...(blobReady && restrictedSource !== 'cloudinary'
+         ? (['blob'] as Source[])
+         : []),
+      ...(cloudinaryReady && restrictedSource !== 'blob'
+         ? (['cloudinary'] as Source[])
+         : []),
+   ]
+}
+
 const ImageUpload: React.FC<ImageUploadProps> = ({
    disabled,
    onChange,
    onRemove,
    value,
    showGallery = true,
+   source: restrictedSource,
+   multiple = false,
 }) => {
    const t = useTranslations('common')
    const isMounted = useIsClient()
@@ -140,16 +161,18 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
    const blobReady = configured?.blob ?? isBlobUploadConfigured()
    const cloudinaryReady =
       configured?.cloudinary ?? isCloudinaryUploadConfigured()
-   const sources: Source[] = [
-      ...(blobReady ? (['blob'] as Source[]) : []),
-      ...(cloudinaryReady ? (['cloudinary'] as Source[]) : []),
-   ]
+   const sources = availableSources(
+      blobReady,
+      cloudinaryReady,
+      restrictedSource
+   )
    /* A stored preference for a source that is no longer configured would
       render the picker over nothing. */
    const activeSource: Source =
-      sources.includes(uploadSource) || sources.length === 0
+      restrictedSource ??
+      (sources.includes(uploadSource) || sources.length === 0
          ? uploadSource
-         : sources[0]
+         : sources[0])
 
    /* The server has no storage to inspect, so the first paint is nothing at
       all and hydration decides; `useIsClient`'s contract is covered by
@@ -222,7 +245,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                         <Button
                            type="button"
                            onClick={() => {
-                              onRemove(url)
+                              onRemove?.(url)
                            }}
                            variant="destructive"
                            size="sm"
@@ -287,7 +310,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                   <CldUploadWidget
                      onSuccess={onCloudinaryUpload}
                      signatureEndpoint="/api/admin/uploads/sign"
-                     options={WIDGET_OPTIONS}
+                     options={{ ...WIDGET_OPTIONS, multiple }}
                   >
                      {({ open }) => {
                         const onClick = () => {
@@ -303,7 +326,11 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                               className="flex gap-2"
                            >
                               <ImagePlus className="h-4" />
-                              <p>{t('uploadImage')}</p>
+                              <p>
+                                 {multiple
+                                    ? 'آپلود چندفایلی Cloudinary'
+                                    : t('uploadImage')}
+                              </p>
                            </Button>
                         )
                      }}

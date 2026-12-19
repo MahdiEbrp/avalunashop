@@ -13,6 +13,7 @@ export const widgetState: {
    onSuccess?: (result?: unknown) => void | Promise<void>
    successes: ((result?: unknown) => void | Promise<void>)[]
    opens: number
+   options?: { multiple?: boolean }
 } = {
    successes: [],
    opens: 0,
@@ -26,12 +27,14 @@ const open = () => {
 export const CldUploadWidget = (props: {
    children?: (args: { open: () => void }) => unknown
    onSuccess?: (result?: unknown) => void | Promise<void>
+   options?: { multiple?: boolean }
 }) => {
    const { onSuccess } = props
 
    useEffect(() => {
       if (!onSuccess) return
 
+      widgetState.options = props.options
       widgetState.successes.push(onSuccess)
       widgetState.onSuccess = onSuccess
 
@@ -39,7 +42,7 @@ export const CldUploadWidget = (props: {
          const index = widgetState.successes.lastIndexOf(onSuccess)
          if (index !== -1) widgetState.successes.splice(index, 1)
       }
-   }, [onSuccess])
+   }, [onSuccess, props.options])
 
    return props.children ? props.children({ open }) : null
 }
