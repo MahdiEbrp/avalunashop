@@ -26,6 +26,8 @@ const SIGNABLE_KEYS = new Set([
    'timestamp',
    'transformation',
    'upload_preset',
+   'overwrite',
+   'invalidate',
 ])
 
 export interface SignedUploadConfig {
