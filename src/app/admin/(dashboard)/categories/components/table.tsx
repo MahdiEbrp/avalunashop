@@ -46,6 +46,37 @@ export interface CategoryTreeItem {
    productCount: number
 }
 
+interface CategoryTableProps {
+   tree: CategoryNode[]
+   sort?: CategorySort
+   hasActiveFilters?: boolean
+   onQuickEdit: (node: CategoryNode) => void
+   onAddChild: (parentId: string) => void
+   onDeleted: () => void
+   onChanged: () => void
+}
+
+const nf = new Intl.NumberFormat('fa-IR')
+
+function collectIds(nodes: CategoryNode[]): string[] {
+   return nodes.flatMap((node) => [node.id, ...collectIds(node.children)])
+}
+
+function flattenVisible(
+   nodes: CategoryNode[],
+   expanded: Set<string>,
+   depth = 0
+): { node: CategoryNode; depth: number }[] {
+   const rows: { node: CategoryNode; depth: number }[] = []
+   for (const node of nodes) {
+      rows.push({ node, depth })
+      if (expanded.has(node.id)) {
+         rows.push(...flattenVisible(node.children, expanded, depth + 1))
+      }
+   }
+   return rows
+}
+
 interface RowHandlers {
    onReorder: (node: CategoryNode, offset: number) => void
    onDelete: (node: CategoryNode) => void

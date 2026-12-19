@@ -1,4 +1,5 @@
 import { GET } from '@/app/api/admin/media/route'
+
 import { ADMIN, get, prismaMock, silenceConsole } from './helpers'
 
 const { listBlobsMock } = vi.hoisted(() => ({ listBlobsMock: vi.fn() }))
@@ -99,36 +100,33 @@ describe('GET /api/admin/media', () => {
       vi.stubEnv('CLOUDINARY_API_KEY', 'api-key')
       vi.stubEnv('CLOUDINARY_API_SECRET', 'api-secret')
       const fetchMock = vi.fn().mockResolvedValue(
-         new Response(
-            JSON.stringify({
-               resources: [
-                  {
-                     secure_url:
-                        'https://res.cloudinary.com/my-cloud/image/upload/v1/avalunashop/hero.webp',
-                     public_id: 'avalunashop/hero',
-                     format: 'webp',
-                     created_at: '2026-01-01T00:00:00.000Z',
-                     bytes: 900,
-                  },
-                  {
-                     secure_url:
-                        'https://res.cloudinary.com/my-cloud/image/upload/v1/other/private.png',
-                     public_id: 'other/private',
-                     format: 'png',
-                     bytes: 100,
-                  },
-                  {
-                     secure_url:
-                        'https://res.cloudinary.com/my-cloud/image/upload/v1/avalunashop/unsafe.svg',
-                     public_id: 'avalunashop/unsafe',
-                     format: 'svg',
-                     bytes: 100,
-                  },
-               ],
-               next_cursor: 'cloudinary-next',
-            }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } }
-         )
+         Response.json({
+            resources: [
+               {
+                  secure_url:
+                     'https://res.cloudinary.com/my-cloud/image/upload/v1/avalunashop/hero.webp',
+                  public_id: 'avalunashop/hero',
+                  format: 'webp',
+                  created_at: '2026-01-01T00:00:00.000Z',
+                  bytes: 900,
+               },
+               {
+                  secure_url:
+                     'https://res.cloudinary.com/my-cloud/image/upload/v1/other/private.png',
+                  public_id: 'other/private',
+                  format: 'png',
+                  bytes: 100,
+               },
+               {
+                  secure_url:
+                     'https://res.cloudinary.com/my-cloud/image/upload/v1/avalunashop/unsafe.svg',
+                  public_id: 'avalunashop/unsafe',
+                  format: 'svg',
+                  bytes: 100,
+               },
+            ],
+            next_cursor: 'cloudinary-next',
+         })
       )
       vi.stubGlobal('fetch', fetchMock)
 

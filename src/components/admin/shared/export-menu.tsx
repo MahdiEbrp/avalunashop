@@ -52,10 +52,12 @@ export function ExportMenu({
          const anchor = document.createElement('a')
          anchor.href = objectUrl
          anchor.download = filename
-         document.body.appendChild(anchor)
+         document.body.append(anchor)
          anchor.click()
          anchor.remove()
-         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+         globalThis.setTimeout(() => {
+            URL.revokeObjectURL(objectUrl)
+         }, 1000)
       } catch {
          setError(true)
       } finally {

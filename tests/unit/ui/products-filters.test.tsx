@@ -7,6 +7,14 @@ import userEvent from '@testing-library/user-event'
  * route with the *filters* (never the page), label itself with the count, and
  * stay honest about being disabled when there is nothing to export.
  */
+function deferred<T>() {
+   let resolve!: (value: T) => void
+   const promise = new Promise<T>((resolvePromise) => {
+      resolve = resolvePromise
+   })
+   return { promise, resolve }
+}
+
 const chooseCsv = async (user: {
    click: (target: Element) => Promise<void>
 }) => {
@@ -97,7 +105,12 @@ describe('ExportCsvButton', () => {
          expect(createObjectURL).toHaveBeenCalled()
       })
       expect(click).toHaveBeenCalled()
-      expect(revokeObjectURL).toHaveBeenCalledWith('blob:csv')
+      await waitFor(
+         () => {
+            expect(revokeObjectURL).toHaveBeenCalledWith('blob:csv')
+         },
+         { timeout: 2000 }
+      )
 
       click.mockRestore()
       createObjectURL.mockRestore()
@@ -107,21 +120,11 @@ describe('ExportCsvButton', () => {
 
    it('disables while the server prepares the full export', async () => {
       const user = userEvent.setup()
-      let resolveResponse: (response: Response) => void = () => {
-         throw new Error('response resolver was not initialized')
-      }
-      const fetchMock = vi.fn(
-         () =>
-            new Promise<Response>((resolve) => {
-               resolveResponse = resolve
-            })
-      )
+      const response = deferred<Response>()
+      const fetchMock = vi.fn(() => response.promise)
       vi.stubGlobal('fetch', fetchMock)
       vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:csv')
-      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
-      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
-         () => undefined
-      )
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(vi.fn())
 
       render(<Button count={2} />)
       const trigger = screen.getByRole('button', { name: 'خروجی (۱۲۴ مورد)' })
@@ -131,7 +134,7 @@ describe('ExportCsvButton', () => {
       )
 
       expect(trigger).toBeDisabled()
-      resolveResponse(new Response('id\r\n', { status: 200 }))
+      response.resolve(new Response('id\r\n', { status: 200 }))
       await waitFor(() => expect(trigger).not.toBeDisabled())
       vi.unstubAllGlobals()
    })

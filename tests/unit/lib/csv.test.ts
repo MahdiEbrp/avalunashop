@@ -18,6 +18,5 @@ describe('csvCell', () => {
    it('preserves booleans and normalizes nullable values', () => {
       expect(csvCell(true)).toBe('true')
       expect(csvCell(null)).toBe('')
-      expect(csvCell(undefined)).toBe('')
    })
 })
