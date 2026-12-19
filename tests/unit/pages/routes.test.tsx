@@ -2,6 +2,7 @@ import BlogPostPage from '@/app/(store)/(routes)/blog/[slug]/page'
 import BlogIndex from '@/app/(store)/(routes)/blog/page'
 import CartPage from '@/app/(store)/(routes)/cart/page'
 import CheckoutPage from '@/app/(store)/(routes)/checkout/page'
+import ContactPage from '@/app/(store)/(routes)/contact/page'
 import Index from '@/app/(store)/(routes)/page'
 import PrivacyPage, {
    generateMetadata as privacyMetadata,
@@ -221,7 +222,7 @@ describe('blog', () => {
    })
 
    it('renders one post with its recommendations', async () => {
-      prismaMock.blog.findUnique.mockResolvedValue({
+      prismaMock.blog.findFirst.mockResolvedValue({
          slug: 'post',
          title: 'Post',
          image: '/p.png',
@@ -243,7 +244,14 @@ describe('blog', () => {
       expect(screen.getByText('# body')).toBeInTheDocument()
       expect(screen.getByText('Other')).toBeInTheDocument()
       expect(prismaMock.blog.findMany).toHaveBeenCalledWith({
-         where: { slug: { not: 'post' } },
+         where: expect.objectContaining({
+            slug: { not: 'post' },
+            isPublished: true,
+            OR: [
+               { publishedAt: null },
+               { publishedAt: { lte: expect.any(Date) } },
+            ],
+         }),
          include: { author: { select: { name: true } } },
          orderBy: [{ createdAt: 'desc' }, { slug: 'asc' }],
          take: 3,
@@ -254,7 +262,7 @@ describe('blog', () => {
       resetCacheMock()
       vi.mocked(serialize).mockClear()
       prismaMock.blog.findMany.mockResolvedValue([])
-      prismaMock.blog.findUnique.mockResolvedValue({
+      prismaMock.blog.findFirst.mockResolvedValue({
          slug: 'cached',
          title: 'Cached',
          content: '# original',
@@ -267,7 +275,7 @@ describe('blog', () => {
          blockJS: true,
          blockDangerousJS: true,
       })
-      prismaMock.blog.findUnique.mockResolvedValue({
+      prismaMock.blog.findFirst.mockResolvedValue({
          slug: 'cached',
          title: 'Cached',
          content: '# updated',
@@ -282,7 +290,7 @@ describe('blog', () => {
    })
 
    it('renders empty content fallback and calls notFound when slug does not exist', async () => {
-      prismaMock.blog.findUnique.mockResolvedValueOnce({
+      prismaMock.blog.findFirst.mockResolvedValueOnce({
          slug: 'empty',
          title: 'Empty',
          image: '/p.png',
@@ -300,7 +308,7 @@ describe('blog', () => {
       render(await BlogPostPage({ params: Promise.resolve({ slug: 'empty' }) }))
       expect(screen.getByRole('heading', { name: 'Empty' })).toBeInTheDocument()
 
-      prismaMock.blog.findUnique.mockResolvedValueOnce(null)
+      prismaMock.blog.findFirst.mockResolvedValueOnce(null)
       await expect(
          BlogPostPage({ params: Promise.resolve({ slug: 'missing' }) })
       ).rejects.toThrow(NotFoundError)
@@ -308,6 +316,22 @@ describe('blog', () => {
 })
 
 describe('static storefront pages', () => {
+   it('contact page includes a functional message form without inventing contact channels', async () => {
+      const shell = (await ContactPage()) as ReactElement<
+         ComponentProps<typeof PolicyPage>
+      >
+      render(await PolicyPage(shell.props))
+      expect(
+         screen.getByRole('heading', { name: 'ارسال پیام' })
+      ).toBeInTheDocument()
+      expect(screen.getByLabelText('نام')).toBeRequired()
+      expect(screen.getByLabelText('موضوع')).toBeRequired()
+      expect(screen.getByLabelText('پیام')).toBeRequired()
+      expect(
+         screen.getByText(/وارد کردن ایمیل یا تلفن الزامی است/)
+      ).toBeInTheDocument()
+   })
+
    it('privacy policy has content', async () => {
       const shell = (await PrivacyPage()) as ReactElement<
          ComponentProps<typeof PolicyPage>

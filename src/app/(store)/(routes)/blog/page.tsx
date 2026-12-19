@@ -19,9 +19,15 @@ export default async function Index({
          ? parsed
          : 1
    const pageSize = 24
+   const now = new Date()
+   const publicationFilter = {
+      isPublished: true,
+      OR: [{ publishedAt: null }, { publishedAt: { lte: now } }],
+   }
    const [t, blogs] = await Promise.all([
       getTranslations('blog'),
       prisma.blog.findMany({
+         where: publicationFilter,
          include: { author: { select: { name: true } } },
          orderBy: [{ createdAt: 'desc' }, { slug: 'asc' }],
          skip: (page - 1) * pageSize,

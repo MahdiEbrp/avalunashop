@@ -17,7 +17,13 @@ export default async function sitemap() {
       lastModified: updatedAt,
    }))
 
-   const blogRows = await prisma.blog.findMany()
+   const now = new Date()
+   const blogRows = await prisma.blog.findMany({
+      where: {
+         isPublished: true,
+         OR: [{ publishedAt: null }, { publishedAt: { lte: now } }],
+      },
+   })
    const blogs = blogRows.map(({ slug, updatedAt }) => ({
       url: absoluteUrl(`/blog/${slug}`),
       lastModified: updatedAt,

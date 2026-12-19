@@ -94,6 +94,13 @@ export default async function Index() {
             take: 12,
          }),
          prisma.blog.findMany({
+            where: {
+               isPublished: true,
+               OR: [
+                  { publishedAt: null },
+                  { publishedAt: { lte: new Date() } },
+               ],
+            },
             orderBy: { createdAt: 'desc' },
             take: 4,
             select: {

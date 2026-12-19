@@ -59,10 +59,17 @@ export type AuditAction =
    | 'TICKET_REPLY'
    | 'TICKET_STATUS_CHANGE'
    | 'TICKET_PRIORITY_CHANGE'
+   | 'CONTACT_INQUIRY_STATUS_CHANGE'
 
 /** The entity an action applies to. */
 export type AuditEntityType =
-   'Product' | 'Order' | 'Refund' | 'User' | 'AppSetting' | 'Ticket'
+   | 'Product'
+   | 'Order'
+   | 'Refund'
+   | 'User'
+   | 'AppSetting'
+   | 'Ticket'
+   | 'ContactInquiry'
 
 /**
  * Field names that must never reach the trail, lowercased for comparison.
