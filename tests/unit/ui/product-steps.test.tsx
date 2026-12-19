@@ -9,7 +9,7 @@ import {
    splitKeywords,
 } from '@/app/admin/(dashboard)/products/[productId]/components/wizard-schema'
 import { Form } from '@/components/admin/ui/form'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { type UseFormReturn, useForm } from 'react-hook-form'
 
@@ -230,23 +230,37 @@ describe('StepMedia', () => {
       )
    })
 
-   it('adds an uploaded image and marks the first as main', () => {
+   it('adds a registered Cloudinary image and marks the first as main', async () => {
+      const url =
+         'https://res.cloudinary.com/demo/image/upload/v1/avalunashop/new.png'
+      vi.stubGlobal(
+         'fetch',
+         vi.fn((requestUrl: string) =>
+            Promise.resolve(
+               requestUrl.includes('/api/admin/uploads/sources')
+                  ? Response.json({ blob: false, cloudinary: true })
+                  : Response.json({ url })
+            )
+         )
+      )
       renderMedia([])
 
-      act(() => {
-         widgetStateSuccessAll({
+      await act(async () => {
+         await widgetStateSuccessAll({
             info: {
-               secure_url:
-                  'https://res.cloudinary.com/demo/image/upload/v1/new.png',
+               public_id: 'avalunashop/new',
+               version: 1,
+               signature: 'a'.repeat(40),
             },
          })
       })
 
-      expect(screen.getByTestId('probe')).toHaveTextContent(
-         JSON.stringify([
-            'https://res.cloudinary.com/demo/image/upload/v1/new.png',
-         ])
-      )
+      await waitFor(() => {
+         expect(screen.getByTestId('probe')).toHaveTextContent(
+            JSON.stringify([url])
+         )
+      })
+      vi.unstubAllGlobals()
    })
 })
 
@@ -366,7 +380,9 @@ describe('StepReview', () => {
          variants: [{ values: ['مشکی'], stock: 1 }],
       })
 
-      expect(screen.getByText('۱ ترکیب تنوع ساخته شده است.')).toBeInTheDocument()
+      expect(
+         screen.getByText('۱ ترکیب تنوع ساخته شده است.')
+      ).toBeInTheDocument()
    })
 })
 
@@ -377,7 +393,9 @@ it('renders missing basic text safely and switches its length guidance as text g
       </Harness>
    )
    expect(screen.getByRole('textbox', { name: 'نام محصول' })).toHaveValue('')
-   expect(screen.getAllByText(/برای معرفی بهتر، جزئیات بیشتری بنویسید/)).toHaveLength(2)
+   expect(
+      screen.getAllByText(/برای معرفی بهتر، جزئیات بیشتری بنویسید/)
+   ).toHaveLength(2)
    unmount()
    render(
       <Harness defaults={{ title: '', description: '' }}>
@@ -386,7 +404,10 @@ it('renders missing basic text safely and switches its length guidance as text g
    )
    const title = screen.getByRole('textbox', { name: 'نام محصول' })
    await user().type(title, 'A descriptive product title')
-   await user().type(screen.getByPlaceholderText('توضیحات محصول'), 'A useful description that is deliberately longer than fifty characters.')
+   await user().type(
+      screen.getByPlaceholderText('توضیحات محصول'),
+      'A useful description that is deliberately longer than fifty characters.'
+   )
    expect(title).toHaveValue('A descriptive product title')
    expect(screen.getAllByText(/طول مناسب/)).toHaveLength(2)
 })

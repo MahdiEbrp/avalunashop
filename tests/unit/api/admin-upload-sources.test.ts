@@ -1,9 +1,8 @@
 import { GET as sourcesGET } from '@/app/api/admin/uploads/sources/route'
-
-import { forbidden } from '@/lib/require-permission'
 import { sealValue } from '@/lib/app-secrets'
+import { forbidden } from '@/lib/require-permission'
 
-import { ADMIN, prismaMock } from './helpers'
+import { ADMIN, mockUserReads, prismaMock } from './helpers'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((module) => module.prismaModule())
@@ -27,6 +26,7 @@ const adminRequest = () =>
 describe('GET /api/admin/uploads/sources', () => {
    beforeEach(() => {
       prismaMock.appSetting.findUnique.mockResolvedValue(null)
+      mockUserReads(prismaMock, null)
    })
 
    afterEach(() => {

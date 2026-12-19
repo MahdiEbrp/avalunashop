@@ -10,8 +10,8 @@ import { vi } from 'vitest'
  */
 export const uploadWidget = vi.fn()
 export const widgetState: {
-   onSuccess?: (result?: unknown) => void
-   successes: ((result?: unknown) => void)[]
+   onSuccess?: (result?: unknown) => void | Promise<void>
+   successes: ((result?: unknown) => void | Promise<void>)[]
    opens: number
 } = {
    successes: [],
@@ -25,7 +25,7 @@ const open = () => {
 
 export const CldUploadWidget = (props: {
    children?: (args: { open: () => void }) => unknown
-   onSuccess?: (result?: unknown) => void
+   onSuccess?: (result?: unknown) => void | Promise<void>
 }) => {
    const { onSuccess } = props
 
@@ -44,10 +44,10 @@ export const CldUploadWidget = (props: {
    return props.children ? props.children({ open }) : null
 }
 
-export const widgetStateSuccessAll = (result: unknown) => {
-   for (const callback of widgetState.successes) {
-      callback(result)
-   }
+export const widgetStateSuccessAll = async (result: unknown) => {
+   await Promise.all(
+      widgetState.successes.map((callback) => Promise.resolve(callback(result)))
+   )
 }
 
 export const CldImage = (props: { alt?: string } & Record<string, unknown>) =>

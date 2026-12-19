@@ -1,17 +1,41 @@
-import { callbackUrl } from '@/lib/blob-callback-url'
+import { POST as replacePOST } from '@/app/api/admin/media/[id]/replace/route'
+import { POST as blobPOST } from '@/app/api/admin/uploads/blob/route'
 import { sealValue } from '@/lib/app-secrets'
+import { callbackUrl } from '@/lib/blob-callback-url'
 
 import { handleUploadMock, resetBlobStub } from '../../stubs/vercel-blob'
 import {
-   POST as blobPOST,
-} from '@/app/api/admin/uploads/blob/route'
-
-import { ADMIN, USER, json, mockUserReads, prismaMock, silenceConsole } from './helpers'
+   ADMIN,
+   USER,
+   json,
+   mockUserReads,
+   prismaMock,
+   silenceConsole,
+} from './helpers'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
 vi.mock('next/cache', () => import('../support/cache'))
+vi.mock('@vercel/blob', async (importOriginal) => {
+   const actual = await importOriginal<typeof import('@vercel/blob')>()
+   return {
+      ...actual,
+      head: vi.fn((url: string) =>
+         Promise.resolve({
+            url,
+            pathname: new URL(url).pathname.slice(1),
+            size: 1200,
+            contentType: 'image/png',
+            uploadedAt: new Date('2026-01-01T00:00:00.000Z'),
+            downloadUrl: url,
+            contentDisposition: 'inline',
+            cacheControl: '',
+            etag: 'blob-etag',
+         })
+      ),
+   }
+})
 
 const TOKEN_REQUEST = (pathname: string) => ({
    type: 'blob.generate-client-token' as const,
@@ -26,17 +50,38 @@ const COMPLETED = {
          pathname: 'avalunashop/abc12345.png',
          contentType: 'image/png',
          contentDisposition: 'inline',
+         size: 1200,
       },
-      tokenPayload: '{}',
+      tokenPayload: '{"actor":"owner-1","pathname":"avalunashop/abc12345.png"}',
    },
 }
 
 const GOOD_KEY = 'avalunashop/abc12345.png'
+const SAVED_ASSET = {
+   id: 'media-1',
+   provider: 'Blob',
+   url: COMPLETED.payload.blob.url,
+   pathname: GOOD_KEY,
+   name: 'abc12345.png',
+   alt: null,
+   mime: 'image/png',
+   bytes: 1200,
+   width: null,
+   height: null,
+   folder: null,
+   uploadedBy: 'owner-1',
+   createdAt: new Date('2026-01-01T00:00:00.000Z'),
+   updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+   deletedAt: null,
+}
 
 beforeEach(() => {
    silenceConsole()
    resetBlobStub()
    mockUserReads(prismaMock, null)
+   prismaMock.mediaAsset.findUnique.mockResolvedValue(null)
+   prismaMock.mediaAsset.upsert.mockResolvedValue(SAVED_ASSET)
+   prismaMock.auditLog.create.mockResolvedValue({})
 })
 
 afterEach(() => {
@@ -168,7 +213,7 @@ describe('POST /api/admin/uploads/blob', () => {
       })
    })
 
-   it('runs the no-op completion hook on both arms without writing anything', async () => {
+   it('stores a verified image upload through the signed completion callback', async () => {
       vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
 
       await blobPOST(json(TOKEN_REQUEST(GOOD_KEY), ADMIN))
@@ -176,11 +221,29 @@ describe('POST /api/admin/uploads/blob', () => {
          onBeforeGenerateToken: (
             pathname: string
          ) => Promise<Record<string, unknown>>
-         onUploadCompleted: () => Promise<void>
+         onUploadCompleted: (payload: {
+            blob: typeof COMPLETED.payload.blob
+            tokenPayload: string
+         }) => Promise<void>
       }
 
-      /* Tokens are minted lazily by the SDK; nothing is written until then. */
-      await expect(tokenArm.onUploadCompleted()).resolves.toBeUndefined()
+      /* The SDK verifies the callback signature before invoking this hook. */
+      await expect(
+         tokenArm.onUploadCompleted({
+            blob: COMPLETED.payload.blob,
+            tokenPayload: COMPLETED.payload.tokenPayload,
+         })
+      ).resolves.toBeUndefined()
+      expect(prismaMock.mediaAsset.upsert).toHaveBeenCalledWith(
+         expect.objectContaining({
+            where: { url: COMPLETED.payload.blob.url },
+            create: expect.objectContaining({
+               provider: 'Blob',
+               uploadedBy: 'owner-1',
+               pathname: GOOD_KEY,
+            }),
+         })
+      )
 
       handleUploadMock.mockResolvedValue({
          type: 'blob.upload-completed',
@@ -196,13 +259,116 @@ describe('POST /api/admin/uploads/blob', () => {
 
       const callbackArm = handleUploadMock.mock.calls[1][0] as {
          onBeforeGenerateToken: () => Promise<Record<string, unknown>>
-         onUploadCompleted: () => Promise<void>
+         onUploadCompleted: (payload: {
+            blob: typeof COMPLETED.payload.blob
+            tokenPayload: string
+         }) => Promise<void>
       }
       await expect(callbackArm.onBeforeGenerateToken()).resolves.toMatchObject({
          addRandomSuffix: false,
       })
-      await expect(callbackArm.onUploadCompleted()).resolves.toBeUndefined()
-      expect(prismaMock.user.create).not.toHaveBeenCalled()
+      await expect(
+         callbackArm.onUploadCompleted({
+            blob: COMPLETED.payload.blob,
+            tokenPayload: COMPLETED.payload.tokenPayload,
+         })
+      ).resolves.toBeUndefined()
+      expect(prismaMock.auditLog.create).toHaveBeenCalled()
+   })
+
+   it('issues a scoped overwrite token and preserves the existing media record', async () => {
+      vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+      prismaMock.mediaAsset.findFirst.mockResolvedValue(SAVED_ASSET)
+      prismaMock.mediaAsset.findUnique.mockResolvedValue(SAVED_ASSET)
+      const clientPayload = JSON.stringify({ assetId: SAVED_ASSET.id })
+      const response = await replacePOST(
+         new Request(
+            `http://localhost/api/admin/media/${SAVED_ASSET.id}/replace`,
+            {
+               method: 'POST',
+               headers: { 'content-type': 'application/json', ...ADMIN },
+               body: JSON.stringify({
+                  type: 'blob.generate-client-token',
+                  payload: { pathname: GOOD_KEY, clientPayload },
+               }),
+            }
+         )
+      )
+      expect(response.status).toBe(200)
+
+      const options = handleUploadMock.mock.calls[0][0] as {
+         onBeforeGenerateToken: (
+            pathname: string,
+            clientPayload: string | null
+         ) => Promise<Record<string, unknown>>
+         onUploadCompleted: (payload: {
+            blob: typeof COMPLETED.payload.blob
+            tokenPayload: string
+         }) => Promise<void>
+      }
+      const tokenOptions = await options.onBeforeGenerateToken(
+         GOOD_KEY,
+         clientPayload
+      )
+      expect(tokenOptions).toMatchObject({
+         allowOverwrite: true,
+         tokenPayload: JSON.stringify({
+            actor: 'owner-1',
+            pathname: GOOD_KEY,
+            replaceAssetId: SAVED_ASSET.id,
+         }),
+      })
+      await options.onUploadCompleted({
+         blob: COMPLETED.payload.blob,
+         tokenPayload: String(tokenOptions.tokenPayload),
+      })
+      expect(prismaMock.mediaAsset.upsert).toHaveBeenCalledWith(
+         expect.objectContaining({
+            where: { url: COMPLETED.payload.blob.url },
+            update: expect.not.objectContaining({ name: expect.anything() }),
+         })
+      )
+   })
+
+   it('registers a completed video using provider-verified metadata', async () => {
+      vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+      const pathname = `avalunashop/videos/${'a'.repeat(32)}.mp4`
+      const url = `https://store1.public.blob.vercel-storage.com/${pathname}`
+      const { head } = await import('@vercel/blob')
+      vi.mocked(head).mockResolvedValueOnce({
+         url,
+         pathname,
+         size: 2_000_000,
+         contentType: 'video/mp4',
+         uploadedAt: new Date('2026-01-01T00:00:00.000Z'),
+         downloadUrl: url,
+         contentDisposition: 'inline',
+         cacheControl: '',
+         etag: 'video-etag',
+      })
+
+      await blobPOST(json(TOKEN_REQUEST(pathname), ADMIN))
+      const tokenArm = handleUploadMock.mock.calls[0][0] as {
+         onUploadCompleted: (payload: {
+            blob: { url: string; pathname: string; contentType: string }
+            tokenPayload: string
+         }) => Promise<void>
+      }
+      await expect(
+         tokenArm.onUploadCompleted({
+            blob: { url, pathname, contentType: 'video/mp4' },
+            tokenPayload: JSON.stringify({ actor: 'owner-1', pathname }),
+         })
+      ).resolves.toBeUndefined()
+      expect(prismaMock.mediaAsset.upsert).toHaveBeenCalledWith(
+         expect.objectContaining({
+            create: expect.objectContaining({
+               mime: 'video/mp4',
+               bytes: 2_000_000,
+               pathname,
+            }),
+         })
+      )
    })
 
    it('answers the completion callback without a session, since Vercel has none', async () => {
@@ -234,7 +400,10 @@ describe('POST /api/admin/uploads/blob', () => {
       /* `type` is right so it is treated as a token request, but the payload is
          unusable — the schema is what refuses it. */
       const response = await blobPOST(
-         json({ type: 'blob.generate-client-token', payload: { pathname: 42 } }, ADMIN)
+         json(
+            { type: 'blob.generate-client-token', payload: { pathname: 42 } },
+            ADMIN
+         )
       )
 
       expect(response.status).toBe(400)
@@ -293,11 +462,11 @@ describe('POST /api/admin/uploads/blob', () => {
 
       expect(
          callbackUrl(
-            new Request('https://avalunashop-git-x.vercel.app/api/admin/uploads/blob')
+            new Request(
+               'https://avalunashop-git-x.vercel.app/api/admin/uploads/blob'
+            )
          )
-      ).toBe(
-         'https://avalunashop-git-x.vercel.app/api/admin/uploads/blob'
-      )
+      ).toBe('https://avalunashop-git-x.vercel.app/api/admin/uploads/blob')
    })
 })
 
@@ -307,7 +476,9 @@ it('issues video-only tokens with a 50 MB ceiling for isolated video keys', asyn
    const response = await blobPOST(json(TOKEN_REQUEST(key), ADMIN))
    expect(response.status).toBe(200)
    const options = handleUploadMock.mock.calls[0][0] as {
-      onBeforeGenerateToken: (pathname: string) => Promise<Record<string, unknown>>
+      onBeforeGenerateToken: (
+         pathname: string
+      ) => Promise<Record<string, unknown>>
    }
    expect(await options.onBeforeGenerateToken(key)).toMatchObject({
       allowedContentTypes: ['video/mp4', 'video/webm'],

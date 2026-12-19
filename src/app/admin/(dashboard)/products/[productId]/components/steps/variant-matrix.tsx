@@ -1,6 +1,6 @@
 'use client'
 
-import { MediaPicker } from '@/components/admin/shared/media-picker'
+import { MediaField } from '@/components/admin/shared/media-field'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import { Input } from '@/components/admin/ui/input'
 import { useTranslations } from 'next-intl'
@@ -169,28 +169,17 @@ export function VariantMatrix({
                      <td className="py-2">
                         {/* Optional: an empty value means this combination
                            shows the product's own gallery. */}
-                        <div className="flex items-center gap-1">
-                           <Input
-                              type="url"
-                              aria-label={t('variantImageLabel')}
-                              disabled={disabled}
-                              placeholder="https://"
-                              className="h-8 w-40 text-xs"
-                              value={row.image ?? ''}
-                              onChange={(event) => {
-                                 onPatch(rowIndex, {
-                                    image: event.target.value || null,
-                                 })
-                              }}
-                           />
-                           <MediaPicker
-                              compact
-                              disabled={disabled}
-                              onSelect={(url) => {
-                                 onPatch(rowIndex, { image: url })
-                              }}
-                           />
-                        </div>
+                        <MediaField
+                           disabled={disabled}
+                           value={row.image ? [row.image] : []}
+                           onChange={(url) => {
+                              onPatch(rowIndex, { image: url })
+                           }}
+                           onRemove={() => {
+                              onPatch(rowIndex, { image: null })
+                           }}
+                           showGallery={false}
+                        />
                      </td>
                      <td className="py-2">
                         <Checkbox

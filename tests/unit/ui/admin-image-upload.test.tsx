@@ -8,10 +8,9 @@
  * because an optional integration must degrade rather than throw.
  */
 import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
-
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import * as React from 'react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import * as React from 'react'
 
 import { widgetState, widgetStateSuccessAll } from '../../stubs/next-cloudinary'
 import { uploadMock } from '../../stubs/vercel-blob'
@@ -49,12 +48,7 @@ const renderUploader = async (
    over: Partial<Parameters<typeof ImageUpload>[0]> = {}
 ) => {
    render(
-      <ImageUpload
-         value={[]}
-         onChange={vi.fn()}
-         onRemove={vi.fn()}
-         {...over}
-      />
+      <ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} {...over} />
    )
    /* The probe resolves into state, so waiting for the call alone would race
       the re-render that follows it. Nothing is drawn before the answer, so the
@@ -70,7 +64,10 @@ const fileInput = () =>
 const pick = (file: File) => {
    const input = fileInput()
    if (!input) throw new Error('no file input rendered')
-   return { input, change: () => fireEvent.change(input, { target: { files: [file] } }) }
+   return {
+      input,
+      change: () => fireEvent.change(input, { target: { files: [file] } }),
+   }
 }
 
 beforeEach(() => {
@@ -94,7 +91,9 @@ describe('admin image upload', () => {
 
       await renderUploader()
 
-      const button = screen.getByRole('button', { name: /آپلود تصویر غیرفعال است/ })
+      const button = screen.getByRole('button', {
+         name: /آپلود تصویر غیرفعال است/,
+      })
       expect(button).toBeDisabled()
    })
 
@@ -189,7 +188,9 @@ describe('admin image upload', () => {
       const user = userEvent.setup({ pointerEventsCheck: 0 })
 
       await renderUploader({
-         value: ['https://store1.public.blob.vercel-storage.com/avalunashop/abc12345.png'],
+         value: [
+            'https://store1.public.blob.vercel-storage.com/avalunashop/abc12345.png',
+         ],
          onRemove,
       })
 
@@ -198,23 +199,45 @@ describe('admin image upload', () => {
       expect(onRemove).toHaveBeenCalled()
    })
 
-   it('accepts only a safe Cloudinary URL', async () => {
+   it('registers only a signed Cloudinary result before putting the URL in form state', async () => {
       serveSources({ blob: false, cloudinary: true })
       const onChange = vi.fn()
 
       await renderUploader({ onChange })
+      const registerMock = vi.fn().mockResolvedValue(
+         Response.json({
+            url: 'https://res.cloudinary.com/demo/image/upload/v1/avalunashop/x.png',
+         })
+      )
+      vi.stubGlobal('fetch', registerMock)
 
-      /**
-       * The widget is stubbed, so the path under test is the guard the
-       * component applies to whatever it hands back: a non-HTTPS or
-       * non-raster value must not reach form state.
-       */
-      widgetStateSuccessAll({ info: { secure_url: 'javascript:alert(1)' } })
+      /* Incomplete widget data cannot be forwarded to the registration route. */
+      await act(async () => {
+         await widgetStateSuccessAll({
+            info: { secure_url: 'javascript:alert(1)' },
+         })
+      })
+      expect(registerMock).not.toHaveBeenCalled()
       expect(onChange).not.toHaveBeenCalled()
 
-      widgetStateSuccessAll({
-         info: { secure_url: 'https://res.cloudinary.com/demo/image/upload/x.png' },
+      await act(async () => {
+         await widgetStateSuccessAll({
+            info: {
+               public_id: 'avalunashop/x',
+               version: 1,
+               signature: 'a'.repeat(40),
+            },
+         })
       })
+      await waitFor(() => {
+         expect(onChange).toHaveBeenCalledWith(
+            'https://res.cloudinary.com/demo/image/upload/v1/avalunashop/x.png'
+         )
+      })
+      expect(registerMock).toHaveBeenCalledWith(
+         '/api/admin/media/register',
+         expect.objectContaining({ method: 'POST' })
+      )
       expect(widgetState).toBeDefined()
    })
 
@@ -231,7 +254,9 @@ describe('admin image upload', () => {
          so the guarded branch is asserted directly on the hook's contract in
          `tests/unit/hooks/hooks.test.tsx`; here the point is only that the
          component still renders a usable button once mounted. */
-      expect(screen.getByRole('button', { name: /بارگذاری تصویر/ })).toBeInTheDocument()
+      expect(
+         screen.getByRole('button', { name: /بارگذاری تصویر/ })
+      ).toBeInTheDocument()
    })
 
    it('treats a failed probe as "no destinations", not as an upload error', async () => {
@@ -275,7 +300,10 @@ describe('admin image upload', () => {
          <ImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />
       )
       unmount()
-      resolveProbe?.({ ok: true, json: () => Promise.resolve({ blob: true }) } as Response)
+      resolveProbe?.({
+         ok: true,
+         json: () => Promise.resolve({ blob: true }),
+      } as Response)
 
       /* The guard is the `active` flag; a warning here would be the symptom of
          it being missing, which React prints to the console. */
@@ -333,10 +361,14 @@ describe('admin image upload', () => {
          off — otherwise every image would appear twice. */
       await renderUploader({
          showGallery: false,
-         value: ['https://store1.public.blob.vercel-storage.com/avalunashop/abc12345.png'],
+         value: [
+            'https://store1.public.blob.vercel-storage.com/avalunashop/abc12345.png',
+         ],
       })
 
       expect(screen.queryByAltText(/تصویر بارگذاری‌شده/)).toBeNull()
-      expect(screen.getByRole('button', { name: /بارگذاری تصویر/ })).toBeInTheDocument()
+      expect(
+         screen.getByRole('button', { name: /بارگذاری تصویر/ })
+      ).toBeInTheDocument()
    })
 })

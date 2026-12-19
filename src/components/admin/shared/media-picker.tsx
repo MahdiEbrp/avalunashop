@@ -9,7 +9,7 @@ import {
    DialogTitle,
 } from '@/components/admin/ui/dialog'
 import { Input } from '@/components/admin/ui/input'
-import { ImagesIcon } from 'lucide-react'
+import { ImagesIcon, SearchIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -29,7 +29,56 @@ interface MediaPickerProps {
    onSelect: (url: string) => void
 }
 
+function useMediaSources(open: boolean) {
+   const [sources, setSources] = useState<MediaSource[]>([])
+   const [source, setSource] = useState<MediaSource | null>(null)
+   const [loading, setLoading] = useState(false)
+   const [error, setError] = useState(false)
+
+   useEffect(() => {
+      if (!open) return
+      let active = true
+      const timeout = globalThis.setTimeout(() => {
+         setLoading(true)
+         setError(false)
+         void fetch('/api/admin/media', { cache: 'no-store' })
+            .then(async (response) => {
+               if (!response.ok) throw new Error('MEDIA_SOURCES_FAILED')
+               return (await response.json()) as { sources: MediaSource[] }
+            })
+            .then((result) => {
+               if (!active) return
+               setSources(result.sources)
+               setSource((current) =>
+                  current && result.sources.includes(current)
+                     ? current
+                     : (result.sources[0] ?? null)
+               )
+            })
+            .catch(() => {
+               if (active) setError(true)
+            })
+            .finally(() => {
+               if (active) setLoading(false)
+            })
+      }, 0)
+      return () => {
+         active = false
+         globalThis.clearTimeout(timeout)
+      }
+   }, [open])
+
+   return {
+      sources,
+      source,
+      setSource,
+      loadingSources: loading,
+      sourceError: error,
+   }
+}
+
 /** An admin-only browser for previously uploaded, allowlisted image assets. */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- Keep the picker dialog's accessible empty, loading, and result states together.
 export function MediaPicker({
    compact = false,
    disabled,
@@ -37,52 +86,28 @@ export function MediaPicker({
 }: Readonly<MediaPickerProps>) {
    const t = useTranslations('common')
    const [open, setOpen] = useState(false)
-   const [sources, setSources] = useState<MediaSource[]>([])
-   const [source, setSource] = useState<MediaSource | null>(null)
+   const { sources, source, setSource, loadingSources, sourceError } =
+      useMediaSources(open)
    const [assets, setAssets] = useState<MediaAsset[]>([])
    const [cursor, setCursor] = useState<string | null>(null)
    const [query, setQuery] = useState('')
+   const [appliedQuery, setAppliedQuery] = useState('')
    const [loading, setLoading] = useState(false)
    const [error, setError] = useState(false)
    const requestSequence = useRef(0)
 
-   useEffect(() => {
-      if (!open) return
-      let active = true
-      setLoading(true)
-      setError(false)
-      void fetch('/api/admin/media', { cache: 'no-store' })
-         .then(async (response) => {
-            if (!response.ok) throw new Error('MEDIA_SOURCES_FAILED')
-            return (await response.json()) as { sources: MediaSource[] }
-         })
-         .then((result) => {
-            if (!active) return
-            setSources(result.sources)
-            setSource((current) =>
-               current && result.sources.includes(current)
-                  ? current
-                  : (result.sources[0] ?? null)
-            )
-         })
-         .catch(() => {
-            if (active) setError(true)
-         })
-         .finally(() => {
-            if (active) setLoading(false)
-         })
-      return () => {
-         active = false
-      }
-   }, [open])
-
    const loadAssets = useCallback(
-      async (selectedSource: MediaSource, nextCursor?: string | null) => {
+      async (
+         selectedSource: MediaSource,
+         nextCursor?: string | null,
+         searchTerm = ''
+      ) => {
          const requestId = ++requestSequence.current
          setLoading(true)
          setError(false)
          try {
             const params = new URLSearchParams({ source: selectedSource })
+            if (searchTerm) params.set('q', searchTerm)
             if (nextCursor) params.set('cursor', nextCursor)
             const response = await fetch(`/api/admin/media?${params}`, {
                cache: 'no-store',
@@ -108,10 +133,13 @@ export function MediaPicker({
 
    useEffect(() => {
       if (!open || !source) return
-      setAssets([])
-      setCursor(null)
-      void loadAssets(source)
-   }, [loadAssets, open, source])
+      const timeout = globalThis.setTimeout(() => {
+         void loadAssets(source, null, appliedQuery)
+      }, 0)
+      return () => {
+         globalThis.clearTimeout(timeout)
+      }
+   }, [loadAssets, open, source, appliedQuery])
 
    const filteredAssets = useMemo(() => {
       const normalized = query.trim().toLocaleLowerCase()
@@ -130,7 +158,9 @@ export function MediaPicker({
             disabled={disabled}
             aria-label={compact ? t('mediaLibrary') : undefined}
             title={compact ? t('mediaLibrary') : undefined}
-            onClick={() => setOpen(true)}
+            onClick={() => {
+               setOpen(true)
+            }}
          >
             {compact ? (
                <ImagesIcon className="size-4" aria-hidden="true" />
@@ -159,7 +189,9 @@ export function MediaPicker({
                            size="sm"
                            variant={source === item ? 'default' : 'outline'}
                            aria-pressed={source === item}
-                           onClick={() => setSource(item)}
+                           onClick={() => {
+                              setSource(item)
+                           }}
                         >
                            {t(
                               item === 'blob'
@@ -170,18 +202,35 @@ export function MediaPicker({
                      ))}
                   </div>
                ) : null}
-               <Input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={t('mediaLibrarySearch')}
-                  aria-label={t('mediaLibrarySearch')}
-               />
-               {error ? (
+               <form
+                  className="flex gap-2"
+                  onSubmit={(event) => {
+                     event.preventDefault()
+                     setAppliedQuery(query.trim())
+                  }}
+               >
+                  <Input
+                     value={query}
+                     onChange={(event) => {
+                        setQuery(event.target.value)
+                     }}
+                     placeholder={t('mediaLibrarySearch')}
+                     aria-label={t('mediaLibrarySearch')}
+                  />
+                  <Button
+                     type="submit"
+                     variant="outline"
+                     aria-label={t('mediaLibrarySearch')}
+                  >
+                     <SearchIcon className="size-4" aria-hidden="true" />
+                  </Button>
+               </form>
+               {error || sourceError ? (
                   <p role="alert" className="text-sm text-destructive">
                      {t('mediaLibraryError')}
                   </p>
                ) : null}
-               {loading && assets.length === 0 ? (
+               {(loading || loadingSources) && assets.length === 0 ? (
                   <p
                      role="status"
                      className="py-8 text-center text-sm text-muted-foreground"
@@ -189,7 +238,10 @@ export function MediaPicker({
                      {t('loading')}
                   </p>
                ) : null}
-               {!loading && !error && sources.length === 0 ? (
+               {!loading &&
+               !loadingSources &&
+               !error &&
+               sources.length === 0 ? (
                   <p
                      role="status"
                      className="py-8 text-center text-sm text-muted-foreground"
@@ -198,6 +250,7 @@ export function MediaPicker({
                   </p>
                ) : null}
                {!loading &&
+               !loadingSources &&
                !error &&
                sources.length > 0 &&
                filteredAssets.length === 0 ? (
@@ -247,7 +300,9 @@ export function MediaPicker({
                         type="button"
                         variant="outline"
                         disabled={loading}
-                        onClick={() => void loadAssets(source, cursor)}
+                        onClick={() => {
+                           void loadAssets(source, cursor, appliedQuery)
+                        }}
                      >
                         {loading ? t('loading') : t('mediaLibraryLoadMore')}
                      </Button>

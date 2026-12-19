@@ -11,6 +11,7 @@ import {
    CreditCard,
    FolderTree,
    Image,
+   Images,
    LayoutDashboard,
    type LucideIcon,
    Mail,
@@ -75,6 +76,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
          { href: '/admin/codes', key: 'codes', icon: Percent },
          { href: '/admin/banners', key: 'banners', icon: Image },
          { href: '/admin/blogs', key: 'blogs', icon: BookOpen },
+         { href: '/admin/media', key: 'media', icon: Images },
       ],
    },
    {
@@ -112,6 +114,7 @@ export type AdminNavRouteKey =
    | 'gateways'
    | 'banners'
    | 'blogs'
+   | 'media'
    | 'contactInquiries'
    | 'notifications'
    | 'settings'

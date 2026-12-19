@@ -89,14 +89,49 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
       }
    }, [])
 
-   /* next-cloudinary hands the widget result over as an untyped bag; only
-      validated Cloudinary HTTPS raster URLs are accepted into form state. */
-   const onCloudinaryUpload = (result: unknown) => {
-      const secureUrl = (
-         result as { info?: { secure_url?: string } } | undefined
-      )?.info?.secure_url
+   /* The browser only sends the provider-signed identity. The server verifies
+      Cloudinary's signature and re-reads the resource before registering it. */
+   const onCloudinaryUpload = (result: unknown): void => {
+      void registerCloudinaryUpload(result)
+   }
 
-      if (secureUrl && isSafeMediaUrl(secureUrl)) onChange(secureUrl)
+   const registerCloudinaryUpload = async (result: unknown) => {
+      const info = (
+         result as
+            | {
+                 info?: {
+                    public_id?: string
+                    version?: number
+                    signature?: string
+                 }
+              }
+            | undefined
+      )?.info
+      if (!info?.public_id || !info.version || !info.signature) {
+         setUploadError(uploadErrorMessage('UPLOAD_FAILED'))
+         return
+      }
+
+      try {
+         const response = await fetch('/api/admin/media/register', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+               public_id: info.public_id,
+               version: info.version,
+               signature: info.signature,
+            }),
+         })
+         if (!response.ok) throw new Error('UPLOAD_FAILED')
+         const asset = (await response.json()) as { url?: unknown }
+         if (typeof asset.url !== 'string' || !isSafeMediaUrl(asset.url)) {
+            throw new Error('UPLOAD_FAILED')
+         }
+         setUploadError(null)
+         onChange(asset.url)
+      } catch {
+         setUploadError(uploadErrorMessage('UPLOAD_FAILED'))
+      }
    }
 
    /* Which destination the button uses. Blob is the default when the server
