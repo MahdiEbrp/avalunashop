@@ -8,7 +8,7 @@ import {
 import { type ContentDocument, defaultContent } from '@/lib/content-schema'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 
-vi.mock('@/app/admin/(dashboard)/components/image-upload', () => ({
+vi.mock('@/components/admin/shared/image-upload', () => ({
    default: ({
       onChange,
       onRemove,

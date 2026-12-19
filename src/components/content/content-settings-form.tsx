@@ -1,5 +1,5 @@
 'use client'
-import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
+import { MediaField } from '@/components/admin/shared/media-field'
 import { Button } from '@/components/admin/ui/button'
 import {
    type ContentDocument,
@@ -533,7 +533,7 @@ function TrustList({
                      )
                   }}
                />
-               <ImageUpload
+               <MediaField
                   value={item.image ? [item.image] : []}
                   onChange={(url) => {
                      onChange(

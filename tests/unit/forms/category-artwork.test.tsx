@@ -15,7 +15,7 @@ vi.mock('next/navigation', async () => ({
    ...(await import('../support/navigation')),
    useParams: () => ({ categoryId: 'c1' }),
 }))
-vi.mock('@/app/admin/(dashboard)/components/image-upload', () => ({
+vi.mock('@/components/admin/shared/image-upload', () => ({
    // Storage upload behavior is covered by the existing ImageUpload tests.
    // Here its public callbacks feed the real form, permission gate and route.
    default: ({

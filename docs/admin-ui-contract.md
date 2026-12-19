@@ -21,8 +21,10 @@ is installed once by `AdminShell`, so individual routes do not opt in.
 - `AdminPageSurface`: the page plane, radius, and low-elevation shadow.
 - `AdminEmptyState`: the single accessible presentation for no-data, no-results,
   error, and restricted states. Translations and recovery actions are passed in.
-- `MediaField`, `MediaPicker`, `ExportMenu`, and `SettingsLayout` are planned
-  shared primitives for later phases; do not duplicate them as page-local APIs.
+- `MediaField` and `MediaPicker` are shared admin primitives. The picker browses
+  paginated, allowlisted image files in configured Blob/Cloudinary storage; it
+  does not delete files or persist a new media record. `ExportMenu` and
+  `SettingsLayout` remain planned for later phases.
 
 Raw controls in legacy pages are not removed by this foundation change. New or
 migrated admin/content work should use shared controls; phase 3 will consolidate

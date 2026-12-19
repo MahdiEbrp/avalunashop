@@ -1,5 +1,6 @@
 'use client'
 
+import { MediaField } from '@/components/admin/shared/media-field'
 import { Button } from '@/components/admin/ui/button'
 import { slugify } from '@/lib/slugify'
 import { useRouter } from 'next/navigation'
@@ -173,8 +174,16 @@ export function BlogEditor({
                اگر خالی بماند، از عنوان ساخته می‌شود.
             </span>
          </label>
+         <div className="space-y-2">
+            <span className="text-sm font-medium">تصویر جلد</span>
+            <MediaField
+               value={values.image ? [values.image] : []}
+               onChange={(url) => update('image', url)}
+               onRemove={() => update('image', '')}
+            />
+         </div>
          <label className="block space-y-1">
-            <span>نشانی تصویر جلد</span>
+            <span>نشانی تصویر جلد (نشانی مستقیم)</span>
             <input
                required
                maxLength={2048}

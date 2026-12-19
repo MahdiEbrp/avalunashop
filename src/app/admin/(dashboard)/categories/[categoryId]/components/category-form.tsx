@@ -1,7 +1,7 @@
 'use client'
 
-import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
 import { AlertModal } from '@/components/admin/modals/alert-modal'
+import { MediaField } from '@/components/admin/shared/media-field'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
@@ -242,7 +242,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                   render={({ field }) => (
                      <FormItem>
                         <FormLabel>{t('imageLabel')}</FormLabel>
-                        <ImageUpload
+                        <MediaField
                            disabled={loading}
                            value={field.value ? [field.value] : []}
                            onChange={(value) => {

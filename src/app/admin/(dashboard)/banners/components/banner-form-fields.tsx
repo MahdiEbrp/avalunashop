@@ -1,5 +1,6 @@
 'use client'
 
+import { MediaField } from '@/components/admin/shared/media-field'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import {
@@ -10,7 +11,6 @@ import {
    FormLabel,
    FormMessage,
 } from '@/components/admin/ui/form'
-import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
 import { Input } from '@/components/admin/ui/input'
 import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
@@ -80,7 +80,7 @@ export function BannerFormFields({
                   <FormItem>
                      <FormLabel>{t('desktopImageLabel')}</FormLabel>
                      <FormControl>
-                        <ImageUpload
+                        <MediaField
                            value={field.value ? [field.value] : []}
                            disabled={disabled}
                            onChange={(url) => {
@@ -103,7 +103,7 @@ export function BannerFormFields({
                   <FormItem>
                      <FormLabel>{t('mobileImageLabel')}</FormLabel>
                      <FormControl>
-                        <ImageUpload
+                        <MediaField
                            value={field.value ? [field.value] : []}
                            disabled={disabled}
                            onChange={(url) => {

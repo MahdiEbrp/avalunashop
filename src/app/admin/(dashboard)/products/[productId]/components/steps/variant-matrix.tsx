@@ -1,5 +1,6 @@
 'use client'
 
+import { MediaPicker } from '@/components/admin/shared/media-picker'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import { Input } from '@/components/admin/ui/input'
 
@@ -104,9 +105,7 @@ export function VariantMatrix({
                         {/* Row numbers, so a support call can say «row 7»
                            instead of «the black one, but the second». */}
                         <span className="me-1.5 text-xs text-muted-foreground tabular-nums">
-                           {new Intl.NumberFormat('fa-IR').format(
-                              rowIndex + 1
-                           )}
+                           {new Intl.NumberFormat('fa-IR').format(rowIndex + 1)}
                         </span>
                         {row.values.join(' / ') || '—'}
                      </td>
@@ -171,19 +170,28 @@ export function VariantMatrix({
                      <td className="py-2">
                         {/* Optional: an empty value means this combination
                            shows the product's own gallery. */}
-                        <Input
-                           type="url"
-                           aria-label={t('variantImageLabel')}
-                           disabled={disabled}
-                           placeholder="https://"
-                           className="h-8 w-40 text-xs"
-                           value={row.image ?? ''}
-                           onChange={(event) => {
-                              onPatch(rowIndex, {
-                                 image: event.target.value || null,
-                              })
-                           }}
-                        />
+                        <div className="flex items-center gap-1">
+                           <Input
+                              type="url"
+                              aria-label={t('variantImageLabel')}
+                              disabled={disabled}
+                              placeholder="https://"
+                              className="h-8 w-40 text-xs"
+                              value={row.image ?? ''}
+                              onChange={(event) => {
+                                 onPatch(rowIndex, {
+                                    image: event.target.value || null,
+                                 })
+                              }}
+                           />
+                           <MediaPicker
+                              compact
+                              disabled={disabled}
+                              onSelect={(url) =>
+                                 onPatch(rowIndex, { image: url })
+                              }
+                           />
+                        </div>
                      </td>
                      <td className="py-2">
                         <Checkbox
@@ -209,5 +217,4 @@ export function VariantMatrix({
 
 /** Re-exported so the step does not import the constant from two places. */
 
-
-export {MAX_VARIANTS_PER_PRODUCT} from '@/lib/variants'
+export { MAX_VARIANTS_PER_PRODUCT } from '@/lib/variants'
