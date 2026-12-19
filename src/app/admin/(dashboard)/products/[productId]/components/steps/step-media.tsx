@@ -1,6 +1,6 @@
 'use client'
 
-import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
+import { MediaField } from '@/components/admin/shared/media-field'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
 import {
@@ -52,7 +52,7 @@ export function StepMedia({ form, disabled }: Readonly<StepMediaProps>) {
                      {t('imagesHint')}
                   </p>
                   <FormControl>
-                     <ImageUpload
+                     <MediaField
                         showGallery={false}
                         value={field.value}
                         disabled={disabled}
