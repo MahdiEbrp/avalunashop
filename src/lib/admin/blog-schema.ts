@@ -33,7 +33,15 @@ export const blogPatchSchema = blogInputSchema
 export type BlogInput = z.infer<typeof blogInputSchema>
 export type BlogPatch = z.infer<typeof blogPatchSchema>
 
-export function toBlogWriteData(input: BlogInput | BlogPatch) {
+type BlogWriteData<T extends BlogInput | BlogPatch> = Omit<T, 'publishedAt'> & {
+   publishedAt?: Date | null
+}
+
+export function toBlogWriteData(input: BlogInput): BlogWriteData<BlogInput>
+export function toBlogWriteData(input: BlogPatch): BlogWriteData<BlogPatch>
+export function toBlogWriteData(
+   input: BlogInput | BlogPatch
+): BlogWriteData<BlogInput> | BlogWriteData<BlogPatch> {
    const { publishedAt, ...data } = input
    if (publishedAt === undefined) return data
    return {
