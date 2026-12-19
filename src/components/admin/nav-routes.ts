@@ -7,12 +7,14 @@
  * the two can never drift apart.
  */
 import {
+   BookOpen,
    CreditCard,
    FolderTree,
    Image,
    LayoutDashboard,
    type LucideIcon,
    Mail,
+   MessageCircle,
    Package,
    Percent,
    Receipt,
@@ -50,6 +52,11 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       items: [
          { href: '/admin/orders', key: 'orders', icon: ShoppingCart },
          { href: '/admin/tickets', key: 'tickets', icon: Ticket },
+         {
+            href: '/admin/contact-inquiries',
+            key: 'contactInquiries',
+            icon: MessageCircle,
+         },
          { href: '/admin/payments', key: 'payments', icon: CreditCard },
       ],
    },
@@ -67,6 +74,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       items: [
          { href: '/admin/codes', key: 'codes', icon: Percent },
          { href: '/admin/banners', key: 'banners', icon: Image },
+         { href: '/admin/blogs', key: 'blogs', icon: BookOpen },
       ],
    },
    {
@@ -103,6 +111,8 @@ export type AdminNavRouteKey =
    | 'tax'
    | 'gateways'
    | 'banners'
+   | 'blogs'
+   | 'contactInquiries'
    | 'notifications'
    | 'settings'
 

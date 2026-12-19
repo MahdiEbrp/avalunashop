@@ -1,7 +1,7 @@
 import {
+   BOOT_ROLES,
    ROLE_MATRIX,
    ROLE_RANK,
-   BOOT_ROLES,
    SECTIONS,
    SYSTEM_ROLE_IDS,
    effectiveLevel,
@@ -45,6 +45,8 @@ describe('section list', () => {
          'attributes',
          'attribute-groups',
          'banners',
+         'blogs',
+         'contact-inquiries',
          'users',
          'shipping-methods',
          'tax-rates',
@@ -129,6 +131,9 @@ describe('hasPermission', () => {
       expect(hasPermission(['support'], 'orders', 'write')).toBe(false)
       expect(hasPermission(['support'], 'users', 'read')).toBe(true)
       expect(hasPermission(['support'], 'users', 'write')).toBe(false)
+      expect(hasPermission(['support'], 'contact-inquiries', 'write')).toBe(
+         true
+      )
    })
 
    it('gives sales nothing outside its three sections', () => {
@@ -173,7 +178,9 @@ describe('rank', () => {
    })
 
    it('seeds every boot role with the same rank and a matching label key', () => {
-      expect(sortIds(BOOT_ROLES.map((role) => role.id))).toEqual(sortIds(SYSTEM_ROLE_IDS))
+      expect(sortIds(BOOT_ROLES.map((role) => role.id))).toEqual(
+         sortIds(SYSTEM_ROLE_IDS)
+      )
       for (const role of BOOT_ROLES) {
          expect(role.rank).toBe(ROLE_RANK[role.id])
          expect(role.labelKey).toBe(`adminUsers.role_${role.id}`)

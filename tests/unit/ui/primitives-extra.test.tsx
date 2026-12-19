@@ -1,10 +1,10 @@
+import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import * as AdminAccordion from '@/components/admin/ui/accordion'
 import * as AdminBadge from '@/components/admin/ui/badge'
 import * as AdminCard from '@/components/admin/ui/card'
 import * as AdminCheckbox from '@/components/admin/ui/checkbox'
 import * as AdminDialog from '@/components/admin/ui/dialog'
 import * as AdminForm from '@/components/admin/ui/form'
-import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import * as AdminInput from '@/components/admin/ui/input'
 import * as AdminLabel from '@/components/admin/ui/label'
 import { Loader as AdminLoader } from '@/components/admin/ui/loader'
@@ -96,8 +96,8 @@ describe('text inputs and labels', () => {
          </>
       )
 
-      expect(screen.getByLabelText('Store label')).toBeInTheDocument()
-      expect(screen.getByPlaceholderText('notes')).toBeInTheDocument()
+      expect(screen.getByLabelText('Store label')).toHaveClass('bg-card')
+      expect(screen.getByPlaceholderText('notes')).toHaveClass('bg-card')
    })
 
    it('renders the admin input and label', () => {
@@ -108,7 +108,7 @@ describe('text inputs and labels', () => {
          </>
       )
 
-      expect(screen.getByLabelText('Admin label')).toBeInTheDocument()
+      expect(screen.getByLabelText('Admin label')).toHaveClass('bg-card')
    })
 })
 
@@ -172,7 +172,6 @@ describe('heading', () => {
       ).toBeInTheDocument()
       expect(screen.getByText('All of them')).toBeInTheDocument()
    })
-
 })
 
 describe('checkbox and switch', () => {
@@ -373,7 +372,6 @@ describe('popovers', () => {
 
       expect(screen.getByText('Panel')).toBeInTheDocument()
    })
-
 })
 
 describe('selects', () => {
@@ -395,6 +393,7 @@ describe('selects', () => {
       )
 
       expect(screen.getByText('A')).toBeInTheDocument()
+      expect(screen.getByRole('combobox')).toHaveClass('bg-card')
       return Promise.resolve()
    })
 
@@ -413,6 +412,7 @@ describe('selects', () => {
       )
 
       expect(screen.getByText('Admin A')).toBeInTheDocument()
+      expect(screen.getByRole('combobox')).toHaveClass('bg-card')
       return Promise.resolve()
    })
 })
@@ -567,7 +567,6 @@ describe('command palette', () => {
       expect(screen.getByText('Dialog item')).toBeInTheDocument()
       return Promise.resolve()
    })
-
 })
 
 describe('form primitives', () => {

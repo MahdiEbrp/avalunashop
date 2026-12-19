@@ -27,6 +27,8 @@ export const SECTIONS = [
    'attributes',
    'attribute-groups',
    'banners',
+   'blogs',
+   'contact-inquiries',
    'users',
    'shipping-methods',
    'tax-rates',
@@ -87,6 +89,7 @@ export const ROLE_MATRIX: Readonly<
       orders: 'read',
       users: 'read',
       tickets: 'write',
+      'contact-inquiries': 'write',
    },
 }
 
@@ -107,10 +110,9 @@ function adminGrants(): Record<Section, Level> {
 
 /** Every section at one level. */
 function grantAll(level: Level): Record<Section, Level> {
-   return Object.fromEntries(SECTIONS.map((section) => [section, level])) as Record<
-      Section,
-      Level
-   >
+   return Object.fromEntries(
+      SECTIONS.map((section) => [section, level])
+   ) as Record<Section, Level>
 }
 
 /**
@@ -180,7 +182,9 @@ export function hasPermission(
  * order roles happen to be listed in.
  */
 export function visibleSections(roleIds: readonly string[]): Section[] {
-   return SECTIONS.filter((section) => effectiveLevel(roleIds, section) !== null)
+   return SECTIONS.filter(
+      (section) => effectiveLevel(roleIds, section) !== null
+   )
 }
 
 /**

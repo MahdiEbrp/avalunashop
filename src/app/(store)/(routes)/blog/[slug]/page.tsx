@@ -12,9 +12,14 @@ import { notFound } from 'next/navigation'
 type BlogWithAuthor = Awaited<ReturnType<typeof loadBlog>>
 type MdxDocument = Awaited<ReturnType<typeof serialize>>
 
-async function loadBlog(slug: string) {
-   return prisma.blog.findUnique({
-      where: { slug },
+function loadBlog(slug: string) {
+   const now = new Date()
+   return prisma.blog.findFirst({
+      where: {
+         slug,
+         isPublished: true,
+         OR: [{ publishedAt: null }, { publishedAt: { lte: now } }],
+      },
       include: { author: { select: { name: true } } },
    })
 }
@@ -44,7 +49,11 @@ export default async function Blog({
    }
 
    const recommendations = await prisma.blog.findMany({
-      where: { slug: { not: slug } },
+      where: {
+         slug: { not: slug },
+         isPublished: true,
+         OR: [{ publishedAt: null }, { publishedAt: { lte: new Date() } }],
+      },
       include: { author: { select: { name: true } } },
       orderBy: [{ createdAt: 'desc' }, { slug: 'asc' }],
       take: 3,

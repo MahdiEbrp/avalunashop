@@ -1011,11 +1011,13 @@ model File {
 }
 
 model Blog {
-  slug        String  @id
-  title       String
-  image       String
-  description String
-  content     String? @db.Text
+  slug          String    @id
+  title         String
+  image         String
+  description   String
+  content       String?   @db.Text
+  isPublished   Boolean   @default(true)
+  publishedAt   DateTime?
 
   categories String[]
   keywords   String[]
@@ -1027,6 +1029,20 @@ model Blog {
   updatedAt DateTime @updatedAt
 
   @@index([authorId])
+}
+
+model ContactInquiry {
+  id        String                @id @default(cuid())
+  name      String                @db.VarChar(120)
+  email     String?               @db.VarChar(254)
+  phone     String?               @db.VarChar(20)
+  subject   String                @db.VarChar(160)
+  message   String                @db.Text
+  status    ContactInquiryStatus  @default(OPEN)
+  createdAt DateTime              @default(now())
+  updatedAt DateTime              @updatedAt
+
+  @@index([status, createdAt])
 }
 
 model Banner {
@@ -1173,6 +1189,13 @@ model TicketMessage {
   createdAt DateTime @default(now())
 
   @@index([ticketId, createdAt])
+}
+
+/// Status of a public contact submission in the staff inbox.
+enum ContactInquiryStatus {
+  OPEN
+  IN_PROGRESS
+  CLOSED
 }
 
 /// Where a ticket is in its life.
