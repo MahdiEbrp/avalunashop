@@ -23,12 +23,14 @@ is installed once by `AdminShell`, so individual routes do not opt in.
   error, and restricted states. Translations and recovery actions are passed in.
 - `MediaField` and `MediaPicker` are shared admin primitives. The picker browses
   paginated, allowlisted image files in configured Blob/Cloudinary storage; it
-  does not delete files or persist a new media record. `ExportMenu` and
-  `SettingsLayout` remain planned for later phases.
+  does not delete files or persist a new media record.
+- `ExportMenu`: the shared localized action for server-generated CSV exports.
+  `SettingsLayout` remains planned for a later phase.
 
-Raw controls in legacy pages are not removed by this foundation change. New or
-migrated admin/content work should use shared controls; phase 3 will consolidate
-legacy media URL fields, and phase 5 will standardize action layouts.
+Raw controls in legacy pages are not removed by the visual foundation. Product,
+category, banner, blog, and content image fields now share the media controls;
+the variant image URL remains available beside its library picker. Phase 5 will
+standardize the remaining action layouts.
 
 ## Regression checks
 

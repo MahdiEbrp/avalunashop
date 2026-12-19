@@ -43,7 +43,7 @@ export interface PaginationBarProps {
     * template must not carry a `page` parameter.
     */
    sizeTemplate: string
-   /** Rendered between the range sentence and the pager (the CSV button). */
+   /** Rendered between the range sentence and the pager (the export action). */
    actions?: React.ReactNode
 }
 

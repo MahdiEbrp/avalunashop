@@ -1,4 +1,4 @@
-import { ExportCsvButton } from '@/components/admin/shared/export-csv-button'
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminPageSection } from '@/components/admin/shared/page-shell'
 import { PaginationBar } from '@/components/admin/shared/pagination-bar'
@@ -120,7 +120,7 @@ export default async function ProductsPage({
             description={t('pageDescription')}
             actions={
                <>
-                  <ExportCsvButton
+                  <ExportMenu
                      count={filteredCount}
                      params={{ ...params }}
                      endpoint="/api/admin/products/export"
@@ -199,7 +199,7 @@ export default async function ProductsPage({
             hrefTemplate={hrefTemplate}
             sizeTemplate={sizeTemplate}
             actions={
-               <ExportCsvButton
+               <ExportMenu
                   count={filteredCount}
                   params={{ ...params }}
                   endpoint="/api/admin/products/export"
