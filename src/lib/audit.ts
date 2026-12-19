@@ -62,6 +62,7 @@ export type AuditAction =
    | 'CONTACT_INQUIRY_STATUS_CHANGE'
    | 'MEDIA_UPLOAD'
    | 'MEDIA_UPDATE'
+   | 'MEDIA_REPLACE'
    | 'MEDIA_DELETE'
    | 'MEDIA_PURGE'
 

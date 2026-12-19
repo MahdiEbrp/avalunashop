@@ -3,6 +3,7 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { replaceCloudinaryImage } from '@/lib/cloudinary-replace'
 import { isSafeMediaUrl } from '@/lib/media-url'
 import { uploadErrorMessage, uploadImageToBlob } from '@/lib/upload-blob'
 import { isSafeVideoUrl } from '@/lib/video-media'
@@ -334,39 +335,55 @@ export function MediaLibrary({
 
    const replaceActiveFile = async (file: File | undefined) => {
       if (!file || !active) return
-      if (active.provider !== 'blob') {
-         setMessage('جایگزینی مستقیم فعلاً برای فایل‌های Blob در دسترس است.')
-         return
-      }
 
       setReplacing(true)
       setMessage('')
       setUploadStatus(`در حال جایگزینی ${file.name}…`)
       try {
-         const result = await uploadImageToBlob(
-            file,
-            {
-               id: active.id,
-               pathname: active.pathname,
-               mime: active.mime,
-            },
-            (percentage) => {
-               setUploadStatus(
-                  `در حال جایگزینی ${file.name} (${Math.round(percentage)}٪)`
-               )
-            }
-         )
-         if (!result.ok) {
-            setMessage(uploadErrorMessage(result.message))
-            return
+         let updated: MediaAsset
+         const onProgress = (percentage: number) => {
+            setUploadStatus(
+               `در حال جایگزینی ${file.name} (${Math.round(percentage)}٪)`
+            )
          }
-         const updated = { ...active, size: file.size, mime: file.type }
+         if (active.provider === 'blob') {
+            const result = await uploadImageToBlob(
+               file,
+               {
+                  id: active.id,
+                  pathname: active.pathname,
+                  mime: active.mime,
+               },
+               onProgress
+            )
+            if (!result.ok) {
+               setMessage(uploadErrorMessage(result.message))
+               return
+            }
+            updated = { ...active, size: file.size, mime: file.type }
+         } else {
+            const result = await replaceCloudinaryImage(
+               active.id,
+               file,
+               onProgress
+            )
+            if (!result.ok) {
+               setMessage(
+                  result.message === 'FILE_TOO_LARGE' ||
+                     result.message === 'UNSUPPORTED_IMAGE_FORMAT'
+                     ? uploadErrorMessage(result.message)
+                     : 'جایگزینی در Cloudinary ناموفق بود؛ دوباره تلاش کنید.'
+               )
+               return
+            }
+            updated = fromApiAsset(result.asset)
+         }
          setActive(updated)
          setAssets((items) =>
             items.map((item) => (item.id === active.id ? updated : item))
          )
          setMessage(
-            'فایل با همان نشانی جایگزین شد؛ رکورد رسانه و ارجاع‌های آن حفظ می‌شوند.'
+            'فایل جایگزین شد؛ شناسهٔ رسانه و ارجاع‌های ثبت‌شده حفظ شدند.'
          )
          setUploadStatus('جایگزینی انجام شد.')
       } catch (error) {
@@ -875,43 +892,32 @@ export function MediaLibrary({
                            ))}
                         </select>
                      </label>
-                     {canWrite && active.provider === 'cloudinary' && (
-                        <p className="text-sm text-muted-foreground">
-                           جایگزینی فایل‌های Cloudinary در این نسخه پشتیبانی
-                           نمی‌شود.
-                        </p>
+                     {canWrite && active.mime.startsWith('image/') && (
+                        <div className="space-y-2">
+                           <input
+                              ref={replaceInput}
+                              className="hidden"
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp,image/avif"
+                              onChange={(event) => {
+                                 void replaceActiveFile(event.target.files?.[0])
+                              }}
+                           />
+                           <Button
+                              type="button"
+                              variant="outline"
+                              disabled={replacing}
+                              onClick={() => replaceInput.current?.click()}
+                           >
+                              {replacing ? 'در حال جایگزینی…' : 'جایگزینی فایل'}
+                           </Button>
+                           <p className="text-xs text-muted-foreground">
+                              {active.provider === 'blob'
+                                 ? 'قالب فایل باید با رسانهٔ فعلی یکسان باشد تا نشانی و ارجاع‌ها حفظ شوند.'
+                                 : 'در Cloudinary نشانی نسخهٔ تازه در همهٔ ارجاع‌های شناخته‌شده به‌روزرسانی می‌شود.'}
+                           </p>
+                        </div>
                      )}
-                     {canWrite &&
-                        active.provider === 'blob' &&
-                        active.mime.startsWith('image/') && (
-                           <div className="space-y-2">
-                              <input
-                                 ref={replaceInput}
-                                 className="hidden"
-                                 type="file"
-                                 accept="image/jpeg,image/png,image/webp,image/avif"
-                                 onChange={(event) =>
-                                    void replaceActiveFile(
-                                       event.target.files?.[0]
-                                    )
-                                 }
-                              />
-                              <Button
-                                 type="button"
-                                 variant="outline"
-                                 disabled={replacing}
-                                 onClick={() => replaceInput.current?.click()}
-                              >
-                                 {replacing
-                                    ? 'در حال جایگزینی…'
-                                    : 'جایگزینی فایل'}
-                              </Button>
-                              <p className="text-xs text-muted-foreground">
-                                 قالب فایل باید با رسانهٔ فعلی یکسان باشد تا
-                                 نشانی و ارجاع‌ها حفظ شوند.
-                              </p>
-                           </div>
-                        )}
                      {canWrite && (
                         <Button
                            disabled={saving}
