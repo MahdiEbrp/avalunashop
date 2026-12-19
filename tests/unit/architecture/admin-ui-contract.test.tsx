@@ -67,4 +67,40 @@ describe('admin UI architecture contract', () => {
          expect(source).not.toMatch(/function\s+EmptyState\s*\(/)
       }
    })
+
+   it('routes media through the shared picker and keeps the library in navigation and command search', () => {
+      const mediaForms = [
+         'src/app/admin/(dashboard)/banners/components/banner-form-fields.tsx',
+         'src/app/admin/(dashboard)/blogs/blog-editor.tsx',
+         'src/app/admin/(dashboard)/brands/[brandId]/components/brand-form.tsx',
+         'src/app/admin/(dashboard)/categories/[categoryId]/components/category-form.tsx',
+         'src/app/admin/(dashboard)/products/[productId]/components/steps/step-media.tsx',
+         'src/app/admin/(dashboard)/products/[productId]/components/steps/variant-matrix.tsx',
+      ]
+      for (const file of mediaForms) {
+         const source = readRepoFile(file)
+         expect(source).toContain('MediaField')
+         expect(source).not.toMatch(/type=[{]?["']url["']\}?/)
+      }
+
+      const nav = readRepoFile('src/components/admin/nav-routes.ts')
+      const palette = readRepoFile('src/components/admin/command-palette.tsx')
+      expect(nav).toContain("href: '/admin/media'")
+      expect(palette).toContain("from './nav-routes'")
+      expect(palette).toContain('ADMIN_NAV_ROUTES')
+   })
+
+   it('exports media using the active server-side filters', () => {
+      const library = readRepoFile(
+         'src/app/admin/(dashboard)/media/media-library.tsx'
+      )
+      expect(library).toContain('<ExportMenu')
+      expect(library).toContain('endpoint="/api/admin/media/export"')
+      expect(library).toContain('filename="media-library.csv"')
+      expect(library).toContain('params={exportParams}')
+      expect(library).toContain("unused: unused ? '1' : undefined")
+      expect(library).toContain(
+         'minBytes: large ? String(1024 * 1024) : undefined'
+      )
+   })
 })

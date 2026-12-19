@@ -1,5 +1,6 @@
 'use client'
 
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
@@ -8,7 +9,6 @@ import { isSafeMediaUrl } from '@/lib/media-url'
 import { uploadErrorMessage, uploadImageToBlob } from '@/lib/upload-blob'
 import { isSafeVideoUrl } from '@/lib/video-media'
 import {
-   Download,
    ImagePlus,
    LoaderCircle,
    RefreshCw,
@@ -528,9 +528,13 @@ export function MediaLibrary({
       }
    }
 
-   const exportParams = new URLSearchParams(params)
-   exportParams.delete('cursor')
-   const exportHref = `/api/admin/media/export?${exportParams.toString()}`
+   const exportParams = {
+      source: source || undefined,
+      q: query || undefined,
+      folder: folder || undefined,
+      unused: unused ? '1' : undefined,
+      minBytes: large ? String(1024 * 1024) : undefined,
+   }
 
    return (
       <main className="space-y-5 py-5 sm:py-6">
@@ -539,13 +543,13 @@ export function MediaLibrary({
             description="مدیریت فایل‌های تصویری، مشخصات و محل‌های استفاده"
             actions={
                <div className="flex flex-wrap gap-2">
-                  <a
-                     className="inline-flex h-10 items-center gap-2 rounded-md border px-3 text-sm"
-                     href={exportHref}
-                  >
-                     <Download className="h-4 w-4" />
-                     خروجی CSV
-                  </a>
+                  <ExportMenu
+                     count={assets.length}
+                     params={exportParams}
+                     endpoint="/api/admin/media/export"
+                     filename="media-library.csv"
+                     label="خروجی CSV"
+                  />
                   {canDelete && (
                      <Button
                         type="button"
