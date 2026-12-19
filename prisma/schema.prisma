@@ -350,6 +350,12 @@ enum ProviderMode {
   Fake
 }
 
+/// The external object store that owns the file bytes.
+enum MediaProvider {
+  Blob
+  Cloudinary
+}
+
 enum ProductStatus {
   DRAFT
   PUBLISHED
@@ -1059,6 +1065,35 @@ model Banner {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/// Metadata for an image whose bytes live in Blob or Cloudinary. `url` remains
+/// the stable reference used by existing catalog/content rows; usage is resolved
+/// from those URL fields rather than through a foreign key. `uploadedBy` is a
+/// historical actor snapshot and intentionally has no relation to User.
+model MediaAsset {
+  id       String        @id @default(cuid())
+  provider MediaProvider
+  url      String        @unique
+  /// Blob pathname or Cloudinary public_id, used for provider-side operations.
+  pathname String
+  /// Human-facing name; can be localized independently of the storage key.
+  name     String
+  alt      String?
+  mime     String
+  bytes    Int
+  width    Int?
+  height   Int?
+  /// product | brand | category | banner | blog | content | other
+  folder     String?
+  uploadedBy String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+
+  @@index([deletedAt, createdAt])
+  @@index([folder, createdAt])
+  @@index([provider])
 }
 
 /// One recorded administrative change, written inside the same transaction as

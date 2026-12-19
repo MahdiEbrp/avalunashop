@@ -54,6 +54,7 @@ describe('section list', () => {
          'settings',
          /* The support desk, matching `src/app/api/admin/tickets/`. */
          'tickets',
+         'media',
       ])
    })
 
@@ -63,13 +64,21 @@ describe('section list', () => {
 })
 
 describe('satisfies', () => {
-   it('lets write do anything', () => {
+   it('lets write read and write, but not delete', () => {
       expect(satisfies('write', 'read')).toBe(true)
       expect(satisfies('write', 'write')).toBe(true)
+      expect(satisfies('write', 'delete')).toBe(false)
    })
 
-   it('does not let read write', () => {
+   it('lets delete read, write, and delete', () => {
+      expect(satisfies('delete', 'read')).toBe(true)
+      expect(satisfies('delete', 'write')).toBe(true)
+      expect(satisfies('delete', 'delete')).toBe(true)
+   })
+
+   it('does not let read write or delete', () => {
       expect(satisfies('read', 'write')).toBe(false)
+      expect(satisfies('read', 'delete')).toBe(false)
       expect(satisfies('read', 'read')).toBe(true)
    })
 })
@@ -116,14 +125,23 @@ describe('hasPermission', () => {
    it('keeps settings away from a plain administrator', () => {
       expect(hasPermission(['admin'], 'settings', 'read')).toBe(false)
       expect(hasPermission(['admin'], 'settings', 'write')).toBe(false)
-      // ... but everything else is theirs.
+      // ... but everything else is theirs, except the owner-only media delete.
       expect(hasPermission(['admin'], 'products', 'write')).toBe(true)
       expect(hasPermission(['admin'], 'users', 'write')).toBe(true)
+      expect(hasPermission(['admin'], 'media', 'write')).toBe(true)
+      expect(hasPermission(['admin'], 'media', 'delete')).toBe(false)
    })
 
    it('keeps orders away from catalogue staff', () => {
       expect(hasPermission(['catalog'], 'orders', 'read')).toBe(false)
       expect(hasPermission(['catalog'], 'products', 'write')).toBe(true)
+   })
+
+   it('allows catalogue staff to manage media but reserves deletion for the owner', () => {
+      expect(hasPermission(['catalog'], 'media', 'read')).toBe(true)
+      expect(hasPermission(['catalog'], 'media', 'write')).toBe(true)
+      expect(hasPermission(['catalog'], 'media', 'delete')).toBe(false)
+      expect(hasPermission(['owner'], 'media', 'delete')).toBe(true)
    })
 
    it('makes support read-only', () => {
@@ -157,6 +175,7 @@ describe('visibleSections', () => {
          'brands',
          'attributes',
          'attribute-groups',
+         'media',
       ])
    })
 
@@ -202,9 +221,11 @@ describe('rank', () => {
 })
 
 describe('matrix completeness', () => {
-   it('gives the owner every section', () => {
+   it('gives the owner every section and reserves media deletion to the owner', () => {
       for (const section of SECTIONS) {
-         expect(ROLE_MATRIX.owner?.[section]).toBe('write')
+         expect(ROLE_MATRIX.owner?.[section]).toBe(
+            section === 'media' ? 'delete' : 'write'
+         )
       }
    })
 
@@ -212,7 +233,10 @@ describe('matrix completeness', () => {
       for (const [roleId, grants] of Object.entries(ROLE_MATRIX)) {
          for (const [section, level] of Object.entries(grants)) {
             expect(SECTIONS, `${roleId}.${section}`).toContain(section)
-            expect(['read', 'write'], `${roleId}.${section}`).toContain(level)
+            expect(
+               ['read', 'write', 'delete'],
+               `${roleId}.${section}`
+            ).toContain(level)
          }
       }
    })
