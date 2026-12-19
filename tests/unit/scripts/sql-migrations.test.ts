@@ -195,7 +195,7 @@ function scalarColumns(schema: string, table: string): string[] {
 }
 
 describe('every schema field reaches production', () => {
-   it('names each attributes-table column in some prisma/sql file', async () => {
+   it('names every changed schema field in some prisma/sql file', async () => {
       const schema = await readRepoFile(`${ROOT}prisma/schema.prisma`)
       const files = await listMigrations()
       const contents = await Promise.all(
@@ -203,7 +203,7 @@ describe('every schema field reaches production', () => {
       )
       const sql = contents.join('\n')
 
-      for (const table of ['AttributeDefinition', 'AttributeGroup']) {
+      for (const table of ['AttributeDefinition', 'AttributeGroup', 'ContactInquiry']) {
          const columns = scalarColumns(schema, table)
 
          expect(columns.length, `model ${table} not found in schema`).toBeGreaterThan(0)
