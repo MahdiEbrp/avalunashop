@@ -6,11 +6,7 @@ afterEach(() => {
    vi.unstubAllGlobals()
 })
 
-const jsonResponse = (body: unknown) =>
-   new Response(JSON.stringify(body), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-   })
+const jsonResponse = (body: unknown) => Response.json(body)
 
 const image = (name: string, id = name) => ({
    url: `https://store1.public.blob.vercel-storage.com/avalunashop/${id}`,
@@ -101,11 +97,11 @@ describe('MediaPicker', () => {
       fireEvent.change(search, { target: { value: 'nothing' } })
       expect(screen.getByText('تصویری در این صفحه پیدا نشد.')).toBeVisible()
       fireEvent.change(search, { target: { value: 'hero' } })
+      fireEvent.change(search, { target: { value: '' } })
       fireEvent.click(screen.getByRole('button', { name: 'نمایش موارد بیشتر' }))
       expect(
          await screen.findByRole('button', { name: 'انتخاب تصویر banner.png' })
       ).toBeVisible()
-      fireEvent.change(search, { target: { value: '' } })
 
       fireEvent.click(screen.getByRole('button', { name: 'Cloudinary' }))
       expect(
@@ -113,7 +109,9 @@ describe('MediaPicker', () => {
             name: 'انتخاب تصویر cloud-cover.jpg',
          })
       ).toBeVisible()
-      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4))
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledTimes(4)
+      })
    })
 
    it('renders a compact, disabled trigger with an accessible name', () => {
