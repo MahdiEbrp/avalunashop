@@ -1,5 +1,6 @@
 'use client'
 
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Button } from '@/components/admin/ui/button'
 import messages from '@/message/fa.json'
 import { PencilIcon, SearchXIcon, TagIcon, XIcon } from 'lucide-react'
@@ -48,52 +49,42 @@ function RowActions({ id }: Readonly<{ id: string }>) {
    )
 }
 
-function EmptyState({
+function AdminTableEmptyState({
    hasActiveFilters,
 }: Readonly<{ hasActiveFilters: boolean }>) {
-   if (!hasActiveFilters) {
-      return (
-         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
-               <TagIcon className="h-7 w-7" aria-hidden="true" />
-            </span>
-            <p className="text-base font-semibold tracking-normal">
-               {brandsT('brandsFreshTitle')}
-            </p>
-            <p className="max-w-md text-sm leading-6 text-muted-foreground">
-               {brandsT('brandsFreshDescription')}
-            </p>
-         </div>
-      )
-   }
-
    return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
-         <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
-            <SearchXIcon className="h-7 w-7" aria-hidden="true" />
-         </span>
-         <p className="text-base font-semibold tracking-normal">
-            {brandsT('brandsEmptyTitle')}
-         </p>
-         <p className="max-w-md text-sm leading-6 text-muted-foreground">
-            {brandsT('brandsEmptyDescription')}
-         </p>
-         <Button size="sm" variant="outline" asChild>
-            <Link href="/admin/brands" className="mt-1">
-               <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
-               {brandsT('brandsEmptyClear')}
-            </Link>
-         </Button>
-      </div>
+      <AdminEmptyState
+         icon={hasActiveFilters ? SearchXIcon : TagIcon}
+         title={
+            hasActiveFilters
+               ? brandsT('brandsEmptyTitle')
+               : brandsT('brandsFreshTitle')
+         }
+         description={
+            hasActiveFilters
+               ? brandsT('brandsEmptyDescription')
+               : brandsT('brandsFreshDescription')
+         }
+         variant={hasActiveFilters ? 'no-results' : 'no-data'}
+         action={
+            hasActiveFilters ? (
+               <Button size="sm" variant="outline" asChild>
+                  <Link href="/admin/brands">
+                     <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
+                     {brandsT('brandsEmptyClear')}
+                  </Link>
+               </Button>
+            ) : undefined
+         }
+      />
    )
 }
-
 export function BrandTable({
    data,
    hasActiveFilters = false,
 }: Readonly<BrandTableProps>) {
    if (data.length === 0) {
-      return <EmptyState hasActiveFilters={hasActiveFilters} />
+      return <AdminTableEmptyState hasActiveFilters={hasActiveFilters} />
    }
 
    return (

@@ -6,6 +6,7 @@ import {
    useCommandPalette,
 } from '@/components/admin/command-palette'
 import { AdminPage } from '@/components/admin/shared/page-shell'
+import { AdminPageSurface } from '@/components/admin/shared/page-surface'
 import * as React from 'react'
 
 interface AdminShellProps {
@@ -38,7 +39,7 @@ export function AdminShell({
          the viewport, so its bottom pinned group (account menu) slid out of
          reach and the collapse toggle drifted as the page grew. */
       <div
-         className="bg-background flex h-dvh overflow-hidden"
+         className="admin-root flex h-dvh overflow-hidden"
          data-user-email={user.email ?? undefined}
       >
          {sidebar}
@@ -60,7 +61,9 @@ export function AdminShell({
                 — a second `py-6` on top of this `pt-6` that doubled the gap under
                 the topbar and swallowed the `pb-12`. One place, one gutter. */}
             <main className="admin-scrollbar flex-1 overflow-y-auto px-4 pb-0 pt-6 sm:px-6 lg:px-8">
-               <AdminPage>{children}</AdminPage>
+               <AdminPageSurface className="mx-auto w-full max-w-360">
+                  <AdminPage>{children}</AdminPage>
+               </AdminPageSurface>
             </main>
          </div>
          {/* Remount on each open so query/highlight reset without an effect. */}

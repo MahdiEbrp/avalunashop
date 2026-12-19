@@ -391,6 +391,38 @@
    }
 }
 
+/* Admin-only layers. The storefront keeps the global palette untouched. */
+.admin-root {
+   --admin-canvas: 220 22% 91%;
+   --admin-page: 220 35% 98%;
+   --admin-field: 220 30% 99%;
+   --admin-hover: 220 18% 93%;
+   --admin-page-shadow: 0 14px 34px hsl(222 25% 20% / 0.07), 0 2px 6px hsl(222 25% 20% / 0.035);
+   background-color: hsl(var(--admin-canvas));
+}
+
+.admin-page-shadow {
+   box-shadow: var(--admin-page-shadow);
+}
+
+.dark .admin-root {
+   --admin-canvas: 222 25% 4%;
+   --admin-page: 222 25% 7%;
+   --admin-field: 222 22% 12%;
+   --admin-hover: 222 20% 15%;
+   --admin-page-shadow: 0 18px 42px hsl(0 0% 0% / 0.28), 0 2px 8px hsl(0 0% 0% / 0.16);
+}
+
+.admin-page-surface--neutral {
+   background-color: hsl(var(--admin-page));
+}
+.admin-page-surface--brand {
+   background-color: color-mix(in srgb, hsl(var(--admin-page)) 94%, hsl(var(--brand)) 6%);
+}
+.admin-page-surface--info {
+   background-color: color-mix(in srgb, hsl(var(--admin-page)) 94%, hsl(var(--tone-info)) 6%);
+}
+
 @layer utilities {
    /* The sign-in panel's ground: a soft black→midnight-blue gradient with a
       faint dot grid. Utilities instead of arbitrary values because the lint

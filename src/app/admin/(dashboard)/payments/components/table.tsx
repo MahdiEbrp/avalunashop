@@ -1,5 +1,6 @@
 'use client'
 
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Button } from '@/components/admin/ui/button'
 import {
    StatusBadge,
@@ -75,43 +76,34 @@ function RowActions({ id }: Readonly<{ id: string }>) {
    )
 }
 
-function EmptyState({
+function AdminTableEmptyState({
    hasActiveFilters,
 }: Readonly<{ hasActiveFilters: boolean }>) {
-   if (!hasActiveFilters) {
-      return (
-         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
-               <CreditCardIcon className="h-7 w-7" aria-hidden="true" />
-            </span>
-            <p className="text-base font-semibold tracking-normal">
-               {paymentsT('paymentsFreshTitle')}
-            </p>
-            <p className="max-w-md text-sm leading-6 text-muted-foreground">
-               {paymentsT('paymentsFreshDescription')}
-            </p>
-         </div>
-      )
-   }
-
    return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
-         <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
-            <SearchXIcon className="h-7 w-7" aria-hidden="true" />
-         </span>
-         <p className="text-base font-semibold tracking-normal">
-            {paymentsT('paymentsEmptyTitle')}
-         </p>
-         <p className="max-w-md text-sm leading-6 text-muted-foreground">
-            {paymentsT('paymentsEmptyDescription')}
-         </p>
-         <Button size="sm" variant="outline" asChild>
-            <Link href="/admin/payments" className="mt-1">
-               <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
-               {paymentsT('paymentsEmptyClear')}
-            </Link>
-         </Button>
-      </div>
+      <AdminEmptyState
+         icon={hasActiveFilters ? SearchXIcon : CreditCardIcon}
+         title={
+            hasActiveFilters
+               ? paymentsT('paymentsEmptyTitle')
+               : paymentsT('paymentsFreshTitle')
+         }
+         description={
+            hasActiveFilters
+               ? paymentsT('paymentsEmptyDescription')
+               : paymentsT('paymentsFreshDescription')
+         }
+         variant={hasActiveFilters ? 'no-results' : 'no-data'}
+         action={
+            hasActiveFilters ? (
+               <Button size="sm" variant="outline" asChild>
+                  <Link href="/admin/payments">
+                     <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
+                     {paymentsT('paymentsEmptyClear')}
+                  </Link>
+               </Button>
+            ) : undefined
+         }
+      />
    )
 }
 
@@ -120,7 +112,7 @@ export function PaymentTable({
    hasActiveFilters = false,
 }: Readonly<PaymentTableProps>) {
    if (data.length === 0) {
-      return <EmptyState hasActiveFilters={hasActiveFilters} />
+      return <AdminTableEmptyState hasActiveFilters={hasActiveFilters} />
    }
 
    return (

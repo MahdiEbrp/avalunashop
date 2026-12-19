@@ -1,5 +1,6 @@
 'use client'
 
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
 import {
@@ -47,50 +48,37 @@ const TYPE_KEYS = {
    DATE: 'typeDATE',
 } as const satisfies Record<string, string>
 
-function EmptyState({
+function AdminTableEmptyState({
    hasActiveFilters,
 }: Readonly<{ hasActiveFilters: boolean }>) {
-   if (!hasActiveFilters) {
-      return (
-         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card/40 px-6 py-12 text-center">
-            <span className="grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
-               <SlidersHorizontalIcon className="size-5" aria-hidden="true" />
-            </span>
-            <div className="space-y-1">
-               <p className="text-sm font-semibold text-foreground">
-                  {t('emptyTitle')}
-               </p>
-               <p className="text-xs text-muted-foreground">
-                  {t('emptyDescription')}
-               </p>
-            </div>
-            <Button asChild size="sm">
-               <Link href="/admin/attributes/new">{t('addNew')}</Link>
-            </Button>
-         </div>
-      )
-   }
-
    return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card/40 px-6 py-12 text-center">
-         <span className="grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
-            <SearchXIcon className="size-5" aria-hidden="true" />
-         </span>
-         <div className="space-y-1">
-            <p className="text-sm font-semibold text-foreground">
-               {t('noMatchesTitle')}
-            </p>
-            <p className="text-xs text-muted-foreground">
-               {t('noMatchesDescription')}
-            </p>
-         </div>
-         <Button asChild size="sm" variant="outline">
-            <Link href="/admin/attributes">{t('emptyClear')}</Link>
-         </Button>
-      </div>
+      <AdminEmptyState
+         icon={hasActiveFilters ? SearchXIcon : SlidersHorizontalIcon}
+         title={hasActiveFilters ? t('noMatchesTitle') : t('emptyTitle')}
+         description={
+            hasActiveFilters ? t('noMatchesDescription') : t('emptyDescription')
+         }
+         variant={hasActiveFilters ? 'no-results' : 'no-data'}
+         action={
+            <Button
+               asChild
+               size="sm"
+               variant={hasActiveFilters ? 'outline' : 'default'}
+            >
+               <Link
+                  href={
+                     hasActiveFilters
+                        ? '/admin/attributes'
+                        : '/admin/attributes/new'
+                  }
+               >
+                  {hasActiveFilters ? t('emptyClear') : t('addNew')}
+               </Link>
+            </Button>
+         }
+      />
    )
 }
-
 interface AttributeTableProps {
    data: AttributeColumn[]
    hasActiveFilters?: boolean
@@ -101,7 +89,7 @@ export function AttributeTable({
    hasActiveFilters = false,
 }: Readonly<AttributeTableProps>) {
    if (data.length === 0) {
-      return <EmptyState hasActiveFilters={hasActiveFilters} />
+      return <AdminTableEmptyState hasActiveFilters={hasActiveFilters} />
    }
 
    return (
@@ -140,7 +128,11 @@ export function AttributeTable({
                         </div>
                      </TableCell>
                      <TableCell className="text-xs text-muted-foreground">
-                        {t(TYPE_KEYS[attribute.type as keyof typeof TYPE_KEYS] ?? 'typeTEXT')}
+                        {t(
+                           TYPE_KEYS[
+                              attribute.type as keyof typeof TYPE_KEYS
+                           ] ?? 'typeTEXT'
+                        )}
                         {attribute.unit ? ` (${attribute.unit})` : null}
                      </TableCell>
                      <TableCell className="text-xs text-muted-foreground">
@@ -159,9 +151,7 @@ export function AttributeTable({
                      <TableCell>
                         <div className="flex flex-wrap gap-1">
                            {attribute.isActive ? (
-                              <Badge tone="success">
-                                 {t('statusActive')}
-                              </Badge>
+                              <Badge tone="success">{t('statusActive')}</Badge>
                            ) : (
                               <Badge tone="outline">
                                  {t('statusArchived')}

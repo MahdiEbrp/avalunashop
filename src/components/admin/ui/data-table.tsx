@@ -1,5 +1,6 @@
 'use client'
 
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import {
@@ -11,6 +12,7 @@ import {
    TableRow,
 } from '@/components/admin/ui/table'
 import { type TableFeatures, avaluaTableFeatures } from '@/lib/table-features'
+import { SearchXIcon } from 'lucide-react'
 import {
    type ColumnDef,
    type ColumnFiltersState,
@@ -104,11 +106,13 @@ export function DataTable<TData extends RowData>({
                      ))
                   ) : (
                      <TableRow>
-                        <TableCell
-                           colSpan={columns.length}
-                           className="h-24 text-center"
-                        >
-                           {t('noResults')}
+                        <TableCell colSpan={columns.length} className="p-2">
+                           <AdminEmptyState
+                              icon={SearchXIcon}
+                              size="sm"
+                              title={t('noResults')}
+                              variant="no-results"
+                           />
                         </TableCell>
                      </TableRow>
                   )}
