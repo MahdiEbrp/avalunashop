@@ -1,6 +1,7 @@
 'use client'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FiltersCard } from '@/components/admin/filters-card'
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
@@ -11,6 +12,7 @@ import {
    CheckCircle2Icon,
    PackageIcon,
    PlusIcon,
+   SearchXIcon,
    TruckIcon,
    XCircleIcon,
 } from 'lucide-react'
@@ -357,9 +359,26 @@ function ShippingContent() {
                <p className="text-sm text-muted-foreground">{t('loading')}</p>
             )}
             {!loading && filtered.length === 0 && (
-               <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-                  {activeCount ? t('noMatches') : t('empty')}
-               </p>
+               <AdminEmptyState
+                  icon={activeCount ? SearchXIcon : TruckIcon}
+                  title={activeCount ? t('noMatches') : t('empty')}
+                  variant={activeCount ? 'no-results' : 'no-data'}
+                  action={
+                     activeCount ? (
+                        <Button asChild size="sm" variant="outline">
+                           <Link href="/admin/shipping">
+                              {t('clearFilters')}
+                           </Link>
+                        </Button>
+                     ) : (
+                        <Button asChild size="sm">
+                           <Link href="/admin/shipping/new">
+                              {t('addMethod')}
+                           </Link>
+                        </Button>
+                     )
+                  }
+               />
             )}
             {!loading && visible.length > 0 && (
                <div className="bg-card overflow-x-auto rounded-lg border border-border">

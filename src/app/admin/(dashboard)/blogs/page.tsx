@@ -1,7 +1,9 @@
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
 import { blogPublicationLabel } from '@/lib/admin/blog-schema'
 import prisma from '@/lib/prisma'
+import { BookOpenIcon, SearchXIcon } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
@@ -119,9 +121,22 @@ export default async function BlogsAdminPage({
                </table>
             </div>
          ) : (
-            <p className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">
-               {t('empty')}
-            </p>
+            <AdminEmptyState
+               icon={query ? SearchXIcon : BookOpenIcon}
+               title={query ? t('emptyFiltered') : t('empty')}
+               variant={query ? 'no-results' : 'no-data'}
+               action={
+                  query ? (
+                     <Button asChild size="sm" variant="outline">
+                        <Link href="/admin/blogs">{t('filterClear')}</Link>
+                     </Button>
+                  ) : (
+                     <Button asChild size="sm">
+                        <Link href="/admin/blogs/new">{t('newPost')}</Link>
+                     </Button>
+                  )
+               }
+            />
          )}
          <nav
             aria-label={t('title')}

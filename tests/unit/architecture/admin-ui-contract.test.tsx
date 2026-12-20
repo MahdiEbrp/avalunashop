@@ -68,6 +68,27 @@ describe('admin UI architecture contract', () => {
       }
    })
 
+   it('uses the shared accessible empty state for the nine remaining admin lists', () => {
+      const lists = [
+         'gateways/page.tsx',
+         'shipping/page.tsx',
+         'tax/page.tsx',
+         'notifications/page.tsx',
+         'blogs/page.tsx',
+         'contact-inquiries/page.tsx',
+         'tickets/components/table.tsx',
+         'banners/components/table.tsx',
+         'users/components/table.tsx',
+      ]
+      for (const file of lists) {
+         const source = readRepoFile(`src/app/admin/(dashboard)/${file}`)
+         expect(source).toContain('AdminEmptyState')
+         expect(source).toContain('<AdminEmptyState')
+         expect(source).not.toMatch(/function\s+EmptyState\s*\(/)
+         expect(source).not.toContain('border border-dashed')
+      }
+   })
+
    it('routes media through the shared picker and keeps the library in navigation and command search', () => {
       const mediaForms = [
          'src/app/admin/(dashboard)/banners/components/banner-form-fields.tsx',

@@ -1,7 +1,9 @@
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { rolesOf } from '@/lib/admin-scope'
 import { hasPermission } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
+import { MessageCircleIcon } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import { headers } from 'next/headers'
 import Link from 'next/link'
@@ -122,9 +124,7 @@ export default async function ContactInquiriesPage({
                )}
             </div>
          ) : (
-            <p className="rounded-xl border border-border p-6 text-center text-muted-foreground">
-               {t('empty')}
-            </p>
+            <AdminEmptyState icon={MessageCircleIcon} title={t('empty')} />
          )}
       </main>
    )

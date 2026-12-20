@@ -2,6 +2,8 @@
 
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FiltersCard } from '@/components/admin/filters-card'
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
+import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
@@ -9,16 +11,16 @@ import { useSyncedState } from '@/hooks/use-synced-state'
 import messages from '@/message/fa.json'
 import {
    CheckCircle2Icon,
-   ReceiptIcon,
    PercentIcon,
    PlusIcon,
+   ReceiptIcon,
+   SearchXIcon,
    XCircleIcon,
 } from 'lucide-react'
 import { createTranslator, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useState } from 'react'
-import { AdminNote } from '@/components/admin/shared/note'
 
 interface TaxRate {
    id: string
@@ -53,7 +55,8 @@ const inputClass =
 const nf = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 2 })
 
 /** `rate` is stored as a fraction; the operator reads a percentage. */
-const rateLabel = (rate: number) => taxStaticT('percent', { value: nf.format(rate * 100) })
+const rateLabel = (rate: number) =>
+   taxStaticT('percent', { value: nf.format(rate * 100) })
 
 export default function TaxPage() {
    return (
@@ -72,7 +75,8 @@ function TaxContent() {
    const [query, setQuery] = useSyncedState(urlQuery)
    const status = params.get('status') ?? ''
    const activeCount =
-      Number(Boolean(urlQuery)) + Number(status === 'active' || status === 'inactive')
+      Number(Boolean(urlQuery)) +
+      Number(status === 'active' || status === 'inactive')
    const [rates, setRates] = useState<TaxRate[]>([])
    const [loading, setLoading] = useState(true)
    const [message, setMessage] = useState('')
@@ -113,7 +117,8 @@ function TaxContent() {
             cache: 'no-store',
          })
          const data = await response.json()
-         if (!response.ok) throw new Error(data.message || 'TAX_RATES_READ_FAILED')
+         if (!response.ok)
+            throw new Error(data.message || 'TAX_RATES_READ_FAILED')
          setRates(data)
          setError(false)
       } catch (error_) {
@@ -217,9 +222,7 @@ function TaxContent() {
             ]}
          />
 
-         <AdminNote>
-            {t('multiRateNotice')}
-         </AdminNote>
+         <AdminNote>{t('multiRateNotice')}</AdminNote>
 
          {message && (
             <p
@@ -291,9 +294,22 @@ function TaxContent() {
                <p className="text-sm text-muted-foreground">{t('loading')}</p>
             )}
             {!loading && filtered.length === 0 && (
-               <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-                  {activeCount ? t('noMatches') : t('empty')}
-               </p>
+               <AdminEmptyState
+                  icon={activeCount ? SearchXIcon : ReceiptIcon}
+                  title={activeCount ? t('noMatches') : t('empty')}
+                  variant={activeCount ? 'no-results' : 'no-data'}
+                  action={
+                     activeCount ? (
+                        <Button asChild size="sm" variant="outline">
+                           <Link href="/admin/tax">{t('clearFilters')}</Link>
+                        </Button>
+                     ) : (
+                        <Button asChild size="sm">
+                           <Link href="/admin/tax/new">{t('addRate')}</Link>
+                        </Button>
+                     )
+                  }
+               />
             )}
             {!loading && visible.length > 0 && (
                <div className="bg-card overflow-x-auto rounded-lg border border-border">
@@ -317,7 +333,9 @@ function TaxContent() {
                               <div className="flex flex-wrap items-center gap-2">
                                  <h3 className="font-semibold">{rate.title}</h3>
                                  <span className="rounded-full border px-2 py-0.5 text-xs">
-                                    {rate.isActive ? t('active') : t('inactive')}
+                                    {rate.isActive
+                                       ? t('active')
+                                       : t('inactive')}
                                  </span>
                               </div>
                            </div>
@@ -346,7 +364,9 @@ function TaxContent() {
                                  }}
                                  className="rounded-lg border px-3 py-2 text-xs"
                               >
-                                 {rate.isActive ? t('deactivate') : t('activate')}
+                                 {rate.isActive
+                                    ? t('deactivate')
+                                    : t('activate')}
                               </button>
                               <button
                                  type="button"

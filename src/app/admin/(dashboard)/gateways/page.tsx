@@ -2,6 +2,8 @@
 
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FiltersCard } from '@/components/admin/filters-card'
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
+import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
@@ -12,13 +14,14 @@ import {
    CreditCardIcon,
    KeyRoundIcon,
    PlusIcon,
+   SearchXIcon,
+   WalletIcon,
    XCircleIcon,
 } from 'lucide-react'
 import { createTranslator, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useState } from 'react'
-import { AdminNote } from '@/components/admin/shared/note'
 
 interface Provider {
    id: string
@@ -47,8 +50,9 @@ const MESSAGES: Record<string, string> = {
    PAYMENT_PROVIDER_NOT_FOUND: gatewayStaticT('errNotFound'),
    PAYMENT_PROVIDER_TITLE_EXISTS: gatewayStaticT('errTitleExists'),
    GATEWAY_HAS_PENDING_TRANSACTIONS: gatewayStaticT('errPendingTransactions'),
-   GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID:
-      gatewayStaticT('errCredentialsRequired'),
+   GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID: gatewayStaticT(
+      'errCredentialsRequired'
+   ),
 }
 
 const messageFor = (code: string, fallback: string) =>
@@ -76,7 +80,8 @@ function GatewaysContent() {
    const [query, setQuery] = useSyncedState(urlQuery)
    const status = params.get('status') ?? ''
    const activeCount =
-      Number(Boolean(urlQuery)) + Number(status === 'active' || status === 'inactive')
+      Number(Boolean(urlQuery)) +
+      Number(status === 'active' || status === 'inactive')
    const [providers, setProviders] = useState<Provider[]>([])
    const [loading, setLoading] = useState(true)
    const [message, setMessage] = useState('')
@@ -95,7 +100,9 @@ function GatewaysContent() {
    const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1
    const totalPages = Math.max(1, Math.ceil(filtered.length / 12))
    const visible = filtered.slice((page - 1) * 12, page * 12)
-   const activeProviders = providers.filter((provider) => provider.isActive).length
+   const activeProviders = providers.filter(
+      (provider) => provider.isActive
+   ).length
    const readyProviders = providers.filter(
       (provider) => provider.isActive && provider.credentialsConfigured
    ).length
@@ -234,9 +241,7 @@ function GatewaysContent() {
             ]}
          />
 
-         <AdminNote>
-            {t('tabapayOnlyNotice')}
-         </AdminNote>
+         <AdminNote>{t('tabapayOnlyNotice')}</AdminNote>
 
          {message && (
             <p
@@ -308,9 +313,26 @@ function GatewaysContent() {
                <p className="text-sm text-muted-foreground">{t('loading')}</p>
             )}
             {!loading && filtered.length === 0 && (
-               <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-                  {activeCount ? t('noMatches') : t('empty')}
-               </p>
+               <AdminEmptyState
+                  icon={activeCount ? SearchXIcon : WalletIcon}
+                  title={activeCount ? t('noMatches') : t('empty')}
+                  variant={activeCount ? 'no-results' : 'no-data'}
+                  action={
+                     activeCount ? (
+                        <Button asChild size="sm" variant="outline">
+                           <Link href="/admin/gateways">
+                              {t('clearFilters')}
+                           </Link>
+                        </Button>
+                     ) : (
+                        <Button asChild size="sm">
+                           <Link href="/admin/gateways/new">
+                              {t('addGateway')}
+                           </Link>
+                        </Button>
+                     )
+                  }
+               />
             )}
             {!loading && visible.length > 0 && (
                <div className="bg-card overflow-x-auto rounded-lg border border-border">
@@ -332,9 +354,13 @@ function GatewaysContent() {
                         >
                            <div className="min-w-0 space-y-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                 <h3 className="font-semibold">{provider.title}</h3>
+                                 <h3 className="font-semibold">
+                                    {provider.title}
+                                 </h3>
                                  <span className="rounded-full border px-2 py-0.5 text-xs">
-                                    {provider.isActive ? t('active') : t('inactive')}
+                                    {provider.isActive
+                                       ? t('active')
+                                       : t('inactive')}
                                  </span>
                               </div>
                               <p className="text-xs text-muted-foreground">
@@ -368,7 +394,9 @@ function GatewaysContent() {
                                  }}
                                  className="rounded-lg border px-3 py-2 text-xs"
                               >
-                                 {provider.isActive ? t('deactivate') : t('activate')}
+                                 {provider.isActive
+                                    ? t('deactivate')
+                                    : t('activate')}
                               </button>
                               <button
                                  type="button"

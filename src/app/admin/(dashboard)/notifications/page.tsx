@@ -1,10 +1,13 @@
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { Button } from '@/components/admin/ui/button'
+import { toFaDigits } from '@/lib/dashboard-range'
 import { readCapturedEmail, resolveEmailProvider } from '@/lib/mail'
 import { readCapturedSms, resolveSmsProvider } from '@/lib/sms'
-import { toFaDigits } from '@/lib/dashboard-range'
 import messages from '@/message/fa.json'
 import { format } from 'date-fns-jalali'
 import { faIR } from 'date-fns-jalali/locale'
+import { MailIcon, SearchXIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import Link from 'next/link'
 
@@ -47,7 +50,9 @@ function plainText(body: string) {
       .split('<')
       /* The first fragment is any text before the first tag; every later one
          starts inside a tag, so the tag name and attributes are dropped. */
-      .map((fragment, index) => (index === 0 ? fragment : fragment.slice(fragment.indexOf('>') + 1)))
+      .map((fragment, index) =>
+         index === 0 ? fragment : fragment.slice(fragment.indexOf('>') + 1)
+      )
       .join(' ')
       /* An entity-encoded angle bracket is text, not markup. */
       .replaceAll('&nbsp;', ' ')
@@ -87,10 +92,7 @@ export default async function AdminNotificationsPage({
 
    return (
       <div className="space-y-5">
-         <AdminPageHeader
-            title={t('title')}
-            description={t('description')}
-         />
+         <AdminPageHeader title={t('title')} description={t('description')} />
 
          <div
             className="rounded-lg border border-border bg-card p-4 text-sm"
@@ -138,9 +140,18 @@ export default async function AdminNotificationsPage({
          </nav>
 
          {messagesAll.length === 0 ? (
-            <div className="text-muted-foreground rounded-lg border border-dashed p-10 text-center text-sm">
-               {t('empty')}
-            </div>
+            <AdminEmptyState
+               icon={shown ? SearchXIcon : MailIcon}
+               title={shown ? t('emptyFiltered') : t('empty')}
+               variant={shown ? 'no-results' : 'no-data'}
+               action={
+                  shown ? (
+                     <Button asChild size="sm" variant="outline">
+                        <Link href="/admin/notifications">{t('all')}</Link>
+                     </Button>
+                  ) : undefined
+               }
+            />
          ) : (
             <ul className="divide-border divide-y rounded-lg border">
                {messagesAll.map((message) => (
