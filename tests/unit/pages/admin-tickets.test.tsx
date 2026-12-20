@@ -1,6 +1,6 @@
 import AdminTicketPage from '@/app/admin/(dashboard)/tickets/[ticketId]/page'
 import TicketsPage from '@/app/admin/(dashboard)/tickets/page'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 
 import { prismaMock } from '../support/db'
 import { NotFoundError, notFound } from '../support/navigation'
@@ -62,8 +62,8 @@ describe('the admin ticket queue', () => {
          })
       )
       expect(screen.getByText('تأخیر در ارسال')).toBeInTheDocument()
-      expect(screen.getByText('سارا')).toBeInTheDocument()
-      expect(screen.getByText(/سفارش #/)).toBeInTheDocument()
+      expect(within(screen.getByRole('table')).getByText('سارا')).toBeInTheDocument()
+      expect(within(screen.getByRole('table')).getByText(/سفارش #/)).toBeInTheDocument()
 
       /* The pager links are the contract: whatever the arrows are labelled,
          they must carry the filters the operator is looking at. */
@@ -109,7 +109,7 @@ describe('the admin ticket queue', () => {
 
       render(await TicketsPage({}))
 
-      expect(screen.getByText('only@example.com')).toBeInTheDocument()
+      expect(within(screen.getByRole('table')).getByText('only@example.com')).toBeInTheDocument()
       expect(screen.queryByText(/سفارش/)).not.toBeInTheDocument()
    })
 })
@@ -127,7 +127,7 @@ describe('the customer column', () => {
 
       render(await TicketsPage({}))
 
-      expect(screen.getByText('09120000000')).toBeInTheDocument()
+      expect(within(screen.getByRole('table')).getByText('09120000000')).toBeInTheDocument()
    })
 
    it('shows an em dash for a customer with nothing on file', async () => {
@@ -141,7 +141,7 @@ describe('the customer column', () => {
 
       render(await TicketsPage({}))
 
-      expect(screen.getByText('—')).toBeInTheDocument()
+      expect(within(screen.getByRole('table')).getByText('—')).toBeInTheDocument()
    })
 })
 
