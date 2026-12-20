@@ -2,7 +2,7 @@ import { MediaLibrary } from '@/app/admin/(dashboard)/media/media-library'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { widgetStateSuccessAll } from '../../stubs/next-cloudinary'
+import { widgetState, widgetStateSuccessAll } from '../../stubs/next-cloudinary'
 
 const asset = {
    id: 'media-1',
@@ -250,6 +250,11 @@ describe('media library', () => {
             screen.getByRole('button', { name: 'آپلود چندفایلی Cloudinary' })
          ).toBeEnabled()
       )
+      const opened = widgetState.opens
+      await userEvent
+         .setup()
+         .click(screen.getByRole('button', { name: 'بارگذاری فایل' }))
+      expect(widgetState.opens).toBe(opened + 1)
       act(() => {
          void widgetStateSuccessAll({
             info: {

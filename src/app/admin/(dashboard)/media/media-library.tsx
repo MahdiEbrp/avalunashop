@@ -217,6 +217,7 @@ export function MediaLibrary({
    const [replacing, setReplacing] = useState(false)
    const [draggingFiles, setDraggingFiles] = useState(false)
    const fileInput = useRef<HTMLInputElement>(null)
+   const cloudUploadTrigger = useRef<HTMLButtonElement>(null)
    const replaceInput = useRef<HTMLInputElement>(null)
    const detailsTrigger = useRef<HTMLElement | null>(null)
    const latestLoad = useRef(0)
@@ -646,6 +647,7 @@ export function MediaLibrary({
                   {source === 'cloudinary' ? (
                      <ImageUpload
                         source="cloudinary"
+                        triggerRef={cloudUploadTrigger}
                         multiple
                         disabled={!canWrite}
                         value={[]}
@@ -838,7 +840,7 @@ export function MediaLibrary({
             {!loading && assets.length === 0 && (
                <MediaLibraryEmptyState
                   filtered={Boolean(query || folder || unused || large)}
-                  canUpload={canWrite && source === 'blob'}
+                  canUpload={canWrite && Boolean(source)}
                   onClear={() => {
                      setQuery('')
                      setSearchValue('')
@@ -847,7 +849,11 @@ export function MediaLibrary({
                      setLarge(false)
                      resetFilterPage()
                   }}
-                  onUpload={() => fileInput.current?.click()}
+                  onUpload={() => {
+                     if (source === 'cloudinary')
+                        cloudUploadTrigger.current?.click()
+                     else fileInput.current?.click()
+                  }}
                />
             )}
             {!loading && assets.length > 0 && (

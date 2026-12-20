@@ -36,6 +36,7 @@ import {
    stopServer,
    summary,
 } from './harness.mjs'
+import { checkMediaAcceptance } from './media-acceptance.mjs'
 
 const PUBLIC_PAGES = [
    '/',
@@ -304,6 +305,16 @@ async function main() {
       adminOnAdmin.status === 200 && adminOnAdmin.bytes > 1000,
       `${adminOnAdmin.status} · ${adminOnAdmin.bytes}B`
    )
+
+   /* The CI database is disposable. Exercise the real media routes and SQL
+      lifecycle without giving the suite any production provider credentials. */
+   if (process.env.TEST_DISPOSABLE_DB === '1') {
+      await checkMediaAcceptance({
+         ownerCookie: adminCookie,
+         customerId: user?.id,
+         productId: fixtureProductId,
+      })
+   }
 
    /* ---------------------------------------------------------------- */
    section('6. Storefront contract — purchasable stays purchasable')
