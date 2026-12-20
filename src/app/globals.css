@@ -497,3 +497,12 @@
 @media (max-width: 640px) {
    .container { @apply px-4; }
 }
+
+/* The desktop category panel is centered against the navigation row, but may
+   never exceed the available viewport or vertical reading space. */
+@layer components {
+   .category-mega-panel {
+      width: min(72rem, calc(100vw - 2rem));
+      max-height: min(34rem, 70vh);
+   }
+}

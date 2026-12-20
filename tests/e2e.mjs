@@ -20,10 +20,10 @@
  */
 import { checkAdminBrowserAcceptance } from './admin-browser-acceptance.mjs'
 import {
-   ensureInstalled,
    adminCookieFor,
    createCatalogProduct,
    createCheckoutOrder,
+   ensureInstalled,
 } from './bootstrap.mjs'
 import {
    annotate,
@@ -38,6 +38,7 @@ import {
    summary,
 } from './harness.mjs'
 import { checkMediaAcceptance } from './media-acceptance.mjs'
+import { checkStorefrontMegaMenu } from './storefront-mega-browser-acceptance.mjs'
 
 const PUBLIC_PAGES = [
    '/',
@@ -202,7 +203,11 @@ async function main() {
       'SELECT id, email FROM "User" WHERE email = $1',
       [userEmail]
    )
-   check('a real account row exists for that address', Boolean(user?.id), userEmail)
+   check(
+      'a real account row exists for that address',
+      Boolean(user?.id),
+      userEmail
+   )
 
    /* The code is never persisted in plaintext, so it is recovered by hashing
       candidates with the same pepper the server uses. */
@@ -316,6 +321,10 @@ async function main() {
          productId: fixtureProductId,
       })
       await checkAdminBrowserAcceptance({ ownerCookie: adminCookie })
+      await checkStorefrontMegaMenu({
+         ownerCookie: adminCookie,
+         productId: fixtureProductId,
+      })
    }
 
    /* ---------------------------------------------------------------- */
@@ -507,9 +516,12 @@ async function main() {
       admin orders search uses for شماره سفارش. */
    const newestOrder = ordersAdmin.json?.orders?.[0]
    if (newestOrder) {
-      const byNumber = await req(`/api/admin/orders?number=${newestOrder.number}`, {
-         cookie: adminCookie,
-      })
+      const byNumber = await req(
+         `/api/admin/orders?number=${newestOrder.number}`,
+         {
+            cookie: adminCookie,
+         }
+      )
       check(
          'GET /api/admin/orders?number=… narrows to exactly that order',
          byNumber.status === 200 &&
@@ -848,11 +860,7 @@ async function main() {
 
    /* Reuses the account created at sign-up; the checkout fixture left its
       cart empty, which the merge assertion below relies on. */
-   check(
-      'a registered address is available',
-      Boolean(userEmail),
-      userEmail
-   )
+   check('a registered address is available', Boolean(userEmail), userEmail)
 
    const resend = await req('/api/auth/otp/email/try', {
       method: 'POST',
