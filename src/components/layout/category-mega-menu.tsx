@@ -120,7 +120,7 @@ export function CategoryMegaMenu({
       <div
          ref={rootRef}
          role="presentation"
-         className={cn('relative hidden lg:block', className)}
+         className={cn('hidden lg:block', className)}
          onMouseEnter={scheduleOpen}
          onMouseLeave={scheduleClose}
       >
@@ -160,11 +160,11 @@ export function CategoryMegaMenu({
                id="category-mega-panel"
                role="region"
                aria-label={t('trigger')}
-               className="absolute start-0 top-[calc(100%+0.35rem)] z-40 flex h-104 w-184 overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl"
+               className="category-mega-panel absolute inset-x-0 top-full z-40 mx-auto mt-1.5 flex h-auto overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl"
             >
                {/* Category list (inline-start pane) */}
                <ul
-                  className="w-64 shrink-0 overflow-y-auto border-e border-border bg-secondary/40 p-2"
+                  className="min-h-0 w-60 shrink-0 overflow-y-auto border-e border-border bg-secondary/40 p-2 xl:w-72"
                   aria-label={t('listLabel')}
                >
                   {visibleCategories.map((category) => {
@@ -181,14 +181,14 @@ export function CategoryMegaMenu({
                                  setActiveId(category.id)
                               }}
                               className={cn(
-                                 'flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-medium transition',
+                                 'flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition',
                                  isActive
                                     ? 'bg-card font-bold text-digikala shadow-sm'
                                     : 'text-foreground hover:text-digikala'
                               )}
                            >
                               <CategoryLabel category={category} />
-                              <span className="flex items-center gap-1 text-xs font-normal tabular-nums text-muted-foreground">
+                              <span className="flex items-center gap-1 text-2xs font-normal tabular-nums text-muted-foreground">
                                  {faCount.format(category.productCount)}
                                  <ChevronLeftIcon
                                     className="h-3.5 w-3.5"
@@ -216,14 +216,14 @@ export function CategoryMegaMenu({
                </ul>
 
                {/* Preview pane for the hovered category */}
-               <div className="flex min-w-0 flex-1 flex-col p-4">
+               <div className="@container min-h-0 min-w-0 flex-1 overflow-y-auto p-5">
                   <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
-                     <h2 className="text-sm font-extrabold text-foreground">
+                     <h2 className="line-clamp-2 text-sm font-extrabold text-foreground">
                         {active.title}
                      </h2>
                      <Link
                         href={categoryHref(active.id)}
-                        className="text-2xs font-bold text-digikala hover:underline"
+                        className="text-xs font-bold text-digikala hover:underline"
                      >
                         {t('viewAll')}
                      </Link>
@@ -236,36 +236,47 @@ export function CategoryMegaMenu({
    )
 }
 
-function CategoryBranchLinks({
-   categories,
-   grouped = false,
-}: Readonly<{ categories: StorefrontCategoryNode[]; grouped?: boolean }>) {
+/** One second-level category per column. Deeper descendants are reachable
+ * through the category page rather than nesting endlessly inside the menu. */
+function MegaColumn({ node }: Readonly<{ node: StorefrontCategoryNode }>) {
+   const t = useTranslations('megaMenu')
    return (
-      <ul
-         className={cn(
-            grouped ? 'grid gap-4 md:grid-cols-2 xl:grid-cols-3' : 'space-y-2'
-         )}
-      >
-         {categories.map((category) => (
-            <li
-               key={category.id}
-               className="min-w-0 border-s border-border ps-3"
-            >
-               <Link
-                  href={categoryHref(category.id)}
-                  className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 text-sm hover:bg-secondary hover:text-digikala"
-               >
-                  <CategoryLabel category={category} />
-                  <span className="text-xs tabular-nums text-muted-foreground">
-                     {faCount.format(category.productCount)}
-                  </span>
-               </Link>
-               {category.children.length > 0 ? (
-                  <CategoryBranchLinks categories={category.children} />
+      <li className="min-w-0">
+         <Link
+            href={categoryHref(node.id)}
+            className="block text-sm font-extrabold text-foreground hover:text-digikala"
+         >
+            {node.image || (node.iconName && node.iconName !== 'none') ? (
+               <CategoryLabel category={node} />
+            ) : (
+               <span className="line-clamp-2">{node.title}</span>
+            )}
+         </Link>
+         {node.children.length > 0 ? (
+            <ul className="mt-2 space-y-1">
+               {node.children.slice(0, 7).map((child) => (
+                  <li key={child.id}>
+                     <Link
+                        href={categoryHref(child.id)}
+                        className="block py-1 text-xs text-muted-foreground hover:text-digikala"
+                     >
+                        <span className="line-clamp-2">{child.title}</span>
+                     </Link>
+                  </li>
+               ))}
+               {node.children.length > 7 ? (
+                  <li>
+                     <Link
+                        href={categoryHref(node.id)}
+                        className="block py-1 text-xs font-semibold text-digikala hover:underline"
+                     >
+                        {t('viewAll')}
+                     </Link>
+                  </li>
                ) : null}
-            </li>
-         ))}
-      </ul>
+            </ul>
+         ) : null}
+      </li>
    )
 }
 
@@ -275,19 +286,21 @@ function CategoryPreview({
    const t = useTranslations('megaMenu')
    if (category.children && category.children.length > 0)
       return (
-         <div className="mt-3 overflow-y-auto">
-            <CategoryBranchLinks categories={category.children} grouped />
-         </div>
+         <ul className="mt-4 grid gap-x-8 gap-y-6 @md:grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4">
+            {category.children.map((node) => (
+               <MegaColumn key={node.id} node={node} />
+            ))}
+         </ul>
       )
    if ((category.products?.length ?? 0) === 0)
       return <p className="mt-4 text-xs text-muted-foreground">{t('empty')}</p>
    return (
-      <ul className="mt-3 grid flex-1 content-start gap-2 overflow-y-auto">
+      <ul className="mt-4 grid content-start gap-2 @md:grid-cols-2">
          {category.products?.map((product) => (
             <li key={product.id}>
                <Link
                   href={productPath(product.id, product.title)}
-                  className="flex items-center gap-2 rounded-lg px-2 py-2 text-2xs text-foreground transition hover:bg-secondary hover:text-digikala"
+                  className="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-foreground transition hover:bg-secondary hover:text-digikala"
                >
                   <PackageIcon
                      className="h-4 w-4 shrink-0 text-muted-foreground"

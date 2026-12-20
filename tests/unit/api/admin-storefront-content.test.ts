@@ -1,10 +1,7 @@
-import {
-   GET,
-   PUT,
-   versionPageCopy,
-} from '@/app/api/admin/settings/content/route'
+import { GET, PUT } from '@/app/api/admin/settings/content/route'
 import { defaultContent } from '@/lib/content-schema'
 import { CONTENT_TAG, STOREFRONT_CONTENT_KEY } from '@/lib/storefront-content'
+import { versionPageCopy } from '@/lib/version-page-copy'
 
 import { revalidatePath, revalidateTag } from '../support/cache'
 import { prismaMock } from '../support/db'
