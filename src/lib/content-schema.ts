@@ -119,6 +119,34 @@ const defaultHomeSections = HOME_SECTION_IDS.map((id, sortOrder) => ({
    href: null,
    linkLabel: '',
 }))
+export const footerGroupSchema = z
+   .object({
+      id: z.string().regex(/^[a-z0-9-]{1,32}$/),
+      title: z.string().trim().min(1).max(40),
+      sortOrder: z.number().int().min(0).max(1000),
+      visible: z.boolean(),
+   })
+   .strict()
+export type FooterGroup = z.infer<typeof footerGroupSchema>
+export const DEFAULT_FOOTER_GROUPS: FooterGroup[] = [
+   { id: 'support', title: 'خدمات مشتریان', sortOrder: 0, visible: true },
+   { id: 'guide', title: 'راهنمای خرید', sortOrder: 1, visible: true },
+   { id: 'about', title: 'درباره ما', sortOrder: 2, visible: true },
+]
+export const DEFAULT_FOOTER_LINK_GROUP_BY_HREF: Readonly<
+   Record<string, string>
+> = {
+   '/faq': 'support',
+   '/profile/orders': 'support',
+   '/profile/tickets': 'support',
+   '/shipping': 'guide',
+   '/returns': 'guide',
+   '/terms': 'guide',
+   '/privacy': 'guide',
+   '/about': 'about',
+   '/contact': 'about',
+   '/blog': 'about',
+}
 export const contentSchema = z
    .object({
       homepage: z
@@ -162,6 +190,10 @@ export const contentSchema = z
             footer: z.array(contentMenuItemSchema).max(60),
          })
          .strict(),
+      footerGroups: z
+         .array(footerGroupSchema)
+         .max(6)
+         .default(DEFAULT_FOOTER_GROUPS),
       contact: z
          .object({
             email: z.union([z.literal(''), z.email()]),
@@ -208,6 +240,15 @@ export const contentSchema = z
          value.pages
       ))
          ctx.addIssue({ code: 'custom', ...issue })
+      if (
+         new Set(value.footerGroups.map((group) => group.id)).size !==
+         value.footerGroups.length
+      )
+         ctx.addIssue({
+            code: 'custom',
+            path: ['footerGroups'],
+            message: 'DUPLICATE_ID',
+         })
       for (const [region, items] of Object.entries(value.menus)) {
          if (new Set(items.map((item) => item.id)).size !== items.length)
             ctx.addIssue({
@@ -316,6 +357,7 @@ export const defaultContent: StorefrontContent = {
       startsAt: null,
       endsAt: null,
    },
+   footerGroups: DEFAULT_FOOTER_GROUPS,
    menus: {
       header: links([
          ['شگفت‌انگیزها', '/#amazing-offers', 'zap'],
@@ -351,7 +393,10 @@ export const defaultContent: StorefrontContent = {
          ['بلاگ', '/blog', 'none'],
          ['پیگیری سفارش', '/profile/orders', 'truck'],
          ['پشتیبانی', '/profile/tickets', 'help'],
-      ]),
+      ]).map((item) => ({
+         ...item,
+         group: DEFAULT_FOOTER_LINK_GROUP_BY_HREF[item.href] ?? '',
+      })),
    },
    contact: { email: '', phone: '', hours: '', address: '' },
    socials: [],

@@ -6,7 +6,14 @@ import {
    reorderHomeSections,
 } from '@/components/content/home-sections-editor'
 import { type ContentDocument, defaultContent } from '@/lib/content-schema'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import {
+   fireEvent,
+   render,
+   screen,
+   waitFor,
+   within,
+} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 vi.mock('@/components/admin/shared/image-upload', () => ({
    default: ({
@@ -52,6 +59,122 @@ describe('owner content settings editing workflow', () => {
             }),
       })
    })
+   it('keeps group controls exclusive to footer, adds/reorders/hides groups and saves group IDs', async () => {
+      render(<ContentSettingsForm initialDocument={initial} categories={[]} />)
+      const header = screen.getByRole('heading', { name: 'منوی سربرگ' })
+         .parentElement!.parentElement!
+      const drawer = screen.getByRole('heading', { name: 'منوی کشویی موبایل' })
+         .parentElement!.parentElement!
+      const bottom = screen.getByRole('heading', { name: 'نوار پایین موبایل' })
+         .parentElement!.parentElement!
+      for (const region of [header, drawer, bottom]) {
+         expect(
+            within(region).queryByRole('combobox', { name: /گروه پیوند/ })
+         ).not.toBeInTheDocument()
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'افزودن گروه' }))
+      fireEvent.change(screen.getByRole('textbox', { name: 'عنوان گروه 4' }), {
+         target: { value: 'ویژه‌ها' },
+      })
+      fireEvent.click(
+         screen.getByRole('checkbox', { name: 'نمایش گروه ویژه‌ها' })
+      )
+      fireEvent.click(
+         screen.getByRole('button', { name: 'گروه ویژه‌ها به بالا' })
+      )
+      expect(screen.getByRole('textbox', { name: 'عنوان گروه 3' })).toHaveValue(
+         'ویژه‌ها'
+      )
+      const footer = screen.getByRole('heading', { name: 'پیوندهای پابرگ' })
+         .parentElement!.parentElement!
+      const firstLink = within(footer).getByRole('combobox', {
+         name: 'گروه پیوند پرسش‌های متداول',
+      })
+      await userEvent.setup({ pointerEventsCheck: 0 }).click(firstLink)
+      await userEvent
+         .setup({ pointerEventsCheck: 0 })
+         .click(await screen.findByRole('option', { name: 'درباره ما' }))
+      expect(firstLink).toHaveTextContent('درباره ما')
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await waitFor(() => {
+         expect(globalThis.fetch).toHaveBeenCalled()
+      })
+      const request = vi.mocked(globalThis.fetch).mock.calls[0][1]
+      if (typeof request?.body !== 'string')
+         throw new Error('Missing JSON body')
+      const body = JSON.parse(request.body) as ContentDocument
+      expect(
+         body.content.footerGroups.find((group) => group.title === 'ویژه‌ها')
+      ).toMatchObject({ visible: false, sortOrder: 2 })
+      expect(body.content.menus.footer[0].group).toBe('about')
+   })
+
+   it('preserves legacy title-based links when renaming their group', async () => {
+      const legacy: ContentDocument = {
+         ...initial,
+         content: {
+            ...defaultContent,
+            menus: {
+               ...defaultContent.menus,
+               footer: defaultContent.menus.footer.map((item) =>
+                  item.href === '/faq'
+                     ? { ...item, group: 'خدمات مشتریان' }
+                     : item
+               ),
+            },
+         },
+      }
+      render(<ContentSettingsForm initialDocument={legacy} categories={[]} />)
+      fireEvent.change(screen.getByRole('textbox', { name: 'عنوان گروه 1' }), {
+         target: { value: 'پشتیبانی کاربران' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await waitFor(() => {
+         expect(globalThis.fetch).toHaveBeenCalled()
+      })
+      const request = vi.mocked(globalThis.fetch).mock.calls[0][1]
+      if (typeof request?.body !== 'string')
+         throw new Error('Missing JSON body')
+      const saved = JSON.parse(request.body) as ContentDocument
+      expect(saved.content.footerGroups[0].title).toBe('پشتیبانی کاربران')
+      expect(saved.content.menus.footer[0].group).toBe('support')
+   })
+
+   it('detaches deleted footer groups without removing their links and enforces the six-group cap', async () => {
+      render(<ContentSettingsForm initialDocument={initial} categories={[]} />)
+      fireEvent.click(
+         screen.getByRole('button', { name: 'حذف گروه خدمات مشتریان' })
+      )
+      expect(
+         screen.getByRole('combobox', { name: 'گروه پیوند پرسش‌های متداول' })
+      ).toHaveTextContent('بدون گروه (خودکار)')
+      for (let index = 0; index < 4; index++) {
+         fireEvent.click(screen.getByRole('button', { name: 'افزودن گروه' }))
+      }
+      expect(screen.getByRole('button', { name: 'افزودن گروه' })).toBeDisabled()
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await waitFor(() => {
+         expect(globalThis.fetch).toHaveBeenCalled()
+      })
+      const request = vi.mocked(globalThis.fetch).mock.calls[0][1]
+      if (typeof request?.body !== 'string')
+         throw new Error('Missing JSON body')
+      const body = JSON.parse(request.body) as ContentDocument
+      expect(body.content.menus.footer).toHaveLength(
+         defaultContent.menus.footer.length
+      )
+      expect(
+         body.content.menus.footer
+            .filter((item) =>
+               ['/faq', '/profile/orders', '/profile/tickets'].includes(
+                  item.href
+               )
+            )
+            .every((item) => item.group === '')
+      ).toBe(true)
+      expect(body.content.footerGroups).toHaveLength(6)
+   })
+
    it('edits announcement schedule, all menus, contact, social/trust marks and saves without deploying', async () => {
       render(
          <ContentSettingsForm
@@ -103,9 +226,8 @@ describe('owner content settings editing workflow', () => {
       fireEvent.change(screen.getAllByLabelText('آیکن').at(-1)!, {
          target: { value: 'home' },
       })
-      fireEvent.change(screen.getAllByLabelText('گروه منو').at(-1)!, {
-         target: { value: 'دسته آزمایش' },
-      })
+      expect(screen.queryByLabelText('گروه منو')).not.toBeInTheDocument()
+
       fireEvent.click(
          screen.getAllByRole('button', { name: 'جابجایی به بالا' })[1]
       )

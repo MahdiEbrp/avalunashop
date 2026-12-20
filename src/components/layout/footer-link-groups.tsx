@@ -12,8 +12,9 @@ import { cn } from '@/lib/utils'
 import Link from 'next/link'
 
 export interface FooterLinkGroup {
+   id: string
    title: string
-   links: { title: string; href: string; icon?: ContentIconName }[]
+   links: { id: string; title: string; href: string; icon?: ContentIconName }[]
 }
 
 /**
@@ -27,23 +28,26 @@ export function FooterLinkGroups({
    groups: FooterLinkGroup[]
    className?: string
 }>) {
+   const columns = groups.length === 1 ? 'sm:grid-cols-1' : 'sm:grid-cols-2'
    return (
       <nav aria-label="پیوندهای فروشگاه">
          {/* md and up: static columns */}
          <div
             className={cn(
-               'hidden gap-7 text-right sm:grid sm:grid-cols-3',
+               'hidden gap-7 text-right sm:grid',
+               columns,
+               groups.length >= 3 && 'lg:grid-cols-3',
                className
             )}
          >
             {groups.map((group) => (
-               <div key={group.title}>
+               <div key={group.id}>
                   <h2 className="mb-3 text-xs font-extrabold text-foreground">
                      {group.title}
                   </h2>
                   <ul className="space-y-2">
                      {group.links.map((link) => (
-                        <li key={`${group.title}-${link.href}`}>
+                        <li key={link.id}>
                            <Link
                               href={link.href}
                               className="text-2xs text-muted-foreground transition-colors hover:text-digikala"
@@ -65,15 +69,15 @@ export function FooterLinkGroups({
             type="single"
             collapsible
             className="w-full sm:hidden"
-            defaultValue={groups[0]?.title}
+            defaultValue={groups[0]?.id}
          >
             {groups.map((group) => (
-               <AccordionItem key={group.title} value={group.title}>
+               <AccordionItem key={group.id} value={group.id}>
                   <AccordionTrigger>{group.title}</AccordionTrigger>
                   <AccordionContent>
                      <ul className="space-y-2.5">
                         {group.links.map((link) => (
-                           <li key={`${group.title}-${link.href}`}>
+                           <li key={link.id}>
                               <Link
                                  href={link.href}
                                  className="text-xs text-muted-foreground transition-colors hover:text-digikala"
