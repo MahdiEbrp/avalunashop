@@ -54,8 +54,9 @@ const navigationMenuLinkVariants = cva('', {
    },
 })
 
+const NAVIGATION_TRIGGER_VARIANT = 'trigger'
 const navigationMenuTriggerStyle = navigationMenuLinkVariants({
-   variant: 'trigger',
+   variant: NAVIGATION_TRIGGER_VARIANT,
 })
 
 const NavigationMenuTrigger = React.forwardRef<

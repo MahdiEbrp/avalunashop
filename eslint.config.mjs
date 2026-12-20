@@ -9,6 +9,8 @@ import sonarjs from 'eslint-plugin-sonarjs'
 import unicorn from 'eslint-plugin-unicorn'
 import tseslint from 'typescript-eslint'
 
+import { magicNumbersPolicy } from './scripts/eslint-rules/magic-numbers-policy.mjs'
+import noHardcodedRuntimeText from './scripts/eslint-rules/no-hardcoded-runtime-text.mjs'
 import noNativeControls from './scripts/eslint-rules/no-native-controls.mjs'
 
 /**
@@ -26,6 +28,9 @@ import noNativeControls from './scripts/eslint-rules/no-native-controls.mjs'
 /* Everything is linted with type information. `projectService` resolves the one
    tsconfig at the repo root automatically. */
 const TS_FILES = ['**/*.{ts,tsx}']
+const hardcodePlugin = {
+   rules: { 'no-runtime-text': noHardcodedRuntimeText },
+}
 const typed = [
    /* One program for the whole repository, `tests` included.
       `tsconfig.lint.json` already listed `src/**` alongside `tests/**`, so the
@@ -66,6 +71,7 @@ const config = [
       files: ['src/**/*.{ts,tsx}'],
       plugins: {
          'design-system': { rules: { 'no-native-controls': noNativeControls } },
+         hardcodes: hardcodePlugin,
       },
       rules: { 'design-system/no-native-controls': 'error' },
    },
@@ -86,6 +92,22 @@ const config = [
             'error',
             { allowPrimitiveMarkup: true },
          ],
+      },
+   },
+
+   /* Phase 1: every shared UI primitive plus three migrated consumers.
+      Extend this scope by directory as each phase is completed. The remaining
+      source tree still fails lint:hardcodes:all; there is no hidden baseline. */
+   {
+      files: [
+         'src/components/ui/**/*.{ts,tsx}',
+         'src/components/admin/shared/wizard-stepper.tsx',
+         'src/components/content/icon-picker.tsx',
+         'src/components/layout/back-to-top-button.tsx',
+      ],
+      rules: {
+         'hardcodes/no-runtime-text': 'error',
+         '@typescript-eslint/no-magic-numbers': ['error', magicNumbersPolicy],
       },
    },
 

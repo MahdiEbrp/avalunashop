@@ -4,6 +4,8 @@ import { cn } from '@/lib/utils'
 import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area'
 import * as React from 'react'
 
+const DEFAULT_SCROLL_ORIENTATION = 'vertical'
+
 const ScrollArea = React.forwardRef<
    React.ComponentRef<typeof ScrollAreaPrimitive.Root>,
    React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root>
@@ -27,7 +29,7 @@ const ScrollBar = React.forwardRef<
    React.ComponentPropsWithoutRef<
       typeof ScrollAreaPrimitive.ScrollAreaScrollbar
    >
->(({ className, orientation = 'vertical', ...props }, ref) => (
+>(({ className, orientation = DEFAULT_SCROLL_ORIENTATION, ...props }, ref) => (
    <ScrollAreaPrimitive.ScrollAreaScrollbar
       ref={ref}
       orientation={orientation}

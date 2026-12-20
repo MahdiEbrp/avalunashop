@@ -5,6 +5,9 @@ import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
 import { CheckIcon, ChevronRightIcon, DotIcon } from 'lucide-react'
 import * as React from 'react'
 
+const DEFAULT_DROPDOWN_OFFSET = 4
+const DEFAULT_DROPDOWN_VARIANT = 'default'
+
 const DropdownMenu = DropdownMenuPrimitive.Root
 
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
@@ -58,7 +61,7 @@ DropdownMenuSubContent.displayName =
 const DropdownMenuContent = React.forwardRef<
    React.ComponentRef<typeof DropdownMenuPrimitive.Content>,
    React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 4, ...props }, ref) => (
+>(({ className, sideOffset = DEFAULT_DROPDOWN_OFFSET, ...props }, ref) => (
    <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
          ref={ref}
@@ -81,7 +84,7 @@ const DropdownMenuItem = React.forwardRef<
       /** `danger` recolors destructive destinations such as «خروج». */
       variant?: 'default' | 'danger'
    }
->(({ className, inset, variant = 'default', ...props }, ref) => (
+>(({ className, inset, variant = DEFAULT_DROPDOWN_VARIANT, ...props }, ref) => (
    <DropdownMenuPrimitive.Item
       ref={ref}
       className={cn(
@@ -148,7 +151,7 @@ const DropdownMenuLabel = React.forwardRef<
       /** `muted` for low-emphasis captions such as the signed-in user's name. */
       variant?: 'default' | 'muted'
    }
->(({ className, inset, variant = 'default', ...props }, ref) => (
+>(({ className, inset, variant = DEFAULT_DROPDOWN_VARIANT, ...props }, ref) => (
    <DropdownMenuPrimitive.Label
       ref={ref}
       className={cn(

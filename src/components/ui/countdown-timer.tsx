@@ -1,6 +1,7 @@
 'use client'
 
 import { cn } from '@/lib/utils'
+import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useState } from 'react'
 
 /**
@@ -9,13 +10,22 @@ import { useEffect, useMemo, useState } from 'react'
  * produce hydration mismatch by a second.
  */
 
-const faUnit = new Intl.NumberFormat('fa-IR', {
+const FA_LOCALE = 'fa-IR'
+const COUNTDOWN_NAMESPACE = 'countdownTimer'
+const DIGITS_PER_UNIT = 2
+const COUNTDOWN_SEPARATOR_COUNT = 2
+const MAX_UNIT = 99
+const MILLISECONDS_PER_SECOND = 1000
+const SECONDS_PER_MINUTE = 60
+const SECONDS_PER_HOUR = SECONDS_PER_MINUTE * SECONDS_PER_MINUTE
+
+const faUnit = new Intl.NumberFormat(FA_LOCALE, {
    useGrouping: false,
-   minimumIntegerDigits: 2,
+   minimumIntegerDigits: DIGITS_PER_UNIT,
 })
 
 function pad(value: number): string {
-   return faUnit.format(Math.min(99, Math.max(0, value)))
+   return faUnit.format(Math.min(MAX_UNIT, Math.max(0, value)))
 }
 
 export function splitRemaining(remainingMs: number): {
@@ -23,11 +33,16 @@ export function splitRemaining(remainingMs: number): {
    minutes: number
    seconds: number
 } {
-   const totalSeconds = Math.max(0, Math.floor(remainingMs / 1000))
+   const totalSeconds = Math.max(
+      0,
+      Math.floor(remainingMs / MILLISECONDS_PER_SECOND)
+   )
    return {
-      hours: Math.floor(totalSeconds / 3600),
-      minutes: Math.floor((totalSeconds % 3600) / 60),
-      seconds: totalSeconds % 60,
+      hours: Math.floor(totalSeconds / SECONDS_PER_HOUR),
+      minutes: Math.floor(
+         (totalSeconds % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE
+      ),
+      seconds: totalSeconds % SECONDS_PER_MINUTE,
    }
 }
 
@@ -43,6 +58,7 @@ export function CountdownTimer({
    onExpire?: () => void
    ariaLabel?: string
 }>) {
+   const t = useTranslations(COUNTDOWN_NAMESPACE)
    const target = useMemo(() => new Date(endsAt).getTime(), [endsAt])
    const [now, setNow] = useState<number | null>(null)
 
@@ -52,7 +68,7 @@ export function CountdownTimer({
          setNow(Date.now())
       }
       const immediate = globalThis.setTimeout(tick, 0)
-      const id = globalThis.setInterval(tick, 1000)
+      const id = globalThis.setInterval(tick, MILLISECONDS_PER_SECOND)
       return () => {
          globalThis.clearTimeout(immediate)
          globalThis.clearInterval(id)
@@ -79,14 +95,14 @@ export function CountdownTimer({
          {[pad(hours), pad(minutes), pad(seconds)].map((unit, index) => (
             <span key={index} className="flex items-center gap-1">
                <span className="inline-flex min-w-7 items-center justify-center rounded-md bg-white px-1.5 py-0.5 text-sm font-bold tabular-nums text-digikala shadow-sm">
-                  {now === null ? '––' : unit}
+                  {now === null ? t('placeholder') : unit}
                </span>
-               {index < 2 ? (
+               {index < COUNTDOWN_SEPARATOR_COUNT ? (
                   <span
                      aria-hidden="true"
                      className="text-sm font-black text-white"
                   >
-                     :
+                     {t('separator')}
                   </span>
                ) : null}
             </span>

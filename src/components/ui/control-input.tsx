@@ -7,16 +7,19 @@ import { Input } from './input'
  * checkbox/radio, colour and file inputs retain their browser semantics and
  * caller-supplied dimensions rather than inheriting a full-width text field.
  */
+const SPECIAL_INPUT_TYPES = new Set([
+   'checkbox',
+   'radio',
+   'color',
+   'file',
+   'hidden',
+])
+
 export const ControlInput = React.forwardRef<
    HTMLInputElement,
    React.InputHTMLAttributes<HTMLInputElement>
 >(({ type, className, ...props }, ref) => {
-   if (
-      type &&
-      (['checkbox', 'radio', 'color', 'file', 'hidden'] as string[]).includes(
-         type
-      )
-   ) {
+   if (type && SPECIAL_INPUT_TYPES.has(type)) {
       return (
          <input
             ref={ref}

@@ -5,9 +5,11 @@ import { cn } from '@/lib/utils'
  * card-shaped skeletons. `aria-hidden` because the surrounding region should
  * carry `aria-busy` instead.
  */
+const DEFAULT_SKELETON_VARIANT = 'default'
+
 export function Skeleton({
    className,
-   variant = 'default',
+   variant = DEFAULT_SKELETON_VARIANT,
    ...props
 }: Readonly<
    React.HTMLAttributes<HTMLDivElement> & {

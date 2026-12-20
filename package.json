@@ -19,6 +19,7 @@
       "lint": "eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/",
       "lint:changed": "eslint --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/",
       "lint:clean": "rm -rf node_modules/.cache/eslint && npm run lint",
+      "lint:hardcodes:all": "node scripts/audit-hardcodes.mjs",
       "typecheck": "tsc --noEmit",
       "typecheck:tests": "tsc -p tsconfig.test.json --noEmit",
       "format": "prettier --write \"src/**/*.{ts,tsx,md,json}\"",

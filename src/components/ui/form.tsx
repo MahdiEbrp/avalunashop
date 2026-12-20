@@ -12,6 +12,14 @@ import {
    useFormContext,
 } from 'react-hook-form'
 
+const FORM_FIELD_CONTEXT_ERROR =
+   'useFormField should be used within <FormField>'
+const FORM_ITEM_ID_SUFFIX = '-form-item'
+const FORM_DESCRIPTION_ID_SUFFIX = '-form-item-description'
+const FORM_MESSAGE_ID_SUFFIX = '-form-item-message'
+const ARIA_ID_SEPARATOR = ' '
+const FORM_ERROR_VARIANT = 'error'
+
 const Form = FormProvider
 
 interface FormFieldContextValue<
@@ -49,7 +57,7 @@ const useFormField = () => {
       this guard is unreachable but kept for type narrowing. */
    /* v8 ignore next 3 */
    if (!fieldContext) {
-      throw new Error('useFormField should be used within <FormField>')
+      throw new Error(FORM_FIELD_CONTEXT_ERROR)
    }
 
    const { id } = itemContext
@@ -57,9 +65,9 @@ const useFormField = () => {
    return {
       id,
       name: fieldContext.name,
-      formItemId: `${id}-form-item`,
-      formDescriptionId: `${id}-form-item-description`,
-      formMessageId: `${id}-form-item-message`,
+      formItemId: `${id}${FORM_ITEM_ID_SUFFIX}`,
+      formDescriptionId: `${id}${FORM_DESCRIPTION_ID_SUFFIX}`,
+      formMessageId: `${id}${FORM_MESSAGE_ID_SUFFIX}`,
       ...fieldState,
    }
 }
@@ -95,7 +103,7 @@ const FormLabel = React.forwardRef<
    return (
       <Label
          ref={ref}
-         variant={error ? 'error' : undefined}
+         variant={error ? FORM_ERROR_VARIANT : undefined}
          className={className}
          htmlFor={formItemId}
          {...props}
@@ -116,7 +124,9 @@ const FormControl = React.forwardRef<
          ref={ref}
          id={formItemId}
          aria-describedby={
-            error ? `${formDescriptionId} ${formMessageId}` : formDescriptionId
+            error
+               ? `${formDescriptionId}${ARIA_ID_SEPARATOR}${formMessageId}`
+               : formDescriptionId
          }
          aria-invalid={!!error}
          {...props}

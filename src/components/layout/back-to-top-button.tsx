@@ -7,6 +7,10 @@ import { ArrowUpIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
 
+const BACK_TO_TOP_NAMESPACE = 'backToTop'
+const SHOW_BUTTON_SCROLL_Y = 400
+const SCROLL_EVENT = 'scroll'
+
 /**
  * Floating «بازگشت به بالا» after 400px of scroll. Bottom offset clears the
  * mobile bottom navigation (56px + safe area).
@@ -14,17 +18,17 @@ import { useEffect, useState } from 'react'
 export function BackToTopButton({
    className,
 }: Readonly<{ className?: string }>) {
-   const t = useTranslations('backToTop')
+   const t = useTranslations(BACK_TO_TOP_NAMESPACE)
    const [visible, setVisible] = useState(false)
 
    useEffect(() => {
       function onScroll() {
-         setVisible(globalThis.scrollY > 400)
+         setVisible(globalThis.scrollY > SHOW_BUTTON_SCROLL_Y)
       }
       onScroll()
-      globalThis.addEventListener('scroll', onScroll, { passive: true })
+      globalThis.addEventListener(SCROLL_EVENT, onScroll, { passive: true })
       return () => {
-         globalThis.removeEventListener('scroll', onScroll)
+         globalThis.removeEventListener(SCROLL_EVENT, onScroll)
       }
    }, [])
 

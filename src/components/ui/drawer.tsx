@@ -3,6 +3,11 @@
 import { cn } from '@/lib/utils'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { XIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+
+const COMMON_NAMESPACE = 'common'
+const RIGHT_SIDE = 'right'
+const LEFT_SIDE = 'left'
 
 /**
  * Edge sheet for mobile-first flows (category drawer). Anchored to the
@@ -14,9 +19,9 @@ export function Drawer({
    onClose,
    title,
    children,
-   side = 'right',
+   side = RIGHT_SIDE,
    className,
-   closeLabel = 'بستن',
+   closeLabel,
    onCloseAutoFocus,
 }: Readonly<{
    isOpen: boolean
@@ -31,8 +36,9 @@ export function Drawer({
       typeof DialogPrimitive.Content
    >['onCloseAutoFocus']
 }>) {
-   const isRight = side === 'right'
-   const isLeft = side === 'left'
+   const t = useTranslations(COMMON_NAMESPACE)
+   const isRight = side === RIGHT_SIDE
+   const isLeft = side === LEFT_SIDE
 
    return (
       <DialogPrimitive.Root
@@ -63,7 +69,7 @@ export function Drawer({
                      {title}
                   </DialogPrimitive.Title>
                   <DialogPrimitive.Close
-                     aria-label={closeLabel}
+                     aria-label={closeLabel ?? t('close')}
                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                   >
                      <XIcon className="h-5 w-5" aria-hidden="true" />
