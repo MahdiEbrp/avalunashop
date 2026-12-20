@@ -145,7 +145,7 @@ function RowActions({
 }> &
    Pick<RowHandlers, 'onReorder' | 'onAddChild' | 'onQuickEdit' | 'onDelete'>) {
    return (
-      <div className="flex items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1">
          {showReorder ? (
             <>
                <Button

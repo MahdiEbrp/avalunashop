@@ -52,11 +52,22 @@ async function offscreenControls(page) {
             element.closest('[aria-hidden="true"], [inert]')
          )
             return []
-         return rect.left < -1 || rect.right > innerWidth + 1
-            ? [
-                 `${(element.getAttribute('aria-label') || element.textContent || element.tagName).trim().slice(0, 55)} (${Math.round(rect.left)}..${Math.round(rect.right)})`,
-              ]
-            : []
+         if (rect.left >= -2 && rect.right <= innerWidth + 2) return []
+         // Desktop tables intentionally scroll horizontally. A control in an
+         // explicit scroll area is reachable by scrolling that area; a card
+         // with an action beyond the viewport is not.
+         let parent = element.parentElement
+         while (parent && parent !== document.body) {
+            if (
+               parent.scrollWidth > parent.clientWidth + 2 &&
+               /^(auto|scroll)$/.test(getComputedStyle(parent).overflowX)
+            )
+               return []
+            parent = parent.parentElement
+         }
+         return [
+            `${(element.getAttribute('aria-label') || element.textContent || element.tagName).trim().slice(0, 55)} (${Math.round(rect.left)}..${Math.round(rect.right)})`,
+         ]
       })
    )
 }
@@ -113,10 +124,15 @@ export async function checkAdminBrowserAcceptance({ ownerCookie }) {
                      .waitFor({ timeout: 15_000 })
                }
                const clipped = await offscreenControls(page)
+               const documentWidth = await page.evaluate(
+                  () => document.documentElement.scrollWidth
+               )
                check(
                   `browser ${width}px ${path}: authenticated and actions stay in viewport`,
-                  response?.status() === 200 && clipped.length === 0,
-                  `${response?.status()} ${clipped.slice(0, 3).join('; ')}`
+                  response?.status() === 200 &&
+                     clipped.length === 0 &&
+                     documentWidth <= width + 2,
+                  `${response?.status()} scroll=${documentWidth} ${clipped.slice(0, 3).join('; ')}`
                )
             }
             await page.addScriptTag({ content: axe.source })

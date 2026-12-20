@@ -35,7 +35,7 @@ function RowActions({ id }: Readonly<{ id: string }>) {
       <Button
          size="icon"
          variant="ghost"
-         className="text-muted-foreground hover:text-foreground"
+         className="shrink-0 text-muted-foreground hover:text-foreground"
          asChild
       >
          <Link
