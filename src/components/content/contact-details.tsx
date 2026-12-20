@@ -1,50 +1,52 @@
 'use client'
+import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 
 import { ContentIcon } from './content-icon'
 import { useStorefrontContent } from './content-provider'
 
+const CONTACT_NAMESPACE = 'contentContactDetails'
+const MAILTO_SCHEME = 'mailto:'
+const TEL_SCHEME = 'tel:'
+const TRUST_IMAGE_SIZE = 80
+
 export function ContactDetails({
    extended = false,
 }: Readonly<{ extended?: boolean }>) {
+   const t = useTranslations(CONTACT_NAMESPACE)
    const { content } = useStorefrontContent()
    const { email, phone, hours, address } = content.contact
    return (
       <section
-         aria-label="اطلاعات تماس"
+         aria-label={t('section')}
          className="space-y-3 text-sm leading-7"
       >
-         {!email && !phone && !hours && !address ? (
-            <p>
-               اطلاعات تماس هنوز تأیید و ثبت نشده است. برای پشتیبانی از بخش تیکت
-               حساب کاربری استفاده کنید.
-            </p>
-         ) : null}
+         {!email && !phone && !hours && !address ? <p>{t('empty')}</p> : null}
          {email ? (
             <p>
-               <strong>ایمیل: </strong>
-               <a href={`mailto:${email}`} dir="ltr">
+               <strong>{t('email')}</strong>
+               <a href={`${MAILTO_SCHEME}${email}`} dir="ltr">
                   {email}
                </a>
             </p>
          ) : null}
          {phone ? (
             <p>
-               <strong>تلفن: </strong>
-               <a href={`tel:${phone}`} dir="ltr">
+               <strong>{t('phone')}</strong>
+               <a href={`${TEL_SCHEME}${phone}`} dir="ltr">
                   {phone}
                </a>
             </p>
          ) : null}
          {hours ? (
             <p>
-               <strong>ساعات پاسخگویی: </strong>
+               <strong>{t('hours')}</strong>
                {hours}
             </p>
          ) : null}
          {address ? (
             <p>
-               <strong>نشانی: </strong>
+               <strong>{t('address')}</strong>
                {address}
             </p>
          ) : null}
@@ -76,8 +78,8 @@ export function ContactDetails({
                         <Image
                            src={item.image}
                            alt={item.label}
-                           width={80}
-                           height={80}
+                           width={TRUST_IMAGE_SIZE}
+                           height={TRUST_IMAGE_SIZE}
                            className="object-contain"
                         />
                      </a>

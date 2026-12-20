@@ -3,9 +3,18 @@ import {
    type StorefrontContent,
    visibleMenu,
 } from '@/lib/content-schema'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 
 import { ContentIcon } from './content-icon'
+
+const PREVIEW_NAMESPACE = 'contentPreview'
+const REGION_KEYS = {
+   header: 'region_header',
+   drawer: 'region_drawer',
+   bottom: 'region_bottom',
+   footer: 'region_footer',
+} as const
 
 export function ContentPreview({
    content,
@@ -14,13 +23,14 @@ export function ContentPreview({
    content: StorefrontContent
    region: ContentRegion
 }>) {
+   const t = useTranslations(PREVIEW_NAMESPACE)
    return (
       <div className="rounded-lg border border-dashed p-3">
          <p className="mb-2 text-xs font-bold text-muted-foreground">
-            پیش‌نمایش
+            {t('preview')}
          </p>
          <nav
-            aria-label={`پیش‌نمایش ${region}`}
+            aria-label={t('previewRegion', { region: t(REGION_KEYS[region]) })}
             className="flex flex-wrap gap-2"
          >
             {visibleMenu(content, region).map((item) => (
