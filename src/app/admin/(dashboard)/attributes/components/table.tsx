@@ -79,6 +79,44 @@ function AdminTableEmptyState({
       />
    )
 }
+function AttributeStatus({
+   attribute,
+}: Readonly<{ attribute: AttributeColumn }>) {
+   return (
+      <div className="flex flex-wrap gap-1">
+         {attribute.isActive ? (
+            <Badge tone="success">{t('statusActive')}</Badge>
+         ) : (
+            <Badge tone="outline">{t('statusArchived')}</Badge>
+         )}
+         {attribute.isRequired ? (
+            <Badge tone="outline">{t('statusRequired')}</Badge>
+         ) : null}
+      </div>
+   )
+}
+
+function AttributeEdit({
+   attribute,
+}: Readonly<{ attribute: AttributeColumn }>) {
+   return (
+      <Button
+         size="icon"
+         variant="ghost"
+         className="text-muted-foreground hover:text-foreground max-md:min-h-11 max-md:min-w-11"
+         asChild
+      >
+         <Link
+            href={`/admin/attributes/${attribute.id}`}
+            aria-label={`${t('actionsEdit')} ${attribute.name}`}
+            title={t('actionsEdit')}
+         >
+            <PencilIcon className="h-4 w-4" aria-hidden="true" />
+         </Link>
+      </Button>
+   )
+}
+
 interface AttributeTableProps {
    data: AttributeColumn[]
    hasActiveFilters?: boolean
@@ -94,99 +132,116 @@ export function AttributeTable({
 
    return (
       <div className="overflow-hidden rounded-xl border border-border bg-card">
-         <Table>
-            <TableHeader>
-               <TableRow>
-                  <TableHead>{t('colName')}</TableHead>
-                  <TableHead>{t('colType')}</TableHead>
-                  <TableHead>{t('colGroup')}</TableHead>
-                  <TableHead>{t('colOptions')}</TableHead>
-                  <TableHead>{t('colUsage')}</TableHead>
-                  <TableHead>{t('colStatus')}</TableHead>
-                  <TableHead className="w-16">
-                     <span className="sr-only">{t('colActions')}</span>
-                  </TableHead>
-               </TableRow>
-            </TableHeader>
-            <TableBody>
-               {data.map((attribute) => (
-                  <TableRow key={attribute.id}>
-                     <TableCell>
-                        <div className="flex flex-col">
-                           <span className="text-sm font-medium text-foreground">
-                              {attribute.name}
-                           </span>
-                           {/* The key is the immutable machine name; it is
+         <div className="hidden md:block">
+            <Table>
+               <TableHeader>
+                  <TableRow>
+                     <TableHead>{t('colName')}</TableHead>
+                     <TableHead>{t('colType')}</TableHead>
+                     <TableHead>{t('colGroup')}</TableHead>
+                     <TableHead>{t('colOptions')}</TableHead>
+                     <TableHead>{t('colUsage')}</TableHead>
+                     <TableHead>{t('colStatus')}</TableHead>
+                     <TableHead className="w-16">
+                        <span className="sr-only">{t('colActions')}</span>
+                     </TableHead>
+                  </TableRow>
+               </TableHeader>
+               <TableBody>
+                  {data.map((attribute) => (
+                     <TableRow key={attribute.id}>
+                        <TableCell>
+                           <div className="flex flex-col">
+                              <span className="text-sm font-medium text-foreground">
+                                 {attribute.name}
+                              </span>
+                              {/* The key is the immutable machine name; it is
                               shown small because it is a reference, not a
                               label. */}
-                           <span
-                              dir="ltr"
-                              className="text-2xs text-muted-foreground"
-                           >
-                              {attribute.key}
-                           </span>
-                        </div>
-                     </TableCell>
-                     <TableCell className="text-xs text-muted-foreground">
+                              <span
+                                 dir="ltr"
+                                 className="text-2xs text-muted-foreground"
+                              >
+                                 {attribute.key}
+                              </span>
+                           </div>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                           {t(
+                              TYPE_KEYS[
+                                 attribute.type as keyof typeof TYPE_KEYS
+                              ] ?? 'typeTEXT'
+                           )}
+                           {attribute.unit ? ` (${attribute.unit})` : null}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                           {attribute.groupName ?? t('noGroup')}
+                        </TableCell>
+                        <TableCell className="text-xs tabular-nums text-muted-foreground">
+                           {hasOptions(attribute.type)
+                              ? nf.format(attribute.options)
+                              : '—'}
+                        </TableCell>
+                        <TableCell className="text-xs tabular-nums text-muted-foreground">
+                           {t('usageProducts', {
+                              count: nf.format(attribute.products),
+                           })}
+                        </TableCell>
+                        <TableCell>
+                           <AttributeStatus attribute={attribute} />
+                        </TableCell>
+                        <TableCell>
+                           <AttributeEdit attribute={attribute} />
+                        </TableCell>
+                     </TableRow>
+                  ))}
+               </TableBody>
+            </Table>
+         </div>
+         <ul className="grid gap-2 p-2 md:hidden">
+            {data.map((attribute) => (
+               <li
+                  key={attribute.id}
+                  className="rounded-lg border border-border bg-card p-3"
+               >
+                  <div className="flex items-start justify-between gap-2">
+                     <div className="min-w-0">
+                        <Link
+                           href={`/admin/attributes/${attribute.id}`}
+                           className="break-words font-semibold text-foreground hover:underline"
+                        >
+                           {attribute.name}
+                        </Link>
+                        <p
+                           dir="ltr"
+                           className="break-all text-xs text-muted-foreground"
+                        >
+                           {attribute.key}
+                        </p>
+                     </div>
+                     <AttributeEdit attribute={attribute} />
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                     <span>
                         {t(
                            TYPE_KEYS[
                               attribute.type as keyof typeof TYPE_KEYS
                            ] ?? 'typeTEXT'
                         )}
-                        {attribute.unit ? ` (${attribute.unit})` : null}
-                     </TableCell>
-                     <TableCell className="text-xs text-muted-foreground">
-                        {attribute.groupName ?? t('noGroup')}
-                     </TableCell>
-                     <TableCell className="text-xs tabular-nums text-muted-foreground">
-                        {hasOptions(attribute.type)
-                           ? nf.format(attribute.options)
-                           : '—'}
-                     </TableCell>
-                     <TableCell className="text-xs tabular-nums text-muted-foreground">
+                     </span>
+                     <span>{attribute.groupName ?? t('noGroup')}</span>
+                     <span>
                         {t('usageProducts', {
                            count: nf.format(attribute.products),
                         })}
-                     </TableCell>
-                     <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                           {attribute.isActive ? (
-                              <Badge tone="success">{t('statusActive')}</Badge>
-                           ) : (
-                              <Badge tone="outline">
-                                 {t('statusArchived')}
-                              </Badge>
-                           )}
-                           {attribute.isRequired ? (
-                              <Badge tone="outline">
-                                 {t('statusRequired')}
-                              </Badge>
-                           ) : null}
-                        </div>
-                     </TableCell>
-                     <TableCell>
-                        <Button
-                           size="icon"
-                           variant="ghost"
-                           className="text-muted-foreground hover:text-foreground"
-                           asChild
-                        >
-                           <Link
-                              href={`/admin/attributes/${attribute.id}`}
-                              aria-label={t('actionsEdit')}
-                              title={t('actionsEdit')}
-                           >
-                              <PencilIcon
-                                 className="h-4 w-4"
-                                 aria-hidden="true"
-                              />
-                           </Link>
-                        </Button>
-                     </TableCell>
-                  </TableRow>
-               ))}
-            </TableBody>
-         </Table>
+                     </span>
+                  </div>
+                  <div className="mt-2">
+                     <AttributeStatus attribute={attribute} />
+                  </div>
+               </li>
+            ))}
+         </ul>
       </div>
    )
 }

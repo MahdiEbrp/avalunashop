@@ -123,7 +123,7 @@ export function ContentSettingsForm({
       <div className="space-y-6">
          <section className="space-y-4 rounded-xl border bg-card p-5">
             <h2 className="text-lg font-bold">اطلاعیه فروشگاه</h2>
-            <label className="flex items-center gap-2">
+            <label className="flex flex-wrap items-center gap-2">
                <input
                   type="checkbox"
                   checked={c.announcement.enabled}
@@ -274,7 +274,7 @@ export function ContentSettingsForm({
                            })
                         }}
                      />
-                     <div className="flex items-center gap-2">
+                     <div className="flex flex-wrap items-center gap-2">
                         <ContentIcon name={item.icon} />
                         <label className="text-xs">
                            <input
@@ -289,26 +289,32 @@ export function ContentSettingsForm({
                            />{' '}
                            نمایان
                         </label>
-                        <button
+                        <Button
                            type="button"
+                           variant="ghost"
+                           size="icon"
                            aria-label="جابجایی به بالا"
                            onClick={() => {
                               move(region, index, -1)
                            }}
                         >
                            ↑
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                            type="button"
+                           variant="ghost"
+                           size="icon"
                            aria-label="جابجایی به پایین"
                            onClick={() => {
                               move(region, index, 1)
                            }}
                         >
                            ↓
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                            type="button"
+                           variant="ghost"
+                           size="icon"
                            disabled={item.action !== 'link'}
                            className="text-destructive disabled:opacity-40"
                            aria-label="حذف"
@@ -324,7 +330,7 @@ export function ContentSettingsForm({
                            }}
                         >
                            ×
-                        </button>
+                        </Button>
                      </div>
                   </div>
                ))}

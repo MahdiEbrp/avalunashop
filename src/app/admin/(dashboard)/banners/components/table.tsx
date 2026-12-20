@@ -155,7 +155,11 @@ export function BannersTable({
                         <th
                            key={heading}
                            scope="col"
-                           className="px-3 py-2.5 text-start"
+                           className={
+                              heading === t('columnActions')
+                                 ? 'sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-secondary px-3 py-2.5 text-start'
+                                 : 'px-3 py-2.5 text-start'
+                           }
                         >
                            {heading}
                         </th>
@@ -170,7 +174,7 @@ export function BannersTable({
                      return (
                         <tr
                            key={banner.id}
-                           className="align-middle transition-colors hover:bg-muted/40"
+                           className="group align-middle transition-colors hover:bg-muted/40"
                         >
                            <td className="px-3 py-2">
                               <div className="flex items-center gap-3">
@@ -200,7 +204,7 @@ export function BannersTable({
                            <td className="px-3 py-2">
                               {nf.format(banner.sortOrder)}
                            </td>
-                           <td className="px-3 py-2">
+                           <td className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-card group-hover:bg-secondary px-3 py-2">
                               <Actions
                                  id={banner.id}
                                  index={index}

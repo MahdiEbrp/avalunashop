@@ -72,6 +72,92 @@ async function offscreenControls(page) {
    )
 }
 
+// The row action column is at the left edge of RTL tables. Horizontal
+// overflow is intentional, but the action itself must remain clickable at
+// the initial scroll position (without dragging the table first).
+const ACTION_LISTS = new Set([
+   '/admin/banners',
+   '/admin/brands',
+   '/admin/categories',
+   '/admin/codes',
+   '/admin/orders',
+   '/admin/payments',
+   '/admin/users',
+])
+const MOBILE_CARD_LISTS = new Set([
+   '/admin/attributes',
+   '/admin/blogs',
+   '/admin/tickets',
+])
+
+async function checkListRowActions(page, path, width) {
+   if (width >= 768 && ACTION_LISTS.has(path)) {
+      const actions = page.locator('main table tbody tr td:last-child')
+      const count = await actions.count()
+      // Empty lists have no row action to test; record that explicitly rather
+      // than pretending a viewport assertion was exercised.
+      if (count === 0) {
+         console.log(`  browser ${width}px ${path}: no row actions to probe`)
+         return
+      }
+      // Measure *before* Playwright can auto-scroll the container into view.
+      const rects = await actions.evaluateAll((cells) =>
+         cells.map((cell) => {
+            const box = cell.getBoundingClientRect()
+            return { left: box.left, right: box.right }
+         })
+      )
+      check(
+         `browser ${width}px ${path}: all ${count} RTL action cells visible without scrolling`,
+         rects.every((rect) => rect.left >= -2 && rect.right <= width + 2),
+         rects
+            .map(
+               (rect) => `${Math.round(rect.left)}..${Math.round(rect.right)}`
+            )
+            .join(', ')
+      )
+      for (let i = 0; i < count; i++) {
+         const control = actions.nth(i).locator('button, a').first()
+         if (await control.count()) {
+            // Trial checks hit-testing but does not activate destructive controls.
+            await control.click({ trial: true, timeout: 5_000 })
+         }
+      }
+      check(`browser ${width}px ${path}: all row actions accept clicks`, true)
+   }
+   if (width < 768 && MOBILE_CARD_LISTS.has(path)) {
+      const cards = page.locator('main ul[class~="md:hidden"] > li')
+      if (!(await cards.count())) {
+         console.log(`  browser ${width}px ${path}: no mobile cards to probe`)
+         return
+      }
+      const actions = cards.locator('a, button')
+      const rects = await actions.evaluateAll((elements) =>
+         elements.map((element) => {
+            const box = element.getBoundingClientRect()
+            return { left: box.left, right: box.right }
+         })
+      )
+      check(
+         `browser ${width}px ${path}: all mobile card controls inside viewport`,
+         rects.length > 0 &&
+            rects.every((rect) => rect.left >= -2 && rect.right <= width + 2),
+         rects
+            .map(
+               (rect) => `${Math.round(rect.left)}..${Math.round(rect.right)}`
+            )
+            .join(', ')
+      )
+      for (let i = 0; i < (await actions.count()); i++) {
+         await actions.nth(i).click({ trial: true, timeout: 5_000 })
+      }
+      check(
+         `browser ${width}px ${path}: all mobile card controls accept clicks`,
+         true
+      )
+   }
+}
+
 export async function checkAdminBrowserAcceptance({ ownerCookie }) {
    if (process.env.TEST_DISPOSABLE_DB !== '1') {
       throw new Error(
@@ -148,6 +234,7 @@ export async function checkAdminBrowserAcceptance({ ownerCookie }) {
                      .first()
                      .waitFor({ timeout: 15_000 })
                }
+               await checkListRowActions(page, path, width)
                const clipped = await offscreenControls(page)
                const documentWidth = await page.evaluate(
                   () => document.documentElement.scrollWidth
