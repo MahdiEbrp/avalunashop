@@ -251,7 +251,7 @@ function PriceCell({ item }: Readonly<{ item: ProductColumn }>) {
  */
 function RowActions({ id, title }: Readonly<{ id: string; title: string }>) {
    return (
-      <div className="flex items-center justify-end gap-1">
+      <div className="flex shrink-0 items-center justify-end gap-1">
          <Button
             asChild
             variant="ghost"

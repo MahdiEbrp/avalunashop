@@ -18,6 +18,7 @@
  *
  *   npm run test:e2e
  */
+import { checkAdminBrowserAcceptance } from './admin-browser-acceptance.mjs'
 import {
    ensureInstalled,
    adminCookieFor,
@@ -314,6 +315,7 @@ async function main() {
          customerId: user?.id,
          productId: fixtureProductId,
       })
+      await checkAdminBrowserAcceptance({ ownerCookie: adminCookie })
    }
 
    /* ---------------------------------------------------------------- */
