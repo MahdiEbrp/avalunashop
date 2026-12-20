@@ -112,6 +112,24 @@ export async function checkAdminBrowserAcceptance({ ownerCookie }) {
                   await route.fulfill({ json: { sources: ['blob'] } })
                } else await route.continue()
             })
+            await page.goto(`${BASE}/admin`, { waitUntil: 'domcontentloaded' })
+            if (width < 1024) {
+               await page.getByRole('button', { name: 'باز کردن منو' }).click()
+               await page
+                  .getByRole('dialog', { name: 'بخش‌های پنل مدیریت' })
+                  .getByRole('link', { name: 'رسانه‌ها' })
+                  .click()
+            } else {
+               await page
+                  .getByRole('link', { name: 'رسانه‌ها' })
+                  .first()
+                  .click()
+            }
+            await page.waitForURL('**/admin/media')
+            check(
+               `browser ${width}px: media opens from admin navigation`,
+               new URL(page.url()).pathname === '/admin/media'
+            )
             for (const path of PAGES) {
                const response = await page.goto(`${BASE}${path}`, {
                   waitUntil: 'domcontentloaded',
@@ -157,7 +175,8 @@ export async function checkAdminBrowserAcceptance({ ownerCookie }) {
             const openDetails = page
                .getByRole('button', { name: `جزئیات ${id}.png` })
                .first()
-            await openDetails.click()
+            await openDetails.focus()
+            await page.keyboard.press('Enter')
             const dialog = page.getByRole('dialog', { name: 'جزئیات رسانه' })
             await dialog.waitFor()
             check(
@@ -173,8 +192,11 @@ export async function checkAdminBrowserAcceptance({ ownerCookie }) {
             await page.keyboard.press('Escape')
             await dialog.waitFor({ state: 'hidden' })
             check(
-               `browser ${width}px: Escape closes details`,
-               !(await dialog.isVisible())
+               `browser ${width}px: Escape closes details and restores focus`,
+               !(await dialog.isVisible()) &&
+                  (await openDetails.evaluate(
+                     (button) => document.activeElement === button
+                  ))
             )
          } finally {
             await context.close()
