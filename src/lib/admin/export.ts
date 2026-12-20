@@ -50,34 +50,15 @@ async function xlsxBody<Query, Row>(
    config: ExportConfig<Query, Row>,
    rows: Row[]
 ): Promise<Uint8Array> {
-   // ExcelJS stays on the server; never send spreadsheet templates from the browser.
-   const { default: ExcelJS } = await import('exceljs')
-   const workbook = new ExcelJS.Workbook()
-   const sheet = workbook.addWorksheet(config.sheetName, {
-      views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }],
+   // Keep the ZIP/XML writer server-only and leave CSV requests lightweight.
+   const { buildXlsx } = await import('@/lib/xlsx')
+   return buildXlsx({
+      sheetName: config.sheetName,
+      columns: config.columns.map(({ header, kind }) => ({ header, kind })),
+      rows: rows.map((row) =>
+         config.columns.map((column) => cellValue(column.value(row)))
+      ),
    })
-   sheet.addRow(config.columns.map((column) => column.header))
-   sheet.getRow(1).font = { bold: true }
-   sheet.getRow(1).alignment = { horizontal: 'right' }
-   for (const row of rows) {
-      sheet.addRow(
-         config.columns.map((column) => {
-            const value = cellValue(column.value(row))
-            // Formula objects are never constructed from user input.
-            return value
-         })
-      )
-   }
-   for (const [index, column] of config.columns.entries()) {
-      const width = Math.max(
-         column.header.length,
-         ...rows.map((row) => String(cellValue(column.value(row))).length)
-      )
-      sheet.getColumn(index + 1).width = Math.min(50, Math.max(12, width + 2))
-      sheet.getColumn(index + 1).alignment = { horizontal: 'right' }
-      if (column.kind === 'text') sheet.getColumn(index + 1).numFmt = '@'
-   }
-   return new Uint8Array(await workbook.xlsx.writeBuffer())
 }
 
 /** Permission, quota, pagination ceiling, serialization and optional audit for exports. */
