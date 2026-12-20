@@ -1,16 +1,15 @@
 'use client'
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
-import {
-   StatusBadge,
-   userStatusTone,
-} from '@/components/admin/ui/status-badge'
+import { Button } from '@/components/admin/ui/button'
+import { StatusBadge, userStatusTone } from '@/components/admin/ui/status-badge'
+import { SearchXIcon, UsersIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import * as React from 'react'
 
 import { BulkBar } from './bulk-bar'
-
-import { UserRowMenu, type UserRowAction } from './row-menu'
+import { type UserRowAction, UserRowMenu } from './row-menu'
 
 export interface UserColumn {
    id: string
@@ -50,9 +49,7 @@ function StatusCell({ item }: Readonly<{ item: UserColumn }>) {
  */
 /** Whether a row offers at least one action that changes the account. */
 function canBeChanged(actions: UserRowAction[]): boolean {
-   return actions.some(
-      (action) => action !== 'view' && action !== 'edit'
-   )
+   return actions.some((action) => action !== 'view' && action !== 'edit')
 }
 
 const USER_STATUS_BADGE = {
@@ -94,18 +91,18 @@ export function UsersTable({
    }
    if (data.length === 0)
       return (
-         <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-            {hasActiveFilters ? (
-               <>
-                  {t('noMatches')}{' '}
-                  <Link className="text-primary underline" href="/admin/users">
-                     {t('filterClear')}
-                  </Link>
-               </>
-            ) : (
-               t('empty')
-            )}
-         </div>
+         <AdminEmptyState
+            icon={hasActiveFilters ? SearchXIcon : UsersIcon}
+            title={hasActiveFilters ? t('noMatches') : t('empty')}
+            variant={hasActiveFilters ? 'no-results' : 'no-data'}
+            action={
+               hasActiveFilters ? (
+                  <Button asChild size="sm" variant="outline">
+                     <Link href="/admin/users">{t('filterClear')}</Link>
+                  </Button>
+               ) : undefined
+            }
+         />
       )
    return (
       <>

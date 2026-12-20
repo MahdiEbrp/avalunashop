@@ -1,6 +1,7 @@
 'use client'
 
 import { AlertModal } from '@/components/admin/modals/alert-modal'
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Button } from '@/components/admin/ui/button'
 import { cn } from '@/lib/utils'
 import type { BannerWithIncludes } from '@/types/prisma'
@@ -117,26 +118,25 @@ export function BannersTable({
    }
    if (banners.length === 0)
       return (
-         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
-               {hasActiveFilters ? (
-                  <SearchXIcon className="h-7 w-7" aria-hidden="true" />
+         <AdminEmptyState
+            icon={hasActiveFilters ? SearchXIcon : ImageIcon}
+            title={hasActiveFilters ? t('noMatches') : t('emptyState')}
+            variant={hasActiveFilters ? 'no-results' : 'no-data'}
+            action={
+               hasActiveFilters ? (
+                  <Button asChild size="sm" variant="outline">
+                     <Link href="/admin/banners">
+                        <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
+                        {t('filterClear')}
+                     </Link>
+                  </Button>
                ) : (
-                  <ImageIcon className="h-7 w-7" aria-hidden="true" />
-               )}
-            </span>
-            <p className="text-base font-semibold tracking-normal">
-               {hasActiveFilters ? t('noMatches') : t('emptyState')}
-            </p>
-            {hasActiveFilters ? (
-               <Button asChild size="sm" variant="outline" className="mt-1">
-                  <Link href="/admin/banners">
-                     <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
-                     {t('filterClear')}
-                  </Link>
-               </Button>
-            ) : null}
-         </div>
+                  <Button asChild size="sm">
+                     <Link href="/admin/banners/new">{t('addNew')}</Link>
+                  </Button>
+               )
+            }
+         />
       )
    return (
       <>

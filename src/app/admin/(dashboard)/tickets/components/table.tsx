@@ -1,6 +1,8 @@
 'use client'
 
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
+import { Button } from '@/components/admin/ui/button'
 import {
    Table,
    TableBody,
@@ -11,7 +13,12 @@ import {
 } from '@/components/admin/ui/table'
 import type { TicketPriority, TicketStatus } from '@/generated/prisma/client'
 import { cn } from '@/lib/utils'
-import { ChevronLeftIcon, MessageSquareIcon, ShoppingBagIcon } from 'lucide-react'
+import {
+   ChevronLeftIcon,
+   MessageSquareIcon,
+   SearchXIcon,
+   ShoppingBagIcon,
+} from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 
@@ -47,7 +54,10 @@ const STATUS_TONE = {
    PENDING: 'warning',
    RESOLVED: 'success',
    CLOSED: 'neutral',
-} as const satisfies Record<TicketStatus, 'danger' | 'warning' | 'success' | 'neutral'>
+} as const satisfies Record<
+   TicketStatus,
+   'danger' | 'warning' | 'success' | 'neutral'
+>
 
 const PRIORITY_KEYS = {
    LOW: 'priorityLOW',
@@ -79,18 +89,21 @@ export function TicketsTable({
 
    if (tickets.length === 0) {
       return (
-         <div className="rounded-lg border border-dashed border-border bg-card/40 px-6 py-14 text-center">
-            <MessageSquareIcon
-               className="mx-auto h-8 w-8 text-muted-foreground/60"
-               aria-hidden="true"
-            />
-            <p className="mt-3 text-sm font-medium">
-               {hasActiveFilters ? t('emptyFiltered') : t('empty')}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-               {hasActiveFilters ? t('emptyFilteredHint') : t('emptyHint')}
-            </p>
-         </div>
+         <AdminEmptyState
+            icon={hasActiveFilters ? SearchXIcon : MessageSquareIcon}
+            title={hasActiveFilters ? t('emptyFiltered') : t('empty')}
+            description={
+               hasActiveFilters ? t('emptyFilteredHint') : t('emptyHint')
+            }
+            variant={hasActiveFilters ? 'no-results' : 'no-data'}
+            action={
+               hasActiveFilters ? (
+                  <Button asChild size="sm" variant="outline">
+                     <Link href="/admin/tickets">{t('clearFilters')}</Link>
+                  </Button>
+               ) : undefined
+            }
+         />
       )
    }
 
@@ -111,7 +124,9 @@ export function TicketsTable({
             <TableBody>
                {tickets.map((ticket) => {
                   const customerLabel =
-                     ticket.customer.name ?? ticket.customer.email ?? ticket.customer.phone
+                     ticket.customer.name ??
+                     ticket.customer.email ??
+                     ticket.customer.phone
 
                   return (
                      <TableRow key={ticket.id}>
