@@ -1,4 +1,5 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { SettingsLayout } from '@/components/admin/shared/settings-layout'
 import { readHomeShortcutSettings } from '@/lib/home-shortcut-settings'
 import { isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
@@ -29,12 +30,20 @@ export default async function ShortcutSettingsPage() {
       readHomeShortcutSettings(),
    ])
    return (
-      <div dir="rtl" className="space-y-6 py-5">
-         <AdminPageHeader title={t('title')} description={t('description')} />
-         <ShortcutSettingsForm
-            categories={categories}
-            initialSettings={settings}
-         />
-      </div>
+      <SettingsLayout
+         currentPath="/admin/settings/shortcuts"
+         roles={actor.roles}
+      >
+         <div dir="rtl" className="space-y-6 py-5">
+            <AdminPageHeader
+               title={t('title')}
+               description={t('description')}
+            />
+            <ShortcutSettingsForm
+               categories={categories}
+               initialSettings={settings}
+            />
+         </div>
+      </SettingsLayout>
    )
 }
