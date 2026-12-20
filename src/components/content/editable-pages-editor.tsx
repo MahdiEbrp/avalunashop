@@ -1,6 +1,8 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
+import { ControlInput } from '@/components/ui/control-input'
+import { ControlTextarea } from '@/components/ui/control-textarea'
 import {
    EDITABLE_PAGE_IDS,
    type EditablePage,
@@ -44,7 +46,7 @@ export function EditablePagesEditor({
                   <legend className="px-2 font-bold">{pageLabels[id]}</legend>
                   <label className="block space-y-1">
                      <span>عنوان {pageLabels[id]}</span>
-                     <input
+                     <ControlInput
                         aria-label={`عنوان ${pageLabels[id]}`}
                         className="w-full rounded-lg border bg-background p-2"
                         value={page.title}
@@ -62,7 +64,7 @@ export function EditablePagesEditor({
                   </label>
                   <label className="block space-y-1">
                      <span>مقدمه {pageLabels[id]}</span>
-                     <textarea
+                     <ControlTextarea
                         aria-label={`مقدمه ${pageLabels[id]}`}
                         className="min-h-20 w-full rounded-lg border bg-background p-2"
                         value={page.intro}
@@ -166,7 +168,7 @@ function PageSectionEditor({
       <div className="space-y-2 rounded-lg border border-border/70 p-3">
          <label className="block space-y-1">
             <span>عنوان {sectionLabel}</span>
-            <input
+            <ControlInput
                aria-label={`عنوان ${sectionLabel}`}
                className="w-full rounded-lg border bg-background p-2"
                value={section.heading}
@@ -179,7 +181,7 @@ function PageSectionEditor({
          {pageId === 'faq' ? (
             <label className="block space-y-1">
                <span>گروه {sectionLabel}</span>
-               <input
+               <ControlInput
                   aria-label={`گروه ${sectionLabel}`}
                   className="w-full rounded-lg border bg-background p-2"
                   value={section.group}
@@ -192,7 +194,7 @@ function PageSectionEditor({
          ) : null}
          <label className="block space-y-1">
             <span>متن {sectionLabel}</span>
-            <textarea
+            <ControlTextarea
                aria-label={`متن ${sectionLabel}`}
                className="min-h-28 w-full rounded-lg border bg-background p-2"
                value={section.body}

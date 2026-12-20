@@ -1,5 +1,8 @@
 'use client'
 import { Button } from '@/components/ui/button'
+import { ControlInput } from '@/components/ui/control-input'
+import { ControlTextarea } from '@/components/ui/control-textarea'
+import { SelectField } from '@/components/ui/select-field'
 import { useState } from 'react'
 
 export function CarrierMappings() {
@@ -45,7 +48,7 @@ export function CarrierMappings() {
          </p>
          <label>
             شرکت{' '}
-            <select
+            <SelectField
                aria-label="شرکت حمل"
                value={carrier}
                onChange={(event) => {
@@ -57,7 +60,7 @@ export function CarrierMappings() {
                {['Post', 'Tipax', 'Chapar'].map((entry) => (
                   <option key={entry}>{entry}</option>
                ))}
-            </select>
+            </SelectField>
          </label>
          <Button
             disabled={busy}
@@ -93,7 +96,7 @@ export function CarrierMappings() {
          </Button>
          <label className="grid gap-2">
             ورود فایل JSON
-            <input
+            <ControlInput
                type="file"
                accept=".json,application/json"
                disabled={busy}
@@ -113,7 +116,7 @@ export function CarrierMappings() {
          </label>
          <label className="grid gap-2">
             محتوای نگاشت
-            <textarea
+            <ControlTextarea
                dir="ltr"
                rows={6}
                className="w-full rounded-lg border bg-background p-2"

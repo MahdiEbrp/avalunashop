@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { productPath } from '@/lib/product-url'
 import { absoluteUrl } from '@/lib/site-url'
@@ -104,7 +105,7 @@ export function MobileProductTopBar({
             className
          )}
       >
-         <button
+         <ButtonBase
             type="button"
             aria-label={backLabel}
             onClick={() => {
@@ -113,20 +114,20 @@ export function MobileProductTopBar({
             className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition-colors hover:bg-secondary"
          >
             <ChevronRightIcon className="h-6 w-6" aria-hidden="true" />
-         </button>
+         </ButtonBase>
          <span className="min-w-0 flex-1 truncate text-center text-xs font-medium text-foreground">
             {shareState === 'done' ? 'پیوند کپی شد' : title}
          </span>
          <div className="flex items-center">
-            <button
+            <ButtonBase
                type="button"
                aria-label={shareLabel}
                onClick={() => void share()}
                className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition-colors hover:bg-secondary"
             >
                <Share2Icon className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <button
+            </ButtonBase>
+            <ButtonBase
                type="button"
                aria-pressed={wishlisted}
                aria-label={wishlisted ? removeWishlistLabel : wishlistLabel}
@@ -140,7 +141,7 @@ export function MobileProductTopBar({
                      wishlisted && 'fill-digikala text-digikala'
                   )}
                />
-            </button>
+            </ButtonBase>
          </div>
       </div>
    )

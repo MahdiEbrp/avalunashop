@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { ButtonBase } from '@/components/ui/button-base'
 import {
    Popover,
    PopoverContent,
@@ -76,7 +77,7 @@ function FilterRow({
             {options.map((option) => {
                const active = option.value === value
                return (
-                  <button
+                  <ButtonBase
                      key={option.value}
                      type="button"
                      aria-pressed={active}
@@ -94,7 +95,7 @@ function FilterRow({
                         <CheckIcon className="size-3.5" aria-hidden />
                      ) : null}
                      {option.label}
-                  </button>
+                  </ButtonBase>
                )
             })}
          </div>
@@ -273,7 +274,7 @@ export function ProductsFilters({
                   className="h-10 ps-9 pe-9"
                />
                {query ? (
-                  <button
+                  <ButtonBase
                      type="button"
                      aria-label={productsT('filterClear')}
                      onClick={() => {
@@ -284,7 +285,7 @@ export function ProductsFilters({
                      className="text-muted-foreground hover:text-foreground absolute end-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-sm transition-colors"
                   >
                      <XIcon className="size-3.5" aria-hidden />
-                  </button>
+                  </ButtonBase>
                ) : null}
             </div>
 
@@ -300,7 +301,11 @@ export function ProductsFilters({
                      ) : null}
                   </Button>
                </PopoverTrigger>
-               <PopoverContent align="start" tone="panel" className="max-h-dialog overflow-y-auto">
+               <PopoverContent
+                  align="start"
+                  tone="panel"
+                  className="max-h-dialog overflow-y-auto"
+               >
                   <div className="flex flex-col gap-4">
                      <FilterRow
                         label={productsT('filterCategory')}
@@ -407,7 +412,7 @@ export function ProductsFilters({
             <ul className="flex flex-wrap items-center gap-1.5">
                {chips.map((chip) => (
                   <li key={chip.key}>
-                     <button
+                     <ButtonBase
                         type="button"
                         onClick={() => {
                            push(chip.next)
@@ -417,17 +422,17 @@ export function ProductsFilters({
                      >
                         {chip.label}
                         <XIcon className="size-3" aria-hidden />
-                     </button>
+                     </ButtonBase>
                   </li>
                ))}
                <li>
-                  <button
+                  <ButtonBase
                      type="button"
                      onClick={clearAll}
                      className="text-muted-foreground hover:text-foreground inline-flex h-7 items-center px-1.5 text-xs underline-offset-2 transition-colors hover:underline"
                   >
                      {productsT('clearFilters')}
-                  </button>
+                  </ButtonBase>
                </li>
             </ul>
          ) : null}

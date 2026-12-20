@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { LogOut, Menu, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -8,11 +9,11 @@ import { usePathname } from 'next/navigation'
 import * as React from 'react'
 import { createPortal } from 'react-dom'
 
-import { buildAdminNavGroups } from './nav-routes'
 import { ConfirmDialog } from './confirm-dialog'
+import { buildAdminNavGroups } from './nav-routes'
 import { ThemePicker } from './theme-picker'
-import { useAdminLogout } from './use-admin-logout'
 import { Button } from './ui/button'
+import { useAdminLogout } from './use-admin-logout'
 
 const SWIPE_CLOSE_PX = 64
 const SIDEBAR_PX = 280
@@ -122,7 +123,7 @@ export function AdminMobileNav({
                  >
                     {/* Scrim — 40% black, no blur: the page should recede, not
                    dissolve. */}
-                    <button
+                    <ButtonBase
                        type="button"
                        aria-label={t('dismiss')}
                        onClick={close}
@@ -248,7 +249,7 @@ export function AdminMobileNav({
 
                           <div className="bg-border my-2 h-px" />
 
-                          <button
+                          <ButtonBase
                              type="button"
                              onClick={() => {
                                 setLogoutOpen(true)
@@ -257,7 +258,7 @@ export function AdminMobileNav({
                           >
                              <LogOut className="size-4" aria-hidden />
                              {t('logout')}
-                          </button>
+                          </ButtonBase>
                        </div>
                     </div>
 

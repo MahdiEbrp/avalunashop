@@ -1,11 +1,13 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
+import { ButtonBase } from '@/components/ui/button-base'
 import { Loader } from '@/components/ui/loader'
-import { useAuthenticated } from '@/hooks/useAuthentication'
+import { Textarea } from '@/components/ui/textarea'
 import { useHelpfulVotes } from '@/hooks/use-helpful-votes'
+import { useAuthenticated } from '@/hooks/useAuthentication'
 import { cn } from '@/lib/utils'
+import type { ReviewFilter, ReviewSort } from '@/types/product'
 import {
    CheckCircle2Icon,
    MessageSquareIcon,
@@ -17,7 +19,7 @@ import { useFormatter, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { toast } from 'react-hot-toast'
-import type { ReviewFilter, ReviewSort } from '@/types/product'
+
 import { RatingStars } from './rating-stars'
 
 interface ReviewView {
@@ -39,7 +41,12 @@ const STARS = [1, 2, 3, 4, 5] as const
 
 const faNumber = new Intl.NumberFormat('fa-IR', { useGrouping: false })
 
-const STATUS_ERROR_KEYS: Partial<Record<number, 'errLoginRequired' | 'errVerifiedPurchase' | 'errAlreadyReviewed'>> = {
+const STATUS_ERROR_KEYS: Partial<
+   Record<
+      number,
+      'errLoginRequired' | 'errVerifiedPurchase' | 'errAlreadyReviewed'
+   >
+> = {
    401: 'errLoginRequired',
    403: 'errVerifiedPurchase',
    409: 'errAlreadyReviewed',
@@ -85,7 +92,6 @@ function computeVisibleReviews(
    )
 }
 
-
 function ReviewsSummarySection({
    averageLabel,
    averageRating,
@@ -106,7 +112,9 @@ function ReviewsSummarySection({
                {averageLabel}
             </span>
             <RatingStars average={averageRating} size="sm" />
-            <span className="text-2xs text-muted-foreground">{summaryText}</span>
+            <span className="text-2xs text-muted-foreground">
+               {summaryText}
+            </span>
          </div>
          <div className="flex flex-col justify-center gap-1" aria-hidden="true">
             {[5, 4, 3, 2, 1].map((star) => {
@@ -119,7 +127,11 @@ function ReviewsSummarySection({
                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
                         <div
                            className="h-full w-(--rating) rounded-full bg-warning transition-all"
-                           style={{ '--rating': `${(amount / maxBucket) * 100}%` } as CSSProperties}
+                           style={
+                              {
+                                 '--rating': `${(amount / maxBucket) * 100}%`,
+                              } as CSSProperties
+                           }
                         />
                      </div>
                      <span className="w-6 text-xs tabular-nums text-muted-foreground">
@@ -132,7 +144,6 @@ function ReviewsSummarySection({
       </div>
    )
 }
-
 
 function ReviewsFilterBar({
    filter,
@@ -157,9 +168,13 @@ function ReviewsFilterBar({
 }>) {
    return (
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-         <div className="flex flex-wrap gap-1.5" role="group" aria-label={filterGroupLabel}>
+         <div
+            className="flex flex-wrap gap-1.5"
+            role="group"
+            aria-label={filterGroupLabel}
+         >
             {chips.map((chip) => (
-               <button
+               <ButtonBase
                   key={chip.id}
                   type="button"
                   aria-pressed={filter === chip.id}
@@ -174,12 +189,16 @@ function ReviewsFilterBar({
                   )}
                >
                   {chip.label}
-               </button>
+               </ButtonBase>
             ))}
          </div>
-         <div className="flex items-center gap-1 text-2xs" role="group" aria-label={sortGroupLabel}>
+         <div
+            className="flex items-center gap-1 text-2xs"
+            role="group"
+            aria-label={sortGroupLabel}
+         >
             {(['newest', 'oldest'] as const).map((option) => (
-               <button
+               <ButtonBase
                   key={option}
                   type="button"
                   aria-pressed={sort === option}
@@ -194,7 +213,7 @@ function ReviewsFilterBar({
                   )}
                >
                   {option === 'newest' ? sortNewestLabel : sortOldestLabel}
-               </button>
+               </ButtonBase>
             ))}
          </div>
       </div>
@@ -331,7 +350,10 @@ export function UserReviewsSection({
          className="scroll-mt-28 rounded-2xl border border-border bg-card p-4 md:p-6"
       >
          <h2 className="flex items-center gap-2 text-sm font-bold text-foreground md:text-base">
-            <MessageSquareIcon className="h-5 w-5 text-digikala" aria-hidden="true" />
+            <MessageSquareIcon
+               className="h-5 w-5 text-digikala"
+               aria-hidden="true"
+            />
             {t('heading')}
          </h2>
 
@@ -388,7 +410,9 @@ export function UserReviewsSection({
             </p>
          ) : null}
 
-         {state === 'ready' && reviews.length > 0 && visibleReviews.length === 0 ? (
+         {state === 'ready' &&
+         reviews.length > 0 &&
+         visibleReviews.length === 0 ? (
             <p className="mt-4 rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
                {t('noMatch')}
             </p>
@@ -415,7 +439,9 @@ export function UserReviewsSection({
                            </span>
                            <span
                               className="flex items-center gap-0.5"
-                              aria-label={t('ratingAria', { rating: review.rating })}
+                              aria-label={t('ratingAria', {
+                                 rating: review.rating,
+                              })}
                            >
                               {STARS.map((star) => (
                                  <StarIcon
@@ -445,7 +471,7 @@ export function UserReviewsSection({
                         {review.text}
                      </p>
                      <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/60 pt-2">
-                        <button
+                        <ButtonBase
                            type="button"
                            aria-pressed={voted.has(review.id)}
                            onClick={() => {
@@ -458,18 +484,26 @@ export function UserReviewsSection({
                                  : 'border-border text-muted-foreground hover:border-digikala/50 hover:text-digikala'
                            )}
                         >
-                           <ThumbsUpIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                           {voted.has(review.id) ? t('helpfulThanks') : t('helpful')}
-                        </button>
+                           <ThumbsUpIcon
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                           />
+                           {voted.has(review.id)
+                              ? t('helpfulThanks')
+                              : t('helpful')}
+                        </ButtonBase>
                         {authenticated ? (
-                           <button
+                           <ButtonBase
                               type="button"
                               onClick={() => void deleteReview()}
                               className="inline-flex items-center gap-1 text-xs text-muted-foreground transition hover:text-crimson"
                            >
-                              <Trash2Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Trash2Icon
+                                 className="h-3.5 w-3.5"
+                                 aria-hidden="true"
+                              />
                               {t('deleteMine')}
-                           </button>
+                           </ButtonBase>
                         ) : null}
                      </div>
                   </li>
@@ -483,9 +517,13 @@ export function UserReviewsSection({
                <span className="mb-2 block text-xs font-bold text-foreground">
                   {t('ratingLabel')}
                </span>
-               <div className="flex items-center gap-1" role="radiogroup" aria-label={t('ratingLabel')}>
+               <div
+                  className="flex items-center gap-1"
+                  role="radiogroup"
+                  aria-label={t('ratingLabel')}
+               >
                   {STARS.map((star) => (
-                     <button
+                     <ButtonBase
                         key={star}
                         type="button"
                         role="radio"
@@ -505,7 +543,7 @@ export function UserReviewsSection({
                                  : 'text-muted-foreground/40'
                            )}
                         />
-                     </button>
+                     </ButtonBase>
                   ))}
                </div>
                <Textarea
@@ -532,7 +570,10 @@ export function UserReviewsSection({
                   </Button>
                </div>
                {error ? (
-                  <p role="alert" className="mt-2 text-xs font-semibold text-crimson">
+                  <p
+                     role="alert"
+                     className="mt-2 text-xs font-semibold text-crimson"
+                  >
                      {error}
                   </p>
                ) : null}

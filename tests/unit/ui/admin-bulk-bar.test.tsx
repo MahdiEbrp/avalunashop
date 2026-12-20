@@ -11,7 +11,7 @@
  *   fire an action against rows the operator has since refreshed away.
  */
 import { BulkBar } from '@/app/admin/(dashboard)/users/components/bulk-bar'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { routerMock } from '../support/navigation'
@@ -30,7 +30,6 @@ beforeEach(() => {
       'fetch',
       vi.fn(() => Promise.resolve(Response.json({ changed: 2, skipped: 1 })))
    )
-   vi.stubGlobal('confirm', vi.fn(() => true))
 })
 
 describe('bulk bar', () => {
@@ -78,13 +77,15 @@ describe('bulk bar', () => {
    })
 
    it('asks before banning, and does nothing when the answer is no', async () => {
-      vi.mocked(globalThis.confirm).mockReturnValue(false)
       const user = userEvent.setup()
       render(<BulkBar selectedIds={['u1']} onClear={vi.fn()} />)
 
       await user.click(screen.getByRole('button', { name: 'مسدودکردن' }))
 
-      expect(globalThis.confirm).toHaveBeenCalled()
+      const dialog = screen.getByRole('dialog')
+      expect(dialog).toHaveTextContent('۱')
+      expect(fetch).not.toHaveBeenCalled()
+      await user.click(within(dialog).getByRole('button', { name: 'انصراف' }))
       expect(fetch).not.toHaveBeenCalled()
    })
 

@@ -1,5 +1,6 @@
 'use client'
 
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { PASSWORD_MIN_LENGTH } from '@/lib/password-policy'
@@ -96,9 +97,12 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
    const [error, setError] = React.useState<string | null>(null)
    const [pending, setPending] = React.useState(false)
    const [revoking, setRevoking] = React.useState(false)
+   const [confirmRevoke, setConfirmRevoke] = React.useState(false)
    /* The codes exist in this component for as long as the operator leaves the
       page open, and nowhere else — the server kept only digests. */
-   const [recoveryCodes, setRecoveryCodes] = React.useState<string[] | null>(null)
+   const [recoveryCodes, setRecoveryCodes] = React.useState<string[] | null>(
+      null
+   )
    /* `null` while the answer is on its way. The form is not rendered until it
       arrives, so the operator never sees the wrong one flash — "current
       password" on an account that has none is a field they cannot fill. */
@@ -151,9 +155,9 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
 
          if (!response.ok) {
             const payload = (await response.json().catch(() => ({}))) as {
-            message?: string
-            errors?: { minLength?: number } | null
-         }
+               message?: string
+               errors?: { minLength?: number } | null
+            }
             setError(
                fieldError(t, {
                   message: payload.message ?? '',
@@ -184,7 +188,6 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
    }
 
    const revokeAll = async () => {
-      if (!globalThis.confirm(t('revokeAllConfirm'))) return
       setRevoking(true)
       try {
          const response = await fetch(
@@ -212,19 +215,28 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
       return (
          <section className="space-y-4 rounded-xl border border-border bg-card p-4">
             <div>
-               <h2 className="text-sm font-semibold">{t('recoveryCodesTitle')}</h2>
+               <h2 className="text-sm font-semibold">
+                  {t('recoveryCodesTitle')}
+               </h2>
                <p className="mt-0.5 text-xs text-muted-foreground">
                   {t('recoveryCodesHint')}
                </p>
             </div>
             <ul className="grid grid-cols-2 gap-2 font-mono text-sm" dir="ltr">
                {recoveryCodes.map((code) => (
-                  <li key={code} className="rounded-md bg-secondary/60 px-2 py-1">
+                  <li
+                     key={code}
+                     className="rounded-md bg-secondary/60 px-2 py-1"
+                  >
                      {code}
                   </li>
                ))}
             </ul>
-            <Button type="button" size="sm" onClick={() => void leaveForSignIn()}>
+            <Button
+               type="button"
+               size="sm"
+               onClick={() => void leaveForSignIn()}
+            >
                {t('recoveryCodesDone')}
             </Button>
          </section>
@@ -250,7 +262,10 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
                   {t('passwordRule', { count: PASSWORD_MIN_LENGTH })}
                </p>
             </div>
-            <form className="space-y-3" onSubmit={(event) => void submitPassword(event)}>
+            <form
+               className="space-y-3"
+               onSubmit={(event) => void submitPassword(event)}
+            >
                {hasPassword ? (
                   <label className="block space-y-1 text-sm">
                      <span>{t('currentPassword')}</span>
@@ -307,10 +322,24 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
                variant="outline"
                size="sm"
                disabled={revoking}
-               onClick={() => void revokeAll()}
+               onClick={() => {
+                  setConfirmRevoke(true)
+               }}
             >
                {t('revokeAll')}
             </Button>
+            <ConfirmDialog
+               open={confirmRevoke}
+               onOpenChange={setConfirmRevoke}
+               title={t('revokeAll')}
+               description={t('revokeAllConfirm')}
+               confirmLabel={t('revokeAll')}
+               loading={revoking}
+               onConfirm={() => {
+                  setConfirmRevoke(false)
+                  void revokeAll()
+               }}
+            />
          </section>
       </div>
    )

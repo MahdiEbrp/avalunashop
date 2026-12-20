@@ -1,3 +1,4 @@
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { ArrowLeftIcon, Loader2Icon, SearchIcon } from 'lucide-react'
 import Image from 'next/image'
@@ -93,7 +94,7 @@ export function SearchSuggestions({
                   aria-hidden="true"
                />
                {suggestions.map((suggestion) => (
-                  <button
+                  <ButtonBase
                      key={suggestion}
                      type="button"
                      onMouseDown={(event) => {
@@ -105,7 +106,7 @@ export function SearchSuggestions({
                      className="rounded-full bg-secondary px-2.5 py-1 text-2xs font-medium text-foreground transition hover:bg-digikala-soft hover:text-digikala"
                   >
                      {suggestion}
-                  </button>
+                  </ButtonBase>
                ))}
             </div>
          ) : null}
@@ -113,7 +114,7 @@ export function SearchSuggestions({
          {products.map((product, index) => {
             const isActive = activeIndex === index
             return (
-               <button
+               <ButtonBase
                   key={product.id}
                   id={optionId(index)}
                   role="option"
@@ -154,12 +155,12 @@ export function SearchSuggestions({
                         </span>
                      ) : null}
                   </span>
-               </button>
+               </ButtonBase>
             )
          })}
 
          {!loading && trimmed.length >= 2 ? (
-            <button
+            <ButtonBase
                onClick={() => {
                   onSelectQuery()
                }}
@@ -184,7 +185,7 @@ export function SearchSuggestions({
                   {showAllLabel.replace('{query}', trimmed)}
                </span>
                <ArrowLeftIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-            </button>
+            </ButtonBase>
          ) : null}
       </div>
    )

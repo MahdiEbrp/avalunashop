@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { CheckIcon, CircleAlertIcon } from 'lucide-react'
 import * as React from 'react'
@@ -87,7 +88,10 @@ export function WizardStepper({
                const canJump = reachable(index)
 
                return (
-                  <li key={step.id} className="flex shrink-0 items-center gap-1">
+                  <li
+                     key={step.id}
+                     className="flex shrink-0 items-center gap-1"
+                  >
                      {index > 0 ? (
                         <span
                            aria-hidden
@@ -99,7 +103,7 @@ export function WizardStepper({
                            )}
                         />
                      ) : null}
-                     <button
+                     <ButtonBase
                         type="button"
                         aria-current={state === 'current' ? 'step' : undefined}
                         aria-disabled={canJump ? undefined : true}
@@ -121,7 +125,7 @@ export function WizardStepper({
                      >
                         <StepGlyph index={index} state={state} />
                         <span className="whitespace-nowrap">{step.label}</span>
-                     </button>
+                     </ButtonBase>
                   </li>
                )
             })}
@@ -130,11 +134,7 @@ export function WizardStepper({
    )
 }
 
-function stateOf(
-   index: number,
-   current: number,
-   hasError: boolean
-): StepState {
+function stateOf(index: number, current: number, hasError: boolean): StepState {
    if (index === current) return 'current'
    if (hasError) return 'error'
    if (index < current) return 'complete'

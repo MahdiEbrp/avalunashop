@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -31,7 +32,7 @@ export function ThemePicker({ className }: Readonly<{ className?: string }>) {
          className={cn('grid grid-cols-3 gap-1 px-1 pb-1', className)}
       >
          {OPTIONS.map(({ key, value, Icon }) => (
-            <button
+            <ButtonBase
                key={value}
                type="button"
                role="menuitemradio"
@@ -53,7 +54,7 @@ export function ThemePicker({ className }: Readonly<{ className?: string }>) {
             >
                <Icon className="size-4 shrink-0" aria-hidden />
                <span className="w-full truncate text-center">{t(key)}</span>
-            </button>
+            </ButtonBase>
          ))}
       </div>
    )

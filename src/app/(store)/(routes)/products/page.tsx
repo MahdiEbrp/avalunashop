@@ -1,5 +1,7 @@
 import { Heading } from '@/components/native/heading'
 import { ProductCard } from '@/components/product/product-card'
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
 import {
    parseBrandSelection,
    resolveBrandSelection,
@@ -570,7 +572,7 @@ export default async function Products({
                   className="h-4 w-4 shrink-0 text-muted-foreground"
                   aria-hidden="true"
                />
-               <input
+               <ControlInput
                   id="product-search"
                   name="q"
                   type="search"
@@ -580,20 +582,33 @@ export default async function Products({
                   className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
                />
             </div>
-            {sort ? <input type="hidden" name="sort" value={sort} /> : null}
-            {category ? (
-               <input type="hidden" name="category" value={category} />
+            {sort ? (
+               <ControlInput type="hidden" name="sort" value={sort} />
             ) : null}
-            {brand ? <input type="hidden" name="brand" value={brand} /> : null}
+            {category ? (
+               <ControlInput type="hidden" name="category" value={category} />
+            ) : null}
+            {brand ? (
+               <ControlInput type="hidden" name="brand" value={brand} />
+            ) : null}
             {isAvailable ? (
-               <input type="hidden" name="isAvailable" value={isAvailable} />
+               <ControlInput
+                  type="hidden"
+                  name="isAvailable"
+                  value={isAvailable}
+               />
             ) : null}
             {Object.entries(rangeParams).map(([name, value]) => (
-               <input key={name} type="hidden" name={name} value={value} />
+               <ControlInput
+                  key={name}
+                  type="hidden"
+                  name={name}
+                  value={value}
+               />
             ))}
             {Object.entries(activeAttributes).flatMap(([key, values]) =>
                values.map((value) => (
-                  <input
+                  <ControlInput
                      key={`${key}:${value}`}
                      type="hidden"
                      name={`attr.${key}`}
@@ -601,12 +616,12 @@ export default async function Products({
                   />
                ))
             )}
-            <button
+            <ButtonBase
                type="submit"
                className="min-h-11 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
             >
                {t('searchButton')}
-            </button>
+            </ButtonBase>
             {query ? (
                <Link
                   href={pageHref(1, {

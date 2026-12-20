@@ -1,5 +1,6 @@
 'use client'
 import { Button } from '@/components/ui/button'
+import { ControlInput } from '@/components/ui/control-input'
 import { useEffect, useState } from 'react'
 
 const labels = {
@@ -71,7 +72,7 @@ export function AuthPolicyForm() {
          </p>
          {Object.entries(labels).map(([key, label]) => (
             <label className="flex gap-2" key={key}>
-               <input
+               <ControlInput
                   type="checkbox"
                   disabled={!ready}
                   checked={policy[key as keyof typeof labels]}
@@ -84,7 +85,7 @@ export function AuthPolicyForm() {
          ))}
          <label className="grid gap-2">
             پیام غیرفعال بودن
-            <input
+            <ControlInput
                className="min-w-0 w-full rounded-lg border bg-background p-2"
                required
                maxLength={500}

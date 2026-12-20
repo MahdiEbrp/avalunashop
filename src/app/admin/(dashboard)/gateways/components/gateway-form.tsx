@@ -1,13 +1,15 @@
 'use client'
 
+import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
 import messages from '@/message/fa.json'
 import { createTranslator, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
-import { AdminNote } from '@/components/admin/shared/note'
 
 interface Draft {
    title: string
@@ -37,8 +39,9 @@ const MESSAGES: Record<string, string> = {
    INVALID_PAYMENT_PROVIDER: gatewayStaticT('errInvalid'),
    PAYMENT_PROVIDER_NOT_FOUND: gatewayStaticT('errNotFound'),
    PAYMENT_PROVIDER_TITLE_EXISTS: gatewayStaticT('errTitleExists'),
-   GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID:
-      gatewayStaticT('errCredentialsRequired'),
+   GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID: gatewayStaticT(
+      'errCredentialsRequired'
+   ),
    GATEWAY_HAS_PENDING_TRANSACTIONS: gatewayStaticT('errPendingTransactions'),
 }
 
@@ -47,7 +50,9 @@ const messageFor = (code: string, fallback: string) =>
 
 function submitLabel(saving: boolean, editingId: string) {
    if (saving) return gatewayStaticT('saving')
-   return editingId ? commonStaticT('saveChanges') : gatewayStaticT('addGateway')
+   return editingId
+      ? commonStaticT('saveChanges')
+      : gatewayStaticT('addGateway')
 }
 
 const emptyDraft: Draft = {
@@ -145,9 +150,7 @@ export function GatewayForm({
             backHref="/admin/gateways"
             backLabel={t('title')}
          />
-         <AdminNote>
-            {t('tabapayOnlyNotice')}
-         </AdminNote>
+         <AdminNote>{t('tabapayOnlyNotice')}</AdminNote>
          {message && (
             <p role="alert" className="rounded-lg border p-3 text-sm">
                {message}
@@ -162,7 +165,7 @@ export function GatewayForm({
             >
                <label className="space-y-1 text-sm">
                   <span>{t('displayTitleLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      required
                      minLength={2}
@@ -175,7 +178,7 @@ export function GatewayForm({
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('websiteLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      type="url"
                      value={draft.websiteUrl}
@@ -187,7 +190,7 @@ export function GatewayForm({
                </label>
                <label className="space-y-1 text-sm sm:col-span-2">
                   <span>{t('descriptionLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      maxLength={500}
                      value={draft.description}
@@ -198,7 +201,7 @@ export function GatewayForm({
                </label>
                <label className="block space-y-1 text-sm sm:col-span-2">
                   <span>{t('merchantKeyLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      type="password"
                      autoComplete="new-password"
@@ -219,7 +222,7 @@ export function GatewayForm({
                   </span>
                </label>
                <label className="flex items-center gap-3 text-sm">
-                  <input
+                  <ControlInput
                      type="checkbox"
                      checked={draft.sandbox}
                      onChange={(event) => {
@@ -230,7 +233,7 @@ export function GatewayForm({
                   {t('sandboxLabel')}
                </label>
                <label className="flex items-center gap-3 text-sm">
-                  <input
+                  <ControlInput
                      type="checkbox"
                      checked={draft.isActive}
                      onChange={(event) => {
@@ -244,13 +247,13 @@ export function GatewayForm({
                   {t('pendingTransactionsNote')}
                </p>
                <div className="flex gap-2 sm:col-span-2">
-                  <button
+                  <ButtonBase
                      type="submit"
                      disabled={saving}
                      className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                   >
                      {submitLabel(saving, editingId)}
-                  </button>
+                  </ButtonBase>
                   <Link
                      href="/admin/gateways"
                      className="rounded-lg border px-5 py-2 text-sm"

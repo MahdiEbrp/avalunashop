@@ -1,7 +1,9 @@
 'use client'
 
-import { cn } from '@/lib/utils'
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
 import { Modal } from '@/components/ui/modal'
+import { cn } from '@/lib/utils'
 import { IRANIAN_CITIES, useCity } from '@/state/City'
 import { CheckIcon, MapPinIcon, SearchIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -51,7 +53,7 @@ export function AddressModal({
                className="ms-3 h-4 w-4 shrink-0 text-muted-foreground"
                aria-hidden="true"
             />
-            <input
+            <ControlInput
                type="text"
                value={query}
                onChange={(event) => {
@@ -75,7 +77,7 @@ export function AddressModal({
             {filtered.map((entry) => {
                const selected = entry === city
                return (
-                  <button
+                  <ButtonBase
                      key={entry}
                      type="button"
                      aria-pressed={selected}
@@ -100,7 +102,7 @@ export function AddressModal({
                      {selected ? (
                         <CheckIcon className="h-4 w-4" aria-hidden="true" />
                      ) : null}
-                  </button>
+                  </ButtonBase>
                )
             })}
          </div>

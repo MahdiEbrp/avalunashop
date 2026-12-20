@@ -11,6 +11,7 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
+import { ButtonBase } from '@/components/ui/button-base'
 import {
    Popover,
    PopoverContent,
@@ -239,7 +240,7 @@ export function OrderFilters() {
                <Field label={ordersT('filterDateRange')} className="col-span-2">
                   <Popover open={dateRangeOpen} onOpenChange={setDateRangeOpen}>
                      <PopoverTrigger asChild>
-                        <button
+                        <ButtonBase
                            type="button"
                            aria-label={ordersT('filterDateRange')}
                            aria-expanded={dateRangeOpen}
@@ -267,7 +268,7 @@ export function OrderFilters() {
                               )}
                               aria-hidden="true"
                            />
-                        </button>
+                        </ButtonBase>
                      </PopoverTrigger>
                      <PopoverContent align="start" className="w-auto p-2">
                         <JalaliRangeCalendar

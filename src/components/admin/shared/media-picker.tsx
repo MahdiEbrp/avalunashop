@@ -9,6 +9,7 @@ import {
    DialogTitle,
 } from '@/components/admin/ui/dialog'
 import { Input } from '@/components/admin/ui/input'
+import { ButtonBase } from '@/components/ui/button-base'
 import { ImagesIcon, SearchIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Image from 'next/image'
@@ -264,7 +265,7 @@ export function MediaPicker({
                {filteredAssets.length > 0 ? (
                   <div className="grid max-h-[55vh] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3 md:grid-cols-4">
                      {filteredAssets.map((asset) => (
-                        <button
+                        <ButtonBase
                            key={asset.url}
                            type="button"
                            className="group overflow-hidden rounded-lg border border-border bg-card text-start transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -290,7 +291,7 @@ export function MediaPicker({
                            >
                               {asset.name}
                            </span>
-                        </button>
+                        </ButtonBase>
                      ))}
                   </div>
                ) : null}

@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import type { HeroBanner } from '@/types/home'
 import Autoplay from 'embla-carousel-autoplay'
@@ -172,7 +173,7 @@ export function HeroSlider({
          {banners.length > 1 ? (
             <>
                {reducedMotion ? null : (
-                  <button
+                  <ButtonBase
                      type="button"
                      data-rotation-control
                      aria-label={rotating ? pauseLabel : playLabel}
@@ -186,9 +187,9 @@ export function HeroSlider({
                      ) : (
                         <PlayIcon className="h-5 w-5" aria-hidden="true" />
                      )}
-                  </button>
+                  </ButtonBase>
                )}
-               <button
+               <ButtonBase
                   type="button"
                   aria-label={nextLabel}
                   onClick={() => {
@@ -198,8 +199,8 @@ export function HeroSlider({
                   className="absolute start-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white transition hover:bg-black/55 md:inline-flex"
                >
                   <ChevronRightIcon className="h-6 w-6" aria-hidden="true" />
-               </button>
-               <button
+               </ButtonBase>
+               <ButtonBase
                   type="button"
                   aria-label={previousLabel}
                   onClick={() => {
@@ -209,10 +210,10 @@ export function HeroSlider({
                   className="absolute end-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white transition hover:bg-black/55 md:inline-flex"
                >
                   <ChevronLeftIcon className="h-6 w-6" aria-hidden="true" />
-               </button>
+               </ButtonBase>
                <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
                   {banners.map((banner, index) => (
-                     <button
+                     <ButtonBase
                         key={banner.id}
                         type="button"
                         aria-label={`${index + 1} / ${banners.length}`}

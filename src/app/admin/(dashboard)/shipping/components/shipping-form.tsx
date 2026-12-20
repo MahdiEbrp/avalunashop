@@ -1,6 +1,9 @@
 'use client'
 import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
+import { SelectField } from '@/components/ui/select-field'
 import { cities, provinces } from '@/lib/geography'
 import { parseAllowedCities } from '@/lib/shipping'
 import messages from '@/message/fa.json'
@@ -188,7 +191,7 @@ export function ShippingForm({
             >
                <label className="space-y-1 text-sm">
                   <span>{t('codeLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      required
                      pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
@@ -200,7 +203,7 @@ export function ShippingForm({
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('displayTitleLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      required
                      minLength={2}
@@ -213,7 +216,7 @@ export function ShippingForm({
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('typeLabel')}</span>
-                  <select
+                  <SelectField
                      className={inputClass}
                      value={draft.type}
                      onChange={(event) => {
@@ -226,11 +229,11 @@ export function ShippingForm({
                      <option value="FlatRate">{t('typeFlatRate')}</option>
                      <option value="Free">{t('typeFree')}</option>
                      <option value="FreeAbove">{t('typeFreeAbove')}</option>
-                  </select>
+                  </SelectField>
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('amountLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      type="number"
                      min="0"
@@ -245,7 +248,7 @@ export function ShippingForm({
                {draft.type === 'FreeAbove' && (
                   <label className="space-y-1 text-sm">
                      <span>{t('freeAboveLabel')}</span>
-                     <input
+                     <ControlInput
                         className={inputClass}
                         type="number"
                         min="0"
@@ -260,7 +263,7 @@ export function ShippingForm({
                )}
                <label className="space-y-1 text-sm">
                   <span>{t('sortOrderLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      type="number"
                      min="0"
@@ -273,7 +276,7 @@ export function ShippingForm({
                </label>
                <label className="grid gap-2">
                   استان‌های تحت پوشش (خالی = همه)
-                  <select
+                  <SelectField
                      multiple
                      className={inputClass}
                      value={draft.allowedProvinceIds}
@@ -292,11 +295,11 @@ export function ShippingForm({
                            {entry.name}
                         </option>
                      ))}
-                  </select>
+                  </SelectField>
                </label>
                <label className="grid gap-2">
                   شهرهای تحت پوشش (خالی = همه؛ همراه استان، اشتراک دو محدوده)
-                  <select
+                  <SelectField
                      multiple
                      className={inputClass}
                      value={draft.allowedCityIds}
@@ -319,11 +322,11 @@ export function ShippingForm({
                            — {entry.name}
                         </option>
                      ))}
-                  </select>
+                  </SelectField>
                </label>
                <label className="space-y-1 text-sm sm:col-span-2">
                   <span>{t('allowedCitiesLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      value={draft.allowedCities}
                      onChange={(event) => {
@@ -337,7 +340,7 @@ export function ShippingForm({
                </label>
                <label className="space-y-1 text-sm sm:col-span-2">
                   <span>{t('descriptionLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      value={draft.description}
                      onChange={(event) => {
@@ -347,13 +350,13 @@ export function ShippingForm({
                   />
                </label>
                <div className="flex gap-2 sm:col-span-2">
-                  <button
+                  <ButtonBase
                      type="submit"
                      disabled={saving}
                      className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                   >
                      {submitLabel(saving, editingId)}
-                  </button>
+                  </ButtonBase>
                   <Link
                      href="/admin/shipping"
                      className="rounded-lg border px-5 py-2 text-sm"

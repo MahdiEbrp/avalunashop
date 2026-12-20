@@ -1,7 +1,10 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
+import { ControlInput } from '@/components/ui/control-input'
+import { isDraftFilled, requiredProgress } from '@/lib/attribute-inputs'
 import { missingRequiredAttributeNames } from '@/lib/attributes'
+import { draftsToSubmit, orphanDrafts } from '@/lib/orphan-attribute-drafts'
 import type {
    AdminAttributeDefinition,
    AttributeDraft,
@@ -12,11 +15,9 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 
-import { AttributeCreateDialog } from "./attribute-create-dialog"
 import type { ProductFormValues } from '../wizard-schema'
+import { AttributeCreateDialog } from './attribute-create-dialog'
 import { AttributeValueInput } from './attribute-fields'
-import { isDraftFilled, requiredProgress } from '@/lib/attribute-inputs'
-import { draftsToSubmit, orphanDrafts } from '@/lib/orphan-attribute-drafts'
 import { applyDraftPatch } from './lib/attribute-form-logic'
 
 interface StepSpecsProps {
@@ -62,7 +63,9 @@ function inheritedFrom(
    if (definition.isGlobal === true) return null
    if (definition.categories.length === 0) return null
    if (
-      definition.categories.some((link) => categoryIds.includes(link.categoryId))
+      definition.categories.some((link) =>
+         categoryIds.includes(link.categoryId)
+      )
    ) {
       return null
    }
@@ -132,7 +135,10 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
       spec from «رنگ» the chooser. */
    const options = form.watch('options') ?? []
 
-   const patchDraft = (definitionId: string, patch: Partial<AttributeDraft>) => {
+   const patchDraft = (
+      definitionId: string,
+      patch: Partial<AttributeDraft>
+   ) => {
       form.setValue(
          'attributes',
          applyDraftPatch(attributes, definitionId, patch),
@@ -230,7 +236,7 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                      })}
                   </p>
                   <label className="mt-1 flex items-center gap-1.5">
-                     <input
+                     <ControlInput
                         type="checkbox"
                         defaultChecked
                         disabled={disabled}
@@ -249,7 +255,6 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                </p>
             ) : null}
          </div>
-
          {/* ---------------- Attributes ---------------- */}
          <section className="space-y-3 rounded-xl border border-border p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -340,7 +345,8 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                                  a non-empty string; the fallback only keeps
                                  the template's type total. */
                               /* v8 ignore next */
-                              category: inheritedFrom(definition, categoryIds) ?? '',
+                              category:
+                                 inheritedFrom(definition, categoryIds) ?? '',
                            })}
                         </span>
                      ) : null}
@@ -365,8 +371,8 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                   })}
                </p>
             ) : null}
-         </section>)
-
+         </section>
+         )
          <AttributeCreateDialog
             open={dialogOpen}
             onClose={() => {

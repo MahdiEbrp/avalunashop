@@ -10,6 +10,7 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
+import { ControlInput } from '@/components/ui/control-input'
 import {
    type ContentDocument,
    type ContentIconName,
@@ -257,7 +258,7 @@ export function ContentSettingsForm({
             <section className="space-y-4 rounded-xl border bg-card p-5">
                <h2 className="text-lg font-bold">اطلاعیه فروشگاه</h2>
                <label className="flex flex-wrap items-center gap-2">
-                  <input
+                  <ControlInput
                      type="checkbox"
                      checked={c.announcement.enabled}
                      onChange={(e) => {
@@ -273,7 +274,7 @@ export function ContentSettingsForm({
                </label>
                <label className="block">
                   متن اطلاعیه
-                  <input
+                  <ControlInput
                      className="mt-1 w-full rounded-lg border bg-background p-2"
                      maxLength={300}
                      value={c.announcement.text}
@@ -296,7 +297,7 @@ export function ContentSettingsForm({
                <div className="grid gap-3 sm:grid-cols-2">
                   <label>
                      شروع زمان‌بندی
-                     <input
+                     <ControlInput
                         type="datetime-local"
                         className="mt-1 block rounded-lg border bg-background p-2"
                         value={dateTimeLocal(c.announcement.startsAt)}
@@ -314,7 +315,7 @@ export function ContentSettingsForm({
                   </label>
                   <label>
                      پایان زمان‌بندی
-                     <input
+                     <ControlInput
                         type="datetime-local"
                         className="mt-1 block rounded-lg border bg-background p-2"
                         value={dateTimeLocal(c.announcement.endsAt)}
@@ -430,7 +431,7 @@ export function ContentSettingsForm({
                                     }}
                                  />
                                  <label className="flex min-h-10 items-center gap-2 text-sm">
-                                    <input
+                                    <ControlInput
                                        type="checkbox"
                                        aria-label={`نمایش گروه ${group.title}`}
                                        checked={group.visible}
@@ -493,7 +494,7 @@ export function ContentSettingsForm({
                         key={item.id}
                         className="grid gap-2 rounded-lg border p-3 md:grid-cols-2"
                      >
-                        <input
+                        <ControlInput
                            aria-label="عنوان"
                            className="rounded border bg-background p-2"
                            value={item.label}
@@ -567,7 +568,7 @@ export function ContentSettingsForm({
                         <div className="flex flex-wrap items-center gap-2">
                            <ContentIcon name={item.icon} />
                            <label className="text-xs">
-                              <input
+                              <ControlInput
                                  type="checkbox"
                                  disabled={item.action !== 'link'}
                                  checked={item.visible}
@@ -687,7 +688,7 @@ export function ContentSettingsForm({
                            address: 'نشانی',
                         }[key]
                      }
-                     <input
+                     <ControlInput
                         dir={key === 'email' || key === 'phone' ? 'ltr' : 'rtl'}
                         className="mt-1 w-full rounded border bg-background p-2"
                         value={c.contact[key]}
@@ -756,7 +757,7 @@ function RepeatableList({
          <h2 className="text-lg font-bold">{title}</h2>
          {items.map((item, i) => (
             <div key={item.id} className="flex flex-wrap gap-2">
-               <input
+               <ControlInput
                   aria-label="عنوان"
                   className="rounded border bg-background p-2"
                   value={item.label}
@@ -825,7 +826,7 @@ function TrustList({
          <h2 className="text-lg font-bold">نشان‌های اعتماد و مجوز</h2>
          {items.map((item, i) => (
             <div key={item.id} className="space-y-2 rounded-lg border p-3">
-               <input
+               <ControlInput
                   aria-label="عنوان نشان"
                   className="rounded border bg-background p-2"
                   value={item.label}

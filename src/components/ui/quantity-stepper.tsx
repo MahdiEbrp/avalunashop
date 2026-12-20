@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { MinusIcon, PlusIcon } from 'lucide-react'
 
@@ -31,7 +32,10 @@ export function QuantityStepper({
 }>) {
    const safeMin = Math.max(0, min)
    const safeMax = Math.max(safeMin, max)
-   const value = Math.min(safeMax, Math.max(safeMin, Math.floor(quantity) || safeMin))
+   const value = Math.min(
+      safeMax,
+      Math.max(safeMin, Math.floor(quantity) || safeMin)
+   )
    const atMin = value <= safeMin
    const atMax = value >= safeMax
 
@@ -45,7 +49,7 @@ export function QuantityStepper({
             className
          )}
       >
-         <button
+         <ButtonBase
             type="button"
             disabled={disabled || atMin}
             aria-label={decreaseLabel ?? 'کاهش تعداد'}
@@ -55,14 +59,14 @@ export function QuantityStepper({
             className="inline-flex h-full w-10 items-center justify-center text-digikala transition-colors hover:bg-digikala-soft disabled:cursor-not-allowed disabled:text-muted-foreground"
          >
             <MinusIcon className="h-4 w-4" aria-hidden="true" />
-         </button>
+         </ButtonBase>
          <output
             aria-live="polite"
             className="inline-flex h-full w-12 items-center justify-center border-x border-digikala/20 text-base font-bold tabular-nums text-digikala"
          >
             {faNumber.format(value)}
          </output>
-         <button
+         <ButtonBase
             type="button"
             disabled={disabled || atMax}
             aria-label={increaseLabel ?? 'افزایش تعداد'}
@@ -72,7 +76,7 @@ export function QuantityStepper({
             className="inline-flex h-full w-10 items-center justify-center text-digikala transition-colors hover:bg-digikala-soft disabled:cursor-not-allowed disabled:text-muted-foreground"
          >
             <PlusIcon className="h-4 w-4" aria-hidden="true" />
-         </button>
+         </ButtonBase>
       </div>
    )
 }

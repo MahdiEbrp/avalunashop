@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { useMobileMenu } from '@/state/MobileMenu'
 import { MenuIcon } from 'lucide-react'
@@ -38,7 +39,7 @@ export default function Header({
          >
             {/* Row 1: brand + actions */}
             <div className="mx-auto flex h-16 max-w-screen-2xl items-center gap-2 px-3 md:gap-6 md:px-6 lg:px-10 xl:px-16 2xl:px-24">
-               <button
+               <ButtonBase
                   type="button"
                   onClick={toggle}
                   aria-label={t('openMenu')}
@@ -47,7 +48,7 @@ export default function Header({
                   className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-foreground transition hover:bg-secondary lg:hidden"
                >
                   <MenuIcon className="h-6 w-6" aria-hidden="true" />
-               </button>
+               </ButtonBase>
 
                <Logo className="shrink-0" compactOnMobile />
 

@@ -3,6 +3,7 @@
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { Label } from '@/components/admin/ui/label'
+import { ButtonBase } from '@/components/ui/button-base'
 import { toLatinDigits } from '@/lib/digits'
 import { cn } from '@/lib/utils'
 import { isEmailValid } from '@/lib/validators'
@@ -155,7 +156,7 @@ export function UserAuthForm({
    )
 
    const methodToggle = (
-      <button
+      <ButtonBase
          type="button"
          className="text-sm text-muted-foreground underline underline-offset-4"
          onClick={() => {
@@ -169,7 +170,7 @@ export function UserAuthForm({
          }}
       >
          {method === 'password' ? t('loginWithOtp') : t('loginWithPassword')}
-      </button>
+      </ButtonBase>
    )
 
    if (method === 'password') {
@@ -292,13 +293,13 @@ export function UserAuthForm({
                   {isLoading && <Loader className="me-2 h-4 animate-spin" />}
                   {t('verifyAndLogin')}
                </Button>
-               <button
+               <ButtonBase
                   type="button"
                   className="text-sm text-muted-foreground underline underline-offset-4"
                   onClick={useAnotherEmail}
                >
                   {t('useAnotherEmail')}
-               </button>
+               </ButtonBase>
             </form>
          )}
          {error && (

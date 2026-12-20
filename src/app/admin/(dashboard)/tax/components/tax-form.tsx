@@ -1,13 +1,15 @@
 'use client'
 
+import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
 import messages from '@/message/fa.json'
 import { createTranslator, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
-import { AdminNote } from '@/components/admin/shared/note'
 
 interface Draft {
    title: string
@@ -102,7 +104,9 @@ export function TaxForm({
 
       try {
          const response = await fetch(
-            editingId ? `/api/admin/tax-rates/${editingId}` : '/api/admin/tax-rates',
+            editingId
+               ? `/api/admin/tax-rates/${editingId}`
+               : '/api/admin/tax-rates',
             {
                method: editingId ? 'PATCH' : 'POST',
                headers: { 'content-type': 'application/json' },
@@ -110,7 +114,8 @@ export function TaxForm({
             }
          )
          const result = await response.json()
-         if (!response.ok) throw new Error(result.message || 'TAX_RATE_SAVE_FAILED')
+         if (!response.ok)
+            throw new Error(result.message || 'TAX_RATE_SAVE_FAILED')
          toast.success(t('savedSuccess'))
          router.push('/admin/tax')
          router.refresh()
@@ -133,9 +138,7 @@ export function TaxForm({
             backHref="/admin/tax"
             backLabel={t('title')}
          />
-         <AdminNote>
-            {t('multiRateNotice')}
-         </AdminNote>
+         <AdminNote>{t('multiRateNotice')}</AdminNote>
          {message && (
             <p role="alert" className="rounded-lg border p-3 text-sm">
                {message}
@@ -150,7 +153,7 @@ export function TaxForm({
             >
                <label className="space-y-1 text-sm sm:col-span-2">
                   <span>{t('displayTitleLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      required
                      minLength={2}
@@ -163,7 +166,7 @@ export function TaxForm({
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('rateLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      type="number"
                      min="0"
@@ -178,7 +181,7 @@ export function TaxForm({
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('priorityLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      type="number"
                      min="0"
@@ -190,7 +193,7 @@ export function TaxForm({
                   />
                </label>
                <label className="flex items-center gap-3 text-sm sm:col-span-2">
-                  <input
+                  <ControlInput
                      type="checkbox"
                      checked={draft.appliesToShipping}
                      onChange={(event) => {
@@ -204,13 +207,13 @@ export function TaxForm({
                   {t('appliesToShippingLabel')}
                </label>
                <div className="flex gap-2 sm:col-span-2">
-                  <button
+                  <ButtonBase
                      type="submit"
                      disabled={saving}
                      className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                   >
                      {submitLabel(saving, editingId)}
-                  </button>
+                  </ButtonBase>
                   <Link
                      href="/admin/tax"
                      className="rounded-lg border px-5 py-2 text-sm"

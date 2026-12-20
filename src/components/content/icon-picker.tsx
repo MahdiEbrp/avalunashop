@@ -1,4 +1,5 @@
 'use client'
+import { SelectField } from '@/components/ui/select-field'
 import { CONTENT_ICONS, type ContentIconName } from '@/lib/content-schema'
 
 import { ContentIcon } from './content-icon'
@@ -38,7 +39,7 @@ export function IconPicker({
       <label className="inline-flex items-center gap-2">
          <span className="sr-only">{label}</span>
          <ContentIcon name={value} />
-         <select
+         <SelectField
             aria-label={label}
             className="rounded border bg-background p-2"
             value={value}
@@ -51,7 +52,7 @@ export function IconPicker({
                   {labels[icon]}
                </option>
             ))}
-         </select>
+         </SelectField>
       </label>
    )
 }

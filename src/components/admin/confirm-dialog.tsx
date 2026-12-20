@@ -60,6 +60,7 @@ export function ConfirmDialog({
             </DialogHeader>
             <DialogFooter className="gap-2">
                <Button
+                  type="button"
                   variant="outline"
                   onClick={() => {
                      onOpenChange(false)
@@ -69,6 +70,7 @@ export function ConfirmDialog({
                   {cancelLabel ?? t('cancel')}
                </Button>
                <Button
+                  type="button"
                   variant={tone === 'danger' ? 'destructive' : 'default'}
                   onClick={onConfirm}
                   loading={loading}

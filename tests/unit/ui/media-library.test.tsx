@@ -1,5 +1,5 @@
 import { MediaLibrary } from '@/app/admin/(dashboard)/media/media-library'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { widgetState, widgetStateSuccessAll } from '../../stubs/next-cloudinary'
@@ -239,10 +239,11 @@ describe('media library', () => {
       })
       vi.stubGlobal('fetch', fetchMock)
       render(<MediaLibrary canWrite canDelete />)
+      await screen.findByRole('option', { name: 'Cloudinary' })
       await userEvent
          .setup()
          .selectOptions(
-            await screen.findByRole('combobox', { name: 'منبع' }),
+            screen.getByRole('combobox', { name: 'منبع' }),
             'cloudinary'
          )
       await waitFor(() =>
@@ -384,6 +385,36 @@ describe('media library', () => {
          '/api/admin/media/bulk',
          expect.anything()
       )
+   })
+
+   it('confirms bulk deletion in the app dialog before making the request', async () => {
+      const fetchMock = vi.fn((url: string) => {
+         if (url === '/api/admin/media')
+            return Promise.resolve(Response.json({ sources: ['blob'] }))
+         if (url.startsWith('/api/admin/media?'))
+            return Promise.resolve(Response.json({ assets: [asset], nextCursor: null }))
+         if (url === '/api/admin/media/bulk')
+            return Promise.resolve(Response.json({}))
+         return Promise.reject(new Error(`Unexpected request: ${url}`))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      render(<MediaLibrary canWrite canDelete />)
+      const user = userEvent.setup()
+      await user.click(await screen.findByRole('checkbox', { name: 'انتخاب test.png' }))
+      await user.click(screen.getByRole('button', { name: 'حذف نرم' }))
+      expect(fetchMock).not.toHaveBeenCalledWith('/api/admin/media/bulk', expect.anything())
+      const dialog = screen.getByRole('dialog')
+      expect(dialog).toHaveTextContent('حذف نرم 1 رسانه انجام شود؟')
+      await user.click(within(dialog).getByRole('button', { name: 'انصراف' }))
+      expect(fetchMock).not.toHaveBeenCalledWith('/api/admin/media/bulk', expect.anything())
+      await user.click(screen.getByRole('button', { name: 'حذف نرم' }))
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'حذف نرم' }))
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledWith(
+            '/api/admin/media/bulk',
+            expect.objectContaining({ method: 'POST' })
+         )
+      })
    })
 
    it('reports a failed media source read without exposing write actions', async () => {

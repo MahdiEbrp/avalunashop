@@ -1,5 +1,7 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
 import type { NumericFacet } from '@/lib/product-filters'
 import { setNumericBound } from '@/lib/product-filters'
 import { cn } from '@/lib/utils'
@@ -93,7 +95,7 @@ export function NumericFacets({
                         <label className="sr-only" htmlFor={`min-${facet.key}`}>
                            {labels.min}
                         </label>
-                        <input
+                        <ControlInput
                            id={`min-${facet.key}`}
                            inputMode="decimal"
                            dir="ltr"
@@ -119,7 +121,7 @@ export function NumericFacets({
                         <label className="sr-only" htmlFor={`max-${facet.key}`}>
                            {labels.max}
                         </label>
-                        <input
+                        <ControlInput
                            id={`max-${facet.key}`}
                            inputMode="decimal"
                            dir="ltr"
@@ -145,7 +147,7 @@ export function NumericFacets({
                            `${facet.bounds.max.toLocaleString('fa-IR')}${unitSuffix}`}
                      </span>
                   </div>
-                  <button
+                  <ButtonBase
                      type="submit"
                      className={cn(
                         'h-9 rounded-md border border-border bg-background px-3 text-sm',
@@ -153,7 +155,7 @@ export function NumericFacets({
                      )}
                   >
                      {labels.apply}
-                  </button>
+                  </ButtonBase>
                </form>
             )
          })}

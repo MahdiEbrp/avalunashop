@@ -1,8 +1,9 @@
 'use client'
 
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
-import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
+import { useRouter } from 'next/navigation'
 import * as React from 'react'
 import { toast } from 'react-hot-toast'
 
@@ -39,18 +40,11 @@ export function BulkBar({ selectedIds, onClear }: Readonly<BulkBarProps>) {
    const t = useTranslations('adminUsers')
    const router = useRouter()
    const [pending, setPending] = React.useState<BulkAction | null>(null)
+   const [confirmBan, setConfirmBan] = React.useState(false)
 
    if (selectedIds.length === 0) return null
 
    const run = async (action: BulkAction) => {
-      /* A ban is not reversible in one click the way unverify is; asking first
-         is the difference between a mis-click and a support ticket. */
-      if (action === 'ban' && !globalThis.confirm(t('bulkBanConfirm', {
-         count: new Intl.NumberFormat('fa-IR').format(selectedIds.length),
-      }))) {
-         return
-      }
-
       setPending(action)
       try {
          const response = await fetch('/api/admin/users/bulk', {
@@ -103,7 +97,10 @@ export function BulkBar({ selectedIds, onClear }: Readonly<BulkBarProps>) {
                size="sm"
                variant={action === 'ban' ? 'outline' : 'secondary'}
                disabled={pending !== null}
-               onClick={() => void run(action)}
+               onClick={() => {
+                  if (action === 'ban') setConfirmBan(true)
+                  else void run(action)
+               }}
             >
                {t(ACTION_KEYS[action])}
             </Button>
@@ -111,6 +108,19 @@ export function BulkBar({ selectedIds, onClear }: Readonly<BulkBarProps>) {
          <Button type="button" size="sm" variant="ghost" onClick={onClear}>
             {t('bulkClear')}
          </Button>
+         <ConfirmDialog
+            open={confirmBan}
+            onOpenChange={setConfirmBan}
+            title={t('bulkBan')}
+            description={t('bulkBanConfirm', {
+               count: new Intl.NumberFormat('fa-IR').format(selectedIds.length),
+            })}
+            confirmLabel={t('bulkBan')}
+            onConfirm={() => {
+               setConfirmBan(false)
+               void run('ban')
+            }}
+         />
       </div>
    )
 }

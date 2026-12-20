@@ -8,6 +8,7 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
+import { ControlInput } from '@/components/ui/control-input'
 import { attributeErrorKey, readErrorCode } from '@/lib/admin/attribute-errors'
 import messages from '@/message/fa.json'
 import {
@@ -114,7 +115,9 @@ export function CategoryAttributesEditor({
    const toggleRequired = (index: number) => {
       setLinks((current) =>
          current.map((link, position) =>
-            position === index ? { ...link, isRequired: !link.isRequired } : link
+            position === index
+               ? { ...link, isRequired: !link.isRequired }
+               : link
          )
       )
    }
@@ -196,12 +199,14 @@ export function CategoryAttributesEditor({
                         </span>
 
                         <label className="flex items-center gap-1.5 text-2xs text-muted-foreground">
-                           <input
+                           <ControlInput
                               type="checkbox"
                               className="size-3.5 accent-brand"
                               checked={link.isRequired}
                               disabled={disabled}
-                              onChange={() => { toggleRequired(index); }}
+                              onChange={() => {
+                                 toggleRequired(index)
+                              }}
                            />
                            {t('categoryRequiredShort')}
                         </label>
@@ -213,7 +218,9 @@ export function CategoryAttributesEditor({
                               variant="ghost"
                               disabled={disabled || index === 0}
                               aria-label={`${t('optionMoveUp')} ${position}`}
-                              onClick={() => { move(index, -1); }}
+                              onClick={() => {
+                                 move(index, -1)
+                              }}
                            >
                               <ArrowUpIcon
                                  className="size-4"
@@ -224,12 +231,12 @@ export function CategoryAttributesEditor({
                               type="button"
                               size="icon"
                               variant="ghost"
-                              disabled={
-                                 disabled || index === links.length - 1
-                              }
+                              disabled={disabled || index === links.length - 1}
                               aria-label={`${t('optionMoveDown')} ${position}`}
                               /* v8 ignore next -- disabled on the last row */
-                              onClick={() => { move(index, 1); }}
+                              onClick={() => {
+                                 move(index, 1)
+                              }}
                            >
                               <ArrowDownIcon
                                  className="size-4"
@@ -243,7 +250,9 @@ export function CategoryAttributesEditor({
                               className="text-destructive hover:text-destructive"
                               disabled={disabled}
                               aria-label={`${t('linkRemove')} ${position}`}
-                              onClick={() => { remove(index); }}
+                              onClick={() => {
+                                 remove(index)
+                              }}
                            >
                               <Trash2Icon
                                  className="size-4"

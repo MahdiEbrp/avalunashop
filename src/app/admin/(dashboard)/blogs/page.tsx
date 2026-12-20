@@ -2,6 +2,7 @@ import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
+import { ControlInput } from '@/components/ui/control-input'
 import { blogPublicationLabel } from '@/lib/admin/blog-schema'
 import { buildBlogWhere, parseBlogsQuery } from '@/lib/admin/blogs'
 import prisma from '@/lib/prisma'
@@ -57,7 +58,7 @@ export default async function BlogsAdminPage({
             }
          />
          <form className="flex gap-2" action="/admin/blogs">
-            <input
+            <ControlInput
                className="h-10 min-w-0 flex-1 rounded-md border border-input bg-card px-3 text-sm"
                name="q"
                defaultValue={query}

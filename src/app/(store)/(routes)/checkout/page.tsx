@@ -1,6 +1,7 @@
 'use client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { ControlInput } from '@/components/ui/control-input'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { LocationPicker } from '@/components/ui/location-picker'
@@ -718,7 +719,7 @@ function CheckoutContent() {
                                     aria-label={`${address.city} ${address.address}`}
                                     className="flex cursor-pointer gap-3 rounded-lg border p-3"
                                  >
-                                    <input
+                                    <ControlInput
                                        type="radio"
                                        name="shipping-address"
                                        value={address.id}
@@ -872,7 +873,7 @@ function CheckoutContent() {
                               key={method.id}
                               className={`flex items-start gap-3 rounded-lg border p-3 ${method.available ? 'cursor-pointer' : 'opacity-50'}`}
                            >
-                              <input
+                              <ControlInput
                                  type="radio"
                                  name="shipping-method"
                                  value={method.id}

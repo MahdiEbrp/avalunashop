@@ -8,6 +8,9 @@ import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
+import { SelectField } from '@/components/ui/select-field'
 import { useSyncedState } from '@/hooks/use-synced-state'
 import messages from '@/message/fa.json'
 import {
@@ -275,7 +278,7 @@ function GatewaysContent() {
             >
                <label className="space-y-1 text-sm sm:col-span-3">
                   <span>{t('filterSearch')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      value={query}
                      onChange={(event) => {
@@ -285,7 +288,7 @@ function GatewaysContent() {
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('filterStatus')}</span>
-                  <select
+                  <SelectField
                      className={inputClass}
                      value={status}
                      onChange={(event) => {
@@ -295,7 +298,7 @@ function GatewaysContent() {
                      <option value="">{t('filterAll')}</option>
                      <option value="active">{t('active')}</option>
                      <option value="inactive">{t('inactive')}</option>
-                  </select>
+                  </SelectField>
                </label>
                <div className="flex gap-2 sm:col-span-3">
                   <Button type="submit" size="sm">
@@ -400,7 +403,7 @@ function GatewaysContent() {
                               >
                                  {t('edit')}
                               </Link>
-                              <button
+                              <ButtonBase
                                  type="button"
                                  onClick={() => {
                                     void toggle(provider)
@@ -410,8 +413,8 @@ function GatewaysContent() {
                                  {provider.isActive
                                     ? t('deactivate')
                                     : t('activate')}
-                              </button>
-                              <button
+                              </ButtonBase>
+                              <ButtonBase
                                  type="button"
                                  onClick={() => {
                                     setPendingDisable(provider)
@@ -420,7 +423,7 @@ function GatewaysContent() {
                                  className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40"
                               >
                                  {t('deleteStop')}
-                              </button>
+                              </ButtonBase>
                            </div>
                         </article>
                      ))}

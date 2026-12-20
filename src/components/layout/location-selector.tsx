@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { useCity } from '@/state/City'
 import { MapPinIcon } from 'lucide-react'
@@ -18,7 +19,7 @@ export function LocationSelector({
 
    return (
       <>
-         <button
+         <ButtonBase
             type="button"
             onClick={() => {
                setOpen(true)
@@ -38,7 +39,7 @@ export function LocationSelector({
                   {city}
                </span>
             </span>
-         </button>
+         </ButtonBase>
          <AddressModal
             isOpen={open}
             onClose={() => {

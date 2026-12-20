@@ -4,6 +4,7 @@ import { JalaliRangeCalendar } from '@/components/admin/dashboard/jalali-range-c
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { ButtonBase } from '@/components/ui/button-base'
 import {
    Popover,
    PopoverContent,
@@ -14,14 +15,10 @@ import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import { format as formatJalali } from 'date-fns-jalali'
 import { faIR } from 'date-fns-jalali/locale'
-import {
-   CalendarDaysIcon,
-   CheckIcon,
-   ChevronDownIcon,
-} from 'lucide-react'
+import { CalendarDaysIcon, CheckIcon, ChevronDownIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { type SyntheticEvent, useState, type ReactNode } from 'react'
+import { type ReactNode, type SyntheticEvent, useState } from 'react'
 import { toast } from 'react-hot-toast'
 
 const codesT = createTranslator({
@@ -115,9 +112,9 @@ export function CodeForm() {
             }),
          })
          if (!response.ok) {
-            const result = (await response.json().catch(() => null)) as
-               | { message?: string }
-               | null
+            const result = (await response.json().catch(() => null)) as {
+               message?: string
+            } | null
             const errorMessages: Record<string, string> = {
                DISCOUNT_CODE_ALREADY_EXISTS: codesT('errDuplicate'),
                INVALID_DISCOUNT_CODE: codesT('errInvalid'),
@@ -139,7 +136,8 @@ export function CodeForm() {
       }
    }
 
-   const patch = (key: keyof typeof initialForm) =>
+   const patch =
+      (key: keyof typeof initialForm) =>
       (event: React.ChangeEvent<HTMLInputElement>) => {
          setForm({ ...form, [key]: event.target.value })
       }
@@ -237,7 +235,7 @@ export function CodeForm() {
             <Field label={codesT('validityLabel')} className="md:col-span-2">
                <Popover open={rangeOpen} onOpenChange={setRangeOpen}>
                   <PopoverTrigger asChild>
-                     <button
+                     <ButtonBase
                         type="button"
                         aria-label={codesT('validityLabel')}
                         aria-expanded={rangeOpen}
@@ -264,7 +262,7 @@ export function CodeForm() {
                            )}
                            aria-hidden="true"
                         />
-                     </button>
+                     </ButtonBase>
                   </PopoverTrigger>
                   <PopoverContent align="start" className="w-auto p-2">
                      <JalaliRangeCalendar

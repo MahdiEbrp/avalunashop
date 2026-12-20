@@ -3,6 +3,7 @@
 import { AlertModal } from '@/components/admin/modals/alert-modal'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Button } from '@/components/admin/ui/button'
+import { ControlInput } from '@/components/ui/control-input'
 import { useSyncedState } from '@/hooks/use-synced-state'
 import type { CodeStatus } from '@/lib/admin/codes'
 import { cn } from '@/lib/utils'
@@ -172,7 +173,7 @@ function PercentInput({
    onPatch,
 }: Readonly<Pick<RowProps, 'item' | 'saving' | 'onPatch'>>) {
    return (
-      <input
+      <ControlInput
          aria-label={codesT('percentAria', { code: item.code })}
          type="number"
          min={1}
@@ -193,7 +194,7 @@ function StockInput({
    onPatch,
 }: Readonly<Pick<RowProps, 'item' | 'saving' | 'onPatch'>>) {
    return (
-      <input
+      <ControlInput
          aria-label={codesT('stockAria', { code: item.code })}
          type="number"
          min={0}

@@ -1,5 +1,6 @@
 'use client'
 
+import { SelectField } from '@/components/ui/select-field'
 import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
@@ -103,7 +104,7 @@ export function PaginationBar({
             </p>
             <label className="text-muted-foreground flex items-center gap-1.5">
                <span className="sr-only">{commonT('rowsPerPage')}</span>
-               <select
+               <SelectField
                   aria-label={commonT('rowsPerPage')}
                   value={pageSize}
                   onChange={(event) => {
@@ -121,7 +122,7 @@ export function PaginationBar({
                         {nf.format(size)}
                      </option>
                   ))}
-               </select>
+               </SelectField>
             </label>
             {actions}
          </div>

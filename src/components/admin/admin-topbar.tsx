@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { ChevronLeft, Search } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -101,7 +102,7 @@ export function AdminTopbar({
          </nav>
 
          <div className="ms-auto flex items-center gap-2">
-            <button
+            <ButtonBase
                type="button"
                onClick={onOpenSearch}
                /* The label is `hidden` below `sm`, which removes it from the
@@ -119,7 +120,7 @@ export function AdminTopbar({
                <kbd className="text-muted-foreground bg-secondary ms-auto hidden rounded border border-border px-1.5 py-0.5 font-mono text-xs sm:inline">
                   {shortcut}
                </kbd>
-            </button>
+            </ButtonBase>
          </div>
       </div>
    )

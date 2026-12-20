@@ -1,6 +1,8 @@
 'use client'
 
 import { Input } from '@/components/admin/ui/input'
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
 import { COLOR_PALETTE, isDarkColor, normalizeHex } from '@/lib/color-palette'
 import { cn } from '@/lib/utils'
 import { Check } from 'lucide-react'
@@ -56,7 +58,7 @@ export function ColorPicker({
             {COLOR_PALETTE.map((color) => {
                const isSelected = selected === color.hex
                return (
-                  <button
+                  <ButtonBase
                      key={color.hex}
                      type="button"
                      /* The name, not just the hex: a screen reader cannot see
@@ -98,7 +100,7 @@ export function ColorPicker({
                            )}
                         />
                      ) : null}
-                  </button>
+                  </ButtonBase>
                )
             })}
          </div>
@@ -152,7 +154,7 @@ export function ColorPicker({
                   setDraft(null)
                }}
             />
-            <input
+            <ControlInput
                type="color"
                aria-label={t('colorNativeLabel')}
                disabled={disabled}
