@@ -107,6 +107,13 @@ export async function checkAdminBrowserAcceptance({ ownerCookie }) {
                { name: 'admin-logged-in', value: 'true', url: BASE },
             ])
             const page = await context.newPage()
+            // The fixture URL resembles a Blob URL, but must not make even a
+            // read request to somebody's external storage from CI.
+            await page.route('**/*', async (route) => {
+               if (new URL(route.request().url()).origin !== BASE) {
+                  await route.abort()
+               } else await route.continue()
+            })
             await page.route('**/api/admin/media', async (route) => {
                if (route.request().method() === 'GET') {
                   await route.fulfill({ json: { sources: ['blob'] } })
