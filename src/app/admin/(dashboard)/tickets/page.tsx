@@ -1,3 +1,4 @@
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { PaginationBar } from '@/components/admin/shared/pagination-bar'
 import { SegmentTabs } from '@/components/admin/shared/segment-tabs'
@@ -25,6 +26,7 @@ export default async function TicketsPage({
    const query = parseTicketQuery(params)
    const where = buildTicketWhere(query)
    const t = await getTranslations('adminTickets')
+   const commonT = await getTranslations('common')
 
    const [total, open, pending, resolved, closed, filtered, tickets] =
       await Promise.all([
@@ -104,6 +106,16 @@ export default async function TicketsPage({
          <AdminPageHeader
             title={t('pageTitle')}
             description={t('pageDescription')}
+            actions={
+               <ExportMenu
+                  count={filtered}
+                  endpoint="/api/admin/tickets/export"
+                  filename="tickets.csv"
+                  label={commonT('exportCount', { count: nf.format(filtered) })}
+                  formats={['xlsx', 'csv-semicolon', 'csv']}
+                  params={params}
+               />
+            }
          />
 
          <div className="grid gap-3 sm:grid-cols-3">

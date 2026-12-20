@@ -2,6 +2,7 @@
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FiltersCard } from '@/components/admin/filters-card'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
@@ -225,12 +226,24 @@ function ShippingContent() {
             title={t('title')}
             description={t('subtitle')}
             actions={
-               <Button asChild>
-                  <Link href="/admin/shipping/new">
-                     <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
-                     {t('addMethod')}
-                  </Link>
-               </Button>
+               <>
+                  <ExportMenu
+                     count={filtered.length}
+                     endpoint="/api/admin/shipping-methods/export"
+                     filename="shipping-methods.csv"
+                     label={commonT('exportCount', {
+                        count: nf.format(filtered.length),
+                     })}
+                     formats={['xlsx', 'csv-semicolon', 'csv']}
+                     params={{ q: urlQuery, status, type }}
+                  />
+                  <Button asChild>
+                     <Link href="/admin/shipping/new">
+                        <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
+                        {t('addMethod')}
+                     </Link>
+                  </Button>
+               </>
             }
          />
          <CarrierMappings />

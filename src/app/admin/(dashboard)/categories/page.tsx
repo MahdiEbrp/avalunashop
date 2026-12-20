@@ -72,6 +72,7 @@ export default async function CategoriesPage({
             tree={pageTree}
             flat={flat}
             visibleCount={visibleCount}
+            exportParams={params}
             sort={query.sort}
             hasActiveFilters={hasActiveCategoryFilters(query)}
          />

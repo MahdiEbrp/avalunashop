@@ -1,5 +1,6 @@
 'use client'
 
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
@@ -36,6 +37,7 @@ interface CategoriesManagerProps {
    flat: CategoryTreeItem[]
    /** Number of nodes still visible after filtering — the header count. */
    visibleCount: number
+   exportParams: Readonly<object>
    sort: CategorySort
    hasActiveFilters: boolean
 }
@@ -44,6 +46,7 @@ export function CategoriesManager({
    tree,
    flat,
    visibleCount,
+   exportParams,
    sort,
    hasActiveFilters,
 }: Readonly<CategoriesManagerProps>) {
@@ -79,17 +82,29 @@ export function CategoriesManager({
             title={categoriesT('pageTitle', { count: nf.format(visibleCount) })}
             description={categoriesT('pageDescription')}
             actions={
-               <Button
-                  type="button"
-                  onClick={() => {
-                     setAddParentId(null)
-                     setAddParentTitle(null)
-                     setAddOpen(true)
-                  }}
-               >
-                  <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
-                  {categoriesT('addNew')}
-               </Button>
+               <>
+                  <ExportMenu
+                     count={visibleCount}
+                     endpoint="/api/admin/categories/export"
+                     filename="categories.csv"
+                     label={categoriesT('exportCsvCount', {
+                        count: nf.format(visibleCount),
+                     })}
+                     formats={['xlsx', 'csv-semicolon', 'csv']}
+                     params={exportParams}
+                  />
+                  <Button
+                     type="button"
+                     onClick={() => {
+                        setAddParentId(null)
+                        setAddParentTitle(null)
+                        setAddOpen(true)
+                     }}
+                  >
+                     <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
+                     {categoriesT('addNew')}
+                  </Button>
+               </>
             }
          />
 

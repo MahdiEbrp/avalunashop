@@ -65,6 +65,7 @@ export type AuditAction =
    | 'MEDIA_REPLACE'
    | 'MEDIA_DELETE'
    | 'MEDIA_PURGE'
+   | 'EXPORT'
 
 /** The entity an action applies to. */
 export type AuditEntityType =
@@ -76,6 +77,7 @@ export type AuditEntityType =
    | 'Ticket'
    | 'ContactInquiry'
    | 'MediaAsset'
+   | 'Export'
 
 /**
  * Field names that must never reach the trail, lowercased for comparison.

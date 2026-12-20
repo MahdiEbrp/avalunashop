@@ -1,7 +1,9 @@
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
 import { blogPublicationLabel } from '@/lib/admin/blog-schema'
+import { buildBlogWhere, parseBlogsQuery } from '@/lib/admin/blogs'
 import prisma from '@/lib/prisma'
 import { BookOpenIcon, SearchXIcon } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
@@ -18,15 +20,8 @@ export default async function BlogsAdminPage({
       Number.isSafeInteger(requestedPage) && requestedPage > 0
          ? requestedPage
          : 1
-   const query = params.q?.trim().slice(0, 120) ?? ''
-   const where = query
-      ? {
-           OR: [
-              { title: { contains: query, mode: 'insensitive' as const } },
-              { slug: { contains: query, mode: 'insensitive' as const } },
-           ],
-        }
-      : {}
+   const query = parseBlogsQuery(params)
+   const where = buildBlogWhere(query)
    const [t, total, posts] = await Promise.all([
       getTranslations('adminBlogs'),
       prisma.blog.count({ where }),
@@ -46,9 +41,19 @@ export default async function BlogsAdminPage({
             title={t('title')}
             description={t('description')}
             actions={
-               <Button asChild>
-                  <Link href="/admin/blogs/new">{t('newPost')}</Link>
-               </Button>
+               <>
+                  <ExportMenu
+                     count={total}
+                     endpoint="/api/admin/blogs/export"
+                     filename="blogs.csv"
+                     label={t('exportCsvCount', { count: String(total) })}
+                     formats={['xlsx', 'csv-semicolon', 'csv']}
+                     params={{ q: query }}
+                  />
+                  <Button asChild>
+                     <Link href="/admin/blogs/new">{t('newPost')}</Link>
+                  </Button>
+               </>
             }
          />
          <form className="flex gap-2" action="/admin/blogs">

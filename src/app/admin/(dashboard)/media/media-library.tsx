@@ -20,6 +20,7 @@ import {
    Trash2,
    X,
 } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -196,6 +197,7 @@ export function MediaLibrary({
    canWrite,
    canDelete,
 }: Readonly<{ canWrite: boolean; canDelete: boolean }>) {
+   const t = useTranslations('common')
    const [sources, setSources] = useState<Source[]>([])
    const [source, setSource] = useState<Source | ''>('')
    const [assets, setAssets] = useState<MediaAsset[]>([])
@@ -618,7 +620,8 @@ export function MediaLibrary({
                      params={exportParams}
                      endpoint="/api/admin/media/export"
                      filename="media-library.csv"
-                     label="خروجی CSV"
+                     formats={['xlsx', 'csv-semicolon', 'csv']}
+                     label={t('exportCount', { count: String(assets.length) })}
                   />
                   {canDelete && (
                      <Button

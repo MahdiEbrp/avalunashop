@@ -139,6 +139,7 @@ export default async function UsersPage({
                }}
                endpoint="/api/admin/users/export"
                filename="users.csv"
+               formats={['xlsx', 'csv-semicolon', 'csv']}
                label={t('exportCsv', { count: nf.format(total) })}
             />
          </div>

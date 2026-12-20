@@ -59,7 +59,12 @@
     "uploadSourceBlob": "Vercel Blob",
     "uploadSourceCloudinary": "Cloudinary",
     "blobUploadUnavailable": "Vercel Blob تنظیم نشده است",
+    "exportCount": "خروجی ({count} مورد)",
     "exportCsvFile": "بارگیری فایل CSV",
+    "exportXlsxFile": "اکسل (XLSX)",
+    "exportCsvSemicolonFile": "CSV برای اکسل فارسی (نقطه‌ویرگول)",
+    "exportCsvCommaFile": "CSV استاندارد (کاما)",
+    "exportTruncated": "فقط ۵۰۰۰ ردیف اول ذخیره شد.",
     "exportFailed": "ساخت یا بارگیری فایل خروجی ناموفق بود؛ دوباره تلاش کنید.",
     "mediaFieldHint": "از کتابخانه انتخاب کنید یا تصویر تازه‌ای بارگذاری کنید.",
     "mediaLibrary": "کتابخانهٔ رسانه",
@@ -731,6 +736,7 @@
   },
   "adminBanners": {
     "pageTitle": "بنرها ({count})",
+    "exportCsvCount": "خروجی ({count} مورد)",
     "pageDescription": "مدیریت بنرهای فروشگاه",
     "addNew": "افزودن بنر جدید",
     "colLabel": "عنوان بنر",
@@ -796,6 +802,7 @@
     "create": "ایجاد بنر"
   },
   "adminBlogs": {
+    "exportCsvCount": "خروجی ({count} مورد)",
     "title": "مدیریت بلاگ",
     "description": "ایجاد، ویرایش و زمان‌بندی انتشار مقاله‌ها.",
     "newPost": "مقالهٔ جدید",
@@ -828,6 +835,7 @@
     "createdAt": "تاریخ ایجاد"
   },
   "adminContactInquiries": {
+    "exportCsvCount": "خروجی ({count} مورد)",
     "title": "پیام‌های تماس",
     "description": "پیگیری درخواست‌های ارسال‌شده از فرم تماس عمومی.",
     "empty": "پیامی ثبت نشده است.",
@@ -1044,6 +1052,7 @@
     "navAttributes": "ویژگی‌ها"
   },
   "adminCategories": {
+    "exportCsvCount": "خروجی ({count} مورد)",
     "pageTitle": "دسته‌بندی‌ها ({count})",
     "pageDescription": "مدیریت دسته‌بندی‌های فروشگاه",
     "addNew": "افزودن دسته‌بندی جدید",
@@ -2496,6 +2505,7 @@
     "cancelling": "در حال لغو…"
   },
   "adminNotifications": {
+    "exportCsvCount": "خروجی ({count} مورد)",
     "title": "پیام‌های آزمایشی",
     "description": "هر پیامی که درگاه آزمایشی پیامک یا ایمیل پذیرفته، اینجا خوانده می‌شود — از جمله کد ورود.",
     "smsAdapter": "سرویس پیامک",

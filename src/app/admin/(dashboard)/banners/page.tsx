@@ -1,3 +1,4 @@
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
@@ -73,12 +74,26 @@ export default async function BannersPage({
             title={t('pageTitle', { count: nf.format(filtered) })}
             description={t('pageDescription')}
             actions={
-               <Button asChild>
-                  <Link href="/admin/banners/new">
-                     <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
-                     {t('addNew')}
-                  </Link>
-               </Button>
+               <>
+                  <ExportMenu
+                     count={filtered}
+                     endpoint="/api/admin/banners/export"
+                     filename="banners.csv"
+                     label={t('exportCsvCount', { count: nf.format(filtered) })}
+                     formats={['xlsx', 'csv-semicolon', 'csv']}
+                     params={{
+                        q: query.q,
+                        status: query.status,
+                        category: query.category,
+                     }}
+                  />
+                  <Button asChild>
+                     <Link href="/admin/banners/new">
+                        <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
+                        {t('addNew')}
+                     </Link>
+                  </Button>
+               </>
             }
          />
          <AdminStats

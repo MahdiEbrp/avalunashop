@@ -1,3 +1,4 @@
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
@@ -34,6 +35,7 @@ export default async function AttributesPage({
    const params = (await searchParams) ?? {}
    const query = parseAttributesQuery(params, ATTRIBUTE_TYPES)
    const t = await getTranslations('adminAttributes')
+   const commonT = await getTranslations('common')
    const where = buildAttributeWhere(query)
 
    const [
@@ -102,6 +104,16 @@ export default async function AttributesPage({
             description={t('pageDescription')}
             actions={
                <div className="flex flex-wrap gap-2">
+                  <ExportMenu
+                     count={filteredCount}
+                     endpoint="/api/admin/attributes/export"
+                     filename="attributes.csv"
+                     label={commonT('exportCount', {
+                        count: nf.format(filteredCount),
+                     })}
+                     formats={['xlsx', 'csv-semicolon', 'csv']}
+                     params={params}
+                  />
                   <Button type="button" variant="outline" asChild>
                      <Link href="/admin/attributes/groups">
                         <ShapesIcon

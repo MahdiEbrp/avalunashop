@@ -1,14 +1,18 @@
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
+import { rolesOf } from '@/lib/admin-scope'
 import { toFaDigits } from '@/lib/dashboard-range'
 import { readCapturedEmail, resolveEmailProvider } from '@/lib/mail'
+import { hasPermission } from '@/lib/permissions'
 import { readCapturedSms, resolveSmsProvider } from '@/lib/sms'
 import messages from '@/message/fa.json'
 import { format } from 'date-fns-jalali'
 import { faIR } from 'date-fns-jalali/locale'
 import { MailIcon, SearchXIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
+import { headers } from 'next/headers'
 import Link from 'next/link'
 
 const t = createTranslator({
@@ -69,6 +73,10 @@ export default async function AdminNotificationsPage({
    searchParams,
 }: Readonly<AdminNotificationsPageProps>) {
    const { channel } = await searchParams
+   const requestHeaders = await headers()
+   const viewerId = requestHeaders.get('x-user-id')
+   const viewerRoles = viewerId ? await rolesOf(viewerId) : []
+   const canExport = hasPermission(viewerRoles, 'settings', 'read')
    const shown = channel === 'sms' || channel === 'email' ? channel : null
 
    const [smsProvider, emailProvider, sms, email] = await Promise.all([
@@ -92,7 +100,24 @@ export default async function AdminNotificationsPage({
 
    return (
       <div className="space-y-5">
-         <AdminPageHeader title={t('title')} description={t('description')} />
+         <AdminPageHeader
+            title={t('title')}
+            description={t('description')}
+            actions={
+               canExport ? (
+                  <ExportMenu
+                     count={messagesAll.length}
+                     endpoint="/api/admin/notifications/export"
+                     filename="notifications.csv"
+                     label={t('exportCsvCount', {
+                        count: String(messagesAll.length),
+                     })}
+                     formats={['xlsx', 'csv-semicolon', 'csv']}
+                     params={{ channel: shown ?? undefined }}
+                  />
+               ) : undefined
+            }
+         />
 
          <div
             className="rounded-lg border border-border bg-card p-4 text-sm"
