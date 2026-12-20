@@ -212,7 +212,7 @@ describe('owner content settings editing workflow', () => {
       fireEvent.change(dateInputs[1], { target: { value: '' } })
       openTab('منوها')
       const headerPreview = screen.getByRole('navigation', {
-         name: 'پیش‌نمایش header',
+         name: 'پیش‌نمایش سربرگ',
       })
       const headerSection = screen.getByRole('heading', { name: 'منوی سربرگ' })
          .parentElement!.parentElement!
