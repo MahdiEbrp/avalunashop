@@ -1,0 +1,66 @@
+import { type Rule, RuleTester } from 'eslint'
+
+import noHardcodedRuntimeText from '../../../scripts/eslint-rules/no-hardcoded-runtime-text.mjs'
+
+const ruleTester = new RuleTester({
+   languageOptions: {
+      parserOptions: { ecmaVersion: 'latest', ecmaFeatures: { jsx: true } },
+   },
+})
+
+ruleTester.run(
+   'hardcodes/no-runtime-text',
+   noHardcodedRuntimeText as Rule.RuleModule,
+   {
+      valid: [
+         { code: "import thing from './thing'" },
+         { code: "'use client'; const API_PATH = '/api/items'" },
+         { code: "const FILE_TYPES = { jpeg: 'image/jpeg' }" },
+         { code: "const CONTROL_TYPES = new Set(['checkbox', 'radio'])" },
+         { code: "Input.displayName = 'Input'" },
+         { code: 'const heading = t("heading")' },
+         { code: '<p>{t("heading")}</p>' },
+         { code: '<span>{" "}</span>' },
+         { code: '<p className="text-sm">{heading}</p>' },
+         {
+            code: '<p className={cn("text-sm", active && "font-bold")}>{heading}</p>',
+         },
+         { code: '<input type="text" name="query" />' },
+      ],
+      invalid: [
+         { code: '<p>Save changes</p>', errors: [{ messageId: 'translate' }] },
+         {
+            code: '<img alt="Product image" />',
+            errors: [{ messageId: 'translate' }],
+         },
+         {
+            code: '<input placeholder="Search" />',
+            errors: [{ messageId: 'translate' }],
+         },
+         { code: '<p>{"ادامه"}</p>', errors: [{ messageId: 'translate' }] },
+         {
+            code: 'const LABEL = "ارسال"',
+            errors: [{ messageId: 'translate' }],
+         },
+         { code: 'notify("خطا")', errors: [{ messageId: 'translate' }] },
+         {
+            code: 'toast.error("Try again")',
+            errors: [{ messageId: 'translate' }],
+         },
+         { code: 'setMessage("Saved")', errors: [{ messageId: 'translate' }] },
+         {
+            code: 'toast.error(`Failed: ${error}`)',
+            errors: [{ messageId: 'translate' }],
+         },
+         { code: 'fetch("/api/items")', errors: [{ messageId: 'constant' }] },
+         {
+            code: 'fetch(`/api/items/${id}`)',
+            errors: [{ messageId: 'constant' }],
+         },
+         {
+            code: 'const message = `خطا: ${error}`',
+            errors: [{ messageId: 'translate' }],
+         },
+      ],
+   }
+)

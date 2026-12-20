@@ -6,6 +6,9 @@ import { Cross2Icon } from '@radix-ui/react-icons'
 import { useTranslations } from 'next-intl'
 import * as React from 'react'
 
+const DEFAULT_DIALOG_VARIANT = 'default'
+const COMMON_NAMESPACE = 'common'
+
 const Dialog = DialogPrimitive.Root
 
 const DialogTrigger = DialogPrimitive.Trigger
@@ -36,31 +39,36 @@ const DialogContent = React.forwardRef<
        *  its close button is recolored for a dark scrim. */
       variant?: 'default' | 'lightbox'
    }
->(({ className, children, variant = 'default', ...props }, ref) => {
-   const t = useTranslations('common')
+>(
+   (
+      { className, children, variant = DEFAULT_DIALOG_VARIANT, ...props },
+      ref
+   ) => {
+      const t = useTranslations(COMMON_NAMESPACE)
 
-   return (
-      <DialogPortal>
-         <DialogOverlay />
-         <DialogPrimitive.Content
-            ref={ref}
-            className={cn(
-               'fixed left-1/2 top-1/2 z-50 grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-48 data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-48 sm:rounded-lg',
-               variant === 'lightbox' &&
-                  'h-svh w-svw max-w-none gap-0 border-0 bg-black/90 p-0 sm:max-w-none sm:rounded-none [&>button:last-child]:text-white [&>button:last-child]:opacity-90 [&>button:last-child]:hover:opacity-100',
-               className
-            )}
-            {...props}
-         >
-            {children}
-            <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
-               <Cross2Icon className="h-4 w-4" />
-               <span className="sr-only">{t('close')}</span>
-            </DialogPrimitive.Close>
-         </DialogPrimitive.Content>
-      </DialogPortal>
-   )
-})
+      return (
+         <DialogPortal>
+            <DialogOverlay />
+            <DialogPrimitive.Content
+               ref={ref}
+               className={cn(
+                  'fixed left-1/2 top-1/2 z-50 grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-48 data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-48 sm:rounded-lg',
+                  variant === 'lightbox' &&
+                     'h-svh w-svw max-w-none gap-0 border-0 bg-black/90 p-0 sm:max-w-none sm:rounded-none [&>button:last-child]:text-white [&>button:last-child]:opacity-90 [&>button:last-child]:hover:opacity-100',
+                  className
+               )}
+               {...props}
+            >
+               {children}
+               <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
+                  <Cross2Icon className="h-4 w-4" />
+                  <span className="sr-only">{t('close')}</span>
+               </DialogPrimitive.Close>
+            </DialogPrimitive.Content>
+         </DialogPortal>
+      )
+   }
+)
 DialogContent.displayName = DialogPrimitive.Content.displayName
 
 const DialogHeader = ({
@@ -97,7 +105,7 @@ const DialogTitle = React.forwardRef<
       /** `compact` for dense dialog headers where text-lg would overpower. */
       variant?: 'default' | 'compact'
    }
->(({ className, variant = 'default', ...props }, ref) => (
+>(({ className, variant = DEFAULT_DIALOG_VARIANT, ...props }, ref) => (
    <DialogPrimitive.Title
       ref={ref}
       className={cn(
@@ -116,7 +124,7 @@ const DialogDescription = React.forwardRef<
       /** `compact` for dialog headers where text-sm would overpower. */
       variant?: 'default' | 'compact'
    }
->(({ className, variant = 'default', ...props }, ref) => (
+>(({ className, variant = DEFAULT_DIALOG_VARIANT, ...props }, ref) => (
    <DialogPrimitive.Description
       ref={ref}
       className={cn(

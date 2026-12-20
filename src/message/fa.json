@@ -24,6 +24,44 @@
     "kwWomenBags": "کیف زنانه",
     "kwHairAccessories": "اکسسوری مو"
   },
+  "contentIcon": {
+    "label": "آیکن",
+    "none": "بدون آیکن",
+    "home": "خانه",
+    "grid": "دسته‌بندی",
+    "bag": "سبد",
+    "user": "حساب",
+    "phone": "تلفن",
+    "mail": "ایمیل",
+    "info": "اطلاعات",
+    "help": "راهنما",
+    "truck": "ارسال",
+    "gift": "هدیه",
+    "sparkles": "پیشنهاد",
+    "watch": "ساعت",
+    "shirt": "پوشاک",
+    "headphones": "هدفون",
+    "laptop": "رایانه",
+    "cable": "کابل",
+    "zap": "برق",
+    "instagram": "شبکه اجتماعی",
+    "link": "پیوند"
+  },
+  "locationPicker": {
+    "province": "استان",
+    "chooseProvince": "انتخاب استان",
+    "city": "شهر",
+    "chooseCity": "انتخاب شهر"
+  },
+  "countdownTimer": {
+    "placeholder": "––",
+    "separator": ":"
+  },
+  "quantityStepper": {
+    "group": "تعداد محصول",
+    "decrease": "کاهش تعداد",
+    "increase": "افزایش تعداد"
+  },
   "common": {
     "toman": "{amount} تومان",
     "close": "بستن",
@@ -294,6 +332,9 @@
     "imageAlt": "تصویر مقاله"
   },
   "carousel": {
+    "previous": "قبلی",
+    "next": "بعدی",
+    "slidePosition": "{index} / {total}",
     "defaultAlt": "تصویر محصول",
     "noImage": "تصویری برای این محصول ثبت نشده است.",
     "slideAlt": "{alt}، تصویر {index}",

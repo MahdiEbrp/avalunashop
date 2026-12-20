@@ -1,7 +1,10 @@
 'use client'
 import { SelectField } from '@/components/ui/select-field'
 import { cities, provinces, resolveLocation } from '@/lib/geography'
+import { useTranslations } from 'next-intl'
 import { useState } from 'react'
+
+const LOCATION_NAMESPACE = 'locationPicker'
 
 /** Explicit province selection disambiguates cities sharing a name. */
 export function LocationPicker({
@@ -17,6 +20,7 @@ export function LocationPicker({
    cityId?: string
    provinceId?: string
 }>) {
+   const t = useTranslations(LOCATION_NAMESPACE)
    const current = resolveLocation({
       city: value,
       cityId,
@@ -26,10 +30,10 @@ export function LocationPicker({
    return (
       <div className="grid gap-3 sm:grid-cols-2" dir="rtl">
          <label className="grid gap-2">
-            استان
+            {t('province')}
             <SelectField
                className="h-11 rounded-xl border bg-background px-3"
-               aria-label="استان"
+               aria-label={t('province')}
                disabled={disabled}
                value={provinceId}
                onChange={(event) => {
@@ -37,7 +41,7 @@ export function LocationPicker({
                   onChange('', '', event.target.value)
                }}
             >
-               <option value="">انتخاب استان</option>
+               <option value="">{t('chooseProvince')}</option>
                {provinces.map((province) => (
                   <option key={province.id} value={province.id}>
                      {province.name}
@@ -46,10 +50,10 @@ export function LocationPicker({
             </SelectField>
          </label>
          <label className="grid gap-2">
-            شهر
+            {t('city')}
             <SelectField
                className="h-11 rounded-xl border bg-background px-3"
-               aria-label="شهر"
+               aria-label={t('city')}
                disabled={disabled || !provinceId}
                value={
                   cities.find(
@@ -64,7 +68,7 @@ export function LocationPicker({
                   onChange(city?.name ?? '', city?.id ?? '', provinceId)
                }}
             >
-               <option value="">انتخاب شهر</option>
+               <option value="">{t('chooseCity')}</option>
                {cities
                   .filter((city) => city.provinceId === provinceId)
                   .map((city) => (

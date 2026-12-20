@@ -21,6 +21,9 @@ import {
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 
+const COMMON_NAMESPACE = 'common'
+const SELECTED_ROW_STATE = 'selected'
+
 interface DataTableProps<TData extends RowData> {
    /* No third type argument: the table renders cells through `flexRender` and
       never reads a cell value itself, and pinning it to `unknown` made every
@@ -35,7 +38,7 @@ export function DataTable<TData extends RowData>({
    data,
    searchKey,
 }: Readonly<DataTableProps<TData>>) {
-   const t = useTranslations('common')
+   const t = useTranslations(COMMON_NAMESPACE)
    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
    const table = useTable({
       features: avaluaTableFeatures,
@@ -89,7 +92,9 @@ export function DataTable<TData extends RowData>({
                            /* Selection is never enabled for these tables,
                               so this always evaluates to false. */
                            /* v8 ignore next */
-                           data-state={row.getIsSelected() && 'selected'}
+                           data-state={
+                              row.getIsSelected() && SELECTED_ROW_STATE
+                           }
                         >
                            {row.getVisibleCells().map((cell) => (
                               <TableCell key={cell.id}>

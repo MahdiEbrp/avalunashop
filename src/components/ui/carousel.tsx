@@ -5,7 +5,18 @@ import { preferredScrollBehavior } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import useEmblaCarousel from 'embla-carousel-react'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useState } from 'react'
+
+const CAROUSEL_NAMESPACE = 'carousel'
+const CAROUSEL_OPTIONS = {
+   direction: 'rtl',
+   align: 'start',
+   containScroll: 'trimSnaps',
+} as const
+const EMBLA_SELECT_EVENT = 'select'
+const EMBLA_REINIT_EVENT = 'reInit'
+const AUTO_SCROLL_BEHAVIOR = 'auto'
 
 /**
  * Generic horizontal carousel (Embla). Slides laid out in RTL; arrow buttons
@@ -32,10 +43,9 @@ export function Carousel({
    className?: string
    viewportClassName?: string
 }>) {
+   const t = useTranslations(CAROUSEL_NAMESPACE)
    const [emblaRef, emblaApi] = useEmblaCarousel({
-      direction: 'rtl',
-      align: 'start',
-      containScroll: 'trimSnaps',
+      ...CAROUSEL_OPTIONS,
       ...options,
    })
    const [canScrollPrev, setCanScrollPrev] = useState(false)
@@ -53,12 +63,12 @@ export function Carousel({
       if (!emblaApi) return
       /* Initial sync is deferred a macrotask so mount never setStates synchronously */
       const immediate = globalThis.setTimeout(updateButtons, 0)
-      emblaApi.on('select', updateButtons)
-      emblaApi.on('reInit', updateButtons)
+      emblaApi.on(EMBLA_SELECT_EVENT, updateButtons)
+      emblaApi.on(EMBLA_REINIT_EVENT, updateButtons)
       return () => {
          globalThis.clearTimeout(immediate)
-         emblaApi.off('select', updateButtons)
-         emblaApi.off('reInit', updateButtons)
+         emblaApi.off(EMBLA_SELECT_EVENT, updateButtons)
+         emblaApi.off(EMBLA_REINIT_EVENT, updateButtons)
       }
    }, [emblaApi, updateButtons])
 
@@ -81,7 +91,10 @@ export function Carousel({
                      key={index}
                      role="group"
                      aria-roledescription="slide"
-                     aria-label={`${index + 1} / ${items.length}`}
+                     aria-label={t('slidePosition', {
+                        index: String(index + 1),
+                        total: String(items.length),
+                     })}
                      className={cn('min-w-0 shrink-0 grow-0', itemClassName)}
                   >
                      {child}
@@ -91,10 +104,12 @@ export function Carousel({
          </div>
          <ButtonBase
             type="button"
-            aria-label={previousLabel ?? 'قبلی'}
+            aria-label={previousLabel ?? t('previous')}
             disabled={!canScrollPrev}
             onClick={() =>
-               emblaApi?.scrollPrev(preferredScrollBehavior() === 'auto')
+               emblaApi?.scrollPrev(
+                  preferredScrollBehavior() === AUTO_SCROLL_BEHAVIOR
+               )
             }
             className="absolute -end-4 top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md transition hover:border-digikala hover:text-digikala disabled:pointer-events-none disabled:opacity-0 md:inline-flex"
          >
@@ -102,10 +117,12 @@ export function Carousel({
          </ButtonBase>
          <ButtonBase
             type="button"
-            aria-label={nextLabel ?? 'بعدی'}
+            aria-label={nextLabel ?? t('next')}
             disabled={!canScrollNext}
             onClick={() =>
-               emblaApi?.scrollNext(preferredScrollBehavior() === 'auto')
+               emblaApi?.scrollNext(
+                  preferredScrollBehavior() === AUTO_SCROLL_BEHAVIOR
+               )
             }
             className="absolute -start-4 top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md transition hover:border-digikala hover:text-digikala disabled:pointer-events-none disabled:opacity-0 md:inline-flex"
          >

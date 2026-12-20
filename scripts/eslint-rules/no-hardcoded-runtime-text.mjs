@@ -1,0 +1,200 @@
+// Structural identifiers (imports, object keys, types and JSX mechanics) are
+// not display copy. Runtime messages belong in fa.json; other runtime values
+// belong in named constants.
+const displayAttributes = new Set([
+   'alt',
+   'title',
+   'placeholder',
+   'aria-label',
+   'aria-description',
+   'aria-placeholder',
+   'label',
+   'description',
+   'loadingLabel',
+])
+const persian = /[\u0600-\u06FF]/u
+const displaySetters = new Set([
+   'setMessage',
+   'setError',
+   'setNotice',
+   'setStatusMessage',
+])
+
+function isDisplayCall(node) {
+   const call = node.parent
+   if (call?.type !== 'CallExpression' || !call.arguments.includes(node))
+      return false
+   const callee = call.callee
+   return (
+      (callee.type === 'Identifier' && displaySetters.has(callee.name)) ||
+      (callee.type === 'MemberExpression' &&
+         callee.object.type === 'Identifier' &&
+         callee.object.name === 'toast')
+   )
+}
+
+function isNamedConstant(node) {
+   for (let current = node; current?.parent; current = current.parent) {
+      const parent = current.parent
+      if (parent.type === 'VariableDeclarator') {
+         return (
+            parent.init === current &&
+            parent.id.type === 'Identifier' &&
+            parent.parent?.kind === 'const'
+         )
+      }
+      if (
+         parent.type === 'NewExpression' &&
+         parent.callee.type === 'Identifier' &&
+         ['Set', 'Map'].includes(parent.callee.name)
+      )
+         continue
+      if (
+         ![
+            'ObjectExpression',
+            'ArrayExpression',
+            'Property',
+            'TSAsExpression',
+            'TSSatisfiesExpression',
+         ].includes(parent.type)
+      )
+         return false
+   }
+   return false
+}
+
+function isStyleLiteral(node) {
+   for (let current = node.parent; current; current = current.parent) {
+      if (current.type === 'JSXAttribute' && current.name.name === 'className')
+         return true
+      if (
+         current.type === 'CallExpression' &&
+         current.callee.type === 'Identifier' &&
+         ['cn', 'clsx', 'cva', 'twMerge'].includes(current.callee.name)
+      )
+         return true
+      if (
+         current.type === 'FunctionExpression' ||
+         current.type === 'ArrowFunctionExpression'
+      )
+         break
+   }
+   return false
+}
+
+function isStructural(node) {
+   const parent = node.parent
+   if (!parent) return false
+   if (
+      (parent.type === 'ImportDeclaration' ||
+         parent.type === 'ExportNamedDeclaration' ||
+         parent.type === 'ExportAllDeclaration' ||
+         parent.type === 'ImportExpression' ||
+         parent.type === 'TSExternalModuleReference' ||
+         parent.type === 'TSImportType') &&
+      (parent.source === node ||
+         parent.expression === node ||
+         parent.argument === node)
+   )
+      return true
+   if (parent.type === 'Property' && parent.key === node && !parent.computed)
+      return true
+   if (
+      parent.type === 'MethodDefinition' &&
+      parent.key === node &&
+      !parent.computed
+   )
+      return true
+   if (parent.type === 'TSLiteralType') return true
+   // React DevTools identity is framework metadata, not display copy or data.
+   if (
+      parent.type === 'AssignmentExpression' &&
+      parent.right === node &&
+      parent.left.type === 'MemberExpression' &&
+      !parent.left.computed &&
+      parent.left.property.name === 'displayName'
+   )
+      return true
+   if (
+      parent.type === 'CallExpression' &&
+      parent.callee.type === 'Identifier' &&
+      parent.callee.name === 't' &&
+      parent.arguments.includes(node)
+   )
+      return true
+   if (isStyleLiteral(node)) return true
+   if (parent.type === 'ExpressionStatement' && parent.directive) return true
+   return false
+}
+
+const noHardcodedRuntimeText = {
+   meta: {
+      type: 'problem',
+      docs: {
+         description:
+            'Translate display copy and name other runtime string values',
+      },
+      schema: [],
+      messages: {
+         translate:
+            'Move user-visible text to fa.json and render it via the translation API.',
+         constant:
+            'Extract this runtime string into a meaningfully named constant.',
+      },
+   },
+   create(context) {
+      return {
+         JSXText(node) {
+            if (node.value.trim())
+               context.report({ node, messageId: 'translate' })
+         },
+         Literal(node) {
+            if (
+               typeof node.value !== 'string' ||
+               !node.value.trim() ||
+               isStructural(node)
+            )
+               return
+            const parent = node.parent
+            if (parent.type === 'JSXAttribute') {
+               const name = parent.name.name
+               if (displayAttributes.has(name)) {
+                  if (node.value.trim())
+                     context.report({ node, messageId: 'translate' })
+               }
+               // JSX mechanics and Tailwind class strings must remain statically
+               // analyzable (shadcn/require-static-classes).
+               return
+            }
+            if (
+               parent.type === 'JSXExpressionContainer' &&
+               parent.parent.type === 'JSXAttribute' &&
+               displayAttributes.has(parent.parent.name.name)
+            ) {
+               context.report({ node, messageId: 'translate' })
+               return
+            }
+            if (persian.test(node.value) || isDisplayCall(node)) {
+               context.report({ node, messageId: 'translate' })
+            } else if (!isNamedConstant(node) && node.value) {
+               context.report({ node, messageId: 'constant' })
+            }
+         },
+         TemplateLiteral(node) {
+            if (
+               isDisplayCall(node) ||
+               node.quasis.some((part) => persian.test(part.value.cooked ?? ''))
+            ) {
+               context.report({ node, messageId: 'translate' })
+            } else if (
+               !isNamedConstant(node) &&
+               node.quasis.some((part) => part.value.cooked)
+            ) {
+               context.report({ node, messageId: 'constant' })
+            }
+         },
+      }
+   },
+}
+
+export default noHardcodedRuntimeText

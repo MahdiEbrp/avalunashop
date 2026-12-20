@@ -3,8 +3,12 @@
 import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { MinusIcon, PlusIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 
-const faNumber = new Intl.NumberFormat('fa-IR', { useGrouping: false })
+const FA_LOCALE = 'fa-IR'
+const DEFAULT_MAX_QUANTITY = 99
+const QUANTITY_NAMESPACE = 'quantityStepper'
+const faNumber = new Intl.NumberFormat(FA_LOCALE, { useGrouping: false })
 
 /**
  * − ۱ + stepper used by the buy box and cart lines. Fully controlled; the
@@ -15,7 +19,7 @@ export function QuantityStepper({
    quantity,
    onChange,
    min = 1,
-   max = 99,
+   max = DEFAULT_MAX_QUANTITY,
    disabled = false,
    decreaseLabel,
    increaseLabel,
@@ -30,6 +34,7 @@ export function QuantityStepper({
    increaseLabel?: string
    className?: string
 }>) {
+   const t = useTranslations(QUANTITY_NAMESPACE)
    const safeMin = Math.max(0, min)
    const safeMax = Math.max(safeMin, max)
    const value = Math.min(
@@ -42,7 +47,7 @@ export function QuantityStepper({
    return (
       <div
          role="group"
-         aria-label="quantity"
+         aria-label={t('group')}
          className={cn(
             'inline-flex h-10 items-center overflow-hidden rounded-lg border border-digikala',
             disabled && 'opacity-60',
@@ -52,7 +57,7 @@ export function QuantityStepper({
          <ButtonBase
             type="button"
             disabled={disabled || atMin}
-            aria-label={decreaseLabel ?? 'کاهش تعداد'}
+            aria-label={decreaseLabel ?? t('decrease')}
             onClick={() => {
                onChange(value - 1)
             }}
@@ -69,7 +74,7 @@ export function QuantityStepper({
          <ButtonBase
             type="button"
             disabled={disabled || atMax}
-            aria-label={increaseLabel ?? 'افزایش تعداد'}
+            aria-label={increaseLabel ?? t('increase')}
             onClick={() => {
                onChange(value + 1)
             }}
