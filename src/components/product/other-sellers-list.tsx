@@ -1,6 +1,8 @@
-import { cn } from '@/lib/utils'
+import { ButtonBase } from '@/components/ui/button-base'
 import { getPriceBreakdown } from '@/lib/price'
+import { cn } from '@/lib/utils'
 import type { OtherSellerOffer } from '@/types/product'
+
 import { DeliveryTag } from './delivery-tag'
 import { PriceTag } from './price-tag'
 import { RatingStars } from './rating-stars'
@@ -28,7 +30,13 @@ export function OtherSellersList({
    if (offers.length === 0) return null
 
    return (
-      <section aria-label={title} className={cn('rounded-2xl border border-border bg-card p-4', className)}>
+      <section
+         aria-label={title}
+         className={cn(
+            'rounded-2xl border border-border bg-card p-4',
+            className
+         )}
+      >
          <h2 className="mb-3 text-sm font-bold text-foreground">{title}</h2>
          <ul className="flex flex-col divide-y divide-border">
             {offers.map((offer) => {
@@ -44,7 +52,10 @@ export function OtherSellersList({
                         </p>
                         <div className="mt-0.5 flex items-center gap-2">
                            {typeof offer.seller.rating === 'number' ? (
-                              <RatingStars average={offer.seller.rating} size="sm" />
+                              <RatingStars
+                                 average={offer.seller.rating}
+                                 size="sm"
+                              />
                            ) : null}
                            <DeliveryTag
                               isFastDelivery={offer.deliveryDays <= 1}
@@ -60,7 +71,7 @@ export function OtherSellersList({
                         </span>
                      </div>
                      {onAddToCart ? (
-                        <button
+                        <ButtonBase
                            type="button"
                            onClick={() => {
                               onAddToCart(offer.id)
@@ -68,7 +79,7 @@ export function OtherSellersList({
                            className="inline-flex h-8 items-center rounded-lg border border-digikala px-3 text-xs font-semibold text-digikala transition hover:bg-digikala-soft"
                         >
                            {addLabel}
-                        </button>
+                        </ButtonBase>
                      ) : null}
                   </li>
                )

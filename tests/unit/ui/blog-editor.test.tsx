@@ -1,5 +1,5 @@
 import { BlogEditor } from '@/app/admin/(dashboard)/blogs/blog-editor'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
@@ -38,7 +38,6 @@ beforeEach(() => {
    globalThis.fetch = vi
       .fn()
       .mockResolvedValue({ ok: true, json: () => Promise.resolve({}) })
-   globalThis.confirm = vi.fn(() => true)
 })
 
 describe('admin blog editor', () => {
@@ -134,20 +133,21 @@ describe('admin blog editor', () => {
          expect(router.push).toHaveBeenCalledWith('/admin/blogs')
       })
       fireEvent.click(screen.getByRole('button', { name: 'حذف مقاله' }))
-      await waitFor(() => {
-         expect(globalThis.confirm).toHaveBeenCalled()
-      })
+      expect(globalThis.fetch).toHaveBeenCalledTimes(2)
+      const dialog = screen.getByRole('dialog')
+      expect(dialog).toHaveTextContent('مقاله برای همیشه حذف شود؟')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'حذف مقاله' }))
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'حذف مقاله انجام نشد.'
       )
    })
 
    it('keeps deletion cancelled when the operator declines and disables create without authors', () => {
-      globalThis.confirm = vi.fn(() => false)
       const { rerender } = render(
          <BlogEditor initial={initial} authors={authors} />
       )
       fireEvent.click(screen.getByRole('button', { name: 'حذف مقاله' }))
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'انصراف' }))
       expect(globalThis.fetch).not.toHaveBeenCalled()
       rerender(<BlogEditor initial={null} authors={[]} />)
       expect(screen.getByRole('button', { name: 'ذخیرهٔ مقاله' })).toBeDisabled()

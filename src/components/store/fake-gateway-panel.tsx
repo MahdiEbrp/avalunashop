@@ -13,10 +13,10 @@
  */
 'use client'
 
-import { useState } from 'react'
-
+import { ButtonBase } from '@/components/ui/button-base'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
+import { useState } from 'react'
 
 const t = createTranslator({
    locale: 'fa',
@@ -64,15 +64,13 @@ export function FakeGatewayPanel({
                <dd className="font-mono">{orderNumber}</dd>
             </div>
             <div className="flex items-center justify-between p-4">
-               <dt className="text-muted-foreground text-sm">
-                  {t('amount')}
-               </dt>
+               <dt className="text-muted-foreground text-sm">{t('amount')}</dt>
                <dd className="font-semibold">{amountLabel}</dd>
             </div>
          </dl>
 
          <div className="flex flex-col gap-3 sm:flex-row-reverse">
-            <button
+            <ButtonBase
                type="button"
                onClick={() => {
                   go('success')
@@ -81,8 +79,8 @@ export function FakeGatewayPanel({
                className="bg-primary text-primary-foreground flex-1 rounded-md px-4 py-2.5 text-sm font-medium disabled:opacity-60"
             >
                {busy === 'pay' ? t('paying') : t('pay')}
-            </button>
-            <button
+            </ButtonBase>
+            <ButtonBase
                type="button"
                onClick={() => {
                   go('failed')
@@ -91,7 +89,7 @@ export function FakeGatewayPanel({
                className="border-border hover:bg-secondary flex-1 rounded-md border px-4 py-2.5 text-sm font-medium disabled:opacity-60"
             >
                {busy === 'cancel' ? t('cancelling') : t('cancel')}
-            </button>
+            </ButtonBase>
          </div>
       </div>
    )

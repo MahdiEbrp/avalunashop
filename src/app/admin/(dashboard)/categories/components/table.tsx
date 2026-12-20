@@ -4,6 +4,7 @@ import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
+import { ButtonBase } from '@/components/ui/button-base'
 import type { CategorySort } from '@/lib/admin/categories'
 import type { CategoryNode } from '@/lib/category-tree'
 import messages from '@/message/fa.json'
@@ -243,7 +244,7 @@ function TitleCell({
          style={{ '--tree-indent': `${depth * 1.25}rem` } as CSSProperties}
       >
          {hasChildren ? (
-            <button
+            <ButtonBase
                type="button"
                className="rounded p-1 hover:bg-secondary"
                onClick={() => {
@@ -259,7 +260,7 @@ function TitleCell({
                ) : (
                   <ChevronRightIcon className="h-4 w-4 rtl:-scale-x-100" />
                )}
-            </button>
+            </ButtonBase>
          ) : (
             <span className="h-6 w-6 shrink-0" aria-hidden="true" />
          )}
@@ -524,7 +525,7 @@ export function CategoryTable({
                            }
                         >
                            {hasChildren ? (
-                              <button
+                              <ButtonBase
                                  type="button"
                                  className="rounded p-1 hover:bg-secondary"
                                  onClick={() => {
@@ -540,7 +541,7 @@ export function CategoryTable({
                                  ) : (
                                     <ChevronRightIcon className="h-4 w-4 rtl:-scale-x-100" />
                                  )}
-                              </button>
+                              </ButtonBase>
                            ) : (
                               <span
                                  className="h-6 w-6 shrink-0"

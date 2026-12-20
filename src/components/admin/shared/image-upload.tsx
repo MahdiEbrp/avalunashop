@@ -1,6 +1,8 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
+import { ControlInput } from '@/components/ui/control-input'
+import { SelectField } from '@/components/ui/select-field'
 import { useIsClient } from '@/hooks/use-is-client'
 import {
    ALLOWED_IMAGE_FORMATS,
@@ -217,7 +219,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
          code guessing. A single configured source renders no picker at all. */
       <label className="flex items-center gap-2 text-xs text-muted-foreground">
          <span>{t('uploadChooseSource')}</span>
-         <select
+         <SelectField
             className="h-8 rounded-md border bg-background px-2"
             value={activeSource}
             onChange={(event) => {
@@ -231,7 +233,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                      : t('uploadSourceCloudinary')}
                </option>
             ))}
-         </select>
+         </SelectField>
       </label>
    )
 
@@ -289,7 +291,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                         request touches this app. `capture`-free file input
                         rather than a widget: the browser can resume nothing,
                         but it also loads no third-party script. */}
-                     <input
+                     <ControlInput
                         ref={fileInput}
                         type="file"
                         accept={ACCEPT}

@@ -1,5 +1,7 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
 import { cn } from '@/lib/utils'
 import { CornerDownLeft, Search } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -27,7 +29,10 @@ interface PaletteItem {
  * when the query is a bare number. It never fetches, so it opens instantly and
  * cannot block a keystroke on the network.
  */
-export function CommandPalette({ open, onOpenChange }: Readonly<CommandPaletteProps>) {
+export function CommandPalette({
+   open,
+   onOpenChange,
+}: Readonly<CommandPaletteProps>) {
    const t = useTranslations('adminNav')
    const router = useRouter()
    const [query, setQuery] = React.useState('')
@@ -121,7 +126,7 @@ export function CommandPalette({ open, onOpenChange }: Readonly<CommandPalettePr
 
    return (
       <div className="fixed inset-0 z-70 flex items-start justify-center p-4 pt-[12vh]">
-         <button
+         <ButtonBase
             type="button"
             aria-label={t('dismiss')}
             className="absolute inset-0 bg-black/40"
@@ -136,8 +141,11 @@ export function CommandPalette({ open, onOpenChange }: Readonly<CommandPalettePr
             className="bg-popover text-popover-foreground shadow-popover relative w-full max-w-lg overflow-hidden rounded-lg border border-border"
          >
             <div className="flex h-12 items-center gap-2 border-b border-border px-4">
-               <Search className="text-muted-foreground size-4 shrink-0" aria-hidden />
-               <input
+               <Search
+                  className="text-muted-foreground size-4 shrink-0"
+                  aria-hidden
+               />
+               <ControlInput
                   ref={inputRef}
                   value={query}
                   onChange={(event) => {
@@ -164,7 +172,7 @@ export function CommandPalette({ open, onOpenChange }: Readonly<CommandPalettePr
                ) : (
                   items.map((item, index) => (
                      <li key={item.id}>
-                        <button
+                        <ButtonBase
                            type="button"
                            onMouseEnter={() => {
                               setActive(index)
@@ -191,7 +199,7 @@ export function CommandPalette({ open, onOpenChange }: Readonly<CommandPalettePr
                                  aria-hidden
                               />
                            ) : null}
-                        </button>
+                        </ButtonBase>
                      </li>
                   ))
                )}
@@ -224,7 +232,10 @@ export function useCommandPalette() {
             target?.tagName === 'TEXTAREA' ||
             target?.isContentEditable === true
 
-         if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+         if (
+            (event.metaKey || event.ctrlKey) &&
+            event.key.toLowerCase() === 'k'
+         ) {
             event.preventDefault()
             setOpen((previous) => !previous)
             return

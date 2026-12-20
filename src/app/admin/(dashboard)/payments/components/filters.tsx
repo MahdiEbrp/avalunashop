@@ -11,6 +11,7 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
+import { ButtonBase } from '@/components/ui/button-base'
 import {
    Popover,
    PopoverContent,
@@ -146,7 +147,10 @@ export function PaymentFilters() {
 
    return (
       <form onSubmit={onSubmit}>
-         <FiltersCard title={paymentsT('filtersTitle')} activeCount={activeCount}>
+         <FiltersCard
+            title={paymentsT('filtersTitle')}
+            activeCount={activeCount}
+         >
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                <Field label={paymentsT('filterUserName')}>
                   <Input
@@ -235,10 +239,13 @@ export function PaymentFilters() {
                   </Select>
                </Field>
 
-               <Field label={paymentsT('filterDateRange')} className="col-span-2">
+               <Field
+                  label={paymentsT('filterDateRange')}
+                  className="col-span-2"
+               >
                   <Popover open={dateRangeOpen} onOpenChange={setDateRangeOpen}>
                      <PopoverTrigger asChild>
-                        <button
+                        <ButtonBase
                            type="button"
                            aria-label={paymentsT('filterDateRange')}
                            aria-expanded={dateRangeOpen}
@@ -266,7 +273,7 @@ export function PaymentFilters() {
                               )}
                               aria-hidden="true"
                            />
-                        </button>
+                        </ButtonBase>
                      </PopoverTrigger>
                      <PopoverContent align="start" className="w-auto p-2">
                         <JalaliRangeCalendar

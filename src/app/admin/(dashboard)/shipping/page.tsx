@@ -7,6 +7,9 @@ import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
+import { SelectField } from '@/components/ui/select-field'
 import { useSyncedState } from '@/hooks/use-synced-state'
 import messages from '@/message/fa.json'
 import {
@@ -306,7 +309,7 @@ function ShippingContent() {
             >
                <label className="space-y-1 text-sm">
                   <span>{t('filterSearch')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      value={query}
                      onChange={(event) => {
@@ -316,7 +319,7 @@ function ShippingContent() {
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('filterStatus')}</span>
-                  <select
+                  <SelectField
                      className={inputClass}
                      value={status}
                      onChange={(event) => {
@@ -326,11 +329,11 @@ function ShippingContent() {
                      <option value="">{t('filterAll')}</option>
                      <option value="active">{t('active')}</option>
                      <option value="inactive">{t('inactive')}</option>
-                  </select>
+                  </SelectField>
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('filterType')}</span>
-                  <select
+                  <SelectField
                      className={inputClass}
                      value={type}
                      onChange={(event) => {
@@ -344,7 +347,7 @@ function ShippingContent() {
                      <option value="CarrierCalculated">
                         {t('typeCarrier')}
                      </option>
-                  </select>
+                  </SelectField>
                </label>
                <div className="flex gap-2 sm:col-span-3">
                   <Button type="submit" size="sm">
@@ -447,13 +450,13 @@ function ShippingContent() {
                            </p>
                            <div className="flex flex-wrap gap-2">
                               {method.type === 'CarrierCalculated' ? (
-                                 <button
+                                 <ButtonBase
                                     type="button"
                                     disabled
                                     className="rounded-lg border px-3 py-2 text-xs opacity-40"
                                  >
                                     {t('edit')}
-                                 </button>
+                                 </ButtonBase>
                               ) : (
                                  <Link
                                     href={`/admin/shipping/${method.id}`}
@@ -462,7 +465,7 @@ function ShippingContent() {
                                     {t('edit')}
                                  </Link>
                               )}
-                              <button
+                              <ButtonBase
                                  type="button"
                                  onClick={() => {
                                     void toggle(method)
@@ -472,8 +475,8 @@ function ShippingContent() {
                                  {method.isActive
                                     ? t('deactivate')
                                     : t('activate')}
-                              </button>
-                              <button
+                              </ButtonBase>
+                              <ButtonBase
                                  type="button"
                                  onClick={() => {
                                     setPendingDisable(method)
@@ -482,7 +485,7 @@ function ShippingContent() {
                                  className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40"
                               >
                                  {t('deleteStop')}
-                              </button>
+                              </ButtonBase>
                            </div>
                         </article>
                      ))}

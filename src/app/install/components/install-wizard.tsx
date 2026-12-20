@@ -3,6 +3,7 @@
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { Label } from '@/components/admin/ui/label'
+import { ControlInput } from '@/components/ui/control-input'
 import { PASSWORD_MIN_LENGTH } from '@/lib/password-policy'
 import { cn } from '@/lib/utils'
 import { isEmailValid } from '@/lib/validators'
@@ -353,7 +354,7 @@ export function InstallWizard({
                      />
                   </div>
                   <div className="flex items-end gap-2 pb-2">
-                     <input
+                     <ControlInput
                         id="mail-secure"
                         type="checkbox"
                         checked={mail.secure}

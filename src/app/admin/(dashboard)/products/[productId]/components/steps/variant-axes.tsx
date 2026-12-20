@@ -2,16 +2,17 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { ButtonBase } from '@/components/ui/button-base'
 import type { OptionAxisDraft } from '@/lib/product-wizard'
 import { Plus, Trash, XIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
 import {
    withAddedAxisValue,
-   withoutAxis,
-   withoutAxisValue,
    withAxisTitle,
    withAxisValue,
+   withoutAxis,
+   withoutAxisValue,
 } from './lib/attribute-form-logic'
 
 interface VariantAxesProps {
@@ -94,7 +95,7 @@ export function VariantAxes({
                               )
                            }}
                         />
-                        <button
+                        <ButtonBase
                            type="button"
                            aria-label={t('removeAxisValue')}
                            disabled={disabled}
@@ -106,7 +107,7 @@ export function VariantAxes({
                            }}
                         >
                            <XIcon className="h-3.5 w-3.5" />
-                        </button>
+                        </ButtonBase>
                      </span>
                   ))}
                   <Button

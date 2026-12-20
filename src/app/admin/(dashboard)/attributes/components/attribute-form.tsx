@@ -10,20 +10,21 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
+import { ControlInput } from '@/components/ui/control-input'
 import { attributeErrorKey, readErrorCode } from '@/lib/admin/attribute-errors'
 import { hasOptions } from '@/lib/admin/attributes'
 import { ATTRIBUTE_TYPES } from '@/lib/attributes'
-
-import {
-   deriveOptionValue,
-   type OptionDraft,
-   OptionEditor,
-} from './option-editor'
 import { Loader2Icon, SaveIcon, Trash2Icon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
+
+import {
+   type OptionDraft,
+   OptionEditor,
+   deriveOptionValue,
+} from './option-editor'
 
 const nf = new Intl.NumberFormat('fa-IR')
 
@@ -76,13 +77,15 @@ function Checkbox({
          htmlFor={id}
          className="flex cursor-pointer items-start gap-2.5 rounded-sm border border-border p-2.5"
       >
-         <input
+         <ControlInput
             id={id}
             type="checkbox"
             className="mt-0.5 size-4 accent-brand"
             checked={checked}
             disabled={disabled}
-            onChange={(event) => { onChange(event.target.checked); }}
+            onChange={(event) => {
+               onChange(event.target.checked)
+            }}
          />
          <span className="min-w-0 block text-xs font-medium text-foreground">
             {label}
@@ -216,10 +219,13 @@ export function AttributeForm({
    const remove = async () => {
       setSaving(true)
       try {
-         const response = await fetch(`/api/admin/attributes/${String(form.id)}`, {
-            method: 'DELETE',
-            cache: 'no-store',
-         })
+         const response = await fetch(
+            `/api/admin/attributes/${String(form.id)}`,
+            {
+               method: 'DELETE',
+               cache: 'no-store',
+            }
+         )
 
          if (!response.ok) {
             const code = await readErrorCode(response)
@@ -256,7 +262,9 @@ export function AttributeForm({
                      value={form.name}
                      maxLength={100}
                      placeholder={t('namePlaceholder')}
-                     onChange={(event) => { patch({ name: event.target.value }); }}
+                     onChange={(event) => {
+                        patch({ name: event.target.value })
+                     }}
                   />
                   <span className="mt-1 block text-2xs text-muted-foreground">
                      {t('nameHint')}
@@ -273,7 +281,9 @@ export function AttributeForm({
                      maxLength={60}
                      disabled={isEdit}
                      placeholder={deriveOptionValue(form.name) || 'screen_size'}
-                     onChange={(event) => { patch({ key: event.target.value }); }}
+                     onChange={(event) => {
+                        patch({ key: event.target.value })
+                     }}
                   />
                   <span className="mt-1 block text-2xs text-muted-foreground">
                      {t('keyHint')}
@@ -287,7 +297,9 @@ export function AttributeForm({
                   <Select
                      value={form.type}
                      disabled={typeLocked}
-                     onValueChange={(value) => { patch({ type: value }); }}
+                     onValueChange={(value) => {
+                        patch({ type: value })
+                     }}
                   >
                      <SelectTrigger>
                         <SelectValue />
@@ -313,14 +325,17 @@ export function AttributeForm({
                   </span>
                   <Select
                      value={form.groupId ?? '__none__'}
-                     onValueChange={(value) => { patch({ groupId: value === '__none__' ? null : value }); }
-                     }
+                     onValueChange={(value) => {
+                        patch({ groupId: value === '__none__' ? null : value })
+                     }}
                   >
                      <SelectTrigger>
                         <SelectValue />
                      </SelectTrigger>
                      <SelectContent>
-                        <SelectItem value="__none__">{t('groupNone')}</SelectItem>
+                        <SelectItem value="__none__">
+                           {t('groupNone')}
+                        </SelectItem>
                         {groups.map((group) => (
                            <SelectItem key={group.id} value={group.id}>
                               {group.name}
@@ -342,7 +357,9 @@ export function AttributeForm({
                         value={form.unit}
                         maxLength={30}
                         placeholder={t('unitPlaceholder')}
-                        onChange={(event) => { patch({ unit: event.target.value }); }}
+                        onChange={(event) => {
+                           patch({ unit: event.target.value })
+                        }}
                      />
                      <span className="mt-1 block text-2xs text-muted-foreground">
                         {t('unitHint')}
@@ -355,19 +372,25 @@ export function AttributeForm({
                <Checkbox
                   id="attr-filterable"
                   checked={form.isFilterable}
-                  onChange={(isFilterable) => { patch({ isFilterable }); }}
+                  onChange={(isFilterable) => {
+                     patch({ isFilterable })
+                  }}
                   label={t('isFilterableLabel')}
                />
                <Checkbox
                   id="attr-required"
                   checked={form.isRequired}
-                  onChange={(isRequired) => { patch({ isRequired }); }}
+                  onChange={(isRequired) => {
+                     patch({ isRequired })
+                  }}
                   label={t('isRequiredLabel')}
                />
                <Checkbox
                   id="attr-visible"
                   checked={form.showOnProductPage}
-                  onChange={(showOnProductPage) => { patch({ showOnProductPage }); }}
+                  onChange={(showOnProductPage) => {
+                     patch({ showOnProductPage })
+                  }}
                   label={t('showOnProductPageLabel')}
                />
             </div>
@@ -378,14 +401,20 @@ export function AttributeForm({
                <OptionEditor
                   options={form.options}
                   attributeType={form.type}
-                  onChange={(options) => { patch({ options }); }}
+                  onChange={(options) => {
+                     patch({ options })
+                  }}
                />
             </div>
          ) : null}
 
          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex gap-2">
-               <Button type="button" onClick={() => void save()} disabled={saving}>
+               <Button
+                  type="button"
+                  onClick={() => void save()}
+                  disabled={saving}
+               >
                   {saving ? (
                      <Loader2Icon
                         className="me-2 size-4 animate-spin"
@@ -399,7 +428,9 @@ export function AttributeForm({
                <Button
                   type="button"
                   variant="outline"
-                  onClick={() => { router.push('/admin/attributes'); }}
+                  onClick={() => {
+                     router.push('/admin/attributes')
+                  }}
                >
                   {t('backToAttributes')}
                </Button>
@@ -410,7 +441,9 @@ export function AttributeForm({
                   type="button"
                   variant="ghost"
                   className="text-destructive hover:text-destructive"
-                  onClick={() => { setDeleteOpen(true); }}
+                  onClick={() => {
+                     setDeleteOpen(true)
+                  }}
                >
                   <Trash2Icon className="me-2 size-4" aria-hidden="true" />
                   {t('actionsDelete')}

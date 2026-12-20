@@ -1,11 +1,15 @@
 'use client'
 
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import ImageUpload from '@/components/admin/shared/image-upload'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
+import { SelectField } from '@/components/ui/select-field'
 import { replaceCloudinaryImage } from '@/lib/cloudinary-replace'
 import { isSafeMediaUrl } from '@/lib/media-url'
 import { uploadErrorMessage, uploadImageToBlob } from '@/lib/upload-blob'
@@ -216,6 +220,9 @@ export function MediaLibrary({
    const [usage, setUsage] = useState<MediaUsage[]>([])
    const [saving, setSaving] = useState(false)
    const [purging, setPurging] = useState(false)
+   const [confirmAction, setConfirmAction] = useState<
+      'bulk-delete' | 'purge' | 'remove' | null
+   >(null)
    const [replacing, setReplacing] = useState(false)
    const [draggingFiles, setDraggingFiles] = useState(false)
    const fileInput = useRef<HTMLInputElement>(null)
@@ -469,11 +476,6 @@ export function MediaLibrary({
          action === 'move'
             ? { action, ids: selected, folder: folder || 'other' }
             : { action, ids: selected }
-      if (
-         action === 'delete' &&
-         !globalThis.confirm(`حذف نرم ${selected.length} رسانه انجام شود؟`)
-      )
-         return
       try {
          const response = await fetch('/api/admin/media/bulk', {
             method: 'POST',
@@ -497,13 +499,6 @@ export function MediaLibrary({
    }
 
    const purgeExpired = async () => {
-      if (
-         !globalThis.confirm(
-            'فقط فایل‌هایی که بیش از ۳۰ روز از حذف نرمشان گذشته، برای همیشه از فضای ذخیره‌سازی پاک شوند؟'
-         )
-      )
-         return
-
       setPurging(true)
       setMessage('')
       let cursor: string | null = null
@@ -569,8 +564,7 @@ export function MediaLibrary({
    }
 
    const removeActive = async () => {
-      if (!active || !globalThis.confirm('این رسانه به‌صورت نرم حذف شود؟'))
-         return
+      if (!active) return
       try {
          const response = await fetch(
             `/api/admin/media/${encodeURIComponent(active.id)}`,
@@ -608,6 +602,33 @@ export function MediaLibrary({
       minBytes: large ? String(1024 * 1024) : undefined,
    }
 
+   const confirmation = (() => {
+      switch (confirmAction) {
+         case 'purge': {
+            return {
+               title: 'پاکسازی حذف‌های ۳۰روزه',
+               description:
+                  'فقط فایل‌هایی که بیش از ۳۰ روز از حذف نرمشان گذشته، برای همیشه از فضای ذخیره‌سازی پاک شوند؟',
+               label: 'پاکسازی حذف‌های ۳۰روزه',
+            }
+         }
+         case 'bulk-delete': {
+            return {
+               title: 'حذف نرم رسانه',
+               description: `حذف نرم ${selected.length} رسانه انجام شود؟`,
+               label: 'حذف نرم',
+            }
+         }
+         default: {
+            return {
+               title: 'حذف نرم رسانه',
+               description: 'این رسانه به‌صورت نرم حذف شود؟',
+               label: 'حذف نرم',
+            }
+         }
+      }
+   })()
+
    return (
       <main className="space-y-5 py-5 sm:py-6">
          <AdminPageHeader
@@ -627,7 +648,9 @@ export function MediaLibrary({
                      <Button
                         type="button"
                         variant="destructive"
-                        onClick={() => void purgeExpired()}
+                        onClick={() => {
+                           setConfirmAction('purge')
+                        }}
                         disabled={purging}
                      >
                         {purging ? (
@@ -704,7 +727,7 @@ export function MediaLibrary({
                               ? 'فایل‌ها را رها کنید'
                               : 'آپلود چندفایلی'}
                         </Button>
-                        <input
+                        <ControlInput
                            ref={fileInput}
                            className="hidden"
                            type="file"
@@ -741,7 +764,7 @@ export function MediaLibrary({
                      <Search className="h-4 w-4" />
                   </Button>
                </form>
-               <select
+               <SelectField
                   aria-label="منبع"
                   className="h-10 rounded-md border bg-background px-3"
                   value={source}
@@ -755,8 +778,8 @@ export function MediaLibrary({
                         {item === 'blob' ? 'Vercel Blob' : 'Cloudinary'}
                      </option>
                   ))}
-               </select>
-               <select
+               </SelectField>
+               <SelectField
                   aria-label="پوشه"
                   className="h-10 rounded-md border bg-background px-3"
                   value={folder}
@@ -771,9 +794,9 @@ export function MediaLibrary({
                         {FOLDER_LABELS[item]}
                      </option>
                   ))}
-               </select>
+               </SelectField>
                <label className="flex items-center gap-2 text-sm">
-                  <input
+                  <ControlInput
                      type="checkbox"
                      checked={unused}
                      onChange={(event) => {
@@ -784,7 +807,7 @@ export function MediaLibrary({
                   فقط استفاده‌نشده
                </label>
                <label className="flex items-center gap-2 text-sm">
-                  <input
+                  <ControlInput
                      type="checkbox"
                      checked={large}
                      onChange={(event) => {
@@ -809,7 +832,9 @@ export function MediaLibrary({
                   {canDelete && (
                      <Button
                         variant="destructive"
-                        onClick={() => void bulkAction('delete')}
+                        onClick={() => {
+                           setConfirmAction('bulk-delete')
+                        }}
                      >
                         حذف نرم
                      </Button>
@@ -873,7 +898,7 @@ export function MediaLibrary({
                               className="absolute h-full w-full object-cover"
                            />
                            {canWrite && (
-                              <input
+                              <ControlInput
                                  aria-label={`انتخاب ${asset.name}`}
                                  type="checkbox"
                                  className="absolute start-2 top-2 z-10 h-5 w-5"
@@ -889,14 +914,14 @@ export function MediaLibrary({
                                  }}
                               />
                            )}
-                           <button
+                           <ButtonBase
                               type="button"
                               className="absolute inset-0"
                               aria-label={`جزئیات ${asset.name}`}
                               onClick={() => void openDetails(asset)}
                            />
                         </div>
-                        <button
+                        <ButtonBase
                            type="button"
                            className="block w-full p-3 text-start"
                            onClick={() => void openDetails(asset)}
@@ -908,7 +933,7 @@ export function MediaLibrary({
                               {formatBytes(asset.size)} · {asset.usageCount}{' '}
                               استفاده
                            </span>
-                        </button>
+                        </ButtonBase>
                      </article>
                   ))}
                </div>
@@ -998,7 +1023,7 @@ export function MediaLibrary({
                         </label>
                         <label className="block text-sm">
                            پوشه
-                           <select
+                           <SelectField
                               className="mt-1 h-10 w-full rounded-md border bg-background px-3"
                               disabled={!canWrite}
                               value={active.folder ?? ''}
@@ -1015,11 +1040,11 @@ export function MediaLibrary({
                                     {FOLDER_LABELS[item]}
                                  </option>
                               ))}
-                           </select>
+                           </SelectField>
                         </label>
                         {canWrite && active.mime.startsWith('image/') && (
                            <div className="space-y-2">
-                              <input
+                              <ControlInput
                                  ref={replaceInput}
                                  className="hidden"
                                  type="file"
@@ -1100,7 +1125,9 @@ export function MediaLibrary({
                         {canDelete && (
                            <Button
                               variant="destructive"
-                              onClick={() => void removeActive()}
+                              onClick={() => {
+                                 setConfirmAction('remove')
+                              }}
                            >
                               حذف نرم رسانه
                            </Button>
@@ -1110,6 +1137,34 @@ export function MediaLibrary({
                </DialogPrimitive.Portal>
             )}
          </DialogPrimitive.Root>
+         <ConfirmDialog
+            open={confirmAction !== null}
+            onOpenChange={(open) => {
+               if (!open) setConfirmAction(null)
+            }}
+            title={confirmation.title}
+            description={confirmation.description}
+            confirmLabel={confirmation.label}
+            loading={purging}
+            onConfirm={() => {
+               const action = confirmAction
+               setConfirmAction(null)
+               switch (action) {
+                  case 'purge': {
+                     void purgeExpired()
+                     break
+                  }
+                  case 'bulk-delete': {
+                     void bulkAction('delete')
+                     break
+                  }
+                  case 'remove': {
+                     void removeActive()
+                     break
+                  }
+               }
+            }}
+         />
       </main>
    )
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { preferredScrollBehavior } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import useEmblaCarousel from 'embla-carousel-react'
@@ -88,7 +89,7 @@ export function Carousel({
                ))}
             </div>
          </div>
-         <button
+         <ButtonBase
             type="button"
             aria-label={previousLabel ?? 'قبلی'}
             disabled={!canScrollPrev}
@@ -98,8 +99,8 @@ export function Carousel({
             className="absolute -end-4 top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md transition hover:border-digikala hover:text-digikala disabled:pointer-events-none disabled:opacity-0 md:inline-flex"
          >
             <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
-         </button>
-         <button
+         </ButtonBase>
+         <ButtonBase
             type="button"
             aria-label={nextLabel ?? 'بعدی'}
             disabled={!canScrollNext}
@@ -109,7 +110,7 @@ export function Carousel({
             className="absolute -start-4 top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md transition hover:border-digikala hover:text-digikala disabled:pointer-events-none disabled:opacity-0 md:inline-flex"
          >
             <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
-         </button>
+         </ButtonBase>
       </div>
    )
 }

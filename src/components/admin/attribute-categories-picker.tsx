@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { ButtonBase } from '@/components/ui/button-base'
 import {
    Popover,
    PopoverContent,
@@ -79,15 +80,12 @@ export function AttributeCategoriesPicker({
    const save = async () => {
       setSaving(true)
       try {
-         const response = await fetch(
-            `/api/admin/attributes/${attributeId}`,
-            {
-               method: 'PATCH',
-               headers: { 'Content-Type': 'application/json' },
-               body: JSON.stringify({ categoryIds: [...selected] }),
-               cache: 'no-store',
-            }
-         )
+         const response = await fetch(`/api/admin/attributes/${attributeId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ categoryIds: [...selected] }),
+            cache: 'no-store',
+         })
 
          if (!response.ok) {
             const code = await readErrorCode(response)
@@ -136,7 +134,9 @@ export function AttributeCategoriesPicker({
                      value={search}
                      placeholder={t('categorySearchPlaceholder')}
                      className="mb-2"
-                     onChange={(event) => { setSearch(event.target.value); }}
+                     onChange={(event) => {
+                        setSearch(event.target.value)
+                     }}
                   />
                   {/* Bounded height so a long tree scrolls instead of pushing
                       the popover off the viewport. */}
@@ -146,11 +146,13 @@ export function AttributeCategoriesPicker({
 
                         return (
                            <li key={category.id}>
-                              <button
+                              <ButtonBase
                                  type="button"
                                  aria-pressed={isSelected}
                                  className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-xs hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-                                 onClick={() => { toggle(category.id); }}
+                                 onClick={() => {
+                                    toggle(category.id)
+                                 }}
                               >
                                  <span
                                     className="grid size-4 shrink-0 place-items-center rounded-sm border border-border"
@@ -163,7 +165,7 @@ export function AttributeCategoriesPicker({
                                  <span className="min-w-0 truncate">
                                     {category.path}
                                  </span>
-                              </button>
+                              </ButtonBase>
                            </li>
                         )
                      })}

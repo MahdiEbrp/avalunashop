@@ -4,6 +4,7 @@ import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { type Status, StatusBadge } from '@/components/admin/ui/status-badge'
+import { ButtonBase } from '@/components/ui/button-base'
 import {
    DropdownMenu,
    DropdownMenuContent,
@@ -11,6 +12,7 @@ import {
    DropdownMenuSeparator,
    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { SelectField } from '@/components/ui/select-field'
 import {
    EyeIcon,
    EyeOffIcon,
@@ -122,7 +124,7 @@ function ValueCell({
    const value = item.value ?? ''
    if (!revealed) {
       return (
-         <button
+         <ButtonBase
             type="button"
             onClick={onToggle}
             className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
@@ -130,7 +132,7 @@ function ValueCell({
          >
             <EyeIcon className="size-3.5" aria-hidden />
             {t('valueHidden')}
-         </button>
+         </ButtonBase>
       )
    }
 
@@ -139,14 +141,14 @@ function ValueCell({
          <span className="font-mono text-xs" dir="ltr">
             {value || '—'}
          </span>
-         <button
+         <ButtonBase
             type="button"
             onClick={onToggle}
             aria-label={t('valueHide')}
             className="text-muted-foreground hover:text-foreground"
          >
             <EyeOffIcon className="size-3.5" aria-hidden />
-         </button>
+         </ButtonBase>
       </span>
    )
 }
@@ -401,7 +403,7 @@ export function SettingsTable({
                                                     design decision this menu
                                                     does not get to make. */}
                                                 <DropdownMenuItem asChild>
-                                                   <button
+                                                   <ButtonBase
                                                       type="button"
                                                       onClick={() => {
                                                          setRemoving(item)
@@ -410,7 +412,7 @@ export function SettingsTable({
                                                    >
                                                       <Trash2Icon className="size-4" />
                                                       {commonT('delete')}
-                                                   </button>
+                                                   </ButtonBase>
                                                 </DropdownMenuItem>
                                              </>
                                           )}
@@ -614,7 +616,7 @@ function SettingDialog({
             {isNew ? (
                <label className="block space-y-1 text-sm">
                   <span>{t('fieldKind')}</span>
-                  <select
+                  <SelectField
                      className="h-10 w-full rounded-md border bg-background px-3"
                      value={draft.kind}
                      onChange={(event) => {
@@ -626,7 +628,7 @@ function SettingDialog({
                   >
                      <option value="setting">{t('kindSetting')}</option>
                      <option value="secret">{t('kindSecret')}</option>
-                  </select>
+                  </SelectField>
                </label>
             ) : null}
 

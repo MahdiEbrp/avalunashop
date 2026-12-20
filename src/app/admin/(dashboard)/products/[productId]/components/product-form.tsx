@@ -7,6 +7,7 @@ import { ReadinessChecklist } from '@/components/admin/shared/readiness-checklis
 import { WizardStepper } from '@/components/admin/shared/wizard-stepper'
 import { Button } from '@/components/admin/ui/button'
 import { Form } from '@/components/admin/ui/form'
+import { ButtonBase } from '@/components/ui/button-base'
 import type { Brand, Category } from '@/generated/prisma/client'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import {
@@ -480,7 +481,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                                  role="menu"
                                  className="bg-popover text-popover-foreground shadow-popover absolute end-0 top-full z-30 mt-1 w-44 rounded-sm border border-border p-1"
                               >
-                                 <button
+                                 <ButtonBase
                                     type="button"
                                     role="menuitem"
                                     className="text-destructive hover:bg-destructive/10 flex h-9 w-full items-center gap-2 rounded-sm px-2.5 text-xs"
@@ -494,7 +495,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                                        aria-hidden
                                     />
                                     {t('wizardDeleteAction')}
-                                 </button>
+                                 </ButtonBase>
                               </div>
                            ) : null}
                         </div>

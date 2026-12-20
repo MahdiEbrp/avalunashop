@@ -1,5 +1,7 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
+import { SelectField } from '@/components/ui/select-field'
 import { type SyntheticEvent, useState } from 'react'
 
 type Status = 'OPEN' | 'IN_PROGRESS' | 'CLOSED'
@@ -57,7 +59,7 @@ export function InquiryStatusForm({
          <label className="sr-only" htmlFor={`status-${id}`}>
             {labels.save}
          </label>
-         <select
+         <SelectField
             id={`status-${id}`}
             value={status}
             onChange={(event) => {
@@ -68,13 +70,13 @@ export function InquiryStatusForm({
             <option value="OPEN">{labels.open}</option>
             <option value="IN_PROGRESS">{labels.inProgress}</option>
             <option value="CLOSED">{labels.closed}</option>
-         </select>
-         <button
+         </SelectField>
+         <ButtonBase
             disabled={pending}
             className="rounded-md border border-border px-3 py-2 text-sm disabled:opacity-60"
          >
             {labels.save}
-         </button>
+         </ButtonBase>
          {message && (
             <span role="status" className="text-xs text-muted-foreground">
                {message}

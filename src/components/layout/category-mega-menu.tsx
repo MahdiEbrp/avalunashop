@@ -2,6 +2,7 @@
 
 import { CategoryLabel } from '@/components/layout/category-label'
 import { Button } from '@/components/ui/button'
+import { ButtonBase } from '@/components/ui/button-base'
 import { productPath } from '@/lib/product-url'
 import {
    type StorefrontCategoryNode,
@@ -124,7 +125,7 @@ export function CategoryMegaMenu({
          onMouseEnter={scheduleOpen}
          onMouseLeave={scheduleClose}
       >
-         <button
+         <ButtonBase
             ref={triggerRef}
             type="button"
             aria-expanded={open}
@@ -153,7 +154,7 @@ export function CategoryMegaMenu({
                   open && 'rotate-180'
                )}
             />
-         </button>
+         </ButtonBase>
 
          {open ? (
             <div

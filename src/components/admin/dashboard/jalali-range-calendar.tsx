@@ -1,8 +1,9 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
+import { ButtonBase } from '@/components/ui/button-base'
+import { parseIsoDate, toFaDigits } from '@/lib/dashboard-range'
 import { cn } from '@/lib/utils'
-import { toFaDigits, parseIsoDate } from '@/lib/dashboard-range'
 import { format } from 'date-fns'
 import {
    addMonths,
@@ -65,7 +66,8 @@ export const JalaliRangeCalendar = ({
    const monthEnd = endOfMonth(viewMonth)
    const days = eachDayOfInterval({ start: monthStart, end: monthEnd })
    const leadingBlanks = (getDay(monthStart) + 1) % 7
-   const atCurrentMonth = !allowFutureDays && isSameMonth(monthStart, new Date())
+   const atCurrentMonth =
+      !allowFutureDays && isSameMonth(monthStart, new Date())
    const canApply = Boolean(from && to)
 
    const pickDay = (day: Date) => {
@@ -77,13 +79,12 @@ export const JalaliRangeCalendar = ({
       setTo(day)
    }
 
-   const inRange = (day: Date) =>
-      Boolean(from && to && day > from && day < to)
+   const inRange = (day: Date) => Boolean(from && to && day > from && day < to)
 
    return (
       <div className="w-64 select-none" dir="rtl">
          <div className="mb-2 flex items-center justify-between">
-            <button
+            <ButtonBase
                type="button"
                aria-label={t('previousMonth')}
                onClick={() => {
@@ -92,11 +93,13 @@ export const JalaliRangeCalendar = ({
                className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
             >
                <ChevronRight className="h-4 w-4" aria-hidden />
-            </button>
+            </ButtonBase>
             <p className="text-sm font-semibold tabular-nums">
-               {toFaDigits(formatJalali(monthStart, 'MMMM yyyy', { locale: faIR }))}
+               {toFaDigits(
+                  formatJalali(monthStart, 'MMMM yyyy', { locale: faIR })
+               )}
             </p>
-            <button
+            <ButtonBase
                type="button"
                aria-label={t('nextMonth')}
                disabled={atCurrentMonth}
@@ -106,7 +109,7 @@ export const JalaliRangeCalendar = ({
                className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
             >
                <ChevronLeft className="h-4 w-4" aria-hidden />
-            </button>
+            </ButtonBase>
          </div>
          <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-muted-foreground">
             {WEEKDAYS.map((day) => (
@@ -124,7 +127,7 @@ export const JalaliRangeCalendar = ({
                   (from && isSameDay(day, from)) || (to && isSameDay(day, to))
                const isFuture = !allowFutureDays && day > new Date()
                return (
-                  <button
+                  <ButtonBase
                      key={day.toISOString()}
                      type="button"
                      disabled={isFuture}
@@ -136,18 +139,18 @@ export const JalaliRangeCalendar = ({
                         'h-8 w-8 rounded-full text-xs tabular-nums transition-all duration-150',
                         selected &&
                            'bg-foreground font-semibold text-background',
-                        !selected &&
-                           inRange(day) &&
-                           'bg-muted text-foreground',
+                        !selected && inRange(day) && 'bg-muted text-foreground',
                         !selected &&
                            !inRange(day) &&
                            'text-foreground hover:bg-muted',
-                        isToday(day) && !selected && 'ring-1 ring-foreground/40',
+                        isToday(day) &&
+                           !selected &&
+                           'ring-1 ring-foreground/40',
                         isFuture && 'cursor-not-allowed opacity-30'
                      )}
                   >
                      {toFaDigits(formatJalali(day, 'd'))}
-                  </button>
+                  </ButtonBase>
                )
             })}
          </div>

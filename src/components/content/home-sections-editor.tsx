@@ -1,6 +1,8 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
+import { ControlInput } from '@/components/ui/control-input'
+import { ControlTextarea } from '@/components/ui/control-textarea'
 import type { StorefrontHomeSection } from '@/lib/content-schema'
 
 import { LinkPicker } from './link-picker'
@@ -72,7 +74,7 @@ export function HomeSectionsEditor({
                      {labels[section.id]}
                   </legend>
                   <label className="flex items-center gap-2">
-                     <input
+                     <ControlInput
                         type="checkbox"
                         checked={section.visible}
                         onChange={(event) => {
@@ -105,7 +107,7 @@ export function HomeSectionsEditor({
                   </div>
                   <label className="space-y-1">
                      <span>عنوان بخش {labels[section.id]}</span>
-                     <input
+                     <ControlInput
                         aria-label={`عنوان بخش ${labels[section.id]}`}
                         className="w-full rounded-lg border bg-background p-2"
                         maxLength={120}
@@ -117,7 +119,7 @@ export function HomeSectionsEditor({
                   </label>
                   <label className="space-y-1">
                      <span>متن بخش {labels[section.id]}</span>
-                     <textarea
+                     <ControlTextarea
                         aria-label={`متن بخش ${labels[section.id]}`}
                         className="min-h-20 w-full rounded-lg border bg-background p-2"
                         maxLength={1000}
@@ -138,7 +140,7 @@ export function HomeSectionsEditor({
                   />
                   <label className="space-y-1">
                      <span>عنوان پیوند {labels[section.id]}</span>
-                     <input
+                     <ControlInput
                         aria-label={`عنوان پیوند ${labels[section.id]}`}
                         className="w-full rounded-lg border bg-background p-2"
                         maxLength={80}

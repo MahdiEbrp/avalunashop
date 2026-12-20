@@ -1,7 +1,8 @@
 'use client'
 
-import { Button } from '@/components/admin/ui/button'
 import { JalaliRangeCalendar } from '@/components/admin/dashboard/jalali-range-calendar'
+import { Button } from '@/components/admin/ui/button'
+import { ButtonBase } from '@/components/ui/button-base'
 import {
    Popover,
    PopoverContent,
@@ -39,8 +40,7 @@ export const RangeSelector = ({
    const [open, setOpen] = useState(false)
    const [customOpen, setCustomOpen] = useState(range === 'custom')
 
-   const label =
-      range === 'custom' && customLabel ? customLabel : t(range)
+   const label = range === 'custom' && customLabel ? customLabel : t(range)
 
    const go = (href: string) => {
       setOpen(false)
@@ -61,7 +61,10 @@ export const RangeSelector = ({
                className="gap-2 font-normal tabular-nums"
                aria-label={t('selectRange')}
             >
-               <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden />
+               <CalendarDays
+                  className="h-4 w-4 text-muted-foreground"
+                  aria-hidden
+               />
                <span className="hidden min-[420px]:inline">{label}</span>
                <ChevronDown
                   className="h-4 w-4 text-muted-foreground"
@@ -72,7 +75,7 @@ export const RangeSelector = ({
          <PopoverContent align="end" className="w-auto p-2">
             <div role="menu" className="flex w-48 flex-col">
                {PRESETS.map((preset) => (
-                  <button
+                  <ButtonBase
                      key={preset}
                      type="button"
                      role="menuitemradio"
@@ -92,9 +95,9 @@ export const RangeSelector = ({
                      {range === preset ? (
                         <Check className="h-4 w-4" aria-hidden />
                      ) : null}
-                  </button>
+                  </ButtonBase>
                ))}
-               <button
+               <ButtonBase
                   type="button"
                   role="menuitemradio"
                   aria-checked={range === 'custom'}
@@ -112,7 +115,7 @@ export const RangeSelector = ({
                   {range === 'custom' ? (
                      <Check className="h-4 w-4" aria-hidden />
                   ) : null}
-               </button>
+               </ButtonBase>
             </div>
             {customOpen ? (
                <div className="mt-2 border-t border-border pt-2">
@@ -120,9 +123,7 @@ export const RangeSelector = ({
                      fromIso={from}
                      toIso={to}
                      onApply={(fromIso, toIso) => {
-                        go(
-                           `/admin?range=custom&from=${fromIso}&to=${toIso}`
-                        )
+                        go(`/admin?range=custom&from=${fromIso}&to=${toIso}`)
                      }}
                   />
                </div>

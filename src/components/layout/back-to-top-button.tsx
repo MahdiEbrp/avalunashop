@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { preferredScrollBehavior } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { ArrowUpIcon } from 'lucide-react'
@@ -30,7 +31,7 @@ export function BackToTopButton({
    if (!visible) return null
 
    return (
-      <button
+      <ButtonBase
          type="button"
          aria-label={t('label')}
          onClick={() => {
@@ -42,6 +43,6 @@ export function BackToTopButton({
          )}
       >
          <ArrowUpIcon className="h-6 w-6" aria-hidden="true" />
-      </button>
+      </ButtonBase>
    )
 }

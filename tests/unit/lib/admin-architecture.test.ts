@@ -1,6 +1,7 @@
 import { SETTINGS_NAV } from '@/lib/admin/settings-nav'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
+import ts from 'typescript'
 
 const ROOT = process.cwd()
 const fromRoot = (file: string) => path.join(ROOT, file)
@@ -22,7 +23,6 @@ const relative = (file: string) =>
    path.relative(ROOT, file).split(path.sep).join('/')
 const admin = files(fromRoot('src/app/admin'))
 const adminComponents = files(fromRoot('src/components/admin'))
-const content = files(fromRoot('src/components/content'))
 const t1Tables = [
    'gateways/page.tsx',
    'shipping/page.tsx',
@@ -34,43 +34,6 @@ const t1Tables = [
    'banners/components/table.tsx',
    'users/components/table.tsx',
 ].map((file) => fromRoot(`src/app/admin/(dashboard)/${file}`))
-
-/** Existing legacy raw controls: additions require an explicit review, removals do not. */
-const LEGACY_RAW_CONTROLS = new Set([
-   'src/app/admin/(dashboard)/attributes/components/attribute-form.tsx',
-   'src/app/admin/(dashboard)/blogs/blog-editor.tsx',
-   'src/app/admin/(dashboard)/blogs/page.tsx',
-   'src/app/admin/(dashboard)/categories/components/table.tsx',
-   'src/app/admin/(dashboard)/codes/components/code-form.tsx',
-   'src/app/admin/(dashboard)/codes/components/table.tsx',
-   'src/app/admin/(dashboard)/contact-inquiries/status-form.tsx',
-   'src/app/admin/(dashboard)/gateways/components/gateway-form.tsx',
-   'src/app/admin/(dashboard)/gateways/page.tsx',
-   'src/app/admin/(dashboard)/media/media-library.tsx',
-   'src/app/admin/(dashboard)/orders/components/filters.tsx',
-   'src/app/admin/(dashboard)/payments/components/filters.tsx',
-   'src/app/admin/(dashboard)/products/[productId]/components/product-form.tsx',
-   'src/app/admin/(dashboard)/products/[productId]/components/steps/jalali-date-field.tsx',
-   'src/app/admin/(dashboard)/products/[productId]/components/steps/option-chips.tsx',
-   'src/app/admin/(dashboard)/products/[productId]/components/steps/step-specs.tsx',
-   'src/app/admin/(dashboard)/products/[productId]/components/steps/variant-axes.tsx',
-   'src/app/admin/(dashboard)/products/components/filters.tsx',
-   'src/app/admin/(dashboard)/settings/components/auth-policy-form.tsx',
-   'src/app/admin/(dashboard)/settings/components/settings-table.tsx',
-   'src/app/admin/(dashboard)/shipping/components/carrier-mappings.tsx',
-   'src/app/admin/(dashboard)/shipping/components/shipping-form.tsx',
-   'src/app/admin/(dashboard)/shipping/page.tsx',
-   'src/app/admin/(dashboard)/tax/components/tax-form.tsx',
-   'src/app/admin/(dashboard)/tax/page.tsx',
-   'src/app/admin/(dashboard)/users/[userId]/components/access-panel.tsx',
-   'src/app/admin/(dashboard)/users/components/table.tsx',
-   'src/app/admin/login/components/user-auth-form.tsx',
-   'src/components/content/contact-inquiry-form.tsx',
-   'src/components/content/content-settings-form.tsx',
-   'src/components/content/editable-pages-editor.tsx',
-   'src/components/content/home-sections-editor.tsx',
-   'src/components/content/link-picker.tsx',
-])
 
 describe('admin architecture', () => {
    it('keeps empty states on the shared primitive', () => {
@@ -103,14 +66,48 @@ describe('admin architecture', () => {
       expect(definitions).toEqual(['src/lib/csv.ts'])
    })
 
-   it('does not introduce raw inputs or buttons outside the reviewed legacy list', () => {
-      const offenders = [...admin, ...content]
-         .filter(
-            (file) =>
-               file.endsWith('.tsx') && /<(?:input|button)\b/.test(source(file))
+   it('uses shared primitives for controls throughout the UI, without legacy exceptions', () => {
+      const primitiveFiles = new Set([
+         'src/components/ui/button.tsx',
+         'src/components/ui/button-base.tsx',
+         'src/components/ui/control-input.tsx',
+         'src/components/ui/control-textarea.tsx',
+         'src/components/ui/input.tsx',
+         'src/components/ui/select-field.tsx',
+         'src/components/ui/textarea.tsx',
+         'src/components/admin/ui/button.tsx',
+         'src/components/admin/ui/input.tsx',
+      ])
+      const controls = new Set(['button', 'input', 'select', 'textarea'])
+      const offenders: string[] = []
+      function visit(node: ts.Node, ast: ts.SourceFile, name: string) {
+         if (
+            (ts.isJsxOpeningElement(node) ||
+               ts.isJsxSelfClosingElement(node)) &&
+            ts.isIdentifier(node.tagName) &&
+            controls.has(node.tagName.text)
          )
-         .map((file) => relative(file))
-         .filter((file) => !LEGACY_RAW_CONTROLS.has(file))
+            offenders.push(
+               `${name}:${ast.getLineAndCharacterOfPosition(node.getStart(ast)).line + 1}`
+            )
+         ts.forEachChild(node, (child) => {
+            visit(child, ast, name)
+         })
+      }
+      for (const file of files(fromRoot('src')).filter((file) =>
+         file.endsWith('.tsx')
+      )) {
+         const name = relative(file)
+         if (primitiveFiles.has(name)) continue
+         const ast = ts.createSourceFile(
+            name,
+            source(file),
+            ts.ScriptTarget.Latest,
+            true,
+            ts.ScriptKind.TSX
+         )
+         visit(ast, ast, name)
+      }
       expect(offenders).toEqual([])
    })
 

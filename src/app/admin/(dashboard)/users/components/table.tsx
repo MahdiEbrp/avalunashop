@@ -3,6 +3,7 @@ import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
 import { StatusBadge, userStatusTone } from '@/components/admin/ui/status-badge'
+import { ControlInput } from '@/components/ui/control-input'
 import { SearchXIcon, UsersIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
@@ -131,7 +132,7 @@ export function UsersTable({
                            }
                         >
                            {heading === 'select' ? (
-                              <input
+                              <ControlInput
                                  type="checkbox"
                                  aria-label={t('bulkSelectAll')}
                                  checked={allSelected}
@@ -153,7 +154,7 @@ export function UsersTable({
                      >
                         <td className="px-3 py-3">
                            {canBeChanged(item.actions) ? (
-                              <input
+                              <ControlInput
                                  type="checkbox"
                                  aria-label={t('bulkSelectRow', {
                                     name: item.name || item.email || item.id,
@@ -210,7 +211,7 @@ export function UsersTable({
                   <div className="flex items-center justify-between gap-2">
                      <h3 className="font-semibold">{item.name || '—'}</h3>
                      {canBeChanged(item.actions) ? (
-                        <input
+                        <ControlInput
                            type="checkbox"
                            aria-label={t('bulkSelectRow', {
                               name: item.name || item.email || item.id,

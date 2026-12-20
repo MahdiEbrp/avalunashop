@@ -11,6 +11,7 @@ import {
    FormMessage,
 } from '@/components/admin/ui/form'
 import { Input } from '@/components/admin/ui/input'
+import { SelectField } from '@/components/ui/select-field'
 import {
    ORDER_STATUSES,
    ORDER_STATUS_LABELS,
@@ -102,7 +103,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
                   <FormItem>
                      <FormLabel>{t('statusLabel')}</FormLabel>
                      <FormControl>
-                        <select
+                        <SelectField
                            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                            disabled={loading || nextStatuses.length === 0}
                            value={field.value}
@@ -116,7 +117,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
                                  {ORDER_STATUS_LABELS[status]}
                               </option>
                            ))}
-                        </select>
+                        </SelectField>
                      </FormControl>
                      <FormDescription>{t('statusHelp')}</FormDescription>
                      <FormMessage />

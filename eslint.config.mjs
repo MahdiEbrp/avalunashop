@@ -9,6 +9,8 @@ import sonarjs from 'eslint-plugin-sonarjs'
 import unicorn from 'eslint-plugin-unicorn'
 import tseslint from 'typescript-eslint'
 
+import noNativeControls from './scripts/eslint-rules/no-native-controls.mjs'
+
 /**
  * Single lint config for the whole repository.
  *
@@ -57,6 +59,36 @@ const config = [
       ],
    },
 
+   /* Direct browser controls are forbidden throughout the UI. Only the
+      reusable primitives may render the underlying HTML elements; browser
+      alert/confirm/prompt are forbidden even inside primitives. */
+   {
+      files: ['src/**/*.{ts,tsx}'],
+      plugins: {
+         'design-system': { rules: { 'no-native-controls': noNativeControls } },
+      },
+      rules: { 'design-system/no-native-controls': 'error' },
+   },
+   {
+      files: [
+         'src/components/ui/button.tsx',
+         'src/components/ui/button-base.tsx',
+         'src/components/ui/control-input.tsx',
+         'src/components/ui/control-textarea.tsx',
+         'src/components/ui/input.tsx',
+         'src/components/ui/select-field.tsx',
+         'src/components/ui/textarea.tsx',
+         'src/components/admin/ui/button.tsx',
+         'src/components/admin/ui/input.tsx',
+      ],
+      rules: {
+         'design-system/no-native-controls': [
+            'error',
+            { allowPrimitiveMarkup: true },
+         ],
+      },
+   },
+
    /* ---------------- @shadcn/lint: design system ---------------- */
    /* All six rules at "error". The design system is enforced, not advisory:
       the palette is fully tokenised, off-scale values are gone, primitives own
@@ -65,7 +97,30 @@ const config = [
       files: TS_FILES,
       plugins: { shadcn },
       rules: {
-         'shadcn/no-restyle': ['error', { allow: ['layout', 'spacing'] }],
+         'shadcn/no-restyle': [
+            'error',
+            {
+               allow: ['layout', 'spacing'],
+               // Legacy screens preserve their existing classes while raw
+               // controls migrate behind these typed primitive boundaries.
+               // Palette/unknown-class checks still apply to their classNames.
+               contracts: [
+                  {
+                     pattern:
+                        '^(ControlInput|SelectField|ControlTextarea|ButtonBase)$',
+                     allow: [
+                        'layout',
+                        'spacing',
+                        'color',
+                        'typography',
+                        'shape',
+                        'effects',
+                        'motion',
+                     ],
+                  },
+               ],
+            },
+         ],
          'shadcn/no-raw-colors': 'error',
          'shadcn/no-inline-styles': 'error',
          'shadcn/no-unknown-classes': 'error',
@@ -109,7 +164,6 @@ const config = [
          'shadcn/no-arbitrary-values': 'off',
       },
    },
-
 
    /* eslint-config-next ships these at "warn". Nothing may sit at warn, so they
       are raised to "error" like everything else. */
@@ -311,6 +365,17 @@ const config = [
       files: ['**/*.tsx'],
       rules: {
          ...jsxA11y.flatConfigs.strict.rules,
+         'jsx-a11y/label-has-associated-control': [
+            'error',
+            {
+               assert: 'either',
+               controlComponents: [
+                  'ControlInput',
+                  'SelectField',
+                  'ControlTextarea',
+               ],
+            },
+         ],
       },
    },
 

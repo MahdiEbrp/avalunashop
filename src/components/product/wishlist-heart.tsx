@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { cn, isVariableValid } from '@/lib/utils'
 import { HeartIcon, Loader2Icon } from 'lucide-react'
@@ -124,7 +125,7 @@ function WishlistHeartState({
       : actionLabel
 
    return (
-      <button
+      <ButtonBase
          type="button"
          aria-pressed={active}
          aria-label={accessibleLabel}
@@ -147,6 +148,6 @@ function WishlistHeartState({
                )}
             />
          )}
-      </button>
+      </ButtonBase>
    )
 }

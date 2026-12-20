@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import { CheckIcon, CircleIcon } from 'lucide-react'
@@ -39,7 +40,10 @@ export function ReadinessChecklist({
    const total = items.length
 
    return (
-      <section aria-labelledby="readiness-heading" className="flex flex-col gap-2">
+      <section
+         aria-labelledby="readiness-heading"
+         className="flex flex-col gap-2"
+      >
          <div className="flex items-baseline justify-between gap-2">
             <h2
                id="readiness-heading"
@@ -62,7 +66,7 @@ export function ReadinessChecklist({
          <ul className="flex flex-col gap-0.5">
             {items.map((item) => (
                <li key={item.label}>
-                  <button
+                  <ButtonBase
                      type="button"
                      onClick={() => {
                         onJump(item.stepId)
@@ -92,7 +96,7 @@ export function ReadinessChecklist({
                      <span className="sr-only">
                         {item.done ? t('readinessDone') : t('readinessPending')}
                      </span>
-                  </button>
+                  </ButtonBase>
                </li>
             ))}
          </ul>

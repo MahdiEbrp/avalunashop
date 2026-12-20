@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { Modal } from '@/components/ui/modal'
 import { preferredScrollBehavior } from '@/lib/motion'
 import { cn } from '@/lib/utils'
@@ -113,7 +114,7 @@ export function ProductImageGallery({
             >
                <div className="flex touch-pan-y">
                   {shownImages.map((src, index) => (
-                     <button
+                     <ButtonBase
                         key={`${src}-${index}`}
                         type="button"
                         tabIndex={-1}
@@ -158,7 +159,7 @@ export function ProductImageGallery({
                                  : undefined
                            }
                         />
-                     </button>
+                     </ButtonBase>
                   ))}
                </div>
             </div>
@@ -170,7 +171,7 @@ export function ProductImageGallery({
                {faDigits.format(selectedIndex + 1)} از{' '}
                {faDigits.format(shownImages.length)}
             </span>
-            <button
+            <ButtonBase
                type="button"
                aria-label={zoomLabel ?? 'نمایش در اندازه کامل'}
                onClick={() => {
@@ -179,7 +180,7 @@ export function ProductImageGallery({
                className="absolute bottom-3 start-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white transition hover:bg-black/70"
             >
                <ZoomInIcon className="h-5 w-5" aria-hidden="true" />
-            </button>
+            </ButtonBase>
          </div>
 
          {shownImages.length > 1 ? (
@@ -191,7 +192,7 @@ export function ProductImageGallery({
                {shownImages.map((src, index) => {
                   const active = index === selectedIndex
                   return (
-                     <button
+                     <ButtonBase
                         key={`${src}-thumb-${index}`}
                         type="button"
                         aria-pressed={active}
@@ -232,7 +233,7 @@ export function ProductImageGallery({
                            sizes="80px"
                            className="object-contain p-1"
                         />
-                     </button>
+                     </ButtonBase>
                   )
                })}
             </div>
@@ -257,7 +258,7 @@ export function ProductImageGallery({
                />
                {shownImages.length > 1 ? (
                   <>
-                     <button
+                     <ButtonBase
                         type="button"
                         aria-label={nextLabel ?? 'تصویر بعدی'}
                         onClick={() => {
@@ -271,8 +272,8 @@ export function ProductImageGallery({
                            className="h-6 w-6"
                            aria-hidden="true"
                         />
-                     </button>
-                     <button
+                     </ButtonBase>
+                     <ButtonBase
                         type="button"
                         aria-label={previousLabel ?? 'تصویر قبلی'}
                         onClick={() => {
@@ -286,7 +287,7 @@ export function ProductImageGallery({
                            className="h-6 w-6"
                            aria-hidden="true"
                         />
-                     </button>
+                     </ButtonBase>
                   </>
                ) : null}
             </div>

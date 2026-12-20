@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import {
    ChevronLeft,
@@ -16,10 +17,10 @@ import { usePathname } from 'next/navigation'
 import * as React from 'react'
 
 import { ConfirmDialog } from './confirm-dialog'
-import { ThemePicker } from './theme-picker'
-import { useAdminLogout } from './use-admin-logout'
 import { buildAdminNavGroups } from './nav-routes'
+import { ThemePicker } from './theme-picker'
 import { Badge } from './ui/badge'
+import { useAdminLogout } from './use-admin-logout'
 
 const SIDEBAR_WIDTH = 'w-62'
 const SIDEBAR_COLLAPSED = 'w-18'
@@ -275,7 +276,7 @@ function AccountMenu({
 
    return (
       <div ref={containerRef} className="relative">
-         <button
+         <ButtonBase
             type="button"
             onClick={() => {
                setOpen((v) => !v)
@@ -310,7 +311,7 @@ function AccountMenu({
                   />
                </>
             )}
-         </button>
+         </ButtonBase>
 
          {open ? (
             <div
@@ -344,7 +345,7 @@ function AccountMenu({
                </p>
                <ThemePicker />
                <div className="bg-border my-1 h-px" />
-               <button
+               <ButtonBase
                   type="button"
                   role="menuitem"
                   onClick={() => {
@@ -355,7 +356,7 @@ function AccountMenu({
                >
                   <LogOut className="size-4" aria-hidden />
                   {t('logout')}
-               </button>
+               </ButtonBase>
             </div>
          ) : null}
 

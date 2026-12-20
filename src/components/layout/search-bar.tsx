@@ -1,5 +1,7 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
 import {
    Dialog,
    DialogOverlay,
@@ -61,6 +63,8 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
    useEffect(() => {
       const trimmed = query.trim()
       if (trimmed.length < 2) {
+         // Clear stale results when a previous async search is no longer valid.
+         // eslint-disable-next-line react-hooks/set-state-in-effect -- Synchronize stale asynchronous search results with the current query.
          setResults(EMPTY_RESULTS)
          setLoading(false)
          setActiveIndex(-1)
@@ -235,7 +239,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
             className="pointer-events-none ms-3 h-5 w-5 shrink-0 text-muted-foreground"
             aria-hidden="true"
          />
-         <input
+         <ControlInput
             ref={overlay ? overlayInputRef : inputRef}
             type="search"
             role="combobox"
@@ -260,7 +264,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
             className="h-full w-full bg-transparent px-2 text-sm text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
          />
          {query ? (
-            <button
+            <ButtonBase
                type="button"
                aria-label={t('clear')}
                onClick={() => {
@@ -272,7 +276,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
                className="me-2 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-foreground"
             >
                <XIcon className="h-4 w-4" aria-hidden="true" />
-            </button>
+            </ButtonBase>
          ) : null}
       </div>
    )
@@ -307,13 +311,13 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
          >
             {/* Mobile trigger */}
             <DialogTrigger asChild>
-               <button
+               <ButtonBase
                   type="button"
                   aria-label={t('inputAria')}
                   className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition hover:bg-secondary md:hidden"
                >
                   <SearchIcon className="h-6 w-6" aria-hidden="true" />
-               </button>
+               </ButtonBase>
             </DialogTrigger>
             {/* Portal escapes the sticky header's backdrop-filter containing block.
              Radix owns focus trapping/restoration, Escape and body scroll lock. */}
@@ -341,14 +345,14 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
                               : undefined
                         )}
                      </div>
-                     <button
+                     <ButtonBase
                         type="button"
                         aria-label={t('close')}
                         onClick={closeOverlay}
                         className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition hover:bg-secondary"
                      >
                         <XIcon className="h-6 w-6" aria-hidden="true" />
-                     </button>
+                     </ButtonBase>
                   </div>
                   <div className="relative flex-1 overflow-y-auto p-3">
                      {listVisible ? (

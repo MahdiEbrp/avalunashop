@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { Drawer } from '@/components/ui/drawer'
 import { useRef, useState, useSyncExternalStore } from 'react'
 
@@ -38,7 +39,7 @@ export function ResponsiveFilters({
       )
    return (
       <div className="mb-5">
-         <button
+         <ButtonBase
             ref={trigger}
             type="button"
             aria-haspopup="dialog"
@@ -49,7 +50,7 @@ export function ResponsiveFilters({
             className="min-h-11 w-full rounded-xl border border-border bg-card px-4 text-sm font-semibold"
          >
             {title}
-         </button>
+         </ButtonBase>
          <Drawer
             isOpen={open}
             onClose={() => {

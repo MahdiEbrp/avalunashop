@@ -2,6 +2,7 @@
 
 import { ContentIcon } from '@/components/content/content-icon'
 import { useStorefrontContent } from '@/components/content/content-provider'
+import { ButtonBase } from '@/components/ui/button-base'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { visibleMenu } from '@/lib/content-schema'
 import { buildMiniCart } from '@/lib/mini-cart'
@@ -61,16 +62,19 @@ function MobileBottomNavInner() {
                const cls = itemClass(active)
                if (item.action === 'categories')
                   return (
-                     <button
+                     <ButtonBase
                         key={item.id}
                         type="button"
-                        className={cls}
+                        className={cn(
+                           'flex h-full flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors',
+                           active ? 'text-digikala' : 'text-muted-foreground'
+                        )}
                         onClick={toggle}
                         aria-label={item.label}
                      >
                         <ContentIcon name={item.icon} />
                         {item.label}
-                     </button>
+                     </ButtonBase>
                   )
                if (item.action === 'cart')
                   return (

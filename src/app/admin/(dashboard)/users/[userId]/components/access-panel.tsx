@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { ControlInput } from '@/components/ui/control-input'
 import { ROLE_RANK, SYSTEM_ROLE_IDS } from '@/lib/permissions'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
@@ -33,8 +34,6 @@ const ROLE_LABELS = {
 } as const
 
 type SystemRole = keyof typeof ROLE_LABELS
-
-
 
 /** The sections each role can reach, for the preview under its checkbox. */
 const ROLE_SECTIONS = {
@@ -72,7 +71,10 @@ export function AccessPanel({
       release. Such an id grants nothing, so it must not raise the ceiling;
       `Math.max(0, NaN)` is `NaN`, and every `rank > NaN` is false, which would
       silently allow everything. */
-   const actorRank = Math.max(0, ...actorRoleIds.map((id) => ROLE_RANK[id] ?? 0))
+   const actorRank = Math.max(
+      0,
+      ...actorRoleIds.map((id) => ROLE_RANK[id] ?? 0)
+   )
 
    const toggle = (roleId: string) => {
       setSelected((current) =>
@@ -117,7 +119,9 @@ export function AccessPanel({
    return (
       <form className="space-y-4" onSubmit={(event) => void submit(event)}>
          <fieldset className="space-y-2">
-            <legend className="text-sm font-semibold">{t('accessRolesTitle')}</legend>
+            <legend className="text-sm font-semibold">
+               {t('accessRolesTitle')}
+            </legend>
             {SYSTEM_ROLE_IDS.map((roleId) => {
                /* Total by construction: `SYSTEM_ROLE_IDS` is the key set of
                   `ROLE_MATRIX`, and `ROLE_RANK` carries the same five ids. */
@@ -134,7 +138,7 @@ export function AccessPanel({
                      key={roleId}
                      className="flex items-start gap-3 rounded-lg border border-border p-3"
                   >
-                     <input
+                     <ControlInput
                         type="checkbox"
                         className="mt-1"
                         checked={checked}
@@ -186,7 +190,9 @@ export function AccessPanel({
             {t('accessSave')}
          </Button>
          {isSelf ? (
-            <p className="text-xs text-muted-foreground">{t('accessSelfNotice')}</p>
+            <p className="text-xs text-muted-foreground">
+               {t('accessSelfNotice')}
+            </p>
          ) : null}
       </form>
    )

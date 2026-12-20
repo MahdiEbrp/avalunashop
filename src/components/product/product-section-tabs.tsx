@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { preferredScrollBehavior } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { useEffect, useRef, useState } from 'react'
@@ -77,7 +78,7 @@ export function ProductSectionTabs({
             {tabs.map((tab, index) => {
                const isActive = tab.id === active
                return (
-                  <button
+                  <ButtonBase
                      key={tab.id}
                      role="tab"
                      aria-selected={isActive}
@@ -117,7 +118,7 @@ export function ProductSectionTabs({
                      )}
                   >
                      {tab.label}
-                  </button>
+                  </ButtonBase>
                )
             })}
          </div>

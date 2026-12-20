@@ -1,4 +1,5 @@
 'use client'
+import { ControlInput } from '@/components/ui/control-input'
 import { isSafeContentLink } from '@/lib/content-schema'
 import { useId } from 'react'
 
@@ -32,7 +33,7 @@ export function LinkPicker({
    return (
       <label className="block">
          <span>{label}</span>
-         <input
+         <ControlInput
             aria-label={label}
             disabled={disabled}
             list={listId}

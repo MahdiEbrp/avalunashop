@@ -1,8 +1,13 @@
 'use client'
 
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { Button } from '@/components/admin/ui/button'
+import { ControlInput } from '@/components/ui/control-input'
+import { ControlTextarea } from '@/components/ui/control-textarea'
+import { SelectField } from '@/components/ui/select-field'
 import { slugify } from '@/lib/slugify'
+import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { type SyntheticEvent, useState } from 'react'
 
@@ -41,6 +46,8 @@ export function BlogEditor({
    authors: BlogAuthorOption[]
 }>) {
    const router = useRouter()
+   const t = useTranslations('adminBlogs')
+   const [confirmDelete, setConfirmDelete] = useState(false)
    const [values, setValues] = useState<BlogEditorValues>(
       initial ?? {
          slug: '',
@@ -122,7 +129,7 @@ export function BlogEditor({
    }
 
    async function remove() {
-      if (!initial || !globalThis.confirm('مقاله برای همیشه حذف شود؟')) return
+      if (!initial) return
       setBusy(true)
       try {
          const response = await fetch(
@@ -148,7 +155,7 @@ export function BlogEditor({
       >
          <label className="block space-y-1">
             <span>عنوان مقاله</span>
-            <input
+            <ControlInput
                required
                maxLength={200}
                className={fieldClass}
@@ -160,7 +167,7 @@ export function BlogEditor({
          </label>
          <label className="block space-y-1">
             <span>نشانی مقاله</span>
-            <input
+            <ControlInput
                maxLength={160}
                className={fieldClass}
                dir="ltr"
@@ -188,7 +195,7 @@ export function BlogEditor({
          </div>
          <label className="block space-y-1">
             <span>خلاصه</span>
-            <textarea
+            <ControlTextarea
                required
                maxLength={500}
                className={`${fieldClass} min-h-20`}
@@ -200,7 +207,7 @@ export function BlogEditor({
          </label>
          <label className="block space-y-1">
             <span>متن مقاله (MDX امن)</span>
-            <textarea
+            <ControlTextarea
                required
                maxLength={100_000}
                className={`${fieldClass} min-h-80 font-mono`}
@@ -214,7 +221,7 @@ export function BlogEditor({
          <div className="grid gap-4 sm:grid-cols-2">
             <label className="block space-y-1">
                <span>دسته‌بندی‌ها (هر مورد در یک خط)</span>
-               <textarea
+               <ControlTextarea
                   className={`${fieldClass} min-h-24`}
                   value={values.categories.join('\n')}
                   onChange={(event) => {
@@ -230,7 +237,7 @@ export function BlogEditor({
             </label>
             <label className="block space-y-1">
                <span>کلیدواژه‌ها (هر مورد در یک خط)</span>
-               <textarea
+               <ControlTextarea
                   className={`${fieldClass} min-h-24`}
                   value={values.keywords.join('\n')}
                   onChange={(event) => {
@@ -247,7 +254,7 @@ export function BlogEditor({
          </div>
          <label className="block space-y-1">
             <span>نویسنده</span>
-            <select
+            <SelectField
                required
                className={fieldClass}
                value={values.authorId}
@@ -261,7 +268,7 @@ export function BlogEditor({
                      {author.name || author.email}
                   </option>
                ))}
-            </select>
+            </SelectField>
             {authors.length === 0 ? (
                <span className="text-sm text-destructive">
                   برای ایجاد مقاله، ابتدا باید نویسنده‌ای در سامانه وجود داشته
@@ -271,7 +278,7 @@ export function BlogEditor({
          </label>
          <label className="block space-y-1">
             <span>زمان انتشار (اختیاری)</span>
-            <input
+            <ControlInput
                className={fieldClass}
                type="datetime-local"
                value={scheduledAt}
@@ -284,7 +291,7 @@ export function BlogEditor({
             </span>
          </label>
          <label className="flex items-center gap-2">
-            <input
+            <ControlInput
                type="checkbox"
                checked={values.isPublished}
                onChange={(event) => {
@@ -317,13 +324,25 @@ export function BlogEditor({
                   variant="destructive"
                   disabled={busy}
                   onClick={() => {
-                     void remove()
+                     setConfirmDelete(true)
                   }}
                >
                   حذف مقاله
                </Button>
             ) : null}
          </div>
+         <ConfirmDialog
+            open={confirmDelete}
+            onOpenChange={setConfirmDelete}
+            title={t('delete')}
+            description={t('deleteConfirm')}
+            confirmLabel={t('delete')}
+            loading={busy}
+            onConfirm={() => {
+               setConfirmDelete(false)
+               void remove()
+            }}
+         />
       </form>
    )
 }

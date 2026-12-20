@@ -1,4 +1,5 @@
 'use client'
+import { SelectField } from '@/components/ui/select-field'
 import { cities, provinces, resolveLocation } from '@/lib/geography'
 import { useState } from 'react'
 
@@ -26,7 +27,7 @@ export function LocationPicker({
       <div className="grid gap-3 sm:grid-cols-2" dir="rtl">
          <label className="grid gap-2">
             استان
-            <select
+            <SelectField
                className="h-11 rounded-xl border bg-background px-3"
                aria-label="استان"
                disabled={disabled}
@@ -42,11 +43,11 @@ export function LocationPicker({
                      {province.name}
                   </option>
                ))}
-            </select>
+            </SelectField>
          </label>
          <label className="grid gap-2">
             شهر
-            <select
+            <SelectField
                className="h-11 rounded-xl border bg-background px-3"
                aria-label="شهر"
                disabled={disabled || !provinceId}
@@ -71,7 +72,7 @@ export function LocationPicker({
                         {city.name}
                      </option>
                   ))}
-            </select>
+            </SelectField>
          </label>
       </div>
    )

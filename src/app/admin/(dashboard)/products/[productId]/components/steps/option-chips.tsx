@@ -1,9 +1,10 @@
 'use client'
 
 import { Input } from '@/components/admin/ui/input'
+import { ButtonBase } from '@/components/ui/button-base'
+import { toAsciiDigits } from '@/lib/attribute-inputs'
 import type { AdminAttributeDefinition } from '@/lib/product-wizard'
 import { cn } from '@/lib/utils'
-import { toAsciiDigits } from '@/lib/attribute-inputs'
 import { useTranslations } from 'next-intl'
 import { type CSSProperties, useMemo, useState } from 'react'
 
@@ -22,15 +23,15 @@ export const OPTION_SEARCH_THRESHOLD = 12
  * otherwise be two different lists that only match one query each.
  */
 const FOLD: Record<string, string> = {
-   'ك': 'ک',
-   'ي': 'ی',
-   'ى': 'ی',
-   'ۀ': 'ه',
-   'ة': 'ه',
-   'أ': 'ا',
-   'إ': 'ا',
-   'آ': 'ا',
-   'ء': '',
+   ك: 'ک',
+   ي: 'ی',
+   ى: 'ی',
+   ۀ: 'ه',
+   ة: 'ه',
+   أ: 'ا',
+   إ: 'ا',
+   آ: 'ا',
+   ء: '',
    '\u200C': '', // zero-width non-joiner, which no one types on purpose
    '\u200F': '',
    '\u200E': '',
@@ -55,9 +56,7 @@ export function filterOptions<T extends { label: string }>(
 
    if (needle === '') return options
 
-   return options.filter((option) =>
-      foldPersian(option.label).includes(needle)
-   )
+   return options.filter((option) => foldPersian(option.label).includes(needle))
 }
 
 interface OptionChipsProps {
@@ -85,7 +84,10 @@ export function OptionChips({
    const [term, setTerm] = useState('')
    const wantsSearch = definition.options.length > OPTION_SEARCH_THRESHOLD
    const visible = useMemo(
-      () => (wantsSearch ? filterOptions(definition.options, term) : definition.options),
+      () =>
+         wantsSearch
+            ? filterOptions(definition.options, term)
+            : definition.options,
       [definition.options, term, wantsSearch]
    )
 
@@ -125,7 +127,7 @@ export function OptionChips({
                const isSelected = selected.includes(option.id)
 
                return (
-                  <button
+                  <ButtonBase
                      key={option.id}
                      type="button"
                      aria-label={option.label}
@@ -163,7 +165,7 @@ export function OptionChips({
                         />
                      ) : null}
                      {option.label}
-                  </button>
+                  </ButtonBase>
                )
             })}
          </span>

@@ -1,5 +1,8 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
+import { ControlTextarea } from '@/components/ui/control-textarea'
 import { type SyntheticEvent, useState } from 'react'
 
 export function ContactInquiryForm() {
@@ -38,7 +41,7 @@ export function ContactInquiryForm() {
          <h2 className="text-lg font-semibold">ارسال پیام</h2>
          <label className="block space-y-1">
             <span>نام</span>
-            <input
+            <ControlInput
                name="name"
                required
                minLength={2}
@@ -50,7 +53,7 @@ export function ContactInquiryForm() {
          <div className="grid gap-4 sm:grid-cols-2">
             <label className="block space-y-1">
                <span>ایمیل (اختیاری)</span>
-               <input
+               <ControlInput
                   name="email"
                   type="email"
                   maxLength={254}
@@ -60,7 +63,7 @@ export function ContactInquiryForm() {
             </label>
             <label className="block space-y-1">
                <span>تلفن (اختیاری)</span>
-               <input
+               <ControlInput
                   name="phone"
                   type="tel"
                   maxLength={20}
@@ -74,7 +77,7 @@ export function ContactInquiryForm() {
          </p>
          <label className="block space-y-1">
             <span>موضوع</span>
-            <input
+            <ControlInput
                name="subject"
                required
                minLength={3}
@@ -84,7 +87,7 @@ export function ContactInquiryForm() {
          </label>
          <label className="block space-y-1">
             <span>پیام</span>
-            <textarea
+            <ControlTextarea
                name="message"
                required
                minLength={10}
@@ -99,15 +102,15 @@ export function ContactInquiryForm() {
             tabIndex={-1}
          >
             وب‌سایت
-            <input name="website" tabIndex={-1} autoComplete="off" />
+            <ControlInput name="website" tabIndex={-1} autoComplete="off" />
          </label>
-         <button
+         <ButtonBase
             type="submit"
             disabled={pending}
             className="rounded-md bg-primary px-4 py-2 text-primary-foreground disabled:opacity-60"
          >
             {pending ? 'در حال ارسال…' : 'ارسال پیام'}
-         </button>
+         </ButtonBase>
          {result === 'success' && (
             <p role="status">پیام شما ثبت شد. از تماس شما سپاسگزاریم.</p>
          )}

@@ -1,6 +1,7 @@
 'use client'
 
 import { useStorefrontContent } from '@/components/content/content-provider'
+import { ButtonBase } from '@/components/ui/button-base'
 import { announcementVisible } from '@/lib/content-schema'
 import { cn } from '@/lib/utils'
 import { ShoppingBagIcon, XIcon } from 'lucide-react'
@@ -102,7 +103,7 @@ export function PromoTopBanner({
          >
             {announcement.text}
          </Link>
-         <button
+         <ButtonBase
             type="button"
             aria-label={t('dismiss')}
             onClick={() => {
@@ -112,7 +113,7 @@ export function PromoTopBanner({
             className="absolute end-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-white/90 transition hover:bg-white/20 hover:text-white"
          >
             <XIcon className="h-4 w-4" aria-hidden="true" />
-         </button>
+         </ButtonBase>
       </div>
    )
 }

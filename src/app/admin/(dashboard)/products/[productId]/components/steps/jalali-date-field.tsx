@@ -1,5 +1,7 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
+import { SelectField } from '@/components/ui/select-field'
 import {
    formatJalaliDate,
    fromJalaliParts,
@@ -115,7 +117,8 @@ export function JalaliDateField({
 
    /* A day that no longer exists after switching month is dropped rather than
       left selected-but-invalid. */
-   const day = shown.jd !== undefined && shown.jd > maxDay ? undefined : shown.jd
+   const day =
+      shown.jd !== undefined && shown.jd > maxDay ? undefined : shown.jd
 
    const selectClass =
       'h-8 rounded-md border border-border bg-card px-1.5 text-xs tabular-nums'
@@ -135,7 +138,7 @@ export function JalaliDateField({
             role="group"
             aria-label={label}
          >
-            <select
+            <SelectField
                aria-label={t('dateYear')}
                disabled={disabled}
                className={selectClass}
@@ -152,9 +155,9 @@ export function JalaliDateField({
                      {new Intl.NumberFormat('fa-IR').format(year)}
                   </option>
                ))}
-            </select>
+            </SelectField>
 
-            <select
+            <SelectField
                aria-label={t('dateMonth')}
                disabled={disabled}
                className={selectClass}
@@ -171,9 +174,9 @@ export function JalaliDateField({
                      {t(`dateMonth_${key}`)}
                   </option>
                ))}
-            </select>
+            </SelectField>
 
-            <select
+            <SelectField
                aria-label={t('dateDay')}
                disabled={disabled}
                className={`${selectClass} w-14`}
@@ -192,10 +195,10 @@ export function JalaliDateField({
                      </option>
                   )
                )}
-            </select>
+            </SelectField>
 
             {value === undefined ? null : (
-               <button
+               <ButtonBase
                   type="button"
                   disabled={disabled}
                   className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground transition hover:text-foreground"
@@ -205,7 +208,7 @@ export function JalaliDateField({
                   }}
                >
                   {t('dateClear')}
-               </button>
+               </ButtonBase>
             )}
          </div>
       </div>

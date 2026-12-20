@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { SelectField } from '@/components/ui/select-field'
 import { SYSTEM_ROLE_IDS } from '@/lib/permissions'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
@@ -63,9 +64,13 @@ export function InviteAdminForm() {
    const commonT = useTranslations('common')
    const router = useRouter()
    const [form, setForm] = React.useState<FormState>(EMPTY)
-   const [errors, setErrors] = React.useState<Partial<Record<keyof FormState, string>>>({})
+   const [errors, setErrors] = React.useState<
+      Partial<Record<keyof FormState, string>>
+   >({})
    const [pending, setPending] = React.useState(false)
-   const [recoveryCodes, setRecoveryCodes] = React.useState<string[] | null>(null)
+   const [recoveryCodes, setRecoveryCodes] = React.useState<string[] | null>(
+      null
+   )
 
    const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
       setForm((current) => ({ ...current, [key]: value }))
@@ -155,14 +160,19 @@ export function InviteAdminForm() {
       return (
          <div className="space-y-4">
             <div>
-               <h2 className="text-sm font-semibold">{t('recoveryCodesTitle')}</h2>
+               <h2 className="text-sm font-semibold">
+                  {t('recoveryCodesTitle')}
+               </h2>
                <p className="mt-0.5 text-xs text-muted-foreground">
                   {t('recoveryCodesHint')}
                </p>
             </div>
             <ul className="grid grid-cols-2 gap-2 font-mono text-sm" dir="ltr">
                {recoveryCodes.map((code) => (
-                  <li key={code} className="rounded-md bg-secondary/60 px-2 py-1">
+                  <li
+                     key={code}
+                     className="rounded-md bg-secondary/60 px-2 py-1"
+                  >
                      {code}
                   </li>
                ))}
@@ -199,7 +209,9 @@ export function InviteAdminForm() {
                   />
                </label>
                {errors.name ? (
-                  <span className="block text-xs text-destructive">{errors.name}</span>
+                  <span className="block text-xs text-destructive">
+                     {errors.name}
+                  </span>
                ) : null}
             </div>
 
@@ -263,7 +275,7 @@ export function InviteAdminForm() {
 
             <label className="space-y-1 text-sm">
                <span>{t('roleLabel')}</span>
-               <select
+               <SelectField
                   className="h-10 w-full rounded-md border bg-background px-3 text-sm"
                   value={form.roleId}
                   onChange={(event) => {
@@ -275,7 +287,7 @@ export function InviteAdminForm() {
                         {t(roleLabelKey(roleId))}
                      </option>
                   ))}
-               </select>
+               </SelectField>
             </label>
          </div>
 

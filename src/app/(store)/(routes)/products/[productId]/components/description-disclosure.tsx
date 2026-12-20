@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import { useState } from 'react'
@@ -15,17 +16,17 @@ export function DescriptionDisclosure({
    const [expanded, setExpanded] = useState(false)
 
    return (
-      <div className={cn('text-xs leading-7 text-muted-foreground md:text-sm', className)}>
-         <p
-            className={cn(
-               'whitespace-pre-line',
-               !expanded && 'line-clamp-3'
-            )}
-         >
+      <div
+         className={cn(
+            'text-xs leading-7 text-muted-foreground md:text-sm',
+            className
+         )}
+      >
+         <p className={cn('whitespace-pre-line', !expanded && 'line-clamp-3')}>
             {text}
          </p>
          {text.length > 240 ? (
-            <button
+            <ButtonBase
                type="button"
                aria-expanded={expanded}
                onClick={() => {
@@ -39,7 +40,7 @@ export function DescriptionDisclosure({
                ) : (
                   <ChevronDownIcon className="h-4 w-4" aria-hidden="true" />
                )}
-            </button>
+            </ButtonBase>
          ) : null}
       </div>
    )

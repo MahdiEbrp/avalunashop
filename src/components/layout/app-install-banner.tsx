@@ -1,9 +1,10 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { SmartphoneIcon, XIcon } from 'lucide-react'
-import Link from 'next/link'
 import { useTranslations } from 'next-intl'
+import Link from 'next/link'
 import { useState, useSyncExternalStore } from 'react'
 
 const STORAGE_KEY = 'avalunashop:app-install-dismissed'
@@ -43,7 +44,9 @@ function dismiss() {
  * Mobile-only «install the app» bar with a link to the real /install wizard.
  * Dismissal persists for the session only. Hidden at ≥md entirely.
  */
-export function AppInstallBanner({ className }: Readonly<{ className?: string }>) {
+export function AppInstallBanner({
+   className,
+}: Readonly<{ className?: string }>) {
    const t = useTranslations('appInstall')
    const [dismissedLocally, setDismissedLocally] = useState(false)
    const dismissedThisSession = useSyncExternalStore(
@@ -84,7 +87,7 @@ export function AppInstallBanner({ className }: Readonly<{ className?: string }>
          >
             {t('action')}
          </Link>
-         <button
+         <ButtonBase
             type="button"
             aria-label={t('dismiss')}
             onClick={() => {
@@ -94,7 +97,7 @@ export function AppInstallBanner({ className }: Readonly<{ className?: string }>
             className="absolute end-1.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-foreground"
          >
             <XIcon className="h-4 w-4" aria-hidden="true" />
-         </button>
+         </ButtonBase>
       </div>
    )
 }
