@@ -161,7 +161,7 @@ export function TicketsTable({
                      <TableHead className="w-28">
                         {t('colLastMessage')}
                      </TableHead>
-                     <TableHead className="w-12" />
+                     <TableHead className="sticky end-0 z-10 w-18 min-w-18 border-s border-border bg-secondary" />
                   </TableRow>
                </TableHeader>
                <TableBody>
@@ -172,7 +172,7 @@ export function TicketsTable({
                         ticket.customer.phone
 
                      return (
-                        <TableRow key={ticket.id}>
+                        <TableRow key={ticket.id} className="group">
                            <TableCell className="tabular-nums text-muted-foreground">
                               #{nf.format(ticket.number)}
                            </TableCell>
@@ -222,7 +222,7 @@ export function TicketsTable({
                                  {dateFormat.format(ticket.lastMessageAt)}
                               </time>
                            </TableCell>
-                           <TableCell>
+                           <TableCell className="sticky end-0 z-10 w-18 min-w-18 border-s border-border bg-card group-hover:bg-secondary/60">
                               <TicketOpen ticket={ticket} />
                            </TableCell>
                         </TableRow>

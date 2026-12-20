@@ -9,9 +9,14 @@ import axe from 'axe-core'
 import { randomUUID } from 'node:crypto'
 import { chromium } from 'playwright-core'
 
-import { BASE, check, dbQuery, section } from './harness.mjs'
+import { BASE, DATABASE_URL, check, dbQuery, section } from './harness.mjs'
 
-const WIDTHS = [320, 375, 768, 1024]
+const WIDTHS = [320, 375, 768, 1024, 1440]
+const FIXTURE_LISTS = new Set([
+   '/admin/attributes',
+   '/admin/blogs',
+   '/admin/tickets',
+])
 // Every top-level admin destination, not only the media page. The list mirrors
 // ADMIN_NAV_ROUTES; a missing/new route must be reviewed with this browser pass.
 const PAGES = [
@@ -83,6 +88,8 @@ const ACTION_LISTS = new Set([
    '/admin/orders',
    '/admin/payments',
    '/admin/users',
+   // The three T3 lists have both a desktop table and mobile cards.
+   ...FIXTURE_LISTS,
 ])
 const MOBILE_CARD_LISTS = new Set([
    '/admin/attributes',
@@ -90,14 +97,35 @@ const MOBILE_CARD_LISTS = new Set([
    '/admin/tickets',
 ])
 
-async function checkListRowActions(page, path, width) {
+async function waitForFixtureRow(page, path, width) {
+   if (!FIXTURE_LISTS.has(path)) return
+   // The heading arrives before streamed server rows/hydrated client tables.
+   // Waiting for a real fixture row prevents a fast navigation from turning
+   // an unrendered list into a misleading "empty" acceptance result.
+   const row =
+      width < 768
+         ? page.locator('main ul[class~="md:hidden"] > li').first()
+         : page.locator('main table tbody tr').first()
+   await row.waitFor({ state: 'visible', timeout: 15_000 })
+}
+
+async function checkListRowActions(page, path, width, theme = 'light') {
    if (width >= 768 && ACTION_LISTS.has(path)) {
       const actions = page.locator('main table tbody tr td:last-child')
       const count = await actions.count()
       // Empty lists have no row action to test; record that explicitly rather
       // than pretending a viewport assertion was exercised.
       if (count === 0) {
-         console.log(`  browser ${width}px ${path}: no row actions to probe`)
+         if (FIXTURE_LISTS.has(path)) {
+            check(
+               `browser ${width}px ${path} ${theme}: fixture renders desktop rows`,
+               false
+            )
+         } else {
+            console.log(
+               `  browser ${width}px ${path} ${theme}: no row actions to probe`
+            )
+         }
          return
       }
       // Measure *before* Playwright can auto-scroll the container into view.
@@ -108,7 +136,7 @@ async function checkListRowActions(page, path, width) {
          })
       )
       check(
-         `browser ${width}px ${path}: all ${count} RTL action cells visible without scrolling`,
+         `browser ${width}px ${path} ${theme}: all ${count} RTL action cells visible without scrolling`,
          rects.every((rect) => rect.left >= -2 && rect.right <= width + 2),
          rects
             .map(
@@ -123,14 +151,25 @@ async function checkListRowActions(page, path, width) {
             await control.click({ trial: true, timeout: 5_000 })
          }
       }
-      check(`browser ${width}px ${path}: all row actions accept clicks`, true)
+      check(
+         `browser ${width}px ${path} ${theme}: all row actions accept clicks`,
+         true
+      )
    }
    if (width < 768 && MOBILE_CARD_LISTS.has(path)) {
       const cards = page.locator('main ul[class~="md:hidden"] > li')
       if (!(await cards.count())) {
-         console.log(`  browser ${width}px ${path}: no mobile cards to probe`)
+         check(
+            `browser ${width}px ${path} ${theme}: fixture renders mobile cards`,
+            false
+         )
          return
       }
+      check(
+         `browser ${width}px ${path} ${theme}: mobile cards replace the desktop table`,
+         !(await page.locator('main table').first().isVisible()) &&
+            (await cards.first().isVisible())
+      )
       const actions = cards.locator('a, button')
       const rects = await actions.evaluateAll((elements) =>
          elements.map((element) => {
@@ -139,7 +178,7 @@ async function checkListRowActions(page, path, width) {
          })
       )
       check(
-         `browser ${width}px ${path}: all mobile card controls inside viewport`,
+         `browser ${width}px ${path} ${theme}: all mobile card controls inside viewport`,
          rects.length > 0 &&
             rects.every((rect) => rect.left >= -2 && rect.right <= width + 2),
          rects
@@ -152,20 +191,26 @@ async function checkListRowActions(page, path, width) {
          await actions.nth(i).click({ trial: true, timeout: 5_000 })
       }
       check(
-         `browser ${width}px ${path}: all mobile card controls accept clicks`,
+         `browser ${width}px ${path} ${theme}: all mobile card controls accept clicks`,
          true
       )
    }
 }
 
-export async function checkAdminBrowserAcceptance({ ownerCookie }) {
-   if (process.env.TEST_DISPOSABLE_DB !== '1') {
+export async function checkAdminBrowserAcceptance({ ownerCookie, customerId }) {
+   if (
+      process.env.TEST_DISPOSABLE_DB !== '1' ||
+      !['127.0.0.1', 'localhost'].includes(new URL(DATABASE_URL).hostname) ||
+      !customerId
+   ) {
       throw new Error(
-         'Browser acceptance requires a disposable PostgreSQL database'
+         'Browser acceptance requires a disposable loopback PostgreSQL database and customer fixture'
       )
    }
    section('Real Chromium admin browser — responsive controls and media')
    const id = `e2e-browser-${randomUUID()}`
+   const fixtureId = randomUUID()
+   const slug = `e2e-ui-${fixtureId}`
    const url = `https://store1.public.blob.vercel-storage.com/avalunashop/${id}.png`
    const cookie = ownerCookie.split(';')[0]
    const [name, value] = cookie.split('=')
@@ -177,6 +222,29 @@ export async function checkAdminBrowserAcceptance({ ownerCookie }) {
    )
    let browser
    try {
+      // T3 needs real rows: an empty list cannot prove that the row action is
+      // visible, hit-testable, or replaced by a mobile card. This database is
+      // disposable; the fixtures are removed even if a browser assertion fails.
+      await dbQuery(
+         `INSERT INTO "AttributeDefinition" (id, name, key, type, "createdAt", "updatedAt")
+          VALUES ($1, $2, $3, 'TEXT', NOW(), NOW())`,
+         [fixtureId, `UI fixture ${fixtureId}`, slug]
+      )
+      await dbQuery(
+         `INSERT INTO "Author" (id, email, name, "createdAt", "updatedAt")
+          VALUES ($1, $2, $3, NOW(), NOW())`,
+         [fixtureId, `${slug}@example.test`, 'Browser fixture']
+      )
+      await dbQuery(
+         `INSERT INTO "Blog" (slug, title, image, description, categories, keywords, "authorId", "createdAt", "updatedAt")
+          VALUES ($1, $2, '/dev/fixture.png', 'Browser layout fixture', ARRAY[]::text[], ARRAY[]::text[], $3, NOW(), NOW())`,
+         [slug, `UI fixture ${fixtureId}`, fixtureId]
+      )
+      await dbQuery(
+         `INSERT INTO "Ticket" (id, subject, "customerId", "createdAt", "updatedAt", "lastMessageAt")
+          VALUES ($1, $2, $3, NOW(), NOW(), NOW())`,
+         [fixtureId, `UI fixture ${fixtureId}`, customerId]
+      )
       browser = await chromium.launch({
          executablePath: await chromiumBinary.executablePath(),
          args: chromiumBinary.args,
@@ -234,6 +302,7 @@ export async function checkAdminBrowserAcceptance({ ownerCookie }) {
                      .first()
                      .waitFor({ timeout: 15_000 })
                }
+               await waitForFixtureRow(page, path, width)
                await checkListRowActions(page, path, width)
                const clipped = await offscreenControls(page)
                const documentWidth = await page.evaluate(
@@ -246,6 +315,33 @@ export async function checkAdminBrowserAcceptance({ ownerCookie }) {
                      documentWidth <= width + 2,
                   `${response?.status()} scroll=${documentWidth} ${clipped.slice(0, 3).join('; ')}`
                )
+            }
+            // Probe the populated T3 lists in the dark palette too. The
+            // non-fixture lists can legitimately have zero rows in a fresh DB.
+            if (width !== 375) {
+               await page.evaluate(() => localStorage.setItem('theme', 'dark'))
+               for (const path of FIXTURE_LISTS) {
+                  const response = await page.goto(`${BASE}${path}`, {
+                     waitUntil: 'domcontentloaded',
+                  })
+                  await page.locator('h1').first().waitFor({ timeout: 15_000 })
+                  check(
+                     `browser ${width}px ${path}: dark theme is active`,
+                     response?.status() === 200 &&
+                        (await page.locator('html.dark').count()) === 1
+                  )
+                  await waitForFixtureRow(page, path, width)
+                  await checkListRowActions(page, path, width, 'dark')
+               }
+               // Accessibility and focus restoration below exercise media,
+               // not whichever list the dark-theme pass visited last.
+               await page.goto(`${BASE}/admin/media`, {
+                  waitUntil: 'domcontentloaded',
+               })
+               await page
+                  .getByRole('button', { name: `جزئیات ${id}.png` })
+                  .first()
+                  .waitFor({ timeout: 15_000 })
             }
             await page.addScriptTag({ content: axe.source })
             const accessibility = async () =>
@@ -298,6 +394,12 @@ export async function checkAdminBrowserAcceptance({ ownerCookie }) {
       }
    } finally {
       await browser?.close()
+      await dbQuery('DELETE FROM "Ticket" WHERE id = $1', [fixtureId])
+      await dbQuery('DELETE FROM "Blog" WHERE slug = $1', [slug])
+      await dbQuery('DELETE FROM "Author" WHERE id = $1', [fixtureId])
+      await dbQuery('DELETE FROM "AttributeDefinition" WHERE id = $1', [
+         fixtureId,
+      ])
       await dbQuery('DELETE FROM "MediaAsset" WHERE id = $1', [id])
    }
 }

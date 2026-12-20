@@ -320,7 +320,10 @@ async function main() {
          customerId: user?.id,
          productId: fixtureProductId,
       })
-      await checkAdminBrowserAcceptance({ ownerCookie: adminCookie })
+      await checkAdminBrowserAcceptance({
+         ownerCookie: adminCookie,
+         customerId: user?.id,
+      })
       await checkStorefrontMegaMenu({
          ownerCookie: adminCookie,
          productId: fixtureProductId,

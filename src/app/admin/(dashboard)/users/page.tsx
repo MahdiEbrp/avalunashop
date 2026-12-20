@@ -129,7 +129,7 @@ export default async function UsersPage({
                },
             ]}
          />
-         <div className="flex justify-end gap-2">
+         <div className="flex flex-wrap justify-end gap-2 ps-1">
             {canWrite ? <NewUserButton canCreateAdmin={canErase} /> : null}
             <ExportMenu
                count={total}
