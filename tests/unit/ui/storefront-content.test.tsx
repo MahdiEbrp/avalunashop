@@ -37,7 +37,7 @@ describe('owner-configured storefront content controls', () => {
             <ContentPreview content={content} region="header" />
          </ContentProvider>
       )
-      const nav = screen.getByRole('navigation', { name: 'منوی header' })
+      const nav = screen.getByRole('navigation', { name: 'منوی سربرگ' })
       const links = within(nav).getAllByRole('link')
       expect(links.map((x) => x.textContent)).toEqual([
          'درباره ما',
@@ -46,7 +46,7 @@ describe('owner-configured storefront content controls', () => {
          'شگفت‌انگیزها',
       ])
       expect(
-         screen.getByRole('navigation', { name: 'پیش‌نمایش header' })
+         screen.getByRole('navigation', { name: 'پیش‌نمایش سربرگ' })
       ).toBeInTheDocument()
    })
    it('groups footer links without changing source order', () => {

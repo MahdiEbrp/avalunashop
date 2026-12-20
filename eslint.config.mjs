@@ -102,7 +102,14 @@ const config = [
       files: [
          'src/components/ui/**/*.{ts,tsx}',
          'src/components/admin/shared/wizard-stepper.tsx',
+         'src/components/content/contact-details.tsx',
+         'src/components/content/contact-inquiry-form.tsx',
+         'src/components/content/content-icon.tsx',
+         'src/components/content/content-menu.tsx',
+         'src/components/content/content-preview.tsx',
+         'src/components/content/content-provider.tsx',
          'src/components/content/icon-picker.tsx',
+         'src/components/content/link-picker.tsx',
          'src/components/layout/back-to-top-button.tsx',
       ],
       rules: {

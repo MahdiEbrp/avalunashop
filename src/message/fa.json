@@ -62,6 +62,62 @@
     "decrease": "کاهش تعداد",
     "increase": "افزایش تعداد"
   },
+  "contentContactDetails": {
+    "section": "اطلاعات تماس",
+    "empty": "اطلاعات تماس هنوز تأیید و ثبت نشده است. برای پشتیبانی از بخش تیکت حساب کاربری استفاده کنید.",
+    "email": "ایمیل: ",
+    "phone": "تلفن: ",
+    "hours": "ساعات پاسخگویی: ",
+    "address": "نشانی: "
+  },
+  "contentInquiryForm": {
+    "heading": "ارسال پیام",
+    "name": "نام",
+    "email": "ایمیل (اختیاری)",
+    "phone": "تلفن (اختیاری)",
+    "contactRequired": "برای پاسخ‌گویی، وارد کردن ایمیل یا تلفن الزامی است.",
+    "subject": "موضوع",
+    "message": "پیام",
+    "website": "وب‌سایت",
+    "submitting": "در حال ارسال…",
+    "submit": "ارسال پیام",
+    "success": "پیام شما ثبت شد. از تماس شما سپاسگزاریم.",
+    "error": "ارسال پیام انجام نشد. لطفاً دوباره تلاش کنید."
+  },
+  "contentMenu": {
+    "storeLinks": "پیوندهای فروشگاه",
+    "storeLinksGroup": "لینک‌های فروشگاه",
+    "menuRegion": "منوی {region}",
+    "region_header": "سربرگ",
+    "region_drawer": "منوی کناری",
+    "region_bottom": "پایین صفحه",
+    "region_footer": "پاورقی"
+  },
+  "contentPreview": {
+    "preview": "پیش‌نمایش",
+    "previewRegion": "پیش‌نمایش {region}",
+    "region_header": "سربرگ",
+    "region_drawer": "منوی کناری",
+    "region_bottom": "پایین صفحه",
+    "region_footer": "پاورقی"
+  },
+  "linkPicker": {
+    "label": "پیوند امن",
+    "invalid": "فقط مسیر داخلی با یک / یا نشانی HTTPS معتبر پذیرفته می‌شود.",
+    "hint": "مسیر داخلی یا HTTPS امن وارد کنید.",
+    "home": "خانه",
+    "products": "محصولات",
+    "about": "درباره ما",
+    "contact": "تماس با ما",
+    "faq": "پرسش‌های متداول",
+    "cart": "سبد خرید",
+    "profile": "حساب کاربری",
+    "orders": "پیگیری سفارش",
+    "terms": "شرایط استفاده",
+    "privacy": "حریم خصوصی",
+    "shipping": "ارسال",
+    "returns": "بازگشت"
+  },
   "common": {
     "toman": "{amount} تومان",
     "close": "بستن",
