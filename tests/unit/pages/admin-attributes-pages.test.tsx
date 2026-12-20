@@ -6,7 +6,7 @@ import AttributesPage from '@/app/admin/(dashboard)/attributes/page'
 import NewAttributePage from '@/app/admin/(dashboard)/attributes/new/page'
 import CategoryDetailPage from '@/app/admin/(dashboard)/categories/[categoryId]/page'
 import { AttributeCategoriesPicker } from '@/components/admin/attribute-categories-picker'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useSearchParams } from 'next/navigation'
 import { toast } from 'react-hot-toast'
@@ -78,7 +78,7 @@ describe('attributes list page', () => {
       render(await AttributesPage({ searchParams: Promise.resolve({}) }))
 
       expect(screen.getByText('ویژگی‌ها')).toBeInTheDocument()
-      expect(screen.getByText('وزن')).toBeInTheDocument()
+      expect(within(screen.getByRole('table')).getByText('وزن')).toBeInTheDocument()
       /* Persian digits, and the totals come from the five counts above. */
       expect(screen.getByText('۸')).toBeInTheDocument()
       expect(screen.getByText('صفحهٔ ۱ از ۱')).toBeInTheDocument()
@@ -93,7 +93,7 @@ describe('attributes list page', () => {
 
       render(await AttributesPage({}))
 
-      expect(screen.getByText('وزن')).toBeInTheDocument()
+      expect(within(screen.getByRole('table')).getByText('وزن')).toBeInTheDocument()
    })
 
    it('hides the pager when no attribute matches', async () => {

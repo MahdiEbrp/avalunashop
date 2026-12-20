@@ -853,3 +853,21 @@ date-picker نیاز دارد که هیچ‌جای دیگر فروشگاه از 
 - اجرا در هفت PR مستقل پیش رفته است.
 
 **معیار بستن P-11:** همهٔ جریان‌های آپلود، ویرایش، مصرف، حذف، مجوزها و ریسپانسیو با محیط آزمایشی مستقل پیاده‌سازی و تست شوند؛ پوشش صرفاً مستنداتی یا تست‌های mock به‌تنهایی برای تیک نهایی کافی نیستند.
+
+## ۱۲. قراردادهای UI ادمین — T1 تا T7
+
+هر سطر سه بخش پیاده‌سازی ← اثبات ← مستند دارد. تست واحد و مرورگر محلی جای تأیید
+staging یا رفع هشدارهای ممیزی وابستگی را نمی‌گیرد.
+
+| قابلیت | پیاده‌سازی | اثبات | مستند |
+| --- | --- | --- | --- |
+| حالت‌های خالی مشترک | `src/components/admin/shared/empty-state.tsx` و جدول‌های T1 | `tests/unit/lib/admin-architecture.test.ts` و `tests/unit/architecture/admin-ui-contract.test.tsx` | `docs/admin-ui-contract.md` |
+| خروجی سه‌فرمتی | `src/lib/admin/export.ts`، `src/lib/csv.ts`، `ExportMenu` و routeهای `/export` | `tests/unit/lib/admin-export.test.ts` و آزمون معماری routeها | `docs/export-guide.md` |
+| جدول‌های پاسخ‌گوی ادمین | جدول/کارت‌های لیست‌های ادمین | `tests/unit/ui/admin-tickets-responsive.test.tsx`؛ پذیرش تمام صفحات در staging هنوز باز است | `docs/admin-ui-contract.md` |
+| گروه‌های فوتر | `src/lib/footer-groups.ts` و سند `storefront-content-v1` | `tests/unit/lib/footer-groups.test.ts` و آزمون سازگاری سند قدیمی در `tests/unit/lib/storefront-content.test.ts` | قرارداد سند در `docs/admin-ui-contract.md` |
+| مگامنوی دسته‌بندی | `src/components/layout/category-mega-menu.tsx` | `tests/unit/digikala/category-tree-navigation.test.tsx` و `tests/storefront-mega-browser-acceptance.mjs` با پایگاه‌دادهٔ محلی | قرارداد چیدمان در `docs/admin-ui-contract.md` |
+| هاب تنظیمات | `src/lib/admin/settings-nav.ts`، `SettingsLayout`، صفحات auth/advanced/content | `tests/unit/lib/settings-nav.test.ts` و تست‌های صفحه/فرم محتوا؛ Chromium محلی در ۳۲۰ و ۱۴۴۰، روشن/تیره | `docs/admin-ui-contract.md` |
+
+تست معماری T7 فایل‌های legacy دارای کنترل خام را با allowlist نام فایل محافظت می‌کند:
+افزودن فایل جدید ممنوع است، حذف کنترل خام از فایل‌های فعلی آزاد است. تا زمان مهاجرت
+کامل، وجود فایل‌های allowlist به معنی انطباق کامل کنترل‌های قدیمی نیست.
