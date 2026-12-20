@@ -1,3 +1,4 @@
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import {
@@ -93,6 +94,18 @@ export default async function PaymentsPage({
          <AdminPageHeader
             title={t('pageTitle', { count: nf.format(filteredCount) })}
             description={t('pageDescription')}
+            actions={
+               <ExportMenu
+                  count={filteredCount}
+                  endpoint="/api/admin/payments/export"
+                  filename="payments.csv"
+                  label={commonT('exportCount', {
+                     count: nf.format(filteredCount),
+                  })}
+                  formats={['xlsx', 'csv-semicolon', 'csv']}
+                  params={params}
+               />
+            }
          />
 
          <AdminStats

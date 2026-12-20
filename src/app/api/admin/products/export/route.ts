@@ -1,119 +1,82 @@
+import { createExportRoute } from '@/lib/admin/export'
 import {
    type ProductSearchParams,
    buildProductOrderBy,
    buildProductWhere,
 } from '@/lib/admin/product-filters'
-import { csvCell } from '@/lib/csv'
 import prisma from '@/lib/prisma'
-import { forbidden, requirePermission } from '@/lib/require-permission'
-import { NextResponse } from 'next/server'
 
-/** Column order in the file. Stable because spreadsheets depend on it. */
-const HEADERS = [
-   'شناسه محصول',
-   'نام محصول',
-   'قیمت (تومان)',
-   'تخفیف (تومان)',
-   'قیمت نهایی (تومان)',
-   'موجودی',
-   'تعداد فروش',
-   'قابل فروش',
-   'دسته‌بندی',
-   'برند',
-] as const
-
-/**
- * Guard against a filter that matches the whole catalogue. A 40k-row file is
- * not a spreadsheet, it is a timeout.
- */
-const MAX_EXPORT_ROWS = 5000
-
-/**
- * The products CSV for the *current filter*, not the current page.
- *
- * The button used to serialise the rows the client already had, so a filtered
- * list of 124 products across five pages exported 25. The count in the label
- * and the number of rows in the file are now the same query, which is why the
- * `where` builder lives in `lib/admin/product-filters` and is imported here
- * rather than re-implemented.
- */
-export async function GET(req: Request) {
-   if (!(await requirePermission(req, 'products', 'read'))) return forbidden()
-
-   const url = new URL(req.url)
-   const params: ProductSearchParams = Object.fromEntries(
-      url.searchParams.entries()
-   )
-
-   try {
-      const categories = params.category
-         ? await prisma.category.findMany({
-              select: { id: true, parentId: true },
-           })
-         : undefined
-      const where = buildProductWhere(params, categories)
-
-      const [total, products] = await Promise.all([
-         prisma.product.count({ where }),
-         prisma.product.findMany({
-            where,
-            select: {
-               id: true,
-               title: true,
-               price: true,
-               discount: true,
-               stock: true,
-               isAvailable: true,
-               categories: { select: { title: true } },
-               brand: { select: { title: true } },
-               _count: { select: { orders: true } },
-            },
-            /* Same `orderBy` as the table, from the same module. The export
-               used to hardcode newest-first, so a sorted screen produced a
-               file in a different order — one more way for the CSV to
-               disagree with what the admin was looking at. */
-            orderBy: buildProductOrderBy(params),
-            take: MAX_EXPORT_ROWS,
-         }),
-      ])
-
-      const lines = [HEADERS.join(',')]
-
-      for (const product of products) {
-         lines.push(
-            [
-               product.id,
-               product.title,
-               product.price,
-               product.discount,
-               product.price - product.discount,
-               product.stock,
-               product._count.orders,
-               product.isAvailable ? 'بله' : 'خیر',
-               product.categories[0]?.title ?? '',
-               product.brand?.title ?? '',
-            ]
-               .map((cell) => csvCell(cell))
-               .join(',')
-         )
-      }
-
-      /* A BOM, because Excel on Windows reads a BOM-less UTF-8 file as the
-         system codepage and turns every Persian title into mojibake. */
-      const body = `\uFEFF${lines.join('\r\n')}`
-
-      return new NextResponse(body, {
-         headers: {
-            'Content-Type': 'text/csv; charset=utf-8',
-            'Content-Disposition': 'attachment; filename="products.csv"',
-            /* Lets the client say «۱۲۴ مورد» without a second count call. */
-            'X-Total-Count': String(total),
-            'X-Exported-Count': String(products.length),
-            'Cache-Control': 'no-store',
-         },
-      })
-   } catch (error) {
-      console.error('products export failed', error)
-      return NextResponse.json({ message: 'EXPORT_FAILED' }, { status: 500 })
-   }
+export const runtime = 'nodejs'
+interface Row {
+   id: string
+   title: string
+   price: number
+   discount: number
+   stock: number
+   isAvailable: boolean
+   categories: { title: string }[]
+   brand: { title: string } | null
+   _count: { orders: number }
 }
+interface Query {
+   params: ProductSearchParams
+   categories?: Promise<{ id: string; parentId: string | null }[]>
+}
+const parse = (params: Record<string, string>): Query => ({
+   params,
+   categories: params.category
+      ? prisma.category.findMany({ select: { id: true, parentId: true } })
+      : undefined,
+})
+
+export const GET = createExportRoute<ReturnType<typeof parse>, Row>({
+   section: 'products',
+   rateKey: 'products-export',
+   filenameBase: 'products',
+   sheetName: 'محصولات',
+   parse,
+   count: async (query) =>
+      prisma.product.count({
+         where: buildProductWhere(query.params, await query.categories),
+      }),
+   fetch: async (query, take) =>
+      prisma.product.findMany({
+         where: buildProductWhere(query.params, await query.categories),
+         select: {
+            id: true,
+            title: true,
+            price: true,
+            discount: true,
+            stock: true,
+            isAvailable: true,
+            categories: { select: { title: true } },
+            brand: { select: { title: true } },
+            _count: { select: { orders: true } },
+         },
+         orderBy: buildProductOrderBy(query.params),
+         take,
+      }),
+   columns: [
+      { header: 'شناسه محصول', value: (row) => row.id, kind: 'text' },
+      { header: 'نام محصول', value: (row) => row.title, kind: 'text' },
+      { header: 'قیمت (تومان)', value: (row) => row.price, kind: 'number' },
+      { header: 'تخفیف (تومان)', value: (row) => row.discount, kind: 'number' },
+      {
+         header: 'قیمت نهایی (تومان)',
+         value: (row) => row.price - row.discount,
+         kind: 'number',
+      },
+      { header: 'موجودی', value: (row) => row.stock, kind: 'number' },
+      {
+         header: 'تعداد فروش',
+         value: (row) => row._count.orders,
+         kind: 'number',
+      },
+      {
+         header: 'قابل فروش',
+         value: (row) => (row.isAvailable ? 'بله' : 'خیر'),
+      },
+      { header: 'دسته‌بندی', value: (row) => row.categories[0]?.title ?? '' },
+      { header: 'برند', value: (row) => row.brand?.title ?? '' },
+   ],
+})

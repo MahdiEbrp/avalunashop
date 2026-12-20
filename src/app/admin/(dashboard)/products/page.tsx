@@ -124,6 +124,7 @@ export default async function ProductsPage({
                      count={filteredCount}
                      params={{ ...params }}
                      endpoint="/api/admin/products/export"
+                     formats={['xlsx', 'csv-semicolon', 'csv']}
                      filename="products.csv"
                      label={t('exportCsvCount', {
                         count: nf.format(filteredCount),
@@ -203,6 +204,7 @@ export default async function ProductsPage({
                   count={filteredCount}
                   params={{ ...params }}
                   endpoint="/api/admin/products/export"
+                  formats={['xlsx', 'csv-semicolon', 'csv']}
                   filename="products.csv"
                   label={t('exportCsvCount', {
                      count: nf.format(filteredCount),

@@ -1,4 +1,5 @@
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { rolesOf } from '@/lib/admin-scope'
 import { hasPermission } from '@/lib/permissions'
@@ -41,7 +42,20 @@ export default async function ContactInquiriesPage({
    })
    return (
       <main className="space-y-5 py-5 sm:py-6">
-         <AdminPageHeader title={t('title')} description={t('description')} />
+         <AdminPageHeader
+            title={t('title')}
+            description={t('description')}
+            actions={
+               <ExportMenu
+                  count={total}
+                  endpoint="/api/admin/contact-inquiries/export"
+                  filename="contact-inquiries.csv"
+                  label={t('exportCsvCount', { count: String(total) })}
+                  formats={['xlsx', 'csv-semicolon', 'csv']}
+                  params={{}}
+               />
+            }
+         />
          {inquiries.length > 0 ? (
             <div className="space-y-4">
                {inquiries.map((inquiry) => (

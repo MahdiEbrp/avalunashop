@@ -3,6 +3,7 @@
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FiltersCard } from '@/components/admin/filters-card'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
@@ -184,12 +185,24 @@ function TaxContent() {
             title={t('title')}
             description={t('subtitle')}
             actions={
-               <Button asChild>
-                  <Link href="/admin/tax/new">
-                     <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
-                     {t('addRate')}
-                  </Link>
-               </Button>
+               <>
+                  <ExportMenu
+                     count={filtered.length}
+                     endpoint="/api/admin/tax-rates/export"
+                     filename="tax-rates.csv"
+                     label={commonT('exportCount', {
+                        count: nf.format(filtered.length),
+                     })}
+                     formats={['xlsx', 'csv-semicolon', 'csv']}
+                     params={{ q: urlQuery, status }}
+                  />
+                  <Button asChild>
+                     <Link href="/admin/tax/new">
+                        <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
+                        {t('addRate')}
+                     </Link>
+                  </Button>
+               </>
             }
          />
          <AdminStats

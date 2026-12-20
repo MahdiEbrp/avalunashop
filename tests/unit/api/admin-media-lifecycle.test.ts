@@ -94,7 +94,13 @@ describe('media lifecycle and export APIs', () => {
       )
       expect(response.status).toBe(200)
       expect(response.headers.get('content-type')).toContain('text/csv')
-      expect(await response.text()).toContain("'=SUM(A1:A2)")
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xEF, 0xBB, 0xBF])
+      const csv = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes)
+      expect(csv).toContain('شناسه,ارائه‌دهنده,نام,متن جایگزین')
+      expect(csv).toContain('تاریخ بارگذاری (شمسی)')
+      expect(csv).toContain('1404/10/11')
+      expect(csv).toContain("'=SUM(A1:A2)")
       expect(prismaMock.mediaAsset.findMany).toHaveBeenCalledWith(
          expect.objectContaining({
             where: expect.objectContaining({

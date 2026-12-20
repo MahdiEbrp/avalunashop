@@ -1,9 +1,11 @@
+import type { Prisma } from '@/generated/prisma/client'
+import { createExportRoute } from '@/lib/admin/export'
 import { findMediaUsageForAssets } from '@/lib/media-usage'
 import prisma from '@/lib/prisma'
-import { forbidden, requirePermission } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
+export const runtime = 'nodejs'
 const schema = z.object({
    source: z.enum(['blob', 'cloudinary']).optional(),
    provider: z.enum(['blob', 'cloudinary']).optional(),
@@ -25,8 +27,68 @@ const schema = z.object({
    to: z.iso.datetime().optional(),
    minBytes: z.coerce.number().int().min(0).max(100_000_000).optional(),
 })
-
-function orderBy(sort: string | undefined) {
+type Filters = z.infer<typeof schema>
+type Row = Prisma.MediaAssetGetPayload<{
+   select: {
+      id: true
+      provider: true
+      name: true
+      alt: true
+      folder: true
+      url: true
+      pathname: true
+      mime: true
+      bytes: true
+      width: true
+      height: true
+      createdAt: true
+   }
+}>
+const fields = {
+   id: true,
+   provider: true,
+   name: true,
+   alt: true,
+   folder: true,
+   url: true,
+   pathname: true,
+   mime: true,
+   bytes: true,
+   width: true,
+   height: true,
+   createdAt: true,
+} as const
+function where(filters: Filters): Prisma.MediaAssetWhereInput {
+   const provider = filters.source ?? filters.provider
+   return {
+      deletedAt: null,
+      ...(provider
+         ? { provider: provider === 'blob' ? 'Blob' : 'Cloudinary' }
+         : {}),
+      ...(filters.folder ? { folder: filters.folder } : {}),
+      ...(filters.q
+         ? {
+              OR: [
+                 { name: { contains: filters.q, mode: 'insensitive' } },
+                 { alt: { contains: filters.q, mode: 'insensitive' } },
+                 { url: { contains: filters.q, mode: 'insensitive' } },
+              ],
+           }
+         : {}),
+      ...(filters.from || filters.to
+         ? {
+              createdAt: {
+                 ...(filters.from ? { gte: new Date(filters.from) } : {}),
+                 ...(filters.to ? { lte: new Date(filters.to) } : {}),
+              },
+           }
+         : {}),
+      ...(filters.minBytes === undefined
+         ? {}
+         : { bytes: { gte: filters.minBytes } }),
+   }
+}
+function orderBy(sort: Filters['sort']) {
    switch (sort) {
       case 'oldest': {
          return [{ createdAt: 'asc' as const }, { id: 'asc' as const }]
@@ -45,125 +107,80 @@ function orderBy(sort: string | undefined) {
       }
    }
 }
-
-function csvCell(value: string | number | Date | null) {
-   let text = value instanceof Date ? value.toISOString() : String(value ?? '')
-   const firstCharacter = text.trimStart().at(0)
-   if (firstCharacter && '=+-@\t\r'.includes(firstCharacter)) text = `'${text}`
-   return `"${text.replaceAll('"', '""')}"`
+interface Query {
+   filters: Filters
+   unusedRows?: Promise<Row[]>
 }
-
-export async function GET(request: Request) {
-   if (!(await requirePermission(request, 'media', 'read'))) return forbidden()
-   const params = new URL(request.url).searchParams
-   const parsed = schema.safeParse(Object.fromEntries(params.entries()))
-   if (!parsed.success) {
+const parse = (params: Record<string, string>): Query => {
+   const filters = schema.parse(params)
+   return {
+      filters,
+      unusedRows: filters.unused === '1' ? unusedMedia(filters) : undefined,
+   }
+}
+async function unusedMedia(filters: Filters): Promise<Row[]> {
+   const total = await prisma.mediaAsset.count({ where: where(filters) })
+   if (total > 10_000) throw new Error('MEDIA_EXPORT_UNUSED_SET_TOO_LARGE')
+   const assets = await prisma.mediaAsset.findMany({
+      where: where(filters),
+      orderBy: orderBy(filters.sort),
+      select: fields,
+      take: 10_000,
+   })
+   const usage = await findMediaUsageForAssets(assets)
+   return assets.filter((asset) => (usage.get(asset.id)?.length ?? 0) === 0)
+}
+const handler = createExportRoute<Query, Row>({
+   section: 'media',
+   rateKey: 'media-export',
+   filenameBase: 'media-library',
+   sheetName: 'رسانه‌ها',
+   parse,
+   count: async ({ filters, unusedRows }) => {
+      if (unusedRows) {
+         const rows = await unusedRows
+         return rows.length
+      }
+      return prisma.mediaAsset.count({ where: where(filters) })
+   },
+   fetch: async ({ filters, unusedRows }, take) => {
+      if (unusedRows) {
+         const rows = await unusedRows
+         return rows.slice(0, take)
+      }
+      return prisma.mediaAsset.findMany({
+         where: where(filters),
+         orderBy: orderBy(filters.sort),
+         select: fields,
+         take,
+      })
+   },
+   columns: [
+      { header: 'شناسه', value: (row) => row.id, kind: 'text' },
+      { header: 'ارائه‌دهنده', value: (row) => row.provider, kind: 'text' },
+      { header: 'نام', value: (row) => row.name, kind: 'text' },
+      { header: 'متن جایگزین', value: (row) => row.alt },
+      { header: 'پوشه', value: (row) => row.folder },
+      { header: 'نشانی', value: (row) => row.url, kind: 'text' },
+      { header: 'نوع فایل', value: (row) => row.mime },
+      { header: 'حجم (بایت)', value: (row) => row.bytes, kind: 'number' },
+      { header: 'عرض (پیکسل)', value: (row) => row.width, kind: 'number' },
+      { header: 'ارتفاع (پیکسل)', value: (row) => row.height, kind: 'number' },
+      {
+         header: 'تاریخ بارگذاری (شمسی)',
+         value: (row) => row.createdAt,
+         kind: 'date',
+      },
+   ],
+})
+export async function GET(req: Request): Promise<Response> {
+   const parsed = schema.safeParse(
+      Object.fromEntries(new URL(req.url).searchParams)
+   )
+   if (!parsed.success)
       return NextResponse.json(
          { message: 'INVALID_MEDIA_QUERY' },
          { status: 400 }
       )
-   }
-   const filters = parsed.data
-   try {
-      const assets = await prisma.mediaAsset.findMany({
-         where: {
-            deletedAt: null,
-            ...((filters.source ?? filters.provider)
-               ? {
-                    provider:
-                       (filters.source ?? filters.provider) === 'blob'
-                          ? 'Blob'
-                          : 'Cloudinary',
-                 }
-               : {}),
-            ...(filters.folder ? { folder: filters.folder } : {}),
-            ...(filters.q
-               ? {
-                    OR: [
-                       {
-                          name: {
-                             contains: filters.q,
-                             mode: 'insensitive' as const,
-                          },
-                       },
-                       {
-                          alt: {
-                             contains: filters.q,
-                             mode: 'insensitive' as const,
-                          },
-                       },
-                       {
-                          url: {
-                             contains: filters.q,
-                             mode: 'insensitive' as const,
-                          },
-                       },
-                    ],
-                 }
-               : {}),
-            ...(filters.from || filters.to
-               ? {
-                    createdAt: {
-                       ...(filters.from ? { gte: new Date(filters.from) } : {}),
-                       ...(filters.to ? { lte: new Date(filters.to) } : {}),
-                    },
-                 }
-               : {}),
-            ...(filters.minBytes === undefined
-               ? {}
-               : { bytes: { gte: filters.minBytes } }),
-         },
-         orderBy: orderBy(filters.sort),
-         take: 10_000,
-      })
-      let visibleAssets = assets
-      if (filters.unused === '1') {
-         const usageById = await findMediaUsageForAssets(assets)
-         visibleAssets = assets.filter(
-            (asset) => (usageById.get(asset.id)?.length ?? 0) === 0
-         )
-      }
-      const header = [
-         'id',
-         'provider',
-         'name',
-         'alt',
-         'folder',
-         'url',
-         'mime',
-         'bytes',
-         'width',
-         'height',
-         'uploadedAt',
-      ]
-      const rows = visibleAssets.map((asset) => [
-         asset.id,
-         asset.provider,
-         asset.name,
-         asset.alt,
-         asset.folder,
-         asset.url,
-         asset.mime,
-         asset.bytes,
-         asset.width,
-         asset.height,
-         asset.createdAt,
-      ])
-      const csv = [header, ...rows]
-         .map((row) => row.map((cell) => csvCell(cell)).join(','))
-         .join('\r\n')
-      return new Response(`\uFEFF${csv}`, {
-         headers: {
-            'Content-Type': 'text/csv; charset=utf-8',
-            'Content-Disposition': 'attachment; filename="media-library.csv"',
-            'Cache-Control': 'no-store',
-         },
-      })
-   } catch (error) {
-      console.error('[ADMIN_MEDIA_EXPORT]', error)
-      return NextResponse.json(
-         { message: 'MEDIA_EXPORT_FAILED' },
-         { status: 500 }
-      )
-   }
+   return handler(req)
 }

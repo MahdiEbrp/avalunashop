@@ -1,3 +1,4 @@
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
@@ -105,12 +106,24 @@ export default async function DiscountCodesPage({
             title={t('pageTitle', { count: nf.format(filteredCount) })}
             description={t('pageDescription')}
             actions={
-               <Button type="button" asChild>
-                  <Link href="/admin/codes/new">
-                     <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
-                     {t('addNew')}
-                  </Link>
-               </Button>
+               <>
+                  <ExportMenu
+                     count={filteredCount}
+                     endpoint="/api/admin/codes/export"
+                     filename="codes.csv"
+                     label={commonT('exportCount', {
+                        count: nf.format(filteredCount),
+                     })}
+                     formats={['xlsx', 'csv-semicolon', 'csv']}
+                     params={params}
+                  />
+                  <Button type="button" asChild>
+                     <Link href="/admin/codes/new">
+                        <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
+                        {t('addNew')}
+                     </Link>
+                  </Button>
+               </>
             }
          />
 
