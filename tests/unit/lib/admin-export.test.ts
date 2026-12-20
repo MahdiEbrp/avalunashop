@@ -1,5 +1,5 @@
 import { createExportRoute } from '@/lib/admin/export'
-import ExcelJS from 'exceljs'
+import JSZip from 'jszip'
 
 const mocks = vi.hoisted(() => ({
    permission: vi.fn(),
@@ -120,17 +120,17 @@ describe('shared admin export handler', () => {
          'spreadsheetml.sheet'
       )
       expect(response.headers.get('X-Export-Truncated')).toBeNull()
-      const workbook = new ExcelJS.Workbook()
-      const bytes = Buffer.from(await response.arrayBuffer())
-      // ExcelJS's Buffer typing lags the Node version used by this repo.
-      await workbook.xlsx.load(
-         bytes as unknown as Parameters<typeof workbook.xlsx.load>[0]
+      const zip = await JSZip.loadAsync(await response.arrayBuffer())
+      const sheet = await zip.file('xl/worksheets/sheet1.xml')?.async('text')
+      expect(sheet).toContain('rightToLeft="1"')
+      expect(sheet).toContain('state="frozen"')
+      expect(sheet).toContain('<t xml:space="preserve">نام</t>')
+      // User data must be literal text, never a formula node.
+      expect(sheet).toContain(
+         '<c r="A2" s="1" t="inlineStr"><is><t xml:space="preserve">=1+1</t></is></c>'
       )
-      const sheet = workbook.worksheets[0]
-      expect(sheet.views[0].rightToLeft).toBe(true)
-      expect(sheet.getCell('A1').value).toBe('نام')
-      expect(sheet.getCell('A2').value).toBe('=1+1')
-      expect(sheet.getCell('B2').value).toBe(2)
+      expect(sheet).toContain('<c r="B2" s="0" t="n"><v>2</v></c>')
+      expect(sheet).not.toContain('<f>')
    })
 
    it('does not return a file if the audit fails', async () => {
