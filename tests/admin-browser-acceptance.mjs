@@ -27,13 +27,13 @@ const PAGES = [
    '/admin/codes',
    '/admin/banners',
    '/admin/blogs',
-   '/admin/media',
    '/admin/users',
    '/admin/shipping',
    '/admin/tax',
    '/admin/gateways',
    '/admin/notifications',
    '/admin/settings',
+   '/admin/media', // last: details and accessibility assertions continue here
 ]
 
 async function offscreenControls(page) {
