@@ -124,7 +124,11 @@ export function UsersTable({
                         <th
                            key={heading}
                            scope="col"
-                           className="px-3 py-2.5 text-start"
+                           className={
+                              heading === t('colActions')
+                                 ? 'sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-secondary px-3 py-2.5 text-start'
+                                 : 'px-3 py-2.5 text-start'
+                           }
                         >
                            {heading === 'select' ? (
                               <input
@@ -145,7 +149,7 @@ export function UsersTable({
                   {data.map((item) => (
                      <tr
                         key={`${item.type}:${item.id}`}
-                        className="hover:bg-muted/30"
+                        className="group hover:bg-muted/30"
                      >
                         <td className="px-3 py-3">
                            {canBeChanged(item.actions) ? (
@@ -184,7 +188,7 @@ export function UsersTable({
                         <td className="px-3 py-3">
                            <OrderLink item={item} />
                         </td>
-                        <td className="px-3 py-3">
+                        <td className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-card group-hover:bg-secondary px-3 py-3">
                            <UserRowMenu
                               id={item.id}
                               type={item.type}

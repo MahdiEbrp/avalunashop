@@ -45,6 +45,13 @@ describe('PaymentTable', () => {
 
       const links = screen.getAllByRole('link', { name: 'مشاهده پرداخت' })
 
+      const table = screen.getByRole('table')
+      expect(table.querySelector('thead th:last-child')).toHaveClass(
+         'sticky',
+         'end-0',
+         'bg-secondary'
+      )
+      expect(links[0].closest('td')).toHaveClass('sticky', 'end-0', 'bg-card')
       expect(links[0]).toHaveAttribute('href', '/admin/payments/pay1')
    })
 

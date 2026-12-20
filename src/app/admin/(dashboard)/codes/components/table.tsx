@@ -1,7 +1,7 @@
 'use client'
 
-import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { AlertModal } from '@/components/admin/modals/alert-modal'
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Button } from '@/components/admin/ui/button'
 import { useSyncedState } from '@/hooks/use-synced-state'
 import type { CodeStatus } from '@/lib/admin/codes'
@@ -377,7 +377,7 @@ export function CodesTable({
                      </th>
                      <th
                         scope="col"
-                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                        className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-secondary px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
                         {codesT('colActions')}
                      </th>
@@ -387,7 +387,7 @@ export function CodesTable({
                   {rows.map((item) => (
                      <tr
                         key={item.id}
-                        className="align-middle transition-colors hover:bg-muted/40"
+                        className="group align-middle transition-colors hover:bg-muted/40"
                      >
                         <td className="max-w-48 px-3 py-2">
                            <CodeIdentity item={item} />
@@ -418,7 +418,7 @@ export function CodesTable({
                         <td className="px-3 py-2">
                            <StatusPill status={item.status} />
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-card group-hover:bg-secondary px-3 py-2">
                            <RowActions
                               item={item}
                               onSave={(target) => {

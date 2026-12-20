@@ -1,6 +1,6 @@
 import {
-   BrandTable,
    type BrandColumn,
+   BrandTable,
 } from '@/app/admin/(dashboard)/brands/components/table'
 import { render, screen, within } from '@testing-library/react'
 
@@ -21,6 +21,16 @@ describe('BrandTable', () => {
 
       const editLinks = table.getAllByRole('link', { name: 'ویرایش برند' })
 
+      expect(table.getByRole('columnheader', { name: 'عملیات' })).toHaveClass(
+         'sticky',
+         'end-0',
+         'bg-secondary'
+      )
+      expect(editLinks[0].closest('td')).toHaveClass(
+         'sticky',
+         'end-0',
+         'bg-card'
+      )
       expect(editLinks[0]).toHaveAttribute('href', '/admin/brands/b1')
       expect(editLinks[1]).toHaveAttribute('href', '/admin/brands/b2')
    })

@@ -81,6 +81,46 @@ const dateFormat = new Intl.DateTimeFormat('fa-IR', {
    dateStyle: 'short',
 })
 
+function TicketStatusBadge({ ticket }: Readonly<{ ticket: TicketRow }>) {
+   const t = useTranslations('adminTickets')
+   return (
+      <Badge tone={STATUS_TONE[ticket.status]}>
+         {t(STATUS_KEYS[ticket.status])}
+      </Badge>
+   )
+}
+
+function TicketPriorityBadge({ ticket }: Readonly<{ ticket: TicketRow }>) {
+   const t = useTranslations('adminTickets')
+   return (
+      <Badge
+         tone={PRIORITY_TONE[ticket.priority]}
+         className={cn(ticket.priority === 'LOW' && 'text-muted-foreground')}
+      >
+         {t(PRIORITY_KEYS[ticket.priority])}
+      </Badge>
+   )
+}
+
+function TicketOpen({ ticket }: Readonly<{ ticket: TicketRow }>) {
+   const t = useTranslations('adminTickets')
+   return (
+      <Button
+         asChild
+         variant="ghost"
+         size="icon"
+         className="max-md:min-h-11 max-md:min-w-11"
+      >
+         <Link
+            href={`/admin/tickets/${ticket.id}`}
+            aria-label={`${t('openTicket')} #${nf.format(ticket.number)}`}
+         >
+            <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
+         </Link>
+      </Button>
+   )
+}
+
 export function TicketsTable({
    tickets,
    hasActiveFilters,
@@ -109,99 +149,134 @@ export function TicketsTable({
 
    return (
       <div className="overflow-hidden rounded-lg border border-border bg-card">
-         <Table>
-            <TableHeader>
-               <TableRow>
-                  <TableHead className="w-16">{t('colNumber')}</TableHead>
-                  <TableHead>{t('colSubject')}</TableHead>
-                  <TableHead className="w-40">{t('colCustomer')}</TableHead>
-                  <TableHead className="w-24">{t('colStatus')}</TableHead>
-                  <TableHead className="w-24">{t('colPriority')}</TableHead>
-                  <TableHead className="w-28">{t('colLastMessage')}</TableHead>
-                  <TableHead className="w-12" />
-               </TableRow>
-            </TableHeader>
-            <TableBody>
-               {tickets.map((ticket) => {
-                  const customerLabel =
-                     ticket.customer.name ??
-                     ticket.customer.email ??
-                     ticket.customer.phone
+         <div className="hidden md:block">
+            <Table>
+               <TableHeader>
+                  <TableRow>
+                     <TableHead className="w-16">{t('colNumber')}</TableHead>
+                     <TableHead>{t('colSubject')}</TableHead>
+                     <TableHead className="w-40">{t('colCustomer')}</TableHead>
+                     <TableHead className="w-24">{t('colStatus')}</TableHead>
+                     <TableHead className="w-24">{t('colPriority')}</TableHead>
+                     <TableHead className="w-28">
+                        {t('colLastMessage')}
+                     </TableHead>
+                     <TableHead className="w-12" />
+                  </TableRow>
+               </TableHeader>
+               <TableBody>
+                  {tickets.map((ticket) => {
+                     const customerLabel =
+                        ticket.customer.name ??
+                        ticket.customer.email ??
+                        ticket.customer.phone
 
-                  return (
-                     <TableRow key={ticket.id}>
-                        <TableCell className="tabular-nums text-muted-foreground">
-                           #{nf.format(ticket.number)}
-                        </TableCell>
-                        <TableCell>
-                           <Link
-                              href={`/admin/tickets/${ticket.id}`}
-                              className="font-medium hover:underline"
-                           >
-                              {ticket.subject}
-                           </Link>
-                           <div className="mt-0.5 flex items-center gap-2 text-2xs text-muted-foreground">
-                              <span className="inline-flex items-center gap-1">
-                                 <MessageSquareIcon
-                                    className="h-3 w-3"
-                                    aria-hidden="true"
-                                 />
-                                 {nf.format(ticket._count.messages)}
-                              </span>
-                              {ticket.order ? (
+                     return (
+                        <TableRow key={ticket.id}>
+                           <TableCell className="tabular-nums text-muted-foreground">
+                              #{nf.format(ticket.number)}
+                           </TableCell>
+                           <TableCell>
+                              <Link
+                                 href={`/admin/tickets/${ticket.id}`}
+                                 className="font-medium hover:underline"
+                              >
+                                 {ticket.subject}
+                              </Link>
+                              <div className="mt-0.5 flex items-center gap-2 text-2xs text-muted-foreground">
                                  <span className="inline-flex items-center gap-1">
-                                    <ShoppingBagIcon
+                                    <MessageSquareIcon
                                        className="h-3 w-3"
                                        aria-hidden="true"
                                     />
-                                    {t('orderNumber', {
-                                       number: nf.format(ticket.order.number),
-                                    })}
+                                    {nf.format(ticket._count.messages)}
                                  </span>
-                              ) : null}
-                           </div>
-                        </TableCell>
-                        <TableCell className="truncate text-xs">
-                           {customerLabel ?? '—'}
-                        </TableCell>
-                        <TableCell>
-                           <Badge tone={STATUS_TONE[ticket.status]}>
-                              {t(STATUS_KEYS[ticket.status])}
-                           </Badge>
-                        </TableCell>
-                        <TableCell>
-                           <Badge
-                              tone={PRIORITY_TONE[ticket.priority]}
-                              className={cn(
-                                 ticket.priority === 'LOW' &&
-                                    'text-muted-foreground'
-                              )}
-                           >
-                              {t(PRIORITY_KEYS[ticket.priority])}
-                           </Badge>
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                           <time dateTime={ticket.lastMessageAt.toISOString()}>
-                              {dateFormat.format(ticket.lastMessageAt)}
-                           </time>
-                        </TableCell>
-                        <TableCell>
-                           <Link
-                              href={`/admin/tickets/${ticket.id}`}
-                              aria-label={t('openTicket')}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
-                           >
-                              <ChevronLeftIcon
-                                 className="h-4 w-4"
-                                 aria-hidden="true"
-                              />
-                           </Link>
-                        </TableCell>
-                     </TableRow>
-                  )
-               })}
-            </TableBody>
-         </Table>
+                                 {ticket.order ? (
+                                    <span className="inline-flex items-center gap-1">
+                                       <ShoppingBagIcon
+                                          className="h-3 w-3"
+                                          aria-hidden="true"
+                                       />
+                                       {t('orderNumber', {
+                                          number: nf.format(
+                                             ticket.order.number
+                                          ),
+                                       })}
+                                    </span>
+                                 ) : null}
+                              </div>
+                           </TableCell>
+                           <TableCell className="truncate text-xs">
+                              {customerLabel ?? '—'}
+                           </TableCell>
+                           <TableCell>
+                              <TicketStatusBadge ticket={ticket} />
+                           </TableCell>
+                           <TableCell>
+                              <TicketPriorityBadge ticket={ticket} />
+                           </TableCell>
+                           <TableCell className="text-xs text-muted-foreground">
+                              <time
+                                 dateTime={ticket.lastMessageAt.toISOString()}
+                              >
+                                 {dateFormat.format(ticket.lastMessageAt)}
+                              </time>
+                           </TableCell>
+                           <TableCell>
+                              <TicketOpen ticket={ticket} />
+                           </TableCell>
+                        </TableRow>
+                     )
+                  })}
+               </TableBody>
+            </Table>
+         </div>
+         <ul className="grid gap-2 p-2 md:hidden">
+            {tickets.map((ticket) => (
+               <li
+                  key={ticket.id}
+                  className="rounded-lg border border-border bg-card p-3"
+               >
+                  <div className="flex items-start justify-between gap-2">
+                     <div className="min-w-0">
+                        <Link
+                           href={`/admin/tickets/${ticket.id}`}
+                           className="break-words font-semibold hover:underline"
+                        >
+                           #{nf.format(ticket.number)} — {ticket.subject}
+                        </Link>
+                        <p className="break-all text-xs text-muted-foreground">
+                           {ticket.customer.name ??
+                              ticket.customer.email ??
+                              ticket.customer.phone ??
+                              '—'}
+                        </p>
+                     </div>
+                     <TicketOpen ticket={ticket} />
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                     <TicketStatusBadge ticket={ticket} />
+                     <TicketPriorityBadge ticket={ticket} />
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                     <time dateTime={ticket.lastMessageAt.toISOString()}>
+                        {dateFormat.format(ticket.lastMessageAt)}
+                     </time>
+                     <span>
+                        {nf.format(ticket._count.messages)}{' '}
+                        {t('colLastMessage')}
+                     </span>
+                     {ticket.order ? (
+                        <span>
+                           {t('orderNumber', {
+                              number: nf.format(ticket.order.number),
+                           })}
+                        </span>
+                     ) : null}
+                  </div>
+               </li>
+            ))}
+         </ul>
       </div>
    )
 }

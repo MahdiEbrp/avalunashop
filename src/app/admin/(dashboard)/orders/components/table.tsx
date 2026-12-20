@@ -193,7 +193,7 @@ export function OrderTable({
                      </th>
                      <th
                         scope="col"
-                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                        className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-secondary px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
                         {ordersT('colActions')}
                      </th>
@@ -203,7 +203,7 @@ export function OrderTable({
                   {data.map((item) => (
                      <tr
                         key={item.id}
-                        className="align-middle transition-colors hover:bg-muted/40"
+                        className="group align-middle transition-colors hover:bg-muted/40"
                      >
                         <td className="px-3 py-2 font-semibold">
                            {item.number}
@@ -220,7 +220,7 @@ export function OrderTable({
                         <td className="px-3 py-2">
                            <StatusCell status={item.status} />
                         </td>
-                        <td className="w-16 px-3 py-2">
+                        <td className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-card group-hover:bg-secondary/60 w-16 px-3 py-2">
                            <RowActions id={item.id} />
                         </td>
                      </tr>

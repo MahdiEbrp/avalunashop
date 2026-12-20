@@ -69,36 +69,81 @@ export default async function BlogsAdminPage({
             </Button>
          </form>
          {posts.length > 0 ? (
-            <div className="overflow-x-auto rounded-xl border border-border bg-card">
-               <table className="w-full text-start text-sm">
-                  <thead className="border-b border-border text-muted-foreground">
-                     <tr>
-                        <th className="p-3">{t('titleLabel')}</th>
-                        <th className="p-3">{t('authorLabel')}</th>
-                        <th className="p-3">{t('status')}</th>
-                        <th className="p-3">{t('createdAt')}</th>
-                        <th className="p-3" />
-                     </tr>
-                  </thead>
-                  <tbody>
-                     {posts.map((post) => (
-                        <tr
-                           key={post.slug}
-                           className="border-b border-border last:border-0"
+            <div className="space-y-2">
+               <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
+                  <table className="w-full text-start text-sm">
+                     <thead className="border-b border-border text-muted-foreground">
+                        <tr>
+                           <th className="p-3">{t('titleLabel')}</th>
+                           <th className="p-3">{t('authorLabel')}</th>
+                           <th className="p-3">{t('status')}</th>
+                           <th className="p-3">{t('createdAt')}</th>
+                           <th className="p-3" />
+                        </tr>
+                     </thead>
+                     <tbody>
+                        {posts.map((post) => (
+                           <tr
+                              key={post.slug}
+                              className="border-b border-border last:border-0"
+                           >
+                              <td className="p-3">
+                                 <Link
+                                    className="font-semibold hover:underline"
+                                    href={`/admin/blogs/${encodeURIComponent(post.slug)}`}
+                                 >
+                                    {post.title}
+                                 </Link>
+                                 <div className="text-xs text-muted-foreground">
+                                    /{post.slug}
+                                 </div>
+                              </td>
+                              <td className="p-3">{post.author.name ?? '—'}</td>
+                              <td className="p-3">
+                                 {t(
+                                    blogPublicationLabel(
+                                       post.isPublished,
+                                       post.publishedAt,
+                                       now
+                                    )
+                                 )}
+                              </td>
+                              <td className="p-3">
+                                 {new Intl.DateTimeFormat('fa-IR').format(
+                                    post.createdAt
+                                 )}
+                              </td>
+                              <td className="p-3">
+                                 <Link
+                                    className="text-primary underline-offset-4 hover:underline"
+                                    href={`/admin/blogs/${encodeURIComponent(post.slug)}`}
+                                 >
+                                    {t('edit')}
+                                 </Link>
+                              </td>
+                           </tr>
+                        ))}
+                     </tbody>
+                  </table>
+               </div>
+               <ul className="grid gap-2 md:hidden">
+                  {posts.map((post) => (
+                     <li
+                        key={post.slug}
+                        className="rounded-lg border border-border bg-card p-3"
+                     >
+                        <Link
+                           className="block break-words font-semibold hover:underline"
+                           href={`/admin/blogs/${encodeURIComponent(post.slug)}`}
                         >
-                           <td className="p-3">
-                              <Link
-                                 className="font-semibold hover:underline"
-                                 href={`/admin/blogs/${encodeURIComponent(post.slug)}`}
-                              >
-                                 {post.title}
-                              </Link>
-                              <div className="text-xs text-muted-foreground">
-                                 /{post.slug}
-                              </div>
-                           </td>
-                           <td className="p-3">{post.author.name ?? '—'}</td>
-                           <td className="p-3">
+                           {post.title}
+                        </Link>
+                        <p className="mt-1 break-all text-xs text-muted-foreground">
+                           /{post.slug}
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                           <span>{post.author.name ?? '—'}</span>
+                           <span>
                               {t(
                                  blogPublicationLabel(
                                     post.isPublished,
@@ -106,24 +151,28 @@ export default async function BlogsAdminPage({
                                     now
                                  )
                               )}
-                           </td>
-                           <td className="p-3">
+                           </span>
+                           <time dateTime={post.createdAt.toISOString()}>
                               {new Intl.DateTimeFormat('fa-IR').format(
                                  post.createdAt
                               )}
-                           </td>
-                           <td className="p-3">
-                              <Link
-                                 className="text-primary underline-offset-4 hover:underline"
-                                 href={`/admin/blogs/${encodeURIComponent(post.slug)}`}
-                              >
-                                 {t('edit')}
-                              </Link>
-                           </td>
-                        </tr>
-                     ))}
-                  </tbody>
-               </table>
+                           </time>
+                        </div>
+                        <Button
+                           asChild
+                           size="sm"
+                           variant="ghost"
+                           className="mt-2 min-h-11"
+                        >
+                           <Link
+                              href={`/admin/blogs/${encodeURIComponent(post.slug)}`}
+                           >
+                              {t('edit')}
+                           </Link>
+                        </Button>
+                     </li>
+                  ))}
+               </ul>
             </div>
          ) : (
             <AdminEmptyState
