@@ -1,6 +1,14 @@
 'use client'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { Button } from '@/components/admin/ui/button'
+import { Input } from '@/components/admin/ui/input'
+import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+} from '@/components/admin/ui/select'
 import {
    type ContentDocument,
    type ContentIconName,
@@ -8,6 +16,7 @@ import {
    type ContentRegion,
    type EditablePage,
    type EditablePageId,
+   type FooterGroup,
    type StorefrontContent,
    visibleMenu,
 } from '@/lib/content-schema'
@@ -40,7 +49,7 @@ function dateTimeLocal(value: string | null) {
       .toISOString()
       .slice(0, 16)
 }
-function newItem(i: number): ContentMenuItem {
+function newItem(i: number, group = ''): ContentMenuItem {
    return {
       id: `custom-${crypto.randomUUID().slice(0, 8)}`,
       label: 'پیوند جدید',
@@ -48,7 +57,7 @@ function newItem(i: number): ContentMenuItem {
       icon: 'none',
       visible: true,
       sortOrder: i,
-      group: '',
+      group,
       action: 'link',
    }
 }
@@ -92,6 +101,61 @@ export function ContentSettingsForm({
          menus: {
             ...document.content.menus,
             [region]: items.map((x, i) => ({ ...x, sortOrder: i })),
+         },
+      })
+   }
+   const updateFooterGroup = (id: string, patch: Partial<FooterGroup>) => {
+      const current = document.content.footerGroups.find(
+         (group) => group.id === id
+      )
+      patchContent({
+         ...(patch.title !== undefined &&
+         current &&
+         patch.title !== current.title
+            ? {
+                 menus: {
+                    ...document.content.menus,
+                    footer: document.content.menus.footer.map((item) =>
+                       item.group === current.title
+                          ? { ...item, group: id }
+                          : item
+                    ),
+                 },
+              }
+            : {}),
+         footerGroups: document.content.footerGroups.map((group) =>
+            group.id === id ? { ...group, ...patch } : group
+         ),
+      })
+   }
+   const moveFooterGroup = (index: number, direction: -1 | 1) => {
+      const groups = document.content.footerGroups.toSorted(
+         (a, b) => a.sortOrder - b.sortOrder
+      )
+      const next = index + direction
+      if (next < 0 || next >= groups.length) return
+      const moved = groups[index]
+      groups[index] = groups[next]
+      groups[next] = moved
+      patchContent({
+         footerGroups: groups.map((group, sortOrder) => ({
+            ...group,
+            sortOrder,
+         })),
+      })
+   }
+   const removeFooterGroup = (group: FooterGroup) => {
+      patchContent({
+         footerGroups: document.content.footerGroups.filter(
+            (x) => x.id !== group.id
+         ),
+         menus: {
+            ...document.content.menus,
+            footer: document.content.menus.footer.map((item) =>
+               item.group === group.id || item.group === group.title
+                  ? { ...item, group: '' }
+                  : item
+            ),
          },
       })
    }
@@ -219,7 +283,14 @@ export function ContentSettingsForm({
                               ...c.menus,
                               [region]: [
                                  ...c.menus[region],
-                                 newItem(c.menus[region].length),
+                                 newItem(
+                                    c.menus[region].length,
+                                    region === 'footer'
+                                       ? (c.footerGroups.toSorted(
+                                            (a, b) => a.sortOrder - b.sortOrder
+                                         )[0]?.id ?? '')
+                                       : ''
+                                 ),
                               ],
                            },
                         })
@@ -228,6 +299,112 @@ export function ContentSettingsForm({
                      افزودن پیوند
                   </Button>
                </div>
+               {region === 'footer' ? (
+                  <div
+                     className="space-y-3 rounded-lg border border-border p-3"
+                     aria-label="گروه‌های فوتر"
+                  >
+                     <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="font-semibold">گروه‌های فوتر</h3>
+                        <Button
+                           type="button"
+                           variant="outline"
+                           disabled={c.footerGroups.length >= 6}
+                           onClick={() => {
+                              patchContent({
+                                 footerGroups: [
+                                    ...c.footerGroups
+                                       .toSorted(
+                                          (a, b) => a.sortOrder - b.sortOrder
+                                       )
+                                       .map((group, sortOrder) => ({
+                                          ...group,
+                                          sortOrder,
+                                       })),
+                                    {
+                                       id: `group-${crypto.randomUUID().slice(0, 8)}`,
+                                       title: 'گروه جدید',
+                                       sortOrder: c.footerGroups.length,
+                                       visible: true,
+                                    },
+                                 ],
+                              })
+                           }}
+                        >
+                           افزودن گروه
+                        </Button>
+                     </div>
+                     {c.footerGroups
+                        .toSorted((a, b) => a.sortOrder - b.sortOrder)
+                        .map((group, index, ordered) => (
+                           <div
+                              key={group.id}
+                              className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2"
+                           >
+                              <Input
+                                 aria-label={`عنوان گروه ${index + 1}`}
+                                 className="min-w-40 flex-1"
+                                 maxLength={40}
+                                 value={group.title}
+                                 onChange={(event) => {
+                                    updateFooterGroup(group.id, {
+                                       title: event.target.value,
+                                    })
+                                 }}
+                              />
+                              <label className="flex min-h-10 items-center gap-2 text-sm">
+                                 <input
+                                    type="checkbox"
+                                    aria-label={`نمایش گروه ${group.title}`}
+                                    checked={group.visible}
+                                    onChange={(event) => {
+                                       updateFooterGroup(group.id, {
+                                          visible: event.target.checked,
+                                       })
+                                    }}
+                                 />
+                                 نمایش
+                              </label>
+                              <Button
+                                 type="button"
+                                 variant="ghost"
+                                 size="icon"
+                                 aria-label={`گروه ${group.title} به بالا`}
+                                 disabled={index === 0}
+                                 onClick={() => {
+                                    moveFooterGroup(index, -1)
+                                 }}
+                              >
+                                 ↑
+                              </Button>
+                              <Button
+                                 type="button"
+                                 variant="ghost"
+                                 size="icon"
+                                 aria-label={`گروه ${group.title} به پایین`}
+                                 disabled={index === ordered.length - 1}
+                                 onClick={() => {
+                                    moveFooterGroup(index, 1)
+                                 }}
+                              >
+                                 ↓
+                              </Button>
+                              <Button
+                                 type="button"
+                                 variant="ghost"
+                                 size="icon"
+                                 aria-label={`حذف گروه ${group.title}`}
+                                 disabled={c.footerGroups.length <= 1}
+                                 onClick={() => {
+                                    removeFooterGroup(group)
+                                 }}
+                              >
+                                 ×
+                              </Button>
+                           </div>
+                        ))}
+                  </div>
+               ) : null}
                <ContentPreview content={c} region={region} />
                {visibleMenu(c, region).length === 0 && (
                   <p className="text-sm text-muted-foreground">
@@ -263,17 +440,50 @@ export function ContentSettingsForm({
                            updateItem(region, item.id, { icon })
                         }}
                      />
-                     <input
-                        aria-label="گروه منو"
-                        placeholder="گروه (اختیاری)"
-                        className="rounded border bg-background p-2"
-                        value={item.group}
-                        onChange={(e) => {
-                           updateItem(region, item.id, {
-                              group: e.target.value,
-                           })
-                        }}
-                     />
+                     {region === 'footer' ? (
+                        <div className="space-y-1">
+                           <Select
+                              value={
+                                 c.footerGroups.find(
+                                    (group) =>
+                                       group.id === item.group ||
+                                       group.title === item.group
+                                 )?.id ?? '__auto__'
+                              }
+                              onValueChange={(value) => {
+                                 updateItem(region, item.id, {
+                                    group: value === '__auto__' ? '' : value,
+                                 })
+                              }}
+                           >
+                              <SelectTrigger
+                                 aria-label={`گروه پیوند ${item.label}`}
+                              >
+                                 <SelectValue placeholder="گروه فوتر" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                 <SelectItem value="__auto__">
+                                    بدون گروه (خودکار)
+                                 </SelectItem>
+                                 {c.footerGroups.map((group) => (
+                                    <SelectItem key={group.id} value={group.id}>
+                                       {group.title}
+                                    </SelectItem>
+                                 ))}
+                              </SelectContent>
+                           </Select>
+                           {item.group &&
+                           !c.footerGroups.some(
+                              (group) =>
+                                 group.id === item.group ||
+                                 group.title === item.group
+                           ) ? (
+                              <span className="text-xs text-muted-foreground">
+                                 گروه قدیمی: {item.group}
+                              </span>
+                           ) : null}
+                        </div>
+                     ) : null}
                      <div className="flex flex-wrap items-center gap-2">
                         <ContentIcon name={item.icon} />
                         <label className="text-xs">
