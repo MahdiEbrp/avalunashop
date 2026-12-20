@@ -26,6 +26,7 @@ export default function Footer() {
          id: column.id,
          title: column.title,
          links: column.links.map((item) => ({
+            id: item.id,
             title: item.label,
             href: item.href,
             icon: item.icon,
