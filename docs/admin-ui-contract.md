@@ -24,8 +24,9 @@ is installed once by `AdminShell`, so individual routes do not opt in.
 - `MediaField` and `MediaPicker` are shared admin primitives. The picker browses
   paginated, allowlisted image files in configured Blob/Cloudinary storage; it
   does not delete files or persist a new media record.
-- `ExportMenu`: the shared localized action for server-generated CSV exports.
-  `SettingsLayout` remains planned for a later phase.
+- `ExportMenu`: the shared localized action for server-generated exports.
+- `SettingsLayout`: grouped, permission-filtered links on desktop and a scrollable
+  mobile strip; it does not authorize requests. Each destination retains its guard.
 
 Raw controls in legacy pages are not removed by the visual foundation. Product,
 category, banner, blog, and content image fields now share the media controls;

@@ -10,6 +10,9 @@ import { routerMock } from '../support/navigation'
 const access = vi.hoisted<{ actor: null | { id: string; roles: string[] } }>(() => ({ actor: { id: 'owner', roles: ['owner'] } }))
 vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
 vi.mock('@/lib/require-permission', () => ({ adminActor: () => Promise.resolve(access.actor) }))
+vi.mock('@/components/admin/shared/settings-layout', () => ({
+   SettingsLayout: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}))
 vi.mock('next/navigation', () => import('../support/navigation'))
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }))
 const categories = [{ id: 'a', title: 'الکترونیک', sortOrder: 0 }, { id: 'b', title: 'موبایل', sortOrder: 1 }]

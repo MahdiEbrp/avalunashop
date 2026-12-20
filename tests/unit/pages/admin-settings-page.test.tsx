@@ -1,14 +1,7 @@
-/**
- * The settings screen: a server page, read once, rendered as one table.
- *
- * What these tests protect: the counts describe the same rows the table shows,
- * a declared key appears before anyone has set it (that is how an operator
- * learns it exists), and a reader without permission is not handed the editor
- * at all — the menu is the only way to change anything, so removing it removes
- * every write path from the page.
- */
+/** Hub links remain discoverable; the advanced page retains its key-manager coverage. */
+import AdvancedSettingsPage from '@/app/admin/(dashboard)/settings/advanced/page'
+import AuthSettingsPage from '@/app/admin/(dashboard)/settings/auth/page'
 import SettingsPage from '@/app/admin/(dashboard)/settings/page'
-
 import { render, screen } from '@testing-library/react'
 
 import { prismaMock, resetPrismaMock } from '../support/db'
@@ -18,6 +11,11 @@ vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
 vi.mock('next/cache', () => import('../support/cache'))
+vi.mock('@/components/admin/shared/settings-layout', () => ({
+   SettingsLayout: ({ children }: { children: React.ReactNode }) => (
+      <>{children}</>
+   ),
+}))
 vi.mock('next/headers', () => import('../support/headers'))
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
@@ -47,14 +45,23 @@ beforeEach(() => {
    prismaMock.paymentProvider.count.mockResolvedValue(3)
 })
 
-const renderPage = async () => render(await SettingsPage())
+const renderPage = async () => render(await AdvancedSettingsPage())
 
-describe('settings page', () => {
+describe('settings hub and advanced editor', () => {
    it('lists the declared keys even before anything is saved', async () => {
       await renderPage()
 
       expect(screen.getByText('گذرواژهٔ SMTP')).toBeInTheDocument()
       expect(screen.getByText('کلید مرچنت تاباپی')).toBeInTheDocument()
+   })
+
+   it('keeps the auth policy on its own guarded page', async () => {
+      render(await AuthSettingsPage())
+      expect(
+         screen.getByRole('heading', { name: 'سیاست ورود و ثبت‌نام', level: 1 })
+      ).toBeInTheDocument()
+      prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'support' }])
+      await expect(AuthSettingsPage()).rejects.toThrow('NEXT_NOT_FOUND')
    })
 
    it('counts the rows the table shows', async () => {
@@ -94,7 +101,7 @@ describe('settings page', () => {
    })
 
    it('keeps the two related screens reachable with their counts', async () => {
-      await renderPage()
+      render(await SettingsPage())
 
       expect(screen.getByRole('link', { name: /مالیات/ })).toHaveAttribute(
          'href',
@@ -109,17 +116,17 @@ describe('settings page', () => {
    it('hands the editor to a primary administrator', async () => {
       await renderPage()
 
-      expect(
-         screen.getByRole('button', { name: /افزودن/ })
-      ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /افزودن/ })).toBeInTheDocument()
    })
 
    it('does not hand the editor to a reader with no settings write', async () => {
       prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'support' }])
 
-      await renderPage()
-
-      expect(screen.queryByRole('button', { name: /افزودن/ })).toBeNull()
+      await expect(AdvancedSettingsPage()).rejects.toThrow('NEXT_NOT_FOUND')
+      render(await SettingsPage())
+      expect(
+         screen.queryByRole('link', { name: /کلیدها و تنظیمات/ })
+      ).toBeNull()
    })
 
    it('answers zero counts when the summary queries fail', async () => {
@@ -139,8 +146,10 @@ describe('settings page', () => {
          with an empty id. */
       setHeaders({})
 
-      await renderPage()
-
-      expect(screen.queryByRole('button', { name: /افزودن/ })).toBeNull()
+      await expect(AdvancedSettingsPage()).rejects.toThrow('NEXT_NOT_FOUND')
+      render(await SettingsPage())
+      expect(
+         screen.queryByRole('link', { name: /کلیدها و تنظیمات/ })
+      ).toBeNull()
    })
 })

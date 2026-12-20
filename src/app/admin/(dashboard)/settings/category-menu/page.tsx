@@ -1,4 +1,5 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { SettingsLayout } from '@/components/admin/shared/settings-layout'
 import { readCategoryMenuSettings } from '@/lib/category-menu-settings'
 import { buildCategoryPaths } from '@/lib/category-tree'
 import { isPrimaryAdministrator } from '@/lib/permissions'
@@ -29,19 +30,27 @@ export default async function CategoryMenuPage() {
    ])
    const paths = buildCategoryPaths(categories)
    return (
-      <div dir="rtl" className="space-y-6 py-5">
-         <AdminPageHeader title={t('title')} description={t('description')} />
-         {categories.length > 500 ? (
-            <p role="alert">{t('limit')}</p>
-         ) : (
-            <CategoryMenuForm
-               categories={categories.map((row) => ({
-                  ...row,
-                  title: paths.get(row.id) ?? row.title,
-               }))}
-               initialSettings={settings}
+      <SettingsLayout
+         currentPath="/admin/settings/category-menu"
+         roles={actor.roles}
+      >
+         <div dir="rtl" className="space-y-6 py-5">
+            <AdminPageHeader
+               title={t('title')}
+               description={t('description')}
             />
-         )}
-      </div>
+            {categories.length > 500 ? (
+               <p role="alert">{t('limit')}</p>
+            ) : (
+               <CategoryMenuForm
+                  categories={categories.map((row) => ({
+                     ...row,
+                     title: paths.get(row.id) ?? row.title,
+                  }))}
+                  initialSettings={settings}
+               />
+            )}
+         </div>
+      </SettingsLayout>
    )
 }
