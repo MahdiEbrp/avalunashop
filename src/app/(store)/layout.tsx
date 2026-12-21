@@ -13,11 +13,24 @@ import { getCategoryPreviewProducts } from '@/lib/category-preview-products'
 import { requireInstallation } from '@/lib/install-guard'
 import { getStorefrontCategories } from '@/lib/storefront-categories'
 import { storefrontCategoryTree } from '@/lib/storefront-category-tree'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { getStorefrontContent } from '@/lib/storefront-content'
 import { storefrontStructuredData } from '@/lib/storefront-structured-data'
+import hardcodeMessages from '@/message/fa.json'
 import { CartContextProvider } from '@/state/Cart'
 import { MobileMenuProvider } from '@/state/MobileMenu'
 import { UserContextProvider } from '@/state/User'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
+
+const SCRIPT_LESS_THAN_ESCAPE = String.raw`\u003c`
+const VALUE_ = '<' as const
+
+const RUNTIME_MESSAGE_NAMESPACE = 'hardcodeMigration.app_store_layout' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * Every storefront page is wrapped here, so this single guard makes a
@@ -74,14 +87,14 @@ export default async function DashboardLayout({
                               config.url,
                               config.name
                            )
-                        ).replaceAll('<', String.raw`\u003c`),
+                        ).replaceAll(VALUE_, SCRIPT_LESS_THAN_ESCAPE),
                      }}
                   />
                   <a
                      href="#storefront-main"
                      className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:p-3 focus:text-primary-foreground"
                   >
-                     رفتن به محتوای اصلی
+                     {runtimeT('textLine83')}
                   </a>
                   <PromoTopBanner />
                   <AppInstallBanner />

@@ -1,16 +1,44 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { Label } from '@/components/admin/ui/label'
 import { ButtonBase } from '@/components/ui/button-base'
 import { toLatinDigits } from '@/lib/digits'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { isEmailValid } from '@/lib/validators'
+import hardcodeMessages from '@/message/fa.json'
 import { Loader } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import * as React from 'react'
+
+const ADMIN = '/admin' as const
+const PASSWORD = 'password' as const
+const EMAIL = 'email' as const
+const API_ADMIN_AUTH_PASSWORD = '/api/admin/auth/password' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const RESPONSE_STATUS_T_TOO_MAN_429 = 429
+const API_ADMIN_AUTH_OTP_EMAIL_TRY = '/api/admin/auth/otp/email/try' as const
+const STRING_SET_STEP_OTP = 'otp' as const
+const API_ADMIN_AUTH_OTP_EMAIL_VERIFY =
+   '/api/admin/auth/otp/email/verify' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_login_components_user_auth_form' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 type UserAuthFormProps = React.HTMLAttributes<HTMLDivElement>
 
@@ -20,7 +48,7 @@ const OTP_LENGTH = 6
    server and a redirect into the panel. */
 function enterAdminPanel() {
    globalThis.location.assign(
-      new URL('/admin', globalThis.location.origin).toString()
+      new URL(ADMIN, globalThis.location.origin).toString()
    )
 }
 
@@ -33,8 +61,8 @@ export function UserAuthForm({
    ...props
 }: Readonly<UserAuthFormProps>) {
    const t = useTranslations(MESSAGE_NAMESPACE.adminAuth)
-   const [method, setMethod] = React.useState<'password' | 'otp'>('password')
-   const [step, setStep] = React.useState<'email' | 'otp'>('email')
+   const [method, setMethod] = React.useState<'password' | 'otp'>(PASSWORD)
+   const [step, setStep] = React.useState<'email' | 'otp'>(EMAIL)
    const [email, setEmail] = React.useState('')
    const [password, setPassword] = React.useState('')
    const [otp, setOtp] = React.useState('')
@@ -46,9 +74,9 @@ export function UserAuthForm({
       setIsLoading(true)
 
       try {
-         const response = await fetch('/api/admin/auth/password', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+         const response = await fetch(API_ADMIN_AUTH_PASSWORD, {
+            method: HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({ email, password }),
             cache: FETCH_CACHE_NO_STORE,
          })
@@ -59,7 +87,9 @@ export function UserAuthForm({
          }
 
          setError(
-            response.status === 429 ? t('tooMany') : t('invalidCredentials')
+            response.status === RESPONSE_STATUS_T_TOO_MAN_429
+               ? t('tooMany')
+               : t('invalidCredentials')
          )
       } catch {
          setError(t('network'))
@@ -73,21 +103,23 @@ export function UserAuthForm({
       setIsLoading(true)
 
       try {
-         const response = await fetch('/api/admin/auth/otp/email/try', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+         const response = await fetch(API_ADMIN_AUTH_OTP_EMAIL_TRY, {
+            method: HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({ email }),
             cache: FETCH_CACHE_NO_STORE,
          })
 
          if (!response.ok) {
             setError(
-               response.status === 429 ? t('tooMany') : t('requestFailed')
+               response.status === RESPONSE_STATUS_T_TOO_MAN_429
+                  ? t('tooMany')
+                  : t('requestFailed')
             )
             return
          }
 
-         setStep('otp')
+         setStep(STRING_SET_STEP_OTP)
       } catch {
          setError(t('network'))
       } finally {
@@ -100,9 +132,9 @@ export function UserAuthForm({
       setIsLoading(true)
 
       try {
-         const response = await fetch('/api/admin/auth/otp/email/verify', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+         const response = await fetch(API_ADMIN_AUTH_OTP_EMAIL_VERIFY, {
+            method: HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({ email, OTP: otp }),
             cache: FETCH_CACHE_NO_STORE,
          })
@@ -112,7 +144,11 @@ export function UserAuthForm({
             return
          }
 
-         setError(response.status === 429 ? t('tooMany') : t('invalidCode'))
+         setError(
+            response.status === RESPONSE_STATUS_T_TOO_MAN_429
+               ? t('tooMany')
+               : t('invalidCode')
+         )
       } catch {
          setError(t('network'))
       } finally {
@@ -121,7 +157,7 @@ export function UserAuthForm({
    }
 
    function useAnotherEmail() {
-      setStep('email')
+      setStep(EMAIL)
       setOtp('')
       setError(null)
    }
@@ -140,7 +176,7 @@ export function UserAuthForm({
             id="email"
             dir="ltr"
             className="text-start"
-            placeholder="name@example.com"
+            placeholder={runtimeT('placeholderLine143')}
             type="email"
             inputMode="email"
             autoCapitalize="none"
@@ -162,19 +198,21 @@ export function UserAuthForm({
          className="text-sm text-muted-foreground underline underline-offset-4"
          onClick={() => {
             setMethod((current) =>
-               current === 'password' ? 'otp' : 'password'
+               current === PASSWORD ? STRING_SET_STEP_OTP : PASSWORD
             )
-            setStep('email')
+            setStep(EMAIL)
             setPassword('')
             setOtp('')
             setError(null)
          }}
       >
-         {method === 'password' ? t('loginWithOtp') : t('loginWithPassword')}
+         {method === PASSWORD ? t('loginWithOtp') : t('loginWithPassword')}
       </ButtonBase>
    )
 
-   if (method === 'password') {
+   // This is a public type discriminant, not a secret comparison.
+   // eslint-disable-next-line security/detect-possible-timing-attacks -- No sensitive input is compared.
+   if (method === PASSWORD) {
       return (
          <div className={cn('grid gap-6', className)} {...props}>
             <form
@@ -233,7 +271,7 @@ export function UserAuthForm({
 
    return (
       <div className={cn('grid gap-6', className)} {...props}>
-         {step === 'email' ? (
+         {step === EMAIL ? (
             <form
                className="grid gap-4"
                onSubmit={(event) => {
@@ -270,7 +308,7 @@ export function UserAuthForm({
                      id="otp"
                      dir="ltr"
                      className="text-start tracking-normal"
-                     placeholder="123456"
+                     placeholder={runtimeT('placeholderLine273')}
                      inputMode="numeric"
                      autoComplete="one-time-code"
                      maxLength={OTP_LENGTH}

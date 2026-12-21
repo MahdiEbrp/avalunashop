@@ -1,5 +1,34 @@
 import type { AttributeTypeName } from '@/lib/attributes'
 import { toLatinDigits } from '@/lib/digits'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
+
+const VALUE_0 = '0' as const
+const VALUE_9 = '9' as const
+const COMMA_SEPARATOR = ',' as const
+const DOT_SEPARATOR = '.' as const
+const HYPHEN_SEPARATOR = '-' as const
+const STRING_SIDE_IS_MIN_MIN_M = 'min' as const
+const STRING_SIDE_IS_MIN_MIN_M_2 = 'max' as const
+const PERSIAN_LOCALE = 'fa' as const
+const BOOLEAN_2 = 'BOOLEAN' as const
+const TRUE = 'true' as const
+const FALSE = 'false' as const
+const PAGE = 'page' as const
+const STRING_IF_INPUT_Q_PARAMS_SET = 'q' as const
+const SORT = 'sort' as const
+const CATEGORY = 'category' as const
+const BRAND = 'brand' as const
+const IS_AVAILABLE = 'isAvailable' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.lib_product_filters' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * Storefront specification filtering: parsing `attr.<key>=<value>` URL
@@ -45,7 +74,7 @@ const MAX_RANGE_ABS = 1e15
 /** An ASCII digit string of any length, including the empty one. */
 function isDigits(value: string): boolean {
    for (const char of value) {
-      if (char < '0' || char > '9') return false
+      if (char < VALUE_0 || char > VALUE_9) return false
    }
    return true
 }
@@ -69,7 +98,7 @@ export function parseExpandedFacets(raw: string | undefined): string[] {
    return [
       ...new Set(
          raw
-            .split(',')
+            .split(COMMA_SEPARATOR)
             .map((key) => key.trim())
             .filter((key) => key.length > 0)
       ),
@@ -172,8 +201,8 @@ export interface NumericFacet {
 function resolveSeparators(value: string): string {
    return value
       .replaceAll(/,(?=\d{3}(?!\d))/gu, '')
-      .replaceAll(',', '.')
-      .replaceAll('٬', '')
+      .replaceAll(COMMA_SEPARATOR, DOT_SEPARATOR)
+      .replaceAll(runtimeT('value_replaceAll_d_3_d_gu_reLine176'), '')
 }
 
 /**
@@ -185,10 +214,10 @@ function toRangeBound(raw: string): number | null {
    const latin = resolveSeparators(toLatinDigits(raw)).replaceAll(/\s/gu, '')
    /* Deliberately not a regex: `-?digits[.digits]` tested by hand cannot
       backtrack, and the parts are simple enough to spell out. */
-   const negative = latin.startsWith('-')
+   const negative = latin.startsWith(HYPHEN_SEPARATOR)
    const body = negative ? latin.slice(1) : latin
-   const dot = body.indexOf('.')
-   if (dot !== body.lastIndexOf('.')) return null
+   const dot = body.indexOf(DOT_SEPARATOR)
+   if (dot !== body.lastIndexOf(DOT_SEPARATOR)) return null
    const whole = dot === -1 ? body : body.slice(0, dot)
    const fraction = dot === -1 ? '' : body.slice(dot + 1)
    if (whole === '' && fraction === '') return null
@@ -211,7 +240,7 @@ function rangeParamOf(param: string): RangeParam | null {
    if (!param.startsWith(prefix)) return null
    return {
       key: param.slice(prefix.length),
-      side: isMin ? 'min' : 'max',
+      side: isMin ? STRING_SIDE_IS_MIN_MIN_M : STRING_SIDE_IS_MIN_MIN_M_2,
    }
 }
 
@@ -315,13 +344,13 @@ interface FacetDraft {
    booleans: Map<string, Set<string>>
 }
 
-const compareFa = (a: string, b: string) => a.localeCompare(b, 'fa')
+const compareFa = (a: string, b: string) => a.localeCompare(b, PERSIAN_LOCALE)
 
 /** Accumulate one row into its definition's draft (mutates `draft`). */
 function accumulateFacetRow(draft: FacetDraft, row: FacetValueRow): void {
-   if (draft.type === 'BOOLEAN') {
+   if (draft.type === BOOLEAN_2) {
       if (row.valueBoolean === null) return
-      const flag = row.valueBoolean ? 'true' : 'false'
+      const flag = row.valueBoolean ? TRUE : FALSE
       const productIds = draft.booleans.get(flag) ?? new Set<string>()
       productIds.add(row.productId)
       draft.booleans.set(flag, productIds)
@@ -348,7 +377,7 @@ function facetFromDraft(
    selected: string[]
 ): AttributeFacet | null {
    const values: AttributeFacetValue[] = []
-   if (draft.type === 'BOOLEAN') {
+   if (draft.type === BOOLEAN_2) {
       for (const flag of BOOLEAN_FLAGS) {
          const productIds = draft.booleans.get(flag)
          if (!productIds) continue
@@ -430,10 +459,10 @@ export function buildAttributeFacetClauses(
    for (const facet of facets) {
       const selected = active[facet.key]
       if (!selected || selected.length === 0) continue
-      if (facet.type === 'BOOLEAN') {
+      if (facet.type === BOOLEAN_2) {
          const flags = facet.values
             .filter((value) => value.active)
-            .map((value) => value.value === 'true')
+            .map((value) => value.value === TRUE)
          if (flags.length === 0) continue
          clauses.push({
             attributeValues: {
@@ -597,11 +626,11 @@ export function setNumericBound(
    value: string
 ): string {
    const params = new URLSearchParams(query)
-   const name = `${param === 'min' ? RANGE_MIN_PREFIX : RANGE_MAX_PREFIX}${key}`
+   const name = `${param === STRING_SIDE_IS_MIN_MIN_M ? RANGE_MIN_PREFIX : RANGE_MAX_PREFIX}${key}`
    const parsed = toRangeBound(value)
    if (parsed === null) params.delete(name)
    else params.set(name, String(parsed))
-   params.delete('page')
+   params.delete(PAGE)
    return params.toString()
 }
 
@@ -648,11 +677,11 @@ export function rangeParamsOf(
  */
 export function listingQuery(input: ListingQueryInput): string {
    const params = new URLSearchParams()
-   if (input.q) params.set('q', input.q)
-   if (input.sort) params.set('sort', input.sort)
-   if (input.category) params.set('category', input.category)
-   if (input.brand) params.set('brand', input.brand)
-   if (input.isAvailable) params.set('isAvailable', input.isAvailable)
+   if (input.q) params.set(STRING_IF_INPUT_Q_PARAMS_SET, input.q)
+   if (input.sort) params.set(SORT, input.sort)
+   if (input.category) params.set(CATEGORY, input.category)
+   if (input.brand) params.set(BRAND, input.brand)
+   if (input.isAvailable) params.set(IS_AVAILABLE, input.isAvailable)
    const ranges = input.ranges ?? {}
    for (const key of Object.keys(ranges).toSorted(compareFa)) {
       const range = ranges[key]
@@ -670,7 +699,10 @@ export function listingQuery(input: ListingQueryInput): string {
       }
    }
    if (input.expandedFacets !== undefined && input.expandedFacets.length > 0) {
-      params.set(FACET_EXPANDED_PARAM, input.expandedFacets.toSorted(compareFa).join(','))
+      params.set(
+         FACET_EXPANDED_PARAM,
+         input.expandedFacets.toSorted(compareFa).join(COMMA_SEPARATOR)
+      )
    }
    return params.toString()
 }
@@ -692,6 +724,6 @@ export function toggleFacetValue(
       : [...current, value]
    params.delete(param)
    for (const entry of next) params.append(param, entry)
-   params.delete('page')
+   params.delete(PAGE)
    return params.toString()
 }

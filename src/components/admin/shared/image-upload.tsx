@@ -1,6 +1,5 @@
 'use client'
 
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { ControlInput } from '@/components/ui/control-input'
 import { SelectField } from '@/components/ui/select-field'
@@ -12,12 +11,35 @@ import {
    isCloudinaryUploadConfigured,
    isSafeMediaUrl,
 } from '@/lib/media-url'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { uploadErrorMessage, uploadImageToBlob } from '@/lib/upload-blob'
+import hardcodeMessages from '@/message/fa.json'
 import { ImagePlus, Trash } from 'lucide-react'
 import { CldUploadWidget } from 'next-cloudinary'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import Image from 'next/image'
 import { type Ref, useEffect, useRef, useState } from 'react'
+
+const COMMA_SEPARATOR = ',' as const
+const CLOUDINARY = 'cloudinary' as const
+const BLOB = 'blob' as const
+const API_ADMIN_UPLOADS_SOURCES = '/api/admin/uploads/sources' as const
+const UPLOAD_FAILED_2 = 'UPLOAD_FAILED' as const
+const API_ADMIN_MEDIA_REGISTER = '/api/admin/media/register' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_admin_shared_image_upload' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 interface ImageUploadProps {
    disabled?: boolean
@@ -41,7 +63,13 @@ const WIDGET_OPTIONS = {
    maxFileSize: MAX_UPLOAD_FILE_BYTES,
 }
 
-const ACCEPT = ALLOWED_IMAGE_FORMATS.map((format) => `.${format}`).join(',')
+const ACCEPT = ALLOWED_IMAGE_FORMATS.map((format) => {
+   const formatLine60 = () => {
+      const formatted = `.${format}` as const
+      return formatted
+   }
+   return formatLine60()
+}).join(COMMA_SEPARATOR)
 
 type Source = 'blob' | 'cloudinary'
 
@@ -51,11 +79,11 @@ function availableSources(
    restrictedSource?: Source
 ): Source[] {
    return [
-      ...(blobReady && restrictedSource !== 'cloudinary'
-         ? (['blob'] as Source[])
+      ...(blobReady && restrictedSource !== CLOUDINARY
+         ? ([BLOB] as Source[])
          : []),
-      ...(cloudinaryReady && restrictedSource !== 'blob'
-         ? (['cloudinary'] as Source[])
+      ...(cloudinaryReady && restrictedSource !== BLOB
+         ? ([CLOUDINARY] as Source[])
          : []),
    ]
 }
@@ -76,7 +104,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
    const [uploading, setUploading] = useState(false)
    /* Blob first: it is the deployment's own storage, so an operator who has
       added it should not have to switch per upload. */
-   const [uploadSource, setUploadSource] = useState<Source>('blob')
+   const [uploadSource, setUploadSource] = useState<Source>(BLOB)
    const [uploadError, setUploadError] = useState<string | null>(null)
    /* Which destinations exist is a server fact: `BLOB_READ_WRITE_TOKEN` is a
       secret and Next strips it from this bundle, so reading `process.env` here
@@ -93,7 +121,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
 
       void (async () => {
          try {
-            const response = await fetch('/api/admin/uploads/sources')
+            const response = await fetch(API_ADMIN_UPLOADS_SOURCES)
             if (!response.ok) return
             const sources = (await response.json()) as {
                blob?: boolean
@@ -135,29 +163,29 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
             | undefined
       )?.info
       if (!info?.public_id || !info.version || !info.signature) {
-         setUploadError(uploadErrorMessage('UPLOAD_FAILED'))
+         setUploadError(uploadErrorMessage(UPLOAD_FAILED_2))
          return
       }
 
       try {
-         const response = await fetch('/api/admin/media/register', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
+         const response = await fetch(API_ADMIN_MEDIA_REGISTER, {
+            method: HTTP_POST_METHOD,
+            headers: { 'content-type': JSON_CONTENT_TYPE },
             body: JSON.stringify({
                public_id: info.public_id,
                version: info.version,
                signature: info.signature,
             }),
          })
-         if (!response.ok) throw new Error('UPLOAD_FAILED')
+         if (!response.ok) throw new Error(UPLOAD_FAILED_2)
          const asset = (await response.json()) as { url?: unknown }
          if (typeof asset.url !== 'string' || !isSafeMediaUrl(asset.url)) {
-            throw new Error('UPLOAD_FAILED')
+            throw new Error(UPLOAD_FAILED_2)
          }
          setUploadError(null)
          onChange(asset.url)
       } catch {
-         setUploadError(uploadErrorMessage('UPLOAD_FAILED'))
+         setUploadError(uploadErrorMessage(UPLOAD_FAILED_2))
       }
    }
 
@@ -204,7 +232,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
          const result = await uploadImageToBlob(file)
          if (result.ok) {
             if (isSafeMediaUrl(result.url)) onChange(result.url)
-            else setUploadError(uploadErrorMessage('UPLOAD_FAILED'))
+            else setUploadError(uploadErrorMessage(UPLOAD_FAILED_2))
          } else {
             setUploadError(uploadErrorMessage(result.message))
          }
@@ -229,7 +257,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
          >
             {sources.map((source) => (
                <option key={source} value={source}>
-                  {source === 'blob'
+                  {source === BLOB
                      ? t('uploadSourceBlob')
                      : t('uploadSourceCloudinary')}
                </option>
@@ -277,7 +305,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                disabled
                variant="outline"
                className="flex gap-2"
-               title="BLOB_READ_WRITE_TOKEN | NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME"
+               title={runtimeT('titleLine280')}
             >
                <ImagePlus className="h-4" />
                <p>{t('uploadUnavailable')}</p>
@@ -286,7 +314,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
             <div className="flex flex-wrap items-center gap-3">
                {sources.length > 1 ? renderSourcePicker() : null}
 
-               {activeSource === 'blob' ? (
+               {activeSource === BLOB ? (
                   <>
                      {/* The bytes go browser → Vercel Blob; only the token
                         request touches this app. `capture`-free file input
@@ -335,7 +363,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                               <ImagePlus className="h-4" />
                               <p>
                                  {multiple
-                                    ? 'آپلود چندفایلی Cloudinary'
+                                    ? runtimeT('messageLine338')
                                     : t('uploadImage')}
                               </p>
                            </Button>

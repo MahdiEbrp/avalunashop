@@ -6,6 +6,8 @@ import { type VariantProps, cva } from 'class-variance-authority'
 import { Loader2 } from 'lucide-react'
 import * as React from 'react'
 
+const BUTTON = 'button' as const
+
 /**
  * Three heights, one scale. `sm` 36px, default 40px, `lg` 48px — every control
  * that shares a row picks the same step, so a search field and the button
@@ -16,6 +18,14 @@ export const CONTROL_HEIGHT = {
    default: 'h-10',
    lg: 'h-12',
    icon: 'h-10 w-10',
+} as const
+
+const BUTTON_SIZE_CLASSES = {
+   default: `${CONTROL_HEIGHT.default} px-4 py-2`,
+   sm: `${CONTROL_HEIGHT.sm} px-3`,
+   lg: `${CONTROL_HEIGHT.lg} px-6 text-base`,
+   icon: `${CONTROL_HEIGHT.icon} p-0`,
+   'icon-sm': 'h-9 w-9 p-0',
 } as const
 
 const buttonVariants = cva(
@@ -38,13 +48,7 @@ const buttonVariants = cva(
             link: 'text-foreground underline-offset-4 hover:underline',
             brand: 'bg-brand text-white hover:bg-brand/90',
          },
-         size: {
-            default: `${CONTROL_HEIGHT.default} px-4 py-2`,
-            sm: `${CONTROL_HEIGHT.sm} px-3`,
-            lg: `${CONTROL_HEIGHT.lg} px-6 text-base`,
-            icon: `${CONTROL_HEIGHT.icon} p-0`,
-            'icon-sm': 'h-9 w-9 p-0',
-         },
+         size: BUTTON_SIZE_CLASSES,
       },
       defaultVariants: {
          variant: 'default',
@@ -83,7 +87,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       },
       ref
    ) => {
-      const Comp = asChild ? Slot : 'button'
+      const Comp = asChild ? Slot : BUTTON
 
       if (asChild) {
          return (

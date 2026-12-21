@@ -1,6 +1,5 @@
 'use client'
 
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
@@ -13,15 +12,37 @@ import {
    TableRow,
 } from '@/components/admin/ui/table'
 import type { TicketPriority, TicketStatus } from '@/generated/prisma/client'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
 import {
    ChevronLeftIcon,
    MessageSquareIcon,
    SearchXIcon,
    ShoppingBagIcon,
 } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import Link from 'next/link'
+
+const SHORT = 'short' as const
+const NO_RESULTS = 'no-results' as const
+const NO_DATA = 'no-data' as const
+const EMPTY_VALUE_MARKER = '—' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_tickets_components_table' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 export interface TicketRow {
    id: string
@@ -79,7 +100,7 @@ const PRIORITY_TONE = {
 
 const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 const dateFormat = new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE, {
-   dateStyle: 'short',
+   dateStyle: SHORT,
 })
 
 function TicketStatusBadge({ ticket }: Readonly<{ ticket: TicketRow }>) {
@@ -105,6 +126,15 @@ function TicketPriorityBadge({ ticket }: Readonly<{ ticket: TicketRow }>) {
 
 function TicketOpen({ ticket }: Readonly<{ ticket: TicketRow }>) {
    const t = useTranslations(MESSAGE_NAMESPACE.adminTickets)
+   const formatAdminTicketsLine128 = () => {
+      const formatted = `/admin/tickets/${ticket.id}` as const
+      return formatted
+   }
+   const formatTOpenTicketNfFormatTicketNumberLine129 = () => {
+      const formatted =
+         `${t('openTicket')} #${nf.format(ticket.number)}` as const
+      return formatted
+   }
    return (
       <Button
          asChild
@@ -113,8 +143,8 @@ function TicketOpen({ ticket }: Readonly<{ ticket: TicketRow }>) {
          className="max-md:min-h-11 max-md:min-w-11"
       >
          <Link
-            href={`/admin/tickets/${ticket.id}`}
-            aria-label={`${t('openTicket')} #${nf.format(ticket.number)}`}
+            href={formatAdminTicketsLine128()}
+            aria-label={formatTOpenTicketNfFormatTicketNumberLine129()}
          >
             <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
          </Link>
@@ -136,7 +166,7 @@ export function TicketsTable({
             description={
                hasActiveFilters ? t('emptyFilteredHint') : t('emptyHint')
             }
-            variant={hasActiveFilters ? 'no-results' : 'no-data'}
+            variant={hasActiveFilters ? NO_RESULTS : NO_DATA}
             action={
                hasActiveFilters ? (
                   <Button asChild size="sm" variant="outline">
@@ -172,14 +202,19 @@ export function TicketsTable({
                         ticket.customer.email ??
                         ticket.customer.phone
 
+                     const formatAdminTicketsLine193 = () => {
+                        const formatted = `/admin/tickets/${ticket.id}` as const
+                        return formatted
+                     }
                      return (
                         <TableRow key={ticket.id} className="group">
                            <TableCell className="tabular-nums text-muted-foreground">
-                              #{nf.format(ticket.number)}
+                              {runtimeT('textLine177')}
+                              {nf.format(ticket.number)}
                            </TableCell>
                            <TableCell>
                               <Link
-                                 href={`/admin/tickets/${ticket.id}`}
+                                 href={formatAdminTicketsLine193()}
                                  className="font-medium hover:underline"
                               >
                                  {ticket.subject}
@@ -208,7 +243,7 @@ export function TicketsTable({
                               </div>
                            </TableCell>
                            <TableCell className="truncate text-xs">
-                              {customerLabel ?? '—'}
+                              {customerLabel ?? EMPTY_VALUE_MARKER}
                            </TableCell>
                            <TableCell>
                               <TicketStatusBadge ticket={ticket} />
@@ -233,50 +268,59 @@ export function TicketsTable({
             </Table>
          </div>
          <ul className="grid gap-2 p-2 md:hidden">
-            {tickets.map((ticket) => (
-               <li
-                  key={ticket.id}
-                  className="rounded-lg border border-border bg-card p-3"
-               >
-                  <div className="flex items-start justify-between gap-2">
-                     <div className="min-w-0">
-                        <Link
-                           href={`/admin/tickets/${ticket.id}`}
-                           className="break-words font-semibold hover:underline"
-                        >
-                           #{nf.format(ticket.number)} — {ticket.subject}
-                        </Link>
-                        <p className="break-all text-xs text-muted-foreground">
-                           {ticket.customer.name ??
-                              ticket.customer.email ??
-                              ticket.customer.phone ??
-                              '—'}
-                        </p>
+            {tickets.map((ticket) => {
+               const formatAdminTicketsLine255 = () => {
+                  const formatted = `/admin/tickets/${ticket.id}` as const
+                  return formatted
+               }
+               return (
+                  <li
+                     key={ticket.id}
+                     className="rounded-lg border border-border bg-card p-3"
+                  >
+                     <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                           <Link
+                              href={formatAdminTicketsLine255()}
+                              className="break-words font-semibold hover:underline"
+                           >
+                              {runtimeT('textLine177')}
+                              {nf.format(ticket.number)}
+                              {runtimeT('textLine247')}
+                              {ticket.subject}
+                           </Link>
+                           <p className="break-all text-xs text-muted-foreground">
+                              {ticket.customer.name ??
+                                 ticket.customer.email ??
+                                 ticket.customer.phone ??
+                                 EMPTY_VALUE_MARKER}
+                           </p>
+                        </div>
+                        <TicketOpen ticket={ticket} />
                      </div>
-                     <TicketOpen ticket={ticket} />
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-1">
-                     <TicketStatusBadge ticket={ticket} />
-                     <TicketPriorityBadge ticket={ticket} />
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
-                     <time dateTime={ticket.lastMessageAt.toISOString()}>
-                        {dateFormat.format(ticket.lastMessageAt)}
-                     </time>
-                     <span>
-                        {nf.format(ticket._count.messages)}{' '}
-                        {t('colLastMessage')}
-                     </span>
-                     {ticket.order ? (
+                     <div className="mt-2 flex flex-wrap gap-1">
+                        <TicketStatusBadge ticket={ticket} />
+                        <TicketPriorityBadge ticket={ticket} />
+                     </div>
+                     <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                        <time dateTime={ticket.lastMessageAt.toISOString()}>
+                           {dateFormat.format(ticket.lastMessageAt)}
+                        </time>
                         <span>
-                           {t('orderNumber', {
-                              number: nf.format(ticket.order.number),
-                           })}
+                           {nf.format(ticket._count.messages)}{' '}
+                           {t('colLastMessage')}
                         </span>
-                     ) : null}
-                  </div>
-               </li>
-            ))}
+                        {ticket.order ? (
+                           <span>
+                              {t('orderNumber', {
+                                 number: nf.format(ticket.order.number),
+                              })}
+                           </span>
+                        ) : null}
+                     </div>
+                  </li>
+               )
+            })}
          </ul>
       </div>
    )

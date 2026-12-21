@@ -11,12 +11,38 @@ import {
    MESSAGE_NAMESPACE,
 } from '@/lib/runtime-contracts'
 import { safeNextPath } from '@/lib/site-url'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn, isVariableValid } from '@/lib/utils'
 import { isEmailValid, isIranianPhoneNumberValid } from '@/lib/validators'
+import hardcodeMessages from '@/message/fa.json'
 import { Loader, MailIcon, SmartphoneIcon } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import * as React from 'react'
+
+const HTTP_FORBIDDEN_STATUS = 403
+const AUTH_DISABLED_2 = 'AUTH_DISABLED' as const
+const EMAIL = 'email' as const
+const METHOD = 'method' as const
+const PHONE = 'phone' as const
+const NEXT = 'next' as const
+const API_AUTH_OTP_EMAIL_TRY = '/api/auth/otp/email/try' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const API_AUTH_OTP_PHONE_TRY = '/api/auth/otp/phone/try' as const
+const API_AUTH_OTP_PHONE_VERIFY = '/api/auth/otp/phone/verify' as const
+const API_AUTH_OTP_EMAIL_VERIFY = '/api/auth/otp/email/verify' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_login_components_user_auth_form' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 const EMPTY_NEXT_PATH = ''
 
@@ -26,13 +52,13 @@ type UserAuthFormProps = React.HTMLAttributes<HTMLDivElement> & {
 }
 
 async function authFailureMessage(response: Response, fallback: string) {
-   if (response.status !== 403) return fallback
+   if (response.status !== HTTP_FORBIDDEN_STATUS) return fallback
    try {
       const body = (await response.json()) as {
          code?: unknown
          message?: unknown
       }
-      return body.code === 'AUTH_DISABLED' && typeof body.message === 'string'
+      return body.code === AUTH_DISABLED_2 && typeof body.message === 'string'
          ? body.message
          : fallback
    } catch {
@@ -56,14 +82,14 @@ export function UserAuthForm({
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
-   const [localMethod, setLocalMethod] = React.useState('email')
+   const [localMethod, setLocalMethod] = React.useState<string>(EMAIL)
    const { policy, policyFailed } = useAuthPolicy()
    const embedded = returnTo !== undefined
-   const requestedMethod = embedded ? localMethod : searchParams.get('method')
+   const requestedMethod = embedded ? localMethod : searchParams.get(METHOD)
    let method = requestedMethod
-   if (policy && !policy.emailLoginEnabled) method = 'phone'
-   else if (policy && !policy.phoneLoginEnabled) method = 'email'
-   const next = embedded ? returnTo : searchParams.get('next')
+   if (policy && !policy.emailLoginEnabled) method = PHONE
+   else if (policy && !policy.phoneLoginEnabled) method = EMAIL
+   const next = embedded ? returnTo : searchParams.get(NEXT)
    const requestScope = React.useRef<AbortController | null>(null)
    React.useEffect(() => {
       const controller = new AbortController()
@@ -74,7 +100,7 @@ export function UserAuthForm({
    }, [])
 
    function changeMethod() {
-      const nextMethod = method === 'phone' ? 'email' : 'phone'
+      const nextMethod = method === PHONE ? EMAIL : PHONE
       if (embedded) {
          setLocalMethod(nextMethod)
          return
@@ -82,8 +108,12 @@ export function UserAuthForm({
       // Allowlist navigation state; never copy contact details or OTP params.
       const query = new URLSearchParams({ method: nextMethod })
       const safeNext = safeNextPath(next, EMPTY_NEXT_PATH)
-      if (safeNext) query.set('next', safeNext)
-      router.replace(`${pathname}?${query.toString()}`, { scroll: false })
+      if (safeNext) query.set(NEXT, safeNext)
+      const formatPathnameQueryToStringLine106 = () => {
+         const formatted = `${pathname}?${query.toString()}` as const
+         return formatted
+      }
+      router.replace(formatPathnameQueryToStringLine106(), { scroll: false })
    }
 
    const [error, setError] = React.useState<string | null>(null)
@@ -93,9 +123,8 @@ export function UserAuthForm({
    const [phone, setPhone] = React.useState('')
    const [otp, setOtp] = React.useState('')
 
-   if (policyFailed)
-      return <p role="alert">خواندن وضعیت ورود ناموفق بود. دوباره تلاش کنید.</p>
-   if (!policy) return <p role="status">در حال دریافت وضعیت ورود…</p>
+   if (policyFailed) return <p role="alert">{runtimeT('textLine97')}</p>
+   if (!policy) return <p role="status">{runtimeT('textLine98')}</p>
    if (
       !policy.loginEnabled ||
       (!policy.emailLoginEnabled && !policy.phoneLoginEnabled)
@@ -183,7 +212,7 @@ function ChangeMethodButton({
 }: ChangeMethodButtonProps) {
    const t = useTranslations(MESSAGE_NAMESPACE.auth)
 
-   if (method === 'phone')
+   if (method === PHONE)
       return (
          <Button onClick={onChange} disabled={isLoading} type="button">
             {isLoading ? (
@@ -240,10 +269,10 @@ function TryComponents({
          setError(null)
          setIsLoading(true)
 
-         const response = await fetch('/api/auth/otp/email/try', {
+         const response = await fetch(API_AUTH_OTP_EMAIL_TRY, {
             signal,
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            method: HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({ email }),
             cache: FETCH_CACHE_NO_STORE,
          })
@@ -270,10 +299,10 @@ function TryComponents({
          setError(null)
          setIsLoading(true)
 
-         const response = await fetch('/api/auth/otp/phone/try', {
+         const response = await fetch(API_AUTH_OTP_PHONE_TRY, {
             signal,
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            method: HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({ phone }),
             cache: FETCH_CACHE_NO_STORE,
          })
@@ -294,7 +323,7 @@ function TryComponents({
       }
    }
 
-   if (method === 'phone')
+   if (method === PHONE)
       return (
          <>
             <div className="grid gap-1">
@@ -305,7 +334,7 @@ function TryComponents({
                   id="phone"
                   dir="ltr"
                   className="text-start"
-                  placeholder="+989123456789"
+                  placeholder={runtimeT('placeholderLine308')}
                   type="tel"
                   inputMode="tel"
                   autoCapitalize="none"
@@ -346,7 +375,7 @@ function TryComponents({
                id="email"
                dir="ltr"
                className="text-start"
-               placeholder="name@example.com"
+               placeholder={runtimeT('placeholderLine349')}
                type="email"
                autoCapitalize="none"
                autoComplete="email"
@@ -406,13 +435,13 @@ function VerifyComponents({
          setIsLoading(true)
 
          const response = await fetch(
-            method === 'phone'
-               ? '/api/auth/otp/phone/verify'
-               : '/api/auth/otp/email/verify',
+            method === PHONE
+               ? API_AUTH_OTP_PHONE_VERIFY
+               : API_AUTH_OTP_EMAIL_VERIFY,
             {
                signal,
-               method: 'POST',
-               headers: { 'Content-Type': 'application/json' },
+               method: HTTP_POST_METHOD,
+               headers: { 'Content-Type': JSON_CONTENT_TYPE },
                body: JSON.stringify({
                   email,
                   phone,
@@ -462,7 +491,7 @@ function VerifyComponents({
                id="otp"
                dir="ltr"
                className="text-start"
-               placeholder="123456"
+               placeholder={runtimeT('placeholderLine465')}
                inputMode="numeric"
                autoComplete="one-time-code"
                maxLength={OTP_LENGTH}

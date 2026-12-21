@@ -1,16 +1,36 @@
 'use client'
 
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ContentMenu } from '@/components/content/content-menu'
 import { CategoryLabel } from '@/components/layout/category-label'
 import { Button } from '@/components/ui/button'
 import { Drawer } from '@/components/ui/drawer'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { categoryHref } from '@/lib/storefront-category-tree'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
 import { useMobileMenu } from '@/state/MobileMenu'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
+
+const CATEGORIES_EXPANDED_CATEG_9 = 9
+const LESS = 'less' as const
+const MORE = 'more' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_layout_mobile_category_drawer' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 export interface DrawerCategory {
    id: string
@@ -55,10 +75,14 @@ export function MobileCategoryDrawer({
                {t('categoriesLabel')}
             </p>
             <DrawerCategoryTree
-               categories={expanded ? categories : categories.slice(0, 9)}
+               categories={
+                  expanded
+                     ? categories
+                     : categories.slice(0, CATEGORIES_EXPANDED_CATEG_9)
+               }
                onNavigate={close}
             />
-            {categories.length > 9 && (
+            {categories.length > CATEGORIES_EXPANDED_CATEG_9 && (
                <Button
                   variant="ghost"
                   aria-expanded={expanded}
@@ -66,7 +90,7 @@ export function MobileCategoryDrawer({
                      setExpanded((value) => !value)
                   }}
                >
-                  {menuT(expanded ? 'less' : 'more')}
+                  {menuT(expanded ? LESS : MORE)}
                </Button>
             )}
 
@@ -106,7 +130,8 @@ function DrawerCategoryTree({
                {category.children && category.children.length > 0 ? (
                   <details className="ms-3 border-s border-border ps-2">
                      <summary className="min-h-10 cursor-pointer px-2 py-2 text-xs text-muted-foreground">
-                        زیردسته‌های {category.title}
+                        {runtimeT('textLine108')}
+                        {category.title}
                      </summary>
                      <DrawerCategoryTree
                         categories={category.children}

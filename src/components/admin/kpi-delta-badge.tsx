@@ -1,12 +1,28 @@
 import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 /**
  * Compact delta badge shared by the dashboard KPI cards. Colours are semantic
  * only: green for a positive trend, red for negative, neutral otherwise.
  */
 import { cn } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 
-const fa = (value: number) => new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(value)
+const FLAT = 'flat' as const
+const STRING_DIRECTION_UP = 'up' as const
+const DOWN = 'down' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_admin_kpi_delta_badge' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
+
+const fa = (value: number) =>
+   new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(value)
 
 const STYLE_BY_DIRECTION = {
    up: 'bg-success/10 text-success',
@@ -23,18 +39,18 @@ export const DeltaBadge = ({
    deltaLabel?: string
    className?: string
 }>) => {
-   let direction: keyof typeof STYLE_BY_DIRECTION = 'flat'
+   let direction: keyof typeof STYLE_BY_DIRECTION = FLAT
    let Icon = Minus
-   let text = '۰٪'
+   let text = runtimeT('messageLine28')
 
    if (deltaPct > 0) {
-      direction = 'up'
+      direction = STRING_DIRECTION_UP
       Icon = TrendingUp
-      text = `+${fa(deltaPct)}٪`
+      text = runtimeT('formatLine33', { value0: fa(deltaPct) })
    } else if (deltaPct < 0) {
-      direction = 'down'
+      direction = DOWN
       Icon = TrendingDown
-      text = `-${fa(Math.abs(deltaPct))}٪`
+      text = runtimeT('formatLine37', { value0: fa(Math.abs(deltaPct)) })
    }
 
    return (

@@ -4,6 +4,12 @@ import { sendTransactionalSMS } from '@/lib/sms'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 
+const PHONE_SUFFIX_START_OFFSET = -4
+const ORDER_PAID_BODY = 'orderPaidBody' as const
+const REFUND_RECEIVED_BODY = 'refundReceivedBody' as const
+const ORDER_SHIPPED_BODY = 'orderShippedBody' as const
+const TRACKING_PENDING = 'trackingPending' as const
+
 const PERSIAN_LOCALE = 'fa' as const
 const NOTIFICATIONS = 'notifications' as const
 const EMAIL = 'email' as const
@@ -93,7 +99,7 @@ export function redactRecipient(channel: NotificationChannel, value: string) {
    /* Keep the last four digits: enough for an operator to identify the
       recipient on request, not enough to be a usable phone number. */
    const formatValueSlice_4 = () => {
-      const formatted = `***${value.slice(-4)}` as const
+      const formatted = `***${value.slice(PHONE_SUFFIX_START_OFFSET)}` as const
       return formatted
    }
    return value.length > LIMIT_4 ? formatValueSlice_4() : REDACTION_MARKER
@@ -259,11 +265,17 @@ async function notifyOrderPaidEmail(input: {
       recipient: email,
       context: input.context,
       send: () => {
-         const formatMulti = () =>
-            `<div dir="rtl" style="font-family:sans-serif;line-height:1.9">${faT(
-               'orderPaidBody',
-               { orderNumber: String(input.orderNumber), amount: input.amount }
-            )}</div>`
+         const formatMulti = () => {
+            const formatDivDirRtlStyleFontFamilySansSerifLineHeighLine268 =
+               `<div dir="rtl" style="font-family:sans-serif;line-height:1.9">${faT(
+                  ORDER_PAID_BODY,
+                  {
+                     orderNumber: String(input.orderNumber),
+                     amount: input.amount,
+                  }
+               )}</div>` as const
+            return formatDivDirRtlStyleFontFamilySansSerifLineHeighLine268
+         }
          return sendMail({
             name: faT(BRAND_NAME),
             to: email,
@@ -343,11 +355,14 @@ export async function notifyRefundReceived(input: {
       recipient: email,
       context: input.context,
       send: () => {
-         const formatMulti_2 = () =>
-            `<div dir="rtl" style="font-family:sans-serif;line-height:1.9">${faT(
-               'refundReceivedBody',
-               { orderNumber: String(input.orderNumber), amount }
-            )}</div>`
+         const formatMulti_2 = () => {
+            const formatDivDirRtlStyleFontFamilySansSerifLineHeighLine352 =
+               `<div dir="rtl" style="font-family:sans-serif;line-height:1.9">${faT(
+                  REFUND_RECEIVED_BODY,
+                  { orderNumber: String(input.orderNumber), amount }
+               )}</div>` as const
+            return formatDivDirRtlStyleFontFamilySansSerifLineHeighLine352
+         }
          return sendMail({
             name: faT(BRAND_NAME),
             to: email,
@@ -379,14 +394,17 @@ export async function notifyOrderShipped(input: {
       recipient: email,
       context: input.context,
       send: () => {
-         const formatMulti_3 = () =>
-            `<div dir="rtl" style="font-family:sans-serif;line-height:1.9">${faT(
-               'orderShippedBody',
-               {
-                  orderNumber: String(input.orderNumber),
-                  tracking: input.trackingNumber ?? faT('trackingPending'),
-               }
-            )}</div>`
+         const formatMulti_3 = () => {
+            const formatDivDirRtlStyleFontFamilySansSerifLineHeighLine388 =
+               `<div dir="rtl" style="font-family:sans-serif;line-height:1.9">${faT(
+                  ORDER_SHIPPED_BODY,
+                  {
+                     orderNumber: String(input.orderNumber),
+                     tracking: input.trackingNumber ?? faT(TRACKING_PENDING),
+                  }
+               )}</div>` as const
+            return formatDivDirRtlStyleFontFamilySansSerifLineHeighLine388
+         }
          return sendMail({
             name: faT(BRAND_NAME),
             to: email,

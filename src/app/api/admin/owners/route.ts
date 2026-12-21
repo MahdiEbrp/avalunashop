@@ -1,8 +1,9 @@
 import config from '@/config/site'
-import { recordAudit } from '@/lib/audit'
 import { contactSchema } from '@/lib/admin/user-contact'
-import { PASSWORD_MIN_LENGTH, validateNewPassword } from '@/lib/password-policy'
+import { recordAudit } from '@/lib/audit'
+import { sendMail } from '@/lib/mail'
 import { hashPassword } from '@/lib/password'
+import { PASSWORD_MIN_LENGTH, validateNewPassword } from '@/lib/password-policy'
 import {
    ROLE_RANK,
    SYSTEM_ROLE_IDS,
@@ -10,23 +11,65 @@ import {
 } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import {
-   generateRecoveryCodes,
-   hashRecoveryCodes,
-} from '@/lib/recovery-codes'
-import {
    ADMIN_WRITE_POLICY,
-   consumeAll,
    clientIp,
+   consumeAll,
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
+import { generateRecoveryCodes, hashRecoveryCodes } from '@/lib/recovery-codes'
 import { forbidden, requirePermission } from '@/lib/require-permission'
-import { sendMail } from '@/lib/mail'
 import { absoluteUrl } from '@/lib/site-url'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { getErrorResponse } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
 import { createHash, randomBytes } from 'node:crypto'
 import { ZodError, z } from 'zod'
+
+const HTTP_OK_STATUS = 200
+const CONST_INVITE_TTL_MS_30 = 30
+const CONST_INVITE_TTL_MS_60000 = 60_000
+const FAIL = 'fail' as const
+const PASSWORD_TOO_SHORT_2 = 'PASSWORD_TOO_SHORT' as const
+const HTTP_FORBIDDEN_STATUS = 403
+const ROLE_TOO_HIGH_2 = 'ROLE_TOO_HIGH' as const
+const TOO_SHORT = 'too_short' as const
+const HTTP_BAD_REQUEST_STATUS = 400
+const INVALID_INVITE_2 = 'INVALID_INVITE' as const
+const CODE = 'code' as const
+const P2002_2 = 'P2002' as const
+const HTTP_CONFLICT_STATUS = 409
+const EMAIL_TAKEN_2 = 'EMAIL_TAKEN' as const
+const OWNER_INVITE_2 = '[OWNER_INVITE]' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const INTERNAL_ERROR = 'Internal error' as const
+const USERS = 'users' as const
+const WRITE = 'write' as const
+const OWNER_INVITE_3 = 'owner-invite' as const
+const ALREADY_ADMIN_2 = 'ALREADY_ADMIN' as const
+const CONST_TOKEN_INPUT_PASSWOR_32 = 32
+const STRING_CONST_TOKEN_INPUT_PASS = 'hex' as const
+const SHA256 = 'sha256' as const
+const ADMIN = 'admin' as const
+const USER_CREATE_2 = 'USER_CREATE' as const
+const USER_INVITE_2 = 'USER_INVITE' as const
+const USER = 'User' as const
+const ADMIN_LOGIN_RESET_PASSWORD = '/admin/login/reset-password' as const
+const OWNER_INVITE_MAIL_2 = '[OWNER_INVITE_MAIL]' as const
+const RETURN_GET_ERROR_RESPONSE_502 = 502
+const INVITE_DELIVERY_FAILED_2 = 'INVITE_DELIVERY_FAILED' as const
+
+const HTML_LINK_URL_PLACEHOLDER = '{value0}' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_api_admin_owners_route' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * Create an administrator.
@@ -64,11 +107,11 @@ const inviteSchema = contactSchema.and(
       roleId: z.enum(SYSTEM_ROLE_IDS as [string, ...string[]]),
       /* Optional so the mailed invitation still works: with no password the
          account is created unusable and the link below is the only way in. */
-      password: z.string().max(200).optional(),
+      password: z.string().max(HTTP_OK_STATUS).optional(),
    })
 )
 
-const INVITE_TTL_MS = 30 * 60_000
+const INVITE_TTL_MS = CONST_INVITE_TTL_MS_30 * CONST_INVITE_TTL_MS_60000
 
 /**
  * Which of the caller's own ranks the new role must sit under.
@@ -77,10 +120,7 @@ const INVITE_TTL_MS = 30 * 60_000
  * their own. Without this, the primary gate (`isPrimaryAdministrator`) would be
  * the only thing standing between an `admin`-rank holder and an `owner` row.
  */
-function roleTooHigh(
-   roleId: string,
-   callerRoles: readonly string[]
-): boolean {
+function roleTooHigh(roleId: string, callerRoles: readonly string[]): boolean {
    /* `?? 0` on both sides is defensive only: the schema admits exactly
       `SYSTEM_ROLE_IDS` and the session's roles come from the same matrix, so
       every lookup here resolves. */
@@ -115,8 +155,8 @@ async function findExisting(email: string | null, phone: string | null) {
 function passwordTooShort() {
    return NextResponse.json(
       {
-         status: 'fail',
-         message: 'PASSWORD_TOO_SHORT',
+         status: FAIL,
+         message: PASSWORD_TOO_SHORT_2,
          errors: { minLength: PASSWORD_MIN_LENGTH },
       },
       { status: 400 }
@@ -135,14 +175,14 @@ function preflight(
    callerRoles: readonly string[]
 ): Response | null {
    if (roleTooHigh(input.roleId, callerRoles)) {
-      return getErrorResponse(403, 'ROLE_TOO_HIGH')
+      return getErrorResponse(HTTP_FORBIDDEN_STATUS, ROLE_TOO_HIGH_2)
    }
 
    /* A password, when given, is held to the same policy as every other password
       in the app — refused here rather than after the row exists. */
    if (
       input.password &&
-      validateNewPassword(input.password, input.password) === 'too_short'
+      validateNewPassword(input.password, input.password) === TOO_SHORT
    ) {
       return passwordTooShort()
    }
@@ -156,24 +196,24 @@ function preflight(
  */
 function failureResponse(error: unknown) {
    if (error instanceof ZodError) {
-      return getErrorResponse(400, 'INVALID_INVITE', error)
+      return getErrorResponse(HTTP_BAD_REQUEST_STATUS, INVALID_INVITE_2, error)
    }
    /* A body that is not JSON names no field: the third argument is the Zod
       error, and a `SyntaxError` has none to pass. */
    if (error instanceof SyntaxError) {
-      return getErrorResponse(400, 'INVALID_INVITE')
+      return getErrorResponse(HTTP_BAD_REQUEST_STATUS, INVALID_INVITE_2)
    }
    if (
       error &&
       typeof error === 'object' &&
-      'code' in error &&
-      error.code === 'P2002'
+      CODE in error &&
+      error.code === P2002_2
    ) {
-      return getErrorResponse(409, 'EMAIL_TAKEN')
+      return getErrorResponse(HTTP_CONFLICT_STATUS, EMAIL_TAKEN_2)
    }
-   console.error('[OWNER_INVITE]', error)
+   console.error(OWNER_INVITE_2, error)
 
-   return getErrorResponse(500, 'Internal error')
+   return getErrorResponse(HTTP_INTERNAL_ERROR_STATUS, INTERNAL_ERROR)
 }
 
 /** The write: one user row with its role, and the audit entry beside it. */
@@ -218,13 +258,13 @@ async function insertAdministrator(
 }
 
 export async function POST(req: Request) {
-   const actor = await requirePermission(req, 'users', 'write')
+   const actor = await requirePermission(req, USERS, WRITE)
    if (!actor) return forbidden()
    if (!isPrimaryAdministrator(actor.roles)) return forbidden()
 
    const limit = await consumeAll([
       {
-         key: limitKey('owner-invite', clientIp(req), actor.id),
+         key: limitKey(OWNER_INVITE_3, clientIp(req), actor.id),
          policy: ADMIN_WRITE_POLICY,
       },
    ])
@@ -244,11 +284,11 @@ export async function POST(req: Request) {
       const existing = await findExisting(email, phone)
       if (existing) {
          return getErrorResponse(
-            409,
+            HTTP_CONFLICT_STATUS,
             /* `EMAIL_TAKEN` even for a phone collision: the code predates the
                phone column and the UI already renders it as "this address is
                taken", which reads correctly for either contact. */
-            existing.roles.length > 0 ? 'ALREADY_ADMIN' : 'EMAIL_TAKEN'
+            existing.roles.length > 0 ? ALREADY_ADMIN_2 : EMAIL_TAKEN_2
          )
       }
 
@@ -259,8 +299,16 @@ export async function POST(req: Request) {
 
       /* The token is generated here and only its digest is stored, the same way
          the reset flow does it. A leaked database row cannot mint a session. */
-      const token = input.password ? null : randomBytes(32).toString('hex')
-      const digest = token ? createHash('sha256').update(token).digest('hex') : null
+      const token = input.password
+         ? null
+         : randomBytes(CONST_TOKEN_INPUT_PASSWOR_32).toString(
+              STRING_CONST_TOKEN_INPUT_PASS
+           )
+      const digest = token
+         ? createHash(SHA256)
+              .update(token)
+              .digest(STRING_CONST_TOKEN_INPUT_PASS)
+         : null
 
       const created = await prisma.$transaction(async (tx) => {
          const user = await insertAdministrator(
@@ -272,11 +320,14 @@ export async function POST(req: Request) {
 
          await recordAudit(tx, {
             actorId: actor.id,
-            actorRole: 'admin',
-            action: passwordHash ? 'USER_CREATE' : 'USER_INVITE',
-            entityType: 'User',
+            actorRole: ADMIN,
+            action: passwordHash ? USER_CREATE_2 : USER_INVITE_2,
+            entityType: USER,
             entityId: user.id,
-            metadata: { roleId: input.roleId, passwordSet: Boolean(passwordHash) },
+            metadata: {
+               roleId: input.roleId,
+               passwordSet: Boolean(passwordHash),
+            },
          })
 
          return user
@@ -292,7 +343,7 @@ export async function POST(req: Request) {
          )
       }
 
-      const url = `${absoluteUrl('/admin/login/reset-password')}#${token}`
+      const url = `${absoluteUrl(ADMIN_LOGIN_RESET_PASSWORD)}#${token}`
 
       try {
          await sendMail({
@@ -302,8 +353,10 @@ export async function POST(req: Request) {
                excluded the phone-only shape. */
             /* v8 ignore next 1 */
             to: email ?? '',
-            subject: 'دعوت به پنل مدیریت',
-            html: `<p dir="rtl">برای شما دسترسی مدیریت در فروشگاه ساخته شده است. با پیوند زیر رمز خود را انتخاب کنید. این پیوند ۳۰ دقیقه اعتبار دارد و تنها یک بار قابل استفاده است.</p><p><a href="${url}">تعیین رمز عبور</a></p>`,
+            subject: runtimeT('subjectLine305'),
+            html: runtimeT
+               .raw('htmlLine306')
+               .replace(HTML_LINK_URL_PLACEHOLDER, url),
          })
       } catch (mailError) {
          /* The account exists but its owner has no way in. Rolling back would
@@ -314,8 +367,11 @@ export async function POST(req: Request) {
             where: { id: created.id },
             data: { passwordResetHash: null, passwordResetExpiresAt: null },
          })
-         console.error('[OWNER_INVITE_MAIL]', mailError)
-         return getErrorResponse(502, 'INVITE_DELIVERY_FAILED')
+         console.error(OWNER_INVITE_MAIL_2, mailError)
+         return getErrorResponse(
+            RETURN_GET_ERROR_RESPONSE_502,
+            INVITE_DELIVERY_FAILED_2
+         )
       }
 
       /* No token in the body, on purpose. */

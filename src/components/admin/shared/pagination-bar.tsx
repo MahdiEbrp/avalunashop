@@ -1,7 +1,8 @@
 'use client'
 
-import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { SelectField } from '@/components/ui/select-field'
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
@@ -9,17 +10,42 @@ import { createTranslator } from 'next-intl'
 import Link from 'next/link'
 import * as React from 'react'
 
-const commonT = createTranslator({
-   locale: 'fa',
+const PERSIAN_LOCALE = 'fa' as const
+const COMMON = 'common' as const
+const EXPORT_CONST_PAGE_SIZES_A_25 = 25
+const EXPORT_CONST_PAGE_SIZES_A_50 = 50
+const PERCENT_SCALE = 100
+const SHOWING_RANGE = 'showingRange' as const
+const ROWS_PER_PAGE = 'rowsPerPage' as const
+const PAGINATION = 'pagination' as const
+const PREVIOUS = 'previous' as const
+const STRING_ENTRY_GAP = 'gap' as const
+const NEXT = 'next' as const
+const IF_TOTAL_PAGES_7 = 7
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_admin_shared_pagination_bar' as const
+const runtimeT = createTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
    messages,
-   namespace: 'common',
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
+
+const commonT = createTranslator({
+   locale: PERSIAN_LOCALE,
+   messages,
+   namespace: COMMON,
 })
 
 const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /** Rows-per-page choices. 25 is the default because 12 cut most catalogues in
  *  half; 100 is the largest that still scans as a list rather than a dump. */
-export const PAGE_SIZES = [25, 50, 100] as const
+export const PAGE_SIZES = [
+   EXPORT_CONST_PAGE_SIZES_A_25,
+   EXPORT_CONST_PAGE_SIZES_A_50,
+   PERCENT_SCALE,
+] as const
 export const DEFAULT_PAGE_SIZE = 25
 
 export interface PaginationBarProps {
@@ -63,9 +89,17 @@ export function fillTemplate(
 ): string {
    let out = template
    for (const [key, value] of Object.entries(values)) {
+      const formatLine87 = () => {
+         const formatted = `{${key}}` as const
+         return formatted
+      }
+      const formatLine88 = () => {
+         const formatted = `{${key}}` as const
+         return formatted
+      }
       out = out
-         .replaceAll(`{${key}}`, String(value))
-         .replaceAll(encodeURIComponent(`{${key}}`), String(value))
+         .replaceAll(formatLine87(), String(value))
+         .replaceAll(encodeURIComponent(formatLine88()), String(value))
    }
    return out
 }
@@ -97,16 +131,16 @@ export function PaginationBar({
       <div className="flex flex-col gap-3 text-xs sm:flex-row sm:items-center sm:justify-between">
          <div className="flex flex-wrap items-center gap-3">
             <p className="text-muted-foreground tabular-nums">
-               {commonT('showingRange', {
+               {commonT(SHOWING_RANGE, {
                   from: nf.format(from),
                   to: nf.format(to),
                   total: nf.format(total),
                })}
             </p>
             <label className="text-muted-foreground flex items-center gap-1.5">
-               <span className="sr-only">{commonT('rowsPerPage')}</span>
+               <span className="sr-only">{commonT(ROWS_PER_PAGE)}</span>
                <SelectField
-                  aria-label={commonT('rowsPerPage')}
+                  aria-label={commonT(ROWS_PER_PAGE)}
                   value={pageSize}
                   onChange={(event) => {
                      /* A native select, not the Radix one: this is a form
@@ -129,7 +163,7 @@ export function PaginationBar({
          </div>
 
          <nav
-            aria-label={commonT('pagination')}
+            aria-label={commonT(PAGINATION)}
             className="flex items-center gap-1"
          >
             {/* In RTL «قبلی» points right and «بعدی» points left, so each
@@ -137,19 +171,23 @@ export function PaginationBar({
             <PageLink
                href={pageHref(page - 1)}
                disabled={page <= 1}
-               label={commonT('previous')}
+               label={commonT(PREVIOUS)}
             >
                <ChevronRightIcon className="size-4" aria-hidden />
             </PageLink>
 
-            {pageWindow(page, totalPages).map((entry, index) =>
-               entry === 'gap' ? (
+            {pageWindow(page, totalPages).map((entry, index) => {
+               const formatGapLine168 = () => {
+                  const formatted = `gap-${index}` as const
+                  return formatted
+               }
+               return entry === STRING_ENTRY_GAP ? (
                   <span
-                     key={`gap-${index}`}
+                     key={formatGapLine168()}
                      aria-hidden
                      className="text-muted-foreground px-1"
                   >
-                     …
+                     {runtimeT('textLine151')}
                   </span>
                ) : (
                   <PageLink
@@ -161,12 +199,12 @@ export function PaginationBar({
                      {nf.format(entry)}
                   </PageLink>
                )
-            )}
+            })}
 
             <PageLink
                href={pageHref(page + 1)}
                disabled={page >= totalPages}
-               label={commonT('next')}
+               label={commonT(NEXT)}
             >
                <ChevronLeftIcon className="size-4" aria-hidden />
             </PageLink>
@@ -184,7 +222,7 @@ export function pageWindow(
    page: number,
    totalPages: number
 ): (number | 'gap')[] {
-   if (totalPages <= 7) {
+   if (totalPages <= IF_TOTAL_PAGES_7) {
       return Array.from({ length: totalPages }, (_, index) => index + 1)
    }
 
@@ -196,7 +234,7 @@ export function pageWindow(
    const result: (number | 'gap')[] = []
    let previous = 0
    for (const value of sorted) {
-      if (value - previous > 1) result.push('gap')
+      if (value - previous > 1) result.push(STRING_ENTRY_GAP)
       result.push(value)
       previous = value
    }

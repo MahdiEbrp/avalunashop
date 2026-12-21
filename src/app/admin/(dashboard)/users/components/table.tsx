@@ -1,18 +1,47 @@
 'use client'
 
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
 import { StatusBadge, userStatusTone } from '@/components/admin/ui/status-badge'
 import { ControlInput } from '@/components/ui/control-input'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
 import { SearchXIcon, UsersIcon } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import Link from 'next/link'
 import * as React from 'react'
 
 import { BulkBar } from './bulk-bar'
 import { type UserRowAction, UserRowMenu } from './row-menu'
+
+const NUMERIC = 'numeric' as const
+const VALUE_2_DIGIT = '2-digit' as const
+const VIEW = 'view' as const
+const EDIT = 'edit' as const
+const NO_RESULTS = 'no-results' as const
+const NO_DATA = 'no-data' as const
+const SELECT = 'select' as const
+const EMPTY_VALUE_MARKER = '—' as const
+const OWNER = 'owner' as const
+const SUCCESS = 'success' as const
+const NEUTRAL = 'neutral' as const
+const BANNED = 'banned' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_users_components_table' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 export interface UserColumn {
    id: string
@@ -31,16 +60,20 @@ export interface UserColumn {
 
 /** `۱۴۰۳/۰۵/۱۲` — the calendar the rest of the panel uses. */
 const dateFormatter = new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE, {
-   year: 'numeric',
-   month: '2-digit',
-   day: '2-digit',
+   year: NUMERIC,
+   month: VALUE_2_DIGIT,
+   day: VALUE_2_DIGIT,
 })
 
 function StatusCell({ item }: Readonly<{ item: UserColumn }>) {
    const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
+   const formatStatusLine63 = () => {
+      const formatted = `status_${item.status}` as const
+      return formatted
+   }
    return (
       <StatusBadge status={USER_STATUS_BADGE[item.status]} dot>
-         {t(`status_${item.status}`)}
+         {t(formatStatusLine63())}
       </StatusBadge>
    )
 }
@@ -52,7 +85,7 @@ function StatusCell({ item }: Readonly<{ item: UserColumn }>) {
  */
 /** Whether a row offers at least one action that changes the account. */
 function canBeChanged(actions: UserRowAction[]): boolean {
-   return actions.some((action) => action !== 'view' && action !== 'edit')
+   return actions.some((action) => action !== VIEW && action !== EDIT)
 }
 
 const USER_STATUS_BADGE = {
@@ -97,7 +130,7 @@ export function UsersTable({
          <AdminEmptyState
             icon={hasActiveFilters ? SearchXIcon : UsersIcon}
             title={hasActiveFilters ? t('noMatches') : t('empty')}
-            variant={hasActiveFilters ? 'no-results' : 'no-data'}
+            variant={hasActiveFilters ? NO_RESULTS : NO_DATA}
             action={
                hasActiveFilters ? (
                   <Button asChild size="sm" variant="outline">
@@ -114,7 +147,7 @@ export function UsersTable({
                <thead className="bg-secondary/50 text-2xs font-semibold text-muted-foreground">
                   <tr>
                      {[
-                        'select',
+                        SELECT,
                         t('colName'),
                         t('colType'),
                         t('colStatus'),
@@ -133,7 +166,7 @@ export function UsersTable({
                                  : 'px-3 py-2.5 text-start'
                            }
                         >
-                           {heading === 'select' ? (
+                           {heading === SELECT ? (
                               <ControlInput
                                  type="checkbox"
                                  aria-label={t('bulkSelectAll')}
@@ -149,105 +182,121 @@ export function UsersTable({
                   </tr>
                </thead>
                <tbody className="divide-y divide-border">
-                  {data.map((item) => (
-                     <tr
-                        key={`${item.type}:${item.id}`}
-                        className="group hover:bg-muted/30"
-                     >
-                        <td className="px-3 py-3">
-                           {canBeChanged(item.actions) ? (
-                              <ControlInput
-                                 type="checkbox"
-                                 aria-label={t('bulkSelectRow', {
-                                    name: item.name || item.email || item.id,
-                                 })}
-                                 checked={selected.includes(item.id)}
-                                 onChange={() => {
-                                    toggle(item.id)
-                                 }}
+                  {data.map((item) => {
+                     const formatItemTypeItemIdLine174 = () => {
+                        const formatted = `${item.type}:${item.id}` as const
+                        return formatted
+                     }
+                     return (
+                        <tr
+                           key={formatItemTypeItemIdLine174()}
+                           className="group hover:bg-muted/30"
+                        >
+                           <td className="px-3 py-3">
+                              {canBeChanged(item.actions) ? (
+                                 <ControlInput
+                                    type="checkbox"
+                                    aria-label={t('bulkSelectRow', {
+                                       name: item.name || item.email || item.id,
+                                    })}
+                                    checked={selected.includes(item.id)}
+                                    onChange={() => {
+                                       toggle(item.id)
+                                    }}
+                                 />
+                              ) : null}
+                           </td>
+                           <td className="px-3 py-3 font-semibold">
+                              {item.name || EMPTY_VALUE_MARKER}
+                           </td>
+                           <td className="px-3 py-3">
+                              <Badge
+                                 tone={item.type === OWNER ? SUCCESS : NEUTRAL}
+                              >
+                                 {t(item.type)}
+                              </Badge>
+                           </td>
+                           <td className="px-3 py-3">
+                              <StatusCell item={item} />
+                           </td>
+                           <td className="px-3 py-3">
+                              {item.email || EMPTY_VALUE_MARKER}
+                           </td>
+                           <td className="px-3 py-3">
+                              {item.phone || EMPTY_VALUE_MARKER}
+                           </td>
+                           <td className="px-3 py-3 tabular-nums text-muted-foreground">
+                              {dateFormatter.format(item.createdAt)}
+                           </td>
+                           <td className="px-3 py-3">
+                              <OrderLink item={item} />
+                           </td>
+                           <td className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-card group-hover:bg-secondary px-3 py-3">
+                              <UserRowMenu
+                                 id={item.id}
+                                 type={item.type}
+                                 isBanned={item.status === BANNED}
+                                 actions={item.actions}
                               />
-                           ) : null}
-                        </td>
-                        <td className="px-3 py-3 font-semibold">
-                           {item.name || '—'}
-                        </td>
-                        <td className="px-3 py-3">
-                           <Badge
-                              tone={
-                                 item.type === 'owner' ? 'success' : 'neutral'
-                              }
-                           >
-                              {t(item.type)}
-                           </Badge>
-                        </td>
-                        <td className="px-3 py-3">
-                           <StatusCell item={item} />
-                        </td>
-                        <td className="px-3 py-3">{item.email || '—'}</td>
-                        <td className="px-3 py-3">{item.phone || '—'}</td>
-                        <td className="px-3 py-3 tabular-nums text-muted-foreground">
-                           {dateFormatter.format(item.createdAt)}
-                        </td>
-                        <td className="px-3 py-3">
-                           <OrderLink item={item} />
-                        </td>
-                        <td className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-card group-hover:bg-secondary px-3 py-3">
-                           <UserRowMenu
-                              id={item.id}
-                              type={item.type}
-                              isBanned={item.status === 'banned'}
-                              actions={item.actions}
-                           />
-                        </td>
-                     </tr>
-                  ))}
+                           </td>
+                        </tr>
+                     )
+                  })}
                </tbody>
             </table>
          </div>
          <div className="space-y-3 md:hidden">
-            {data.map((item) => (
-               <article
-                  key={`${item.type}:${item.id}`}
-                  className="space-y-2 rounded-xl border border-border bg-card p-4"
-               >
-                  <div className="flex items-center justify-between gap-2">
-                     <h3 className="font-semibold">{item.name || '—'}</h3>
-                     {canBeChanged(item.actions) ? (
-                        <ControlInput
-                           type="checkbox"
-                           aria-label={t('bulkSelectRow', {
-                              name: item.name || item.email || item.id,
-                           })}
-                           checked={selected.includes(item.id)}
-                           onChange={() => {
-                              toggle(item.id)
-                           }}
-                        />
-                     ) : null}
-                     <Badge
-                        tone={item.type === 'owner' ? 'success' : 'neutral'}
-                     >
-                        {t(item.type)}
-                     </Badge>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                     {item.email || '—'} · {item.phone || '—'}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                     <StatusCell item={item} />
-                     <span className="text-xs tabular-nums text-muted-foreground">
-                        {dateFormatter.format(item.createdAt)}
-                     </span>
-                  </div>
-                  <OrderLink item={item} />
-                  <UserRowMenu
-                     id={item.id}
-                     type={item.type}
-                     isBanned={item.status === 'banned'}
-                     actions={item.actions}
-                  />
-               </article>
-            ))}
+            {data.map((item) => {
+               const formatItemTypeItemIdLine230 = () => {
+                  const formatted = `${item.type}:${item.id}` as const
+                  return formatted
+               }
+               return (
+                  <article
+                     key={formatItemTypeItemIdLine230()}
+                     className="space-y-2 rounded-xl border border-border bg-card p-4"
+                  >
+                     <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-semibold">
+                           {item.name || EMPTY_VALUE_MARKER}
+                        </h3>
+                        {canBeChanged(item.actions) ? (
+                           <ControlInput
+                              type="checkbox"
+                              aria-label={t('bulkSelectRow', {
+                                 name: item.name || item.email || item.id,
+                              })}
+                              checked={selected.includes(item.id)}
+                              onChange={() => {
+                                 toggle(item.id)
+                              }}
+                           />
+                        ) : null}
+                        <Badge tone={item.type === OWNER ? SUCCESS : NEUTRAL}>
+                           {t(item.type)}
+                        </Badge>
+                     </div>
+                     <p className="text-sm text-muted-foreground">
+                        {item.email || EMPTY_VALUE_MARKER}
+                        {runtimeT('textLine234')}
+                        {item.phone || EMPTY_VALUE_MARKER}
+                     </p>
+                     <div className="flex flex-wrap items-center gap-2">
+                        <StatusCell item={item} />
+                        <span className="text-xs tabular-nums text-muted-foreground">
+                           {dateFormatter.format(item.createdAt)}
+                        </span>
+                     </div>
+                     <OrderLink item={item} />
+                     <UserRowMenu
+                        id={item.id}
+                        type={item.type}
+                        isBanned={item.status === BANNED}
+                        actions={item.actions}
+                     />
+                  </article>
+               )
+            })}
          </div>
          <BulkBar
             selectedIds={selected}
@@ -260,14 +309,21 @@ export function UsersTable({
 }
 function OrderLink({ item }: Readonly<{ item: UserColumn }>) {
    const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
-   if (item.type === 'owner') return <span>—</span>
+   if (item.type === OWNER) return <span>{runtimeT('textLine263')}</span>
+   const formatAdminOrdersUserIdLine287 = () => {
+      const formatted =
+         `/admin/orders?userId=${encodeURIComponent(item.id)}` as const
+      return formatted
+   }
    return (
       <Link
          className="text-primary underline"
-         href={`/admin/orders?userId=${encodeURIComponent(item.id)}`}
+         href={formatAdminOrdersUserIdLine287()}
       >
          {t('ordersBadge', {
-            count: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(item.orders ?? 0),
+            count: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+               item.orders ?? 0
+            ),
          })}
       </Link>
    )

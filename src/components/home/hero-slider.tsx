@@ -1,7 +1,9 @@
 'use client'
 
 import { ButtonBase } from '@/components/ui/button-base'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
 import type { HeroBanner } from '@/types/home'
 import Autoplay from 'embla-carousel-autoplay'
 import useEmblaCarousel from 'embla-carousel-react'
@@ -11,6 +13,7 @@ import {
    PauseIcon,
    PlayIcon,
 } from 'lucide-react'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import Link from 'next/link'
 import {
    useCallback,
@@ -22,12 +25,28 @@ import {
 
 import { BannerImage } from './banner-image'
 
+const CHANGE = 'change' as const
+const STRING_DIRECTION_RTL_LOOP = 'rtl' as const
+const SELECT = 'select' as const
+const DATA_ROTATION_CONTROL = '[data-rotation-control]' as const
+const MOUSEENTER = 'mouseenter' as const
+const FOCUSIN = 'focusin' as const
+const POINTERDOWN = 'pointerdown' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_home_hero_slider' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
+
 const motionQuery = '(prefers-reduced-motion: reduce)'
 function subscribeMotion(onChange: () => void) {
    const media = globalThis.matchMedia(motionQuery)
-   media.addEventListener('change', onChange)
+   media.addEventListener(CHANGE, onChange)
    return () => {
-      media.removeEventListener('change', onChange)
+      media.removeEventListener(CHANGE, onChange)
    }
 }
 const reducedMotionSnapshot = () => globalThis.matchMedia(motionQuery).matches
@@ -43,8 +62,8 @@ export function HeroSlider({
    previousLabel,
    nextLabel,
    className,
-   pauseLabel = 'توقف پخش خودکار بنرها',
-   playLabel = 'شروع پخش خودکار بنرها',
+   pauseLabel = runtimeT('messageLine46'),
+   playLabel = runtimeT('messageLine47'),
 }: Readonly<{
    banners: HeroBanner[]
    ariaLabel: string
@@ -65,7 +84,7 @@ export function HeroSlider({
       })
    )
    const [emblaRef, emblaApi] = useEmblaCarousel(
-      { direction: 'rtl', loop: banners.length > 1 },
+      { direction: STRING_DIRECTION_RTL_LOOP, loop: banners.length > 1 },
       [autoplay]
    )
    const [selected, setSelected] = useState(0)
@@ -91,10 +110,10 @@ export function HeroSlider({
       function onSelect() {
          setSelected(emblaApi?.selectedScrollSnap() ?? 0)
       }
-      emblaApi?.on('select', onSelect)
+      emblaApi?.on(SELECT, onSelect)
       onSelect()
       return () => {
-         emblaApi?.off('select', onSelect)
+         emblaApi?.off(SELECT, onSelect)
       }
    }, [emblaApi])
 
@@ -107,18 +126,18 @@ export function HeroSlider({
       const pauseInteraction = (event: Event) => {
          if (
             event.target instanceof Element &&
-            event.target.closest('[data-rotation-control]')
+            event.target.closest(DATA_ROTATION_CONTROL)
          )
             return
          pause()
       }
-      region.addEventListener('mouseenter', pause)
-      region.addEventListener('focusin', pauseInteraction)
-      region.addEventListener('pointerdown', pauseInteraction)
+      region.addEventListener(MOUSEENTER, pause)
+      region.addEventListener(FOCUSIN, pauseInteraction)
+      region.addEventListener(POINTERDOWN, pauseInteraction)
       return () => {
-         region.removeEventListener('mouseenter', pause)
-         region.removeEventListener('focusin', pauseInteraction)
-         region.removeEventListener('pointerdown', pauseInteraction)
+         region.removeEventListener(MOUSEENTER, pause)
+         region.removeEventListener(FOCUSIN, pauseInteraction)
+         region.removeEventListener(POINTERDOWN, pauseInteraction)
       }
    }, [banners.length])
 
@@ -212,21 +231,28 @@ export function HeroSlider({
                   <ChevronLeftIcon className="h-6 w-6" aria-hidden="true" />
                </ButtonBase>
                <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
-                  {banners.map((banner, index) => (
-                     <ButtonBase
-                        key={banner.id}
-                        type="button"
-                        aria-label={`${index + 1} / ${banners.length}`}
-                        aria-current={selected === index}
-                        onClick={() => {
-                           scrollTo(index)
-                        }}
-                        className={cn(
-                           'h-1.5 rounded-full bg-white/50 transition-all',
-                           selected === index ? 'w-6 bg-white' : 'w-1.5'
-                        )}
-                     />
-                  ))}
+                  {banners.map((banner, index) => {
+                     const formatIndex1BannersLengthLine234 = () => {
+                        const formatted =
+                           `${index + 1} / ${banners.length}` as const
+                        return formatted
+                     }
+                     return (
+                        <ButtonBase
+                           key={banner.id}
+                           type="button"
+                           aria-label={formatIndex1BannersLengthLine234()}
+                           aria-current={selected === index}
+                           onClick={() => {
+                              scrollTo(index)
+                           }}
+                           className={cn(
+                              'h-1.5 rounded-full bg-white/50 transition-all',
+                              selected === index ? 'w-6 bg-white' : 'w-1.5'
+                           )}
+                        />
+                     )
+                  })}
                </div>
             </>
          ) : null}

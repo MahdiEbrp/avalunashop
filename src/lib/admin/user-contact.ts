@@ -1,6 +1,22 @@
 import { normalizeIranianMobile } from '@/lib/address'
 import { toLatinDigits } from '@/lib/digits'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { z } from 'zod'
+
+const Z_STRING_TRIM_MAX_RUNTIME_120 = 120
+const HTTP_OK_STATUS = 200
+const CUSTOM = 'custom' as const
+const EMAIL = 'email' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.lib_admin_user_contact' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * The contact rules for an admin-created or admin-edited account.
@@ -45,18 +61,21 @@ export const contactSchema = z
       name: z
          .preprocess(
             blankToUndefined,
-            z.string().trim().max(120, 'نام حداکثر ۱۲۰ نویسه است.')
+            z
+               .string()
+               .trim()
+               .max(Z_STRING_TRIM_MAX_RUNTIME_120, runtimeT('maxLine48'))
          )
          .optional(),
       email: z.preprocess(
          blankToUndefined,
-         z.email('ایمیل معتبر نیست.').max(200).optional()
+         z.email(runtimeT('emailLine53')).max(HTTP_OK_STATUS).optional()
       ),
       phone: z.preprocess(
          cleanPhone,
          z
             .string()
-            .regex(/^09\d{9}$/, 'شمارهٔ موبایل باید با ۰۹ شروع شود و ۱۱ رقم باشد.')
+            .regex(/^09\d{9}$/, runtimeT('z_string_regexLine59'))
             .optional()
       ),
    })
@@ -65,9 +84,9 @@ export const contactSchema = z
          /* Attached to `email` rather than the object: a form can render a
             message under a field, not under the whole form. */
          context.addIssue({
-            code: 'custom',
-            path: ['email'],
-            message: 'دست‌کم یکی از ایمیل یا شمارهٔ موبایل لازم است.',
+            code: CUSTOM,
+            path: [EMAIL],
+            message: runtimeT('messageLine70'),
          })
       }
    })

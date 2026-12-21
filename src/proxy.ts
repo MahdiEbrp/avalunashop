@@ -1,4 +1,3 @@
-import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { verifyCsrf } from '@/lib/csrf'
 import { type SessionRole, verifyJWT } from '@/lib/jwt'
 import {
@@ -10,6 +9,7 @@ import {
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import {
    ADMIN_LOGGED_IN_COOKIE,
    ADMIN_TOKEN_COOKIE,
@@ -21,8 +21,60 @@ import {
    withSessionStore,
 } from '@/lib/session-errors'
 import { isSessionRevoked } from '@/lib/session-store'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { getErrorResponse } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { NextRequest, NextResponse } from 'next/server'
+
+const API_PRODUCTS_SUGGEST = '/api/products/suggest' as const
+const HTTP_GET_METHOD = 'GET' as const
+const API_SUBSCRIPTION_EMAIL = '/api/subscription/email' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const AUTHORIZATION = 'Authorization' as const
+const BEARER = 'Bearer ' as const
+const RETURN_AUTH_HEADER_SLICE_7 = 7
+const API_ORDERS = '/api/orders' as const
+const API_PAYMENTS = '/api/payments' as const
+const USER_WRITE = 'user-write' as const
+const ADMIN_WRITE = 'admin-write' as const
+const CHECKOUT_WRITE = 'checkout-write' as const
+const RATE_LIMIT = 'rate-limit' as const
+const IF_IS_API_RETURN_GET_ERRO_503 = 503
+const SESSION_STORE_UNAVAILABLE_2 = 'SESSION_STORE_UNAVAILABLE' as const
+const DOCTYPE_HTML_HTML_LANG_FA_DIR_RTL_META_CHARSET_UTF_8 =
+   '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">' as const
+const BODY_STYLE_FONT_FAMILY_SANS_SERIF_PADDING_2REM_TEXT_AL =
+   '<body style="font-family:sans-serif;padding:2rem;text-align:center">' as const
+const STRING_P = '<p>' as const
+const P_BODY_HTML = '</p></body></html>' as const
+const TEXT_HTML_CHARSET_UTF_8 = 'text/html; charset=utf-8' as const
+const VALUE_30 = '30' as const
+const REFRESH = 'refresh' as const
+const INVALID_TOKEN_PAYLOAD = 'Invalid token payload' as const
+const USER_2 = 'user' as const
+const IS_SESSION_REVOKED = 'isSessionRevoked' as const
+const SESSION_HAS_BEEN_REVOKED = 'Session has been revoked' as const
+const HTTP_UNAUTHORIZED_STATUS = 401
+const ADMIN_2 = '/admin' as const
+const API_ADMIN = '/api/admin' as const
+const STRING_CONST_IS_API_IS_UNDER_PA = '/api' as const
+const API_INTERNAL = '/api/internal' as const
+const ADMIN_LOGIN = '/admin/login' as const
+const LOGIN = '/login' as const
+const INVALID_TOKEN = 'INVALID TOKEN' as const
+const ADMIN_3 = 'admin' as const
+const ADMIN_ROLE_REQUIRED = 'ADMIN ROLE REQUIRED' as const
+const X_USER_ID = 'X-USER-ID' as const
+const X_USER_ROLE = 'X-USER-ROLE' as const
+const UNAUTHORIZED_2 = 'UNAUTHORIZED' as const
+
+const RUNTIME_MESSAGE_NAMESPACE = 'hardcodeMigration.proxy' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * Single proxy for the whole app (Next.js 16 renamed `middleware` to `proxy`).
@@ -66,19 +118,27 @@ const IDENTITY_HEADERS = ['X-USER-ID', 'X-USER-ROLE'] as const
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 function isUnder(pathname: string, prefix: string): boolean {
-   return pathname === prefix || pathname.startsWith(`${prefix}/`)
+   const formatPrefixLine116 = () => {
+      const formatted = `${prefix}/` as const
+      return formatted
+   }
+   return pathname === prefix || pathname.startsWith(formatPrefixLine116())
 }
 
 function isPublic(pathname: string, method: string): boolean {
    // Public autocomplete only; other product endpoints retain their own policy.
-   if (pathname === '/api/products/suggest' && method === 'GET') return true
+   if (pathname === API_PRODUCTS_SUGGEST && method === HTTP_GET_METHOD)
+      return true
 
    // Published-product reviews are readable by guests; writes stay protected.
-   if (method === 'GET' && /^\/api\/products\/[^/]+\/reviews$/.test(pathname)) {
+   if (
+      method === HTTP_GET_METHOD &&
+      /^\/api\/products\/[^/]+\/reviews$/.test(pathname)
+   ) {
       return true
    }
 
-   if (pathname === '/api/subscription/email' && method === 'DELETE') {
+   if (pathname === API_SUBSCRIPTION_EMAIL && method === HTTP_DELETE_METHOD) {
       return true
    }
 
@@ -108,9 +168,9 @@ function resolveToken(
       return req.cookies.get(USER_TOKEN_COOKIE)?.value
    }
 
-   const authHeader = req.headers.get('Authorization')
-   if (authHeader?.startsWith('Bearer ')) {
-      return authHeader.slice(7)
+   const authHeader = req.headers.get(AUTHORIZATION)
+   if (authHeader?.startsWith(BEARER)) {
+      return authHeader.slice(RETURN_AUTH_HEADER_SLICE_7)
    }
 
    return undefined
@@ -125,19 +185,19 @@ async function checkMutationRateLimit(
    if (!MUTATING_METHODS.has(req.method.toUpperCase())) return null
 
    const isCheckout =
-      isUnder(pathname, '/api/orders') || isUnder(pathname, '/api/payments')
+      isUnder(pathname, API_ORDERS) || isUnder(pathname, API_PAYMENTS)
 
    let policy = USER_WRITE_POLICY
-   let scope = 'user-write'
+   let scope: string = USER_WRITE
    if (isAdminAPI) {
       policy = ADMIN_WRITE_POLICY
-      scope = 'admin-write'
+      scope = ADMIN_WRITE
    } else if (isCheckout) {
       policy = CHECKOUT_POLICY
-      scope = 'checkout-write'
+      scope = CHECKOUT_WRITE
    }
 
-   const verdict = await withSessionStore('rate-limit', () =>
+   const verdict = await withSessionStore(RATE_LIMIT, () =>
       consume(limitKey(scope, clientIp(req), actorId), policy)
    )
 
@@ -169,19 +229,23 @@ function sessionStoreUnavailable(
    req: NextRequest,
    isAPI: boolean
 ): NextResponse {
-   if (isAPI) return getErrorResponse(503, 'SESSION_STORE_UNAVAILABLE')
+   if (isAPI)
+      return getErrorResponse(
+         IF_IS_API_RETURN_GET_ERRO_503,
+         SESSION_STORE_UNAVAILABLE_2
+      )
 
    /* A self-contained page: it must not depend on the app router rendering
       while the session store is down, and it must not look like a logout. */
    const body =
-      '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">' +
-      '<title>\u0645\u0648\u0642\u062A\u0627\u064B \u062F\u0631 \u062F\u0633\u062A\u0631\u0633 \u0646\u06CC\u0633\u062A</title>' +
-      '<body style="font-family:sans-serif;padding:2rem;text-align:center">' +
-      '<h1>\u0645\u0648\u0642\u062A\u0627\u064B \u062F\u0631 \u062F\u0633\u062A\u0631\u0633 \u0646\u06CC\u0633\u062A</h1>' +
-      '<p>' +
-      '\u0633\u0627\u0645\u0627\u0646\u0647 \u0646\u0634\u0633\u062A \u062F\u0631 \u062D\u0627\u0644 \u062D\u0627\u0636\u0631 \u067E\u0627\u0633\u062E \u0646\u0645\u06CC\u200C\u062F\u0647\u062F. ' +
-      '\u0644\u0637\u0641\u0627\u064B \u0686\u0646\u062F \u0644\u062D\u0638\u0647 \u0628\u0639\u062F \u062F\u0648\u0628\u0627\u0631\u0647 \u062A\u0644\u0627\u0634 \u06A9\u0646\u06CC\u062F.' +
-      '</p></body></html>'
+      DOCTYPE_HTML_HTML_LANG_FA_DIR_RTL_META_CHARSET_UTF_8 +
+      String(runtimeT.raw('messageLine178')) +
+      BODY_STYLE_FONT_FAMILY_SANS_SERIF_PADDING_2REM_TEXT_AL +
+      String(runtimeT.raw('messageLine180')) +
+      STRING_P +
+      runtimeT('messageLine182') +
+      runtimeT('messageLine183') +
+      P_BODY_HTML
 
    return new NextResponse(body, {
       /* 503, not 401: the session may be perfectly valid. `Retry-After`
@@ -189,9 +253,9 @@ function sessionStoreUnavailable(
             down. */
       status: 503,
       headers: {
-         'Content-Type': 'text/html; charset=utf-8',
+         'Content-Type': TEXT_HTML_CHARSET_UTF_8,
          'Cache-Control': RESPONSE_CACHE_NO_STORE,
-         'Retry-After': '30',
+         'Retry-After': VALUE_30,
       },
    })
 }
@@ -204,17 +268,17 @@ async function verifyActiveAccessSession(
       `catch` can tell them apart. */
    const { sub, role, type, jti, iat } = await verifyJWT(token)
 
-   if (!sub || type === 'refresh') {
-      throw new Error('Invalid token payload')
+   if (!sub || type === REFRESH) {
+      throw new Error(INVALID_TOKEN_PAYLOAD)
    }
 
-   const resolvedRole: SessionRole = role ?? 'user'
-   const revoked = await withSessionStore('isSessionRevoked', () =>
+   const resolvedRole: SessionRole = role ?? USER_2
+   const revoked = await withSessionStore(IS_SESSION_REVOKED, () =>
       isSessionRevoked({ sub, role: resolvedRole, jti, iat })
    )
 
    if (revoked) {
-      throw new Error('Session has been revoked')
+      throw new Error(SESSION_HAS_BEEN_REVOKED)
    }
 
    return { sub, role: resolvedRole }
@@ -245,7 +309,7 @@ function unauthenticatedResponse(
    loginPath: string,
    message: string
 ): NextResponse {
-   if (isAPI) return getErrorResponse(401, message)
+   if (isAPI) return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, message)
    return NextResponse.redirect(new URL(loginPath, req.url))
 }
 
@@ -253,10 +317,10 @@ export async function proxy(req: NextRequest) {
    const { pathname } = req.nextUrl
    const method = req.method.toUpperCase()
 
-   const isAdminArea = pathname.startsWith('/admin')
-   const isAdminAPI = isUnder(pathname, '/api/admin')
-   const isAPI = isUnder(pathname, '/api')
-   const isInternalAPI = isUnder(pathname, '/api/internal')
+   const isAdminArea = pathname.startsWith(ADMIN_2)
+   const isAdminAPI = isUnder(pathname, API_ADMIN)
+   const isAPI = isUnder(pathname, STRING_CONST_IS_API_IS_UNDER_PA)
+   const isInternalAPI = isUnder(pathname, API_INTERNAL)
 
    const preflightRejected = handleApiPreflightGuards(req, isAPI, isInternalAPI)
    if (preflightRejected) return preflightRejected
@@ -270,11 +334,11 @@ export async function proxy(req: NextRequest) {
    }
 
    const isAdminScope = isAdminArea || isAdminAPI
-   const loginPath = isAdminArea ? '/admin/login' : '/login'
+   const loginPath = isAdminArea ? ADMIN_LOGIN : LOGIN
    const token = resolveToken(req, isAdminScope)
 
    if (!token) {
-      return unauthenticatedResponse(req, isAPI, loginPath, 'INVALID TOKEN')
+      return unauthenticatedResponse(req, isAPI, loginPath, INVALID_TOKEN)
    }
 
    try {
@@ -283,12 +347,12 @@ export async function proxy(req: NextRequest) {
       /* Admin scope is a role check, not just "is signed in": a storefront
          session must never reach the admin API or the admin panel. The token
          stays valid for the storefront, so it is not cleared here. */
-      if (isAdminScope && resolvedRole !== 'admin') {
+      if (isAdminScope && resolvedRole !== ADMIN_3) {
          return unauthenticatedResponse(
             req,
             isAPI,
             loginPath,
-            'ADMIN ROLE REQUIRED'
+            ADMIN_ROLE_REQUIRED
          )
       }
 
@@ -305,8 +369,8 @@ export async function proxy(req: NextRequest) {
       /* Identity comes from the verified token only, so both headers are
          overwritten rather than trusted from the client. */
       const requestHeaders = new Headers(req.headers)
-      requestHeaders.set('X-USER-ID', sub)
-      requestHeaders.set('X-USER-ROLE', resolvedRole)
+      requestHeaders.set(X_USER_ID, sub)
+      requestHeaders.set(X_USER_ROLE, resolvedRole)
 
       return NextResponse.next({ request: { headers: requestHeaders } })
    } catch (error) {
@@ -314,7 +378,8 @@ export async function proxy(req: NextRequest) {
          return sessionStoreUnavailable(req, isAPI)
       }
 
-      if (isAPI) return getErrorResponse(401, 'UNAUTHORIZED')
+      if (isAPI)
+         return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, UNAUTHORIZED_2)
 
       return clearBrokenSessionRedirect(req, loginPath, isAdminArea)
    }

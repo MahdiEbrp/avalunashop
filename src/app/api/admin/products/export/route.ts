@@ -5,6 +5,22 @@ import {
    buildProductWhere,
 } from '@/lib/admin/product-filters'
 import prisma from '@/lib/prisma'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
+
+const PRODUCTS = 'products' as const
+const PRODUCTS_EXPORT = 'products-export' as const
+const TEXT = 'text' as const
+const NUMBER = 'number' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_api_admin_products_export_route' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 export const runtime = 'nodejs'
 interface Row {
@@ -30,10 +46,10 @@ const parse = (params: Record<string, string>): Query => ({
 })
 
 export const GET = createExportRoute<ReturnType<typeof parse>, Row>({
-   section: 'products',
-   rateKey: 'products-export',
-   filenameBase: 'products',
-   sheetName: 'محصولات',
+   section: PRODUCTS,
+   rateKey: PRODUCTS_EXPORT,
+   filenameBase: PRODUCTS,
+   sheetName: runtimeT('sheetNameLine36'),
    parse,
    count: async (query) =>
       prisma.product.count({
@@ -57,26 +73,51 @@ export const GET = createExportRoute<ReturnType<typeof parse>, Row>({
          take,
       }),
    columns: [
-      { header: 'شناسه محصول', value: (row) => row.id, kind: 'text' },
-      { header: 'نام محصول', value: (row) => row.title, kind: 'text' },
-      { header: 'قیمت (تومان)', value: (row) => row.price, kind: 'number' },
-      { header: 'تخفیف (تومان)', value: (row) => row.discount, kind: 'number' },
+      { header: runtimeT('headerLine60'), value: (row) => row.id, kind: TEXT },
       {
-         header: 'قیمت نهایی (تومان)',
+         header: runtimeT('headerLine61'),
+         value: (row) => row.title,
+         kind: TEXT,
+      },
+      {
+         header: runtimeT('headerLine62'),
+         value: (row) => row.price,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine63'),
+         value: (row) => row.discount,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine65'),
          value: (row) => row.price - row.discount,
-         kind: 'number',
+         kind: NUMBER,
       },
-      { header: 'موجودی', value: (row) => row.stock, kind: 'number' },
       {
-         header: 'تعداد فروش',
+         header: runtimeT('headerLine69'),
+         value: (row) => row.stock,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine71'),
          value: (row) => row._count.orders,
-         kind: 'number',
+         kind: NUMBER,
       },
       {
-         header: 'قابل فروش',
-         value: (row) => (row.isAvailable ? 'بله' : 'خیر'),
+         header: runtimeT('headerLine76'),
+         value: (row) =>
+            row.isAvailable
+               ? runtimeT('messageLine77')
+               : runtimeT('messageLine77_2'),
       },
-      { header: 'دسته‌بندی', value: (row) => row.categories[0]?.title ?? '' },
-      { header: 'برند', value: (row) => row.brand?.title ?? '' },
+      {
+         header: runtimeT('headerLine79'),
+         value: (row) => row.categories[0]?.title ?? '',
+      },
+      {
+         header: runtimeT('headerLine80'),
+         value: (row) => row.brand?.title ?? '',
+      },
    ],
 })

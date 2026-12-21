@@ -5,6 +5,23 @@ import {
 } from '@/lib/admin/codes'
 import { createExportRoute } from '@/lib/admin/export'
 import prisma from '@/lib/prisma'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
+
+const CODES = 'codes' as const
+const CODES_EXPORT = 'codes-export' as const
+const TEXT = 'text' as const
+const NUMBER = 'number' as const
+const DATE = 'date' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_api_admin_codes_export_route' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 export const runtime = 'nodejs'
 interface Row {
@@ -23,10 +40,10 @@ const parse = (params: Record<string, string>) => ({
    now: new Date(),
 })
 export const GET = createExportRoute<ReturnType<typeof parse>, Row>({
-   section: 'codes',
-   rateKey: 'codes-export',
-   filenameBase: 'codes',
-   sheetName: 'کدهای تخفیف',
+   section: CODES,
+   rateKey: CODES_EXPORT,
+   filenameBase: CODES,
+   sheetName: runtimeT('sheetNameLine29'),
    sensitive: true,
    parse,
    count: ({ query, now }) =>
@@ -49,22 +66,42 @@ export const GET = createExportRoute<ReturnType<typeof parse>, Row>({
          take,
       }),
    columns: [
-      { header: 'شناسه', value: (row) => row.id, kind: 'text' },
-      { header: 'کد', value: (row) => row.code, kind: 'text' },
-      { header: 'توضیحات', value: (row) => row.description },
-      { header: 'درصد تخفیف', value: (row) => row.percent, kind: 'number' },
-      { header: 'موجودی', value: (row) => row.stock, kind: 'number' },
+      { header: runtimeT('headerLine52'), value: (row) => row.id, kind: TEXT },
       {
-         header: 'سقف تخفیف',
+         header: runtimeT('headerLine53'),
+         value: (row) => row.code,
+         kind: TEXT,
+      },
+      { header: runtimeT('headerLine54'), value: (row) => row.description },
+      {
+         header: runtimeT('headerLine55'),
+         value: (row) => row.percent,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine56'),
+         value: (row) => row.stock,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine58'),
          value: (row) => row.maxDiscountAmount,
-         kind: 'number',
+         kind: NUMBER,
       },
       {
-         header: 'حداقل خرید',
+         header: runtimeT('headerLine63'),
          value: (row) => row.minOrderAmount,
-         kind: 'number',
+         kind: NUMBER,
       },
-      { header: 'شروع (شمسی)', value: (row) => row.startDate, kind: 'date' },
-      { header: 'پایان (شمسی)', value: (row) => row.endDate, kind: 'date' },
+      {
+         header: runtimeT('headerLine67'),
+         value: (row) => row.startDate,
+         kind: DATE,
+      },
+      {
+         header: runtimeT('headerLine68'),
+         value: (row) => row.endDate,
+         kind: DATE,
+      },
    ],
 })

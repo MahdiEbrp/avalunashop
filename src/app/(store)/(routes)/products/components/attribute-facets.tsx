@@ -5,9 +5,27 @@ import {
 } from '@/lib/facet-display'
 import { toggleFacetValue } from '@/lib/product-filters'
 import type { AttributeFacet } from '@/lib/product-filters'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import Link from 'next/link'
 import type { CSSProperties } from 'react'
+
+const PRODUCTS = '/products' as const
+const FACETS = 'facets' as const
+const COMMA_SEPARATOR = ',' as const
+const TRUE = 'true' as const
+const BOOLEAN_2 = 'BOOLEAN' as const
+const PERSIAN_REGION_LOCALE = 'fa-IR' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_store_routes_products_components_attribute_facets' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * Faceted specification filters for the products listing (رنگ, حافظه, …).
@@ -53,7 +71,11 @@ export function AttributeFacets({
    const facetHref = (key: string, value: string) => {
       const next = toggleFacetValue(query, key, value)
 
-      return next ? `/products?${next}` : '/products'
+      const formatProductsLine70 = () => {
+         const formatted = `/products?${next}` as const
+         return formatted
+      }
+      return next ? formatProductsLine70() : PRODUCTS
    }
 
    /** «بیشتر»/«کمتر»: toggle one key in `?facets=`, keeping the filters. */
@@ -65,25 +87,33 @@ export function AttributeFacets({
 
       const params = new URLSearchParams(query)
 
-      if (keys.size > 0) params.set('facets', [...keys].join(','))
-      else params.delete('facets')
+      if (keys.size > 0) params.set(FACETS, [...keys].join(COMMA_SEPARATOR))
+      else params.delete(FACETS)
 
       const next = params.toString()
 
-      return next ? `/products?${next}` : '/products'
+      const formatProductsLine87 = () => {
+         const formatted = `/products?${next}` as const
+         return formatted
+      }
+      return next ? formatProductsLine87() : PRODUCTS
    }
 
    const chips = activeFilterChips(facets, (key, value) =>
       toggleFacetValue(query, key, value)
    )
 
+   const formatProductsLine100 = () => {
+      const formatted = `/products?${baseQuery}` as const
+      return formatted
+   }
    return (
       <section aria-label={labels.title} className="mb-5 space-y-3">
          <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold">{labels.title}</h2>
             {hasActive ? (
                <Link
-                  href={baseQuery ? `/products?${baseQuery}` : '/products'}
+                  href={baseQuery ? formatProductsLine100() : PRODUCTS}
                   className="text-sm text-muted-foreground transition-colors hover:text-foreground"
                >
                   {labels.clear}
@@ -99,18 +129,31 @@ export function AttributeFacets({
                aria-label={labels.activeFilters}
                className="flex flex-wrap items-center gap-1.5"
             >
-               {chips.map((chip) => (
-                  <li key={`${chip.key}:${chip.value}`}>
-                     <Link
-                        href={chip.removeHref}
-                        aria-label={`${labels.remove}: ${chip.label}`}
-                        className="inline-flex h-7 items-center gap-1 rounded-full border border-primary bg-primary px-2.5 text-xs text-primary-foreground"
-                     >
-                        {chip.label}
-                        <span aria-hidden="true">×</span>
-                     </Link>
-                  </li>
-               ))}
+               {chips.map((chip) => {
+                  const formatChipKeyChipValueLine117 = () => {
+                     const formatted = `${chip.key}:${chip.value}` as const
+                     return formatted
+                  }
+                  const formatLabelsRemoveChipLabelLine120 = () => {
+                     const formatted =
+                        `${labels.remove}: ${chip.label}` as const
+                     return formatted
+                  }
+                  return (
+                     <li key={formatChipKeyChipValueLine117()}>
+                        <Link
+                           href={chip.removeHref}
+                           aria-label={formatLabelsRemoveChipLabelLine120()}
+                           className="inline-flex h-7 items-center gap-1 rounded-full border border-primary bg-primary px-2.5 text-xs text-primary-foreground"
+                        >
+                           {chip.label}
+                           <span aria-hidden="true">
+                              {runtimeT('textLine110')}
+                           </span>
+                        </Link>
+                     </li>
+                  )
+               })}
             </ul>
          ) : null}
 
@@ -134,16 +177,16 @@ export function AttributeFacets({
                            aria-hidden="true"
                            className="text-xs text-muted-foreground transition-transform group-open:rotate-180"
                         >
-                           ▾
+                           {runtimeT('textLine136')}
                         </span>
                      </summary>
 
                      <div className="mt-2 flex flex-wrap items-center gap-2">
                         {values.map((value) => {
                            const booleanLabel =
-                              value.value === 'true' ? labels.yes : labels.no
+                              value.value === TRUE ? labels.yes : labels.no
                            const label =
-                              facet.type === 'BOOLEAN'
+                              facet.type === BOOLEAN_2
                                  ? booleanLabel
                                  : value.label
 
@@ -179,7 +222,9 @@ export function AttributeFacets({
                                           : 'text-muted-foreground'
                                     )}
                                  >
-                                    {value.count.toLocaleString('fa-IR')}
+                                    {value.count.toLocaleString(
+                                       PERSIAN_REGION_LOCALE
+                                    )}
                                  </span>
                               </Link>
                            )

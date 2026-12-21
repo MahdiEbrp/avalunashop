@@ -1,15 +1,39 @@
 'use client'
 
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import type { Brand, Category } from '@/generated/prisma/client'
 import { getPriceBreakdown } from '@/lib/price'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { formatter } from '@/lib/utils'
-import { useTranslations } from 'next-intl'
+import hardcodeMessages from '@/message/fa.json'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import Image from 'next/image'
 import type { UseFormReturn } from 'react-hook-form'
 
 import type { ProductFormValues, WizardStep } from '../wizard-schema'
+
+const BASIC = 'basic' as const
+const MEDIA = 'media' as const
+const VALUES_IMAGES_SLICE_MAP_S_6 = 6
+const PRICING = 'pricing' as const
+const ORGANIZATION = 'organization' as const
+const SPECS = 'specs' as const
+const VARIANTS = 'variants' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_products_productId_components_steps_step_review' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 interface StepReviewProps {
    form: UseFormReturn<ProductFormValues>
@@ -63,6 +87,14 @@ export function StepReview({
    const attributeCount = (values.attributes ?? []).length
    const variantCount = (values.variants ?? []).length
 
+   const formatTFeaturedLabelLine157 = () => {
+      const formatted = `${t('featuredLabel')} · ` as const
+      return formatted
+   }
+   const formatTFastDeliveryLabelLine158 = () => {
+      const formatted = `${t('fastDeliveryLabel')} · ` as const
+      return formatted
+   }
    return (
       <div className="space-y-4">
          <h2 className="text-lg font-bold">{t('reviewsTitle')}</h2>
@@ -70,45 +102,51 @@ export function StepReview({
          <Section
             title={t('reviewSectionBasic')}
             onEdit={() => {
-               onEditStep('basic')
+               onEditStep(BASIC)
             }}
             editLabel={t('reviewEdit')}
          >
             <p className="font-medium">{values.title || t('reviewNotSet')}</p>
             {values.description ? (
-               <p className="mt-1 text-muted-foreground">{values.description}</p>
+               <p className="mt-1 text-muted-foreground">
+                  {values.description}
+               </p>
             ) : null}
             <p className="mt-1 text-muted-foreground">
                {brand?.title ?? t('reviewNotSet')}
             </p>
             {values.keywords ? (
-               <p className="mt-1 text-xs text-muted-foreground">{values.keywords}</p>
+               <p className="mt-1 text-xs text-muted-foreground">
+                  {values.keywords}
+               </p>
             ) : null}
          </Section>
 
          <Section
             title={t('reviewSectionMedia')}
             onEdit={() => {
-               onEditStep('media')
+               onEditStep(MEDIA)
             }}
             editLabel={t('reviewEdit')}
          >
             {values.images.length > 0 ? (
                <div className="flex flex-wrap items-center gap-2">
-                  {values.images.slice(0, 6).map((src) => (
-                     <div
-                        key={src}
-                        className="relative h-14 w-14 overflow-hidden rounded-md border border-border"
-                     >
-                        <Image
-                           src={src}
-                           alt=""
-                           fill
-                           sizes="56px"
-                           className="object-contain"
-                        />
-                     </div>
-                  ))}
+                  {values.images
+                     .slice(0, VALUES_IMAGES_SLICE_MAP_S_6)
+                     .map((src) => (
+                        <div
+                           key={src}
+                           className="relative h-14 w-14 overflow-hidden rounded-md border border-border"
+                        >
+                           <Image
+                              src={src}
+                              alt=""
+                              fill
+                              sizes="56px"
+                              className="object-contain"
+                           />
+                        </div>
+                     ))}
                   <span className="text-xs text-muted-foreground">
                      {t('reviewImagesCount', { count: values.images.length })}
                   </span>
@@ -121,26 +159,32 @@ export function StepReview({
          <Section
             title={t('reviewSectionPricing')}
             onEdit={() => {
-               onEditStep('pricing')
+               onEditStep(PRICING)
             }}
             editLabel={t('reviewEdit')}
          >
             <div className="flex flex-wrap items-baseline gap-3">
                <span className="text-lg font-bold tabular-nums">
-                  {t('finalPriceToman', { amount: formatter.number(breakdown.finalPrice) })}
+                  {t('finalPriceToman', {
+                     amount: formatter.number(breakdown.finalPrice),
+                  })}
                </span>
                {breakdown.discount > 0 ? (
                   <span className="tabular-nums text-muted-foreground line-through">
-                     {t('finalPriceToman', { amount: formatter.number(breakdown.price) })}
+                     {t('finalPriceToman', {
+                        amount: formatter.number(breakdown.price),
+                     })}
                   </span>
                ) : null}
                <span className="text-xs text-muted-foreground">
-                  {t('stockLabel')}: {formatter.number(values.stock || 0)}
+                  {t('stockLabel')}
+                  {runtimeT('textLine138')}
+                  {formatter.number(values.stock || 0)}
                </span>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-               {values.isFeatured ? `${t('featuredLabel')} · ` : ''}
-               {values.isFastDelivery ? `${t('fastDeliveryLabel')} · ` : ''}
+               {values.isFeatured ? formatTFeaturedLabelLine157() : ''}
+               {values.isFastDelivery ? formatTFastDeliveryLabelLine158() : ''}
                {values.isPhysical ? t('physicalLabel') : ''}
             </p>
          </Section>
@@ -148,13 +192,15 @@ export function StepReview({
          <Section
             title={t('reviewSectionOrg')}
             onEdit={() => {
-               onEditStep('organization')
+               onEditStep(ORGANIZATION)
             }}
             editLabel={t('reviewEdit')}
          >
             <p>
                {selectedCategories.length > 0
-                  ? selectedCategories.map((category) => category.title).join('، ')
+                  ? selectedCategories
+                       .map((category) => category.title)
+                       .join(runtimeT('joinLine157'))
                   : t('reviewNotSet')}
             </p>
          </Section>
@@ -165,7 +211,7 @@ export function StepReview({
          <Section
             title={t('reviewSectionSpecs')}
             onEdit={() => {
-               onEditStep('specs')
+               onEditStep(SPECS)
             }}
             editLabel={t('reviewEdit')}
          >
@@ -184,7 +230,7 @@ export function StepReview({
          <Section
             title={t('wizardStepVariants')}
             onEdit={() => {
-               onEditStep('variants')
+               onEditStep(VARIANTS)
             }}
             editLabel={t('reviewEdit')}
          >

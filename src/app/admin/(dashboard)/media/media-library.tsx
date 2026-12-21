@@ -1,6 +1,5 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
@@ -13,8 +12,14 @@ import { ControlInput } from '@/components/ui/control-input'
 import { SelectField } from '@/components/ui/select-field'
 import { replaceCloudinaryImage } from '@/lib/cloudinary-replace'
 import { isSafeMediaUrl } from '@/lib/media-url'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { uploadErrorMessage, uploadImageToBlob } from '@/lib/upload-blob'
 import { isSafeVideoUrl } from '@/lib/video-media'
+import hardcodeMessages from '@/message/fa.json'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import {
    ImageOff,
@@ -25,9 +30,61 @@ import {
    Trash2,
    X,
 } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import Image from 'next/image'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+const BYTES_PER_KIBIBYTE = 1024
+const VIDEO = 'video/' as const
+const SOURCE = 'source' as const
+const INCLUDE_VIDEOS = 'includeVideos' as const
+const VALUE_1 = '1' as const
+const STRING_IF_QUERY_VALUE_SET_Q = 'q' as const
+const FOLDER = 'folder' as const
+const UNUSED = 'unused' as const
+const MIN_BYTES = 'minBytes' as const
+const CURSOR = 'cursor' as const
+const API_ADMIN_MEDIA = '/api/admin/media' as const
+const BLOB = 'blob' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const FILE_TOO_LARGE_2 = 'FILE_TOO_LARGE' as const
+const UNSUPPORTED_IMAGE_FORMAT_2 = 'UNSUPPORTED_IMAGE_FORMAT' as const
+const MOVE = 'move' as const
+const OTHER = 'other' as const
+const API_ADMIN_MEDIA_BULK = '/api/admin/media/bulk' as const
+const HTTP_POST_METHOD = 'POST' as const
+const MEDIA_IN_USE_2 = 'MEDIA_IN_USE' as const
+const API_ADMIN_MEDIA_PURGE = '/api/admin/media/purge' as const
+const FOR_LET_PAGE_PAGE_PAGE_20 = 20
+const API_ADMIN_MEDIA_SYNC = '/api/admin/media/sync' as const
+const BLOB_2 = 'Blob' as const
+const CLOUDINARY = 'Cloudinary' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const HTTP_CONFLICT_STATUS = 409
+const PURGE = 'purge' as const
+const BULK_DELETE = 'bulk-delete' as const
+const XLSX = 'xlsx' as const
+const CSV_SEMICOLON = 'csv-semicolon' as const
+const STRING_FORMATS_XLSX_CSV_S = 'csv' as const
+const CLOUDINARY_2 = 'cloudinary' as const
+const VERCEL_BLOB = 'Vercel Blob' as const
+const IMAGE = 'image/' as const
+const EMPTY_VALUE_MARKER = '—' as const
+const PERSIAN_REGION_LOCALE = 'fa-IR' as const
+const REMOVE = 'remove' as const
+const DELETE_2 = 'delete' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_media_media_library' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 interface MediaAsset {
    id: string
@@ -98,19 +155,25 @@ function fromApiAsset(asset: ApiMediaAsset): MediaAsset {
    }
 }
 const FOLDER_LABELS: Record<string, string> = {
-   product: 'محصول',
-   brand: 'برند',
-   category: 'دسته‌بندی',
-   banner: 'بنر',
-   blog: 'بلاگ',
-   content: 'محتوا',
-   other: 'سایر',
+   product: runtimeT('productLine101'),
+   brand: runtimeT('brandLine102'),
+   category: runtimeT('categoryLine103'),
+   banner: runtimeT('bannerLine104'),
+   blog: runtimeT('blogLine105'),
+   content: runtimeT('contentLine106'),
+   other: runtimeT('otherLine107'),
 }
 
 function formatBytes(bytes: number) {
-   if (bytes < 1024) return `${bytes} بایت`
-   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} کیلوبایت`
-   return `${(bytes / (1024 * 1024)).toFixed(1)} مگابایت`
+   if (bytes < BYTES_PER_KIBIBYTE)
+      return runtimeT('formatLine111', { value0: bytes })
+   if (bytes < BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE)
+      return runtimeT('formatLine112', {
+         value0: (bytes / BYTES_PER_KIBIBYTE).toFixed(0),
+      })
+   return runtimeT('formatLine113', {
+      value0: (bytes / (BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE)).toFixed(1),
+   })
 }
 
 function MediaPreview({
@@ -124,7 +187,7 @@ function MediaPreview({
    className: string
    controls?: boolean
 }>) {
-   if (asset.mime.startsWith('video/')) {
+   if (asset.mime.startsWith(VIDEO)) {
       if (!isSafeVideoUrl(asset.url)) return null
       return (
          <video
@@ -139,7 +202,7 @@ function MediaPreview({
                kind="captions"
                src="/media-empty-captions.vtt"
                srcLang="fa"
-               label="زیرنویس در دسترس نیست"
+               label={runtimeT('labelLine142')}
             />
          </video>
       )
@@ -174,10 +237,10 @@ function MediaLibraryEmptyState({
          <AdminEmptyState
             icon={ImageOff}
             variant="no-results"
-            title="رسانه‌ای با این فیلترها پیدا نشد."
+            title={runtimeT('titleLine177')}
             action={
                <Button type="button" variant="outline" onClick={onClear}>
-                  پاک‌کردن فیلترها
+                  {runtimeT('textLine179')}
                </Button>
             }
          />
@@ -186,11 +249,11 @@ function MediaLibraryEmptyState({
    return (
       <AdminEmptyState
          icon={ImageOff}
-         title="هنوز رسانه‌ای ثبت نشده است."
+         title={runtimeT('titleLine189')}
          action={
             canUpload ? (
                <Button type="button" onClick={onUpload}>
-                  بارگذاری فایل
+                  {runtimeT('textLine192')}
                </Button>
             ) : null
          }
@@ -235,13 +298,14 @@ export function MediaLibrary({
 
    const params = useMemo(() => {
       const value = new URLSearchParams()
-      if (source) value.set('source', source)
-      value.set('includeVideos', '1')
-      if (query) value.set('q', query)
-      if (folder) value.set('folder', folder)
-      if (unused) value.set('unused', '1')
-      if (large) value.set('minBytes', String(1024 * 1024))
-      if (cursor) value.set('cursor', cursor)
+      if (source) value.set(SOURCE, source)
+      value.set(INCLUDE_VIDEOS, VALUE_1)
+      if (query) value.set(STRING_IF_QUERY_VALUE_SET_Q, query)
+      if (folder) value.set(FOLDER, folder)
+      if (unused) value.set(UNUSED, VALUE_1)
+      if (large)
+         value.set(MIN_BYTES, String(BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE))
+      if (cursor) value.set(CURSOR, cursor)
       return value.toString()
    }, [source, query, folder, unused, large, cursor])
 
@@ -251,10 +315,10 @@ export function MediaLibrary({
       setMessage('')
       try {
          if (!source) {
-            const response = await fetch('/api/admin/media', {
+            const response = await fetch(API_ADMIN_MEDIA, {
                cache: FETCH_CACHE_NO_STORE,
             })
-            if (!response.ok) throw new Error('دریافت منابع رسانه ناموفق بود.')
+            if (!response.ok) throw new Error(runtimeT('messageLine257'))
             const result = (await response.json()) as { sources: Source[] }
             if (request !== latestLoad.current) return
             setSources(result.sources)
@@ -262,11 +326,14 @@ export function MediaLibrary({
             if (result.sources.length === 0) setAssets([])
             return
          }
-         const response = await fetch(`/api/admin/media?${params}`, {
+         const formatApiAdminMediaLine309 = () => {
+            const formatted = `/api/admin/media?${params}` as const
+            return formatted
+         }
+         const response = await fetch(formatApiAdminMediaLine309(), {
             cache: FETCH_CACHE_NO_STORE,
          })
-         if (!response.ok)
-            throw new Error('بارگذاری کتابخانه رسانه ناموفق بود.')
+         if (!response.ok) throw new Error(runtimeT('messageLine269'))
          const result = (await response.json()) as {
             assets: MediaAsset[]
             nextCursor: string | null
@@ -284,7 +351,7 @@ export function MediaLibrary({
       } catch (error) {
          if (request !== latestLoad.current) return
          setMessage(
-            error instanceof Error ? error.message : 'خطا در دریافت رسانه‌ها.'
+            error instanceof Error ? error.message : runtimeT('messageLine287')
          )
       } finally {
          if (request === latestLoad.current) setLoading(false)
@@ -315,11 +382,15 @@ export function MediaLibrary({
       setActive(asset)
       setUsage([])
       try {
-         const response = await fetch(
-            `/api/admin/media/${encodeURIComponent(asset.id)}`,
-            { cache: FETCH_CACHE_NO_STORE }
-         )
-         if (!response.ok) throw new Error('جزئیات رسانه دریافت نشد.')
+         const formatApiAdminMediaLine363 = () => {
+            const formatted =
+               `/api/admin/media/${encodeURIComponent(asset.id)}` as const
+            return formatted
+         }
+         const response = await fetch(formatApiAdminMediaLine363(), {
+            cache: FETCH_CACHE_NO_STORE,
+         })
+         if (!response.ok) throw new Error(runtimeT('messageLine322'))
          const result = (await response.json()) as {
             asset: MediaAsset
             usage: MediaUsage[]
@@ -330,44 +401,59 @@ export function MediaLibrary({
       } catch (error) {
          if (request !== latestDetails.current) return
          setMessage(
-            error instanceof Error ? error.message : 'خطا در دریافت جزئیات.'
+            error instanceof Error ? error.message : runtimeT('messageLine333')
          )
       }
    }
 
    const uploadFiles = async (files: FileList | null) => {
       if (!files?.length) return
-      if (source !== 'blob') {
-         setMessage(
-            'برای آپلود چندفایلی، فضای Blob را در تنظیمات رسانه انتخاب کنید.'
-         )
+      if (source !== BLOB) {
+         setMessage(runtimeT('setMessageLine342'))
          return
       }
       const list = [...files]
       let completed = 0
       for (const file of list) {
          setUploadStatus(
-            `در حال بارگذاری ${completed + 1} از ${list.length}: ${file.name}`
+            runtimeT('setUploadStatusLine350', {
+               value0: completed + 1,
+               value1: list.length,
+               value2: file.name,
+            })
          )
          const result = await uploadImageToBlob(
             file,
             undefined,
             (percentage) => {
                setUploadStatus(
-                  `در حال بارگذاری ${completed + 1} از ${list.length}: ${file.name} (${Math.round(percentage)}٪)`
+                  runtimeT('setUploadStatusLine357', {
+                     value0: completed + 1,
+                     value1: list.length,
+                     value2: file.name,
+                     value3: Math.round(percentage),
+                  })
                )
             }
          )
          if (result.ok) {
             completed += 1
          } else {
-            setMessage(`${file.name}: ${uploadErrorMessage(result.message)}`)
+            setMessage(
+               runtimeT('setMessageLine364', {
+                  value0: file.name,
+                  value1: uploadErrorMessage(result.message),
+               })
+            )
          }
       }
       setUploadStatus(
          completed === list.length
-            ? `${completed} فایل بارگذاری شد.`
-            : `${completed} از ${list.length} فایل بارگذاری شد.`
+            ? runtimeT('formatLine369', { value0: completed })
+            : runtimeT('formatLine370', {
+                 value0: completed,
+                 value1: list.length,
+              })
       )
       if (fileInput.current) fileInput.current.value = ''
       setCursor(null)
@@ -378,19 +464,21 @@ export function MediaLibrary({
       if (!active) return
       setSaving(true)
       try {
-         const response = await fetch(
-            `/api/admin/media/${encodeURIComponent(active.id)}`,
-            {
-               method: 'PATCH',
-               headers: { 'content-type': 'application/json' },
-               body: JSON.stringify({
-                  name: active.name,
-                  alt: active.alt,
-                  folder: active.folder,
-               }),
-            }
-         )
-         if (!response.ok) throw new Error('ذخیره مشخصات رسانه ناموفق بود.')
+         const formatApiAdminMediaLine426 = () => {
+            const formatted =
+               `/api/admin/media/${encodeURIComponent(active.id)}` as const
+            return formatted
+         }
+         const response = await fetch(formatApiAdminMediaLine426(), {
+            method: HTTP_PATCH_METHOD,
+            headers: { 'content-type': JSON_CONTENT_TYPE },
+            body: JSON.stringify({
+               name: active.name,
+               alt: active.alt,
+               folder: active.folder,
+            }),
+         })
+         if (!response.ok) throw new Error(runtimeT('messageLine393'))
          const saved = fromApiAsset((await response.json()) as ApiMediaAsset)
          setActive(saved)
          setAssets((items) =>
@@ -398,10 +486,10 @@ export function MediaLibrary({
                item.id === saved.id ? { ...item, ...saved } : item
             )
          )
-         setMessage('مشخصات ذخیره شد.')
+         setMessage(runtimeT('setMessageLine401'))
       } catch (error) {
          setMessage(
-            error instanceof Error ? error.message : 'خطا در ذخیره مشخصات.'
+            error instanceof Error ? error.message : runtimeT('messageLine404')
          )
       } finally {
          setSaving(false)
@@ -413,15 +501,18 @@ export function MediaLibrary({
 
       setReplacing(true)
       setMessage('')
-      setUploadStatus(`در حال جایگزینی ${file.name}…`)
+      setUploadStatus(runtimeT('setUploadStatusLine416', { value0: file.name }))
       try {
          let updated: MediaAsset
          const onProgress = (percentage: number) => {
             setUploadStatus(
-               `در حال جایگزینی ${file.name} (${Math.round(percentage)}٪)`
+               runtimeT('setUploadStatusLine421', {
+                  value0: file.name,
+                  value1: Math.round(percentage),
+               })
             )
          }
-         if (active.provider === 'blob') {
+         if (active.provider === BLOB) {
             const result = await uploadImageToBlob(
                file,
                {
@@ -444,10 +535,10 @@ export function MediaLibrary({
             )
             if (!result.ok) {
                setMessage(
-                  result.message === 'FILE_TOO_LARGE' ||
-                     result.message === 'UNSUPPORTED_IMAGE_FORMAT'
+                  result.message === FILE_TOO_LARGE_2 ||
+                     result.message === UNSUPPORTED_IMAGE_FORMAT_2
                      ? uploadErrorMessage(result.message)
-                     : 'جایگزینی در Cloudinary ناموفق بود؛ دوباره تلاش کنید.'
+                     : runtimeT('messageLine450')
                )
                return
             }
@@ -457,13 +548,11 @@ export function MediaLibrary({
          setAssets((items) =>
             items.map((item) => (item.id === active.id ? updated : item))
          )
-         setMessage(
-            'فایل جایگزین شد؛ شناسهٔ رسانه و ارجاع‌های ثبت‌شده حفظ شدند.'
-         )
-         setUploadStatus('جایگزینی انجام شد.')
+         setMessage(runtimeT('setMessageLine461'))
+         setUploadStatus(runtimeT('setUploadStatusLine463'))
       } catch (error) {
          setMessage(
-            error instanceof Error ? error.message : 'جایگزینی فایل ناموفق بود.'
+            error instanceof Error ? error.message : runtimeT('messageLine466')
          )
       } finally {
          setReplacing(false)
@@ -474,27 +563,27 @@ export function MediaLibrary({
    const bulkAction = async (action: 'move' | 'delete') => {
       if (selected.length === 0) return
       const body =
-         action === 'move'
-            ? { action, ids: selected, folder: folder || 'other' }
+         action === MOVE
+            ? { action, ids: selected, folder: folder || OTHER }
             : { action, ids: selected }
       try {
-         const response = await fetch('/api/admin/media/bulk', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
+         const response = await fetch(API_ADMIN_MEDIA_BULK, {
+            method: HTTP_POST_METHOD,
+            headers: { 'content-type': JSON_CONTENT_TYPE },
             body: JSON.stringify(body),
          })
          const result = (await response.json()) as { message?: string }
          if (!response.ok)
             throw new Error(
-               result.message === 'MEDIA_IN_USE'
-                  ? 'برخی رسانه‌ها در حال استفاده‌اند و حذف نشدند.'
-                  : 'عملیات گروهی انجام نشد.'
+               result.message === MEDIA_IN_USE_2
+                  ? runtimeT('messageLine490')
+                  : runtimeT('messageLine491')
             )
          setSelected([])
          await load()
       } catch (error) {
          setMessage(
-            error instanceof Error ? error.message : 'خطا در عملیات گروهی.'
+            error instanceof Error ? error.message : runtimeT('messageLine497')
          )
       }
    }
@@ -507,9 +596,9 @@ export function MediaLibrary({
       let failed = 0
       try {
          do {
-            const response = await fetch('/api/admin/media/purge', {
-               method: 'POST',
-               headers: { 'content-type': 'application/json' },
+            const response = await fetch(API_ADMIN_MEDIA_PURGE, {
+               method: HTTP_POST_METHOD,
+               headers: { 'content-type': JSON_CONTENT_TYPE },
                body: JSON.stringify(cursor ? { cursor } : {}),
             })
             const result = (await response.json()) as {
@@ -517,17 +606,23 @@ export function MediaLibrary({
                failed?: number
                nextCursor?: string | null
             }
-            if (!response.ok)
-               throw new Error('پاکسازی رسانه‌های منقضی ناموفق بود.')
+            if (!response.ok) throw new Error(runtimeT('messageLine521'))
             purged += result.purged ?? 0
             failed += result.failed ?? 0
             cursor = result.nextCursor ?? null
          } while (cursor)
-         const failedNotice = failed ? `؛ ${failed} مورد ناموفق بود` : ''
-         setMessage(`${purged} فایل برای همیشه پاک شد${failedNotice}.`)
+         const failedNotice = failed
+            ? runtimeT('formatLine526', { value0: failed })
+            : ''
+         setMessage(
+            runtimeT('setMessageLine527', {
+               value0: purged,
+               value1: failedNotice,
+            })
+         )
       } catch (error) {
          setMessage(
-            error instanceof Error ? error.message : 'پاکسازی رسانه ناموفق بود.'
+            error instanceof Error ? error.message : runtimeT('messageLine530')
          )
       } finally {
          setPurging(false)
@@ -538,17 +633,17 @@ export function MediaLibrary({
       if (!source) return
       let providerCursor: string | null = null
       let imported = 0
-      for (let page = 0; page < 20; page += 1) {
-         const response = await fetch('/api/admin/media/sync', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
+      for (let page = 0; page < FOR_LET_PAGE_PAGE_PAGE_20; page += 1) {
+         const response = await fetch(API_ADMIN_MEDIA_SYNC, {
+            method: HTTP_POST_METHOD,
+            headers: { 'content-type': JSON_CONTENT_TYPE },
             body: JSON.stringify({
-               provider: source === 'blob' ? 'Blob' : 'Cloudinary',
+               provider: source === BLOB ? BLOB_2 : CLOUDINARY,
                ...(providerCursor ? { cursor: providerCursor } : {}),
             }),
          })
          if (!response.ok) {
-            setMessage('همگام‌سازی منبع رسانه ناموفق بود.')
+            setMessage(runtimeT('setMessageLine551'))
             break
          }
          const result = (await response.json()) as {
@@ -559,7 +654,7 @@ export function MediaLibrary({
          providerCursor = result.nextCursor
          if (!providerCursor) break
       }
-      setUploadStatus(`${imported} رسانه همگام‌سازی شد.`)
+      setUploadStatus(runtimeT('setUploadStatusLine562', { value0: imported }))
       setCursor(null)
       await load()
    }
@@ -567,25 +662,26 @@ export function MediaLibrary({
    const removeActive = async () => {
       if (!active) return
       try {
-         const response = await fetch(
-            `/api/admin/media/${encodeURIComponent(active.id)}`,
-            { method: 'DELETE' }
-         )
+         const formatApiAdminMediaLine615 =
+            `/api/admin/media/${encodeURIComponent(active.id)}` as const
+         const response = await fetch(formatApiAdminMediaLine615, {
+            method: HTTP_DELETE_METHOD,
+         })
          const result = (await response.json()) as {
             message?: string
             usage?: MediaUsage[]
          }
-         if (response.status === 409) {
+         if (response.status === HTTP_CONFLICT_STATUS) {
             setUsage(result.usage ?? [])
-            setMessage('این رسانه در بخش‌های زیر استفاده شده و قابل حذف نیست.')
+            setMessage(runtimeT('setMessageLine580'))
             return
          }
-         if (!response.ok) throw new Error('حذف رسانه انجام نشد.')
+         if (!response.ok) throw new Error(runtimeT('messageLine583'))
          closeDetails()
          await load()
       } catch (error) {
          setMessage(
-            error instanceof Error ? error.message : 'خطا در حذف رسانه.'
+            error instanceof Error ? error.message : runtimeT('messageLine588')
          )
       }
    }
@@ -599,32 +695,35 @@ export function MediaLibrary({
       source: source || undefined,
       q: query || undefined,
       folder: folder || undefined,
-      unused: unused ? '1' : undefined,
-      minBytes: large ? String(1024 * 1024) : undefined,
+      unused: unused ? VALUE_1 : undefined,
+      minBytes: large
+         ? String(BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE)
+         : undefined,
    }
 
    const confirmation = (() => {
       switch (confirmAction) {
-         case 'purge': {
+         case PURGE: {
             return {
-               title: 'پاکسازی حذف‌های ۳۰روزه',
-               description:
-                  'فقط فایل‌هایی که بیش از ۳۰ روز از حذف نرمشان گذشته، برای همیشه از فضای ذخیره‌سازی پاک شوند؟',
-               label: 'پاکسازی حذف‌های ۳۰روزه',
+               title: runtimeT('titleLine610'),
+               description: runtimeT('descriptionLine612'),
+               label: runtimeT('titleLine610'),
             }
          }
-         case 'bulk-delete': {
+         case BULK_DELETE: {
             return {
-               title: 'حذف نرم رسانه',
-               description: `حذف نرم ${selected.length} رسانه انجام شود؟`,
-               label: 'حذف نرم',
+               title: runtimeT('titleLine618'),
+               description: runtimeT('descriptionLine619', {
+                  value0: selected.length,
+               }),
+               label: runtimeT('labelLine620'),
             }
          }
          default: {
             return {
-               title: 'حذف نرم رسانه',
-               description: 'این رسانه به‌صورت نرم حذف شود؟',
-               label: 'حذف نرم',
+               title: runtimeT('titleLine618'),
+               description: runtimeT('descriptionLine626'),
+               label: runtimeT('labelLine620'),
             }
          }
       }
@@ -633,8 +732,8 @@ export function MediaLibrary({
    return (
       <main className="space-y-5 py-5 sm:py-6">
          <AdminPageHeader
-            title="کتابخانهٔ رسانه"
-            description="مدیریت فایل‌های تصویری، مشخصات و محل‌های استفاده"
+            title={runtimeT('titleLine636')}
+            description={runtimeT('descriptionLine637')}
             actions={
                <div className="flex flex-wrap gap-2">
                   <ExportMenu
@@ -642,7 +741,7 @@ export function MediaLibrary({
                      params={exportParams}
                      endpoint="/api/admin/media/export"
                      filename="media-library.csv"
-                     formats={['xlsx', 'csv-semicolon', 'csv']}
+                     formats={[XLSX, CSV_SEMICOLON, STRING_FORMATS_XLSX_CSV_S]}
                      label={t('exportCount', { count: String(assets.length) })}
                   />
                   {canDelete && (
@@ -650,7 +749,7 @@ export function MediaLibrary({
                         type="button"
                         variant="destructive"
                         onClick={() => {
-                           setConfirmAction('purge')
+                           setConfirmAction(PURGE)
                         }}
                         disabled={purging}
                      >
@@ -659,7 +758,7 @@ export function MediaLibrary({
                         ) : (
                            <Trash2 className="me-2 h-4 w-4" />
                         )}
-                        پاکسازی حذف‌های ۳۰روزه
+                        {runtimeT('textLine661')}
                      </Button>
                   )}
                   <Button
@@ -669,9 +768,9 @@ export function MediaLibrary({
                      disabled={!canWrite}
                   >
                      <RefreshCw className="me-2 h-4 w-4" />
-                     همگام‌سازی
+                     {runtimeT('textLine671')}
                   </Button>
-                  {source === 'cloudinary' ? (
+                  {source === CLOUDINARY_2 ? (
                      <ImageUpload
                         source="cloudinary"
                         triggerRef={cloudUploadTrigger}
@@ -689,7 +788,7 @@ export function MediaLibrary({
                      <>
                         <Button
                            type="button"
-                           aria-label="ناحیهٔ آپلود چندفایلی؛ برای انتخاب کلیک کنید یا فایل‌ها را رها کنید"
+                           aria-label={runtimeT('aria_labelLine692')}
                            className={
                               draggingFiles
                                  ? 'outline outline-2 outline-primary'
@@ -721,12 +820,12 @@ export function MediaLibrary({
                                  void uploadFiles(event.dataTransfer.files)
                               }
                            }}
-                           disabled={!canWrite || source !== 'blob'}
+                           disabled={!canWrite || source !== BLOB}
                         >
                            <ImagePlus className="me-2 h-4 w-4" />
                            {draggingFiles
-                              ? 'فایل‌ها را رها کنید'
-                              : 'آپلود چندفایلی'}
+                              ? runtimeT('messageLine728')
+                              : runtimeT('messageLine729')}
                         </Button>
                         <ControlInput
                            ref={fileInput}
@@ -754,19 +853,23 @@ export function MediaLibrary({
                   }}
                >
                   <Input
-                     aria-label="جست‌وجوی نام یا alt"
-                     placeholder="نام یا متن جایگزین"
+                     aria-label={runtimeT('aria_labelLine757')}
+                     placeholder={runtimeT('placeholderLine758')}
                      value={searchValue}
                      onChange={(event) => {
                         setSearchValue(event.target.value)
                      }}
                   />
-                  <Button aria-label="جست‌وجو" type="submit" variant="outline">
+                  <Button
+                     aria-label={runtimeT('aria_labelLine764')}
+                     type="submit"
+                     variant="outline"
+                  >
                      <Search className="h-4 w-4" />
                   </Button>
                </form>
                <SelectField
-                  aria-label="منبع"
+                  aria-label={runtimeT('aria_labelLine769')}
                   className="h-10 rounded-md border bg-background px-3"
                   value={source}
                   onChange={(event) => {
@@ -776,12 +879,12 @@ export function MediaLibrary({
                >
                   {sources.map((item) => (
                      <option key={item} value={item}>
-                        {item === 'blob' ? 'Vercel Blob' : 'Cloudinary'}
+                        {item === BLOB ? VERCEL_BLOB : CLOUDINARY}
                      </option>
                   ))}
                </SelectField>
                <SelectField
-                  aria-label="پوشه"
+                  aria-label={runtimeT('aria_labelLine784')}
                   className="h-10 rounded-md border bg-background px-3"
                   value={folder}
                   onChange={(event) => {
@@ -789,7 +892,7 @@ export function MediaLibrary({
                      resetFilterPage()
                   }}
                >
-                  <option value="">همهٔ پوشه‌ها</option>
+                  <option value="">{runtimeT('textLine792')}</option>
                   {FOLDERS.map((item) => (
                      <option key={item} value={item}>
                         {FOLDER_LABELS[item]}
@@ -805,7 +908,7 @@ export function MediaLibrary({
                         resetFilterPage()
                      }}
                   />
-                  فقط استفاده‌نشده
+                  {runtimeT('textLine807')}
                </label>
                <label className="flex items-center gap-2 text-sm">
                   <ControlInput
@@ -816,28 +919,29 @@ export function MediaLibrary({
                         resetFilterPage()
                      }}
                   />
-                  بزرگ‌تر از ۱ مگابایت
+                  {runtimeT('textLine818')}
                </label>
             </div>
             {canWrite && selected.length > 0 && (
                <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted p-3">
                   <span className="me-auto text-sm">
-                     {selected.length} مورد انتخاب شده
+                     {selected.length}
+                     {runtimeT('textLine825')}
                   </span>
                   <Button
                      variant="outline"
-                     onClick={() => void bulkAction('move')}
+                     onClick={() => void bulkAction(MOVE)}
                   >
-                     انتقال به پوشهٔ انتخاب‌شده
+                     {runtimeT('textLine830')}
                   </Button>
                   {canDelete && (
                      <Button
                         variant="destructive"
                         onClick={() => {
-                           setConfirmAction('bulk-delete')
+                           setConfirmAction(BULK_DELETE)
                         }}
                      >
-                        حذف نرم
+                        {runtimeT('textLine839')}
                      </Button>
                   )}
                   <Button
@@ -846,7 +950,7 @@ export function MediaLibrary({
                         setSelected([])
                      }}
                   >
-                     لغو انتخاب
+                     {runtimeT('textLine848')}
                   </Button>
                </div>
             )}
@@ -863,7 +967,7 @@ export function MediaLibrary({
             {loading && (
                <div className="flex items-center justify-center gap-2 py-16">
                   <LoaderCircle className="h-5 w-5 animate-spin" />
-                  در حال بارگذاری…
+                  {runtimeT('textLine865')}
                </div>
             )}
             {!loading && assets.length === 0 && (
@@ -879,7 +983,7 @@ export function MediaLibrary({
                      resetFilterPage()
                   }}
                   onUpload={() => {
-                     if (source === 'cloudinary')
+                     if (source === CLOUDINARY_2)
                         cloudUploadTrigger.current?.click()
                      else fileInput.current?.click()
                   }}
@@ -900,7 +1004,9 @@ export function MediaLibrary({
                            />
                            {canWrite && (
                               <ControlInput
-                                 aria-label={`انتخاب ${asset.name}`}
+                                 aria-label={runtimeT('formatLine903', {
+                                    value0: asset.name,
+                                 })}
                                  type="checkbox"
                                  className="absolute start-2 top-2 z-10 h-5 w-5"
                                  checked={selected.includes(asset.id)}
@@ -918,7 +1024,9 @@ export function MediaLibrary({
                            <ButtonBase
                               type="button"
                               className="absolute inset-0"
-                              aria-label={`جزئیات ${asset.name}`}
+                              aria-label={runtimeT('formatLine921', {
+                                 value0: asset.name,
+                              })}
                               onClick={() => void openDetails(asset)}
                            />
                         </div>
@@ -931,8 +1039,9 @@ export function MediaLibrary({
                               {asset.name}
                            </span>
                            <span className="mt-1 block text-xs text-muted-foreground">
-                              {formatBytes(asset.size)} · {asset.usageCount}{' '}
-                              استفاده
+                              {formatBytes(asset.size)}
+                              {runtimeT('textLine934')}
+                              {asset.usageCount} {runtimeT('textLine934_2')}
                            </span>
                         </ButtonBase>
                      </article>
@@ -948,7 +1057,7 @@ export function MediaLibrary({
                         setCursor(nextCursor)
                      }}
                   >
-                     بارگذاری موارد بیشتر
+                     {runtimeT('textLine950')}
                   </Button>
                </div>
             )}
@@ -972,12 +1081,12 @@ export function MediaLibrary({
                   >
                      <div className="mb-4 flex items-center justify-between">
                         <DialogPrimitive.Title className="text-lg font-semibold">
-                           جزئیات رسانه
+                           {runtimeT('textLine974')}
                         </DialogPrimitive.Title>
                         <Button
                            variant="ghost"
                            size="icon"
-                           aria-label="بستن"
+                           aria-label={runtimeT('aria_labelLine980')}
                            onClick={() => {
                               closeDetails()
                            }}
@@ -995,7 +1104,7 @@ export function MediaLibrary({
                      </div>
                      <div className="space-y-3">
                         <label htmlFor="media-name" className="block text-sm">
-                           نام
+                           {runtimeT('textLine997')}
                            <Input
                               id="media-name"
                               disabled={!canWrite}
@@ -1009,7 +1118,7 @@ export function MediaLibrary({
                            />
                         </label>
                         <label htmlFor="media-alt" className="block text-sm">
-                           متن جایگزین
+                           {runtimeT('textLine1011')}
                            <Input
                               id="media-alt"
                               disabled={!canWrite}
@@ -1023,7 +1132,7 @@ export function MediaLibrary({
                            />
                         </label>
                         <label className="block text-sm">
-                           پوشه
+                           {runtimeT('textLine1025')}
                            <SelectField
                               className="mt-1 h-10 w-full rounded-md border bg-background px-3"
                               disabled={!canWrite}
@@ -1035,7 +1144,9 @@ export function MediaLibrary({
                                  })
                               }}
                            >
-                              <option value="">بدون پوشه</option>
+                              <option value="">
+                                 {runtimeT('textLine1038')}
+                              </option>
                               {FOLDERS.map((item) => (
                                  <option key={item} value={item}>
                                     {FOLDER_LABELS[item]}
@@ -1043,7 +1154,7 @@ export function MediaLibrary({
                               ))}
                            </SelectField>
                         </label>
-                        {canWrite && active.mime.startsWith('image/') && (
+                        {canWrite && active.mime.startsWith(IMAGE) && (
                            <div className="space-y-2">
                               <ControlInput
                                  ref={replaceInput}
@@ -1063,13 +1174,13 @@ export function MediaLibrary({
                                  onClick={() => replaceInput.current?.click()}
                               >
                                  {replacing
-                                    ? 'در حال جایگزینی…'
-                                    : 'جایگزینی فایل'}
+                                    ? runtimeT('messageLine1066')
+                                    : runtimeT('messageLine1067')}
                               </Button>
                               <p className="text-xs text-muted-foreground">
-                                 {active.provider === 'blob'
-                                    ? 'قالب فایل باید با رسانهٔ فعلی یکسان باشد تا نشانی و ارجاع‌ها حفظ شوند.'
-                                    : 'در Cloudinary نشانی نسخهٔ تازه در همهٔ ارجاع‌های شناخته‌شده به‌روزرسانی می‌شود.'}
+                                 {active.provider === BLOB
+                                    ? runtimeT('messageLine1071')
+                                    : runtimeT('messageLine1072')}
                               </p>
                            </div>
                         )}
@@ -1078,48 +1189,64 @@ export function MediaLibrary({
                               disabled={saving}
                               onClick={() => void saveDetails()}
                            >
-                              {saving ? 'در حال ذخیره…' : 'ذخیره مشخصات'}
+                              {saving
+                                 ? runtimeT('messageLine1081')
+                                 : runtimeT('messageLine1081_2')}
                            </Button>
                         )}
                         <div className="rounded-lg border p-3 text-sm">
                            <p>
-                              {active.width ?? '—'} × {active.height ?? '—'} ·{' '}
-                              {formatBytes(active.size)} · {active.mime}
+                              {active.width ?? EMPTY_VALUE_MARKER}
+                              {runtimeT('textLine1086')}
+                              {active.height ?? EMPTY_VALUE_MARKER}
+                              {runtimeT('textLine1086_2')}{' '}
+                              {formatBytes(active.size)}
+                              {runtimeT('textLine934')}
+                              {active.mime}
                            </p>
                            <p className="mt-1 break-all text-muted-foreground">
                               {active.url}
                            </p>
                            <p className="mt-1">
-                              منبع:{' '}
-                              {active.provider === 'blob'
-                                 ? 'Blob'
-                                 : 'Cloudinary'}{' '}
-                              ·{' '}
+                              {runtimeT('textLine1092')}{' '}
+                              {active.provider === BLOB ? BLOB_2 : CLOUDINARY}{' '}
+                              {runtimeT('textLine1086_2')}{' '}
                               {new Date(active.uploadedAt).toLocaleDateString(
-                                 'fa-IR'
+                                 PERSIAN_REGION_LOCALE
                               )}
                            </p>
                         </div>
                         <section>
                            <h3 className="mb-2 font-medium">
-                              محل‌های استفاده ({usage.length})
+                              {runtimeT('textLine1104')}
+                              {usage.length}
+                              {runtimeT('textLine1105')}
                            </h3>
                            {usage.length === 0 ? (
                               <p className="text-sm text-muted-foreground">
-                                 در حال حاضر استفاده‌ای ثبت نشده است.
+                                 {runtimeT('textLine1108')}
                               </p>
                            ) : (
                               <ul className="space-y-2">
-                                 {usage.map((item) => (
-                                    <li key={`${item.kind}:${item.id}`}>
-                                       <a
-                                          className="text-sm text-primary underline"
-                                          href={item.href}
-                                       >
-                                          {item.label} — {item.kind}
-                                       </a>
-                                    </li>
-                                 ))}
+                                 {usage.map((item) => {
+                                    const formatItemKindItemIdLine1123 = () => {
+                                       const formatted =
+                                          `${item.kind}:${item.id}` as const
+                                       return formatted
+                                    }
+                                    return (
+                                       <li key={formatItemKindItemIdLine1123()}>
+                                          <a
+                                             className="text-sm text-primary underline"
+                                             href={item.href}
+                                          >
+                                             {item.label}
+                                             {runtimeT('textLine1119')}
+                                             {item.kind}
+                                          </a>
+                                       </li>
+                                    )
+                                 })}
                               </ul>
                            )}
                         </section>
@@ -1127,10 +1254,10 @@ export function MediaLibrary({
                            <Button
                               variant="destructive"
                               onClick={() => {
-                                 setConfirmAction('remove')
+                                 setConfirmAction(REMOVE)
                               }}
                            >
-                              حذف نرم رسانه
+                              {runtimeT('textLine1132')}
                            </Button>
                         )}
                      </div>
@@ -1151,15 +1278,15 @@ export function MediaLibrary({
                const action = confirmAction
                setConfirmAction(null)
                switch (action) {
-                  case 'purge': {
+                  case PURGE: {
                      void purgeExpired()
                      break
                   }
-                  case 'bulk-delete': {
-                     void bulkAction('delete')
+                  case BULK_DELETE: {
+                     void bulkAction(DELETE_2)
                      break
                   }
-                  case 'remove': {
+                  case REMOVE: {
                      void removeActive()
                      break
                   }

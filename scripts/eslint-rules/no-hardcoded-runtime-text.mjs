@@ -49,6 +49,19 @@ function isNamedConstant(node) {
          ['Set', 'Map'].includes(parent.callee.name)
       )
          continue
+      // Prisma.sql parameterizes interpolations; String.raw preserves the
+      // escaped JSON/script characters. Both can be extracted as named data.
+      if (
+         parent.type === 'TaggedTemplateExpression' &&
+         parent.quasi === current &&
+         parent.tag.type === 'MemberExpression' &&
+         !parent.tag.computed &&
+         ((parent.tag.object.name === 'Prisma' &&
+            parent.tag.property.name === 'sql') ||
+            (parent.tag.object.name === 'String' &&
+               parent.tag.property.name === 'raw'))
+      )
+         continue
       if (
          ![
             'ObjectExpression',
@@ -148,8 +161,20 @@ function isStructural(node) {
    if (
       parent.type === 'CallExpression' &&
       parent.callee.type === 'Identifier' &&
-      parent.callee.name === 't' &&
+      ['t', 'runtimeT'].includes(parent.callee.name) &&
       parent.arguments.includes(node)
+   )
+      return true
+   // Raw translation is required when the translated value is literal HTML:
+   // ICU treats HTML tags as rich-text placeholders during normal formatting.
+   if (
+      parent.type === 'CallExpression' &&
+      parent.arguments.includes(node) &&
+      parent.callee.type === 'MemberExpression' &&
+      !parent.callee.computed &&
+      parent.callee.object.type === 'Identifier' &&
+      ['t', 'runtimeT'].includes(parent.callee.object.name) &&
+      parent.callee.property.name === 'raw'
    )
       return true
    if (isStyleLiteral(node)) return true

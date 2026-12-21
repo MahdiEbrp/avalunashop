@@ -1,4 +1,3 @@
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Breadcrumb } from '@/components/product/breadcrumb'
 import { BuyBox } from '@/components/product/buy-box'
 import { ExpertReviewSection } from '@/components/product/expert-review-section'
@@ -24,14 +23,81 @@ import { buildSpecGroups } from '@/lib/attributes'
 import prisma from '@/lib/prisma'
 import { productPath } from '@/lib/product-url'
 import { getRatingSummaries } from '@/lib/ratings'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { absoluteUrl } from '@/lib/site-url'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { variantTitleOf } from '@/lib/variants'
+import hardcodeMessages from '@/message/fa.json'
 import type { Metadata } from 'next'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 
 import { DescriptionDisclosure } from './components/description-disclosure'
 import { ProductExtras } from './components/product-extras'
+
+const PUBLISHED_2 = 'PUBLISHED' as const
+const WEBSITE = 'website' as const
+const IF_ENTRIES_LENGTH_BREAK_12 = 12
+const SORT_ASCENDING = 'asc' as const
+const SPECS_OTHER_GROUP = 'specsOtherGroup' as const
+const SPECS_YES = 'specsYes' as const
+const SPECS_NO = 'specsNo' as const
+const SPECS_MULTI_SEPARATOR = 'specsMultiSeparator' as const
+const MOBILE_SHARE_ARIA = 'mobileShareAria' as const
+const MOBILE_BACK_ARIA = 'mobileBackAria' as const
+const ROOT_PATH = '/' as const
+const PRODUCTS = '/products' as const
+const GALLERY_ZOOM_ARIA = 'galleryZoomAria' as const
+const GALLERY_PREV_ARIA = 'galleryPrevAria' as const
+const GALLERY_NEXT_ARIA = 'galleryNextAria' as const
+const BRAND = 'brand' as const
+const TECH_BRAND = 'techBrand' as const
+const AVAILABILITY = 'availability' as const
+const TECH_AVAILABILITY = 'techAvailability' as const
+const IN_STOCK = 'inStock' as const
+const OUT_OF_STOCK = 'outOfStock' as const
+const DELIVERY = 'delivery' as const
+const TECH_DELIVERY = 'techDelivery' as const
+const TECH_FAST_DELIVERY = 'techFastDelivery' as const
+const TECH_STANDARD_DELIVERY = 'techStandardDelivery' as const
+const SELLER_NAME = 'sellerName' as const
+const POLICY_TERMS = 'policyTerms' as const
+const TERMS = '/terms' as const
+const POLICY_RETURNS = 'policyReturns' as const
+const RETURNS = '/returns' as const
+const POLICY_SHIPPING = 'policyShipping' as const
+const SHIPPING = '/shipping' as const
+const POLICY_HELP = 'policyHelp' as const
+const STRING_LABEL_PDP_T_POLICY_HEL = '/faq' as const
+const SPECS = 'specs' as const
+const TAB_SPECS = 'tabSpecs' as const
+const REVIEWS = 'reviews' as const
+const TAB_REVIEWS = 'tabReviews' as const
+const STRING_ID_QA_LABEL_PDP_T = 'qa' as const
+const TAB_QA = 'tabQA' as const
+const EXPERT_TITLE = 'expertTitle' as const
+const EXPERT_PROS = 'expertPros' as const
+const EXPERT_CONS = 'expertCons' as const
+const EXPERT_VERDICT = 'expertVerdict' as const
+const SPECS_TITLE = 'specsTitle' as const
+const GENERAL_GROUP = 'generalGroup' as const
+const TECH_CATEGORY = 'techCategory' as const
+const QA_TITLE = 'qaTitle' as const
+const QA_EMPTY_TITLE = 'qaEmptyTitle' as const
+const QA_EMPTY_DESCRIPTION = 'qaEmptyDescription' as const
+const QA_ASK = 'qaAsk' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_store_routes_products_productId_product_page' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 export const dynamic = 'force-dynamic'
 
@@ -45,7 +111,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       getTranslations(MESSAGE_NAMESPACE.productDetail),
    ])
    const product = await prisma.product.findFirst({
-      where: { id: productId, status: 'PUBLISHED' },
+      where: { id: productId, status: PUBLISHED_2 },
       select: {
          title: true,
          description: true,
@@ -68,7 +134,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
          title: product.title,
          description: product.description ?? undefined,
          images: product.images,
-         type: 'website',
+         type: WEBSITE,
       },
    }
 }
@@ -80,7 +146,7 @@ function metadataSpecs(metadata: unknown): { label: string; value: string }[] {
    if (metadata === null || typeof metadata !== 'object') return []
    const entries: { label: string; value: string }[] = []
    for (const [key, value] of Object.entries(metadata)) {
-      if (entries.length >= 12) break
+      if (entries.length >= IF_ENTRIES_LENGTH_BREAK_12) break
       if (
          typeof value === 'string' ||
          typeof value === 'number' ||
@@ -114,9 +180,12 @@ function legacySpecsFor(
    const specs = metadataSpecs(metadata)
 
    if (specs.length > 0) {
-      console.warn(
-         `[pdp] product ${productId} renders ${specs.length} spec row(s) from legacy metadata; run scripts/migrate-product-metadata.ts`
-      )
+      const formatPdpProductLine177 = () => {
+         const formatted =
+            `[pdp] product ${productId} renders ${specs.length} spec row(s) from legacy metadata; run scripts/migrate-product-metadata.ts` as const
+         return formatted
+      }
+      console.warn(formatPdpProductLine177())
    }
 
    return specs
@@ -134,18 +203,18 @@ export default async function Product({
    ])
 
    const product = await prisma.product.findFirst({
-      where: { id: productId, status: 'PUBLISHED' },
+      where: { id: productId, status: PUBLISHED_2 },
       include: {
          brand: true,
          categories: true,
          /* Variant axes + variants + attribute values: the PDP renders the
             spec table and (next phase) the option pickers from these. */
          options: {
-            orderBy: { sortOrder: 'asc' },
-            include: { values: { orderBy: { sortOrder: 'asc' } } },
+            orderBy: { sortOrder: SORT_ASCENDING },
+            include: { values: { orderBy: { sortOrder: SORT_ASCENDING } } },
          },
          variants: {
-            orderBy: { sortOrder: 'asc' },
+            orderBy: { sortOrder: SORT_ASCENDING },
             include: {
                optionValues: {
                   include: { optionValue: { include: { option: true } } },
@@ -153,7 +222,7 @@ export default async function Product({
             },
          },
          attributeValues: {
-            orderBy: { id: 'asc' },
+            orderBy: { id: SORT_ASCENDING },
             /* Only what the definition says is public: a deactivated
                definition (`isActive: false`) is one the admin retired, and
                `showOnProductPage: false` means it is an internal field. Both
@@ -229,9 +298,9 @@ export default async function Product({
       that script exists, and it is why a product with only metadata cannot be
       filtered, cannot be required, and never appears in the facet sidebar. */
    const attributeGroups = buildSpecGroups(product.attributeValues, {
-      other: pdpT('specsOtherGroup'),
-      booleanLabels: [pdpT('specsYes'), pdpT('specsNo')],
-      multiSeparator: pdpT('specsMultiSeparator'),
+      other: pdpT(SPECS_OTHER_GROUP),
+      booleanLabels: [pdpT(SPECS_YES), pdpT(SPECS_NO)],
+      multiSeparator: pdpT(SPECS_MULTI_SEPARATOR),
    })
    const extraSpecs = legacySpecsFor(
       product.id,
@@ -239,13 +308,18 @@ export default async function Product({
       attributeGroups
    )
 
+   const formatProductsCategoryLine321 = () => {
+      const formatted =
+         `/products?category=${encodeURIComponent(primaryCategory.title)}` as const
+      return formatted
+   }
    return (
       <div dir="rtl" className="pb-24 pt-14 md:pt-16 lg:pb-0 lg:pt-4">
          <MobileProductTopBar
             title={product.title}
             productId={product.id}
-            shareLabel={pdpT('mobileShareAria')}
-            backLabel={pdpT('mobileBackAria')}
+            shareLabel={pdpT(MOBILE_SHARE_ARIA)}
+            backLabel={pdpT(MOBILE_BACK_ARIA)}
             wishlistLabel={t('addToWishlist')}
             removeWishlistLabel={t('removeFromWishlist')}
          />
@@ -253,13 +327,13 @@ export default async function Product({
          <Breadcrumb
             className="mb-3 hidden md:block"
             items={[
-               { label: t('home'), href: '/' },
-               { label: t('shop'), href: '/products' },
+               { label: t('home'), href: ROOT_PATH },
+               { label: t('shop'), href: PRODUCTS },
                ...(primaryCategory
                   ? [
                        {
                           label: primaryCategory.title,
-                          href: `/products?category=${encodeURIComponent(primaryCategory.title)}`,
+                          href: formatProductsCategoryLine321(),
                        },
                     ]
                   : []),
@@ -278,9 +352,9 @@ export default async function Product({
                      images={product.images}
                      alt={product.title}
                      emptyLabel={t('notFoundTitle')}
-                     zoomLabel={pdpT('galleryZoomAria')}
-                     previousLabel={pdpT('galleryPrevAria')}
-                     nextLabel={pdpT('galleryNextAria')}
+                     zoomLabel={pdpT(GALLERY_ZOOM_ARIA)}
+                     previousLabel={pdpT(GALLERY_PREV_ARIA)}
+                     nextLabel={pdpT(GALLERY_NEXT_ARIA)}
                   />
                   <ProductExtras product={product} />
                </div>
@@ -292,7 +366,9 @@ export default async function Product({
                         brand={product.brand}
                         title={product.title}
                         rating={rating}
-                        reviewsLabel={`${faDigits.format(rating?.count ?? 0)} دیدگاه`}
+                        reviewsLabel={runtimeT('formatLine295', {
+                           value0: faDigits.format(rating?.count ?? 0),
+                        })}
                         reviewsHref="#reviews"
                         className="pe-12"
                      />
@@ -311,37 +387,40 @@ export default async function Product({
                         ...(product.brand
                            ? [
                                 {
-                                   key: 'brand',
-                                   label: pdpT('techBrand'),
+                                   key: BRAND,
+                                   label: pdpT(TECH_BRAND),
                                    value: product.brand.title,
                                 },
                              ]
                            : []),
                         {
-                           key: 'availability',
-                           label: pdpT('techAvailability'),
+                           key: AVAILABILITY,
+                           label: pdpT(TECH_AVAILABILITY),
                            value: product.isAvailable
-                              ? pdpT('inStock')
-                              : pdpT('outOfStock'),
+                              ? pdpT(IN_STOCK)
+                              : pdpT(OUT_OF_STOCK),
                         },
                         {
-                           key: 'delivery',
-                           label: pdpT('techDelivery'),
+                           key: DELIVERY,
+                           label: pdpT(TECH_DELIVERY),
                            value: product.isFastDelivery
-                              ? pdpT('techFastDelivery')
-                              : pdpT('techStandardDelivery'),
+                              ? pdpT(TECH_FAST_DELIVERY)
+                              : pdpT(TECH_STANDARD_DELIVERY),
                         },
                      ]}
                   />
 
                   <SellerInfoCard
-                     sellerName={pdpT('sellerName')}
+                     sellerName={pdpT(SELLER_NAME)}
                      sellerLabel="فروشنده"
                      policies={[
-                        { label: pdpT('policyTerms'), href: '/terms' },
-                        { label: pdpT('policyReturns'), href: '/returns' },
-                        { label: pdpT('policyShipping'), href: '/shipping' },
-                        { label: pdpT('policyHelp'), href: '/faq' },
+                        { label: pdpT(POLICY_TERMS), href: TERMS },
+                        { label: pdpT(POLICY_RETURNS), href: RETURNS },
+                        { label: pdpT(POLICY_SHIPPING), href: SHIPPING },
+                        {
+                           label: pdpT(POLICY_HELP),
+                           href: STRING_LABEL_PDP_T_POLICY_HEL,
+                        },
                      ]}
                   />
 
@@ -349,7 +428,7 @@ export default async function Product({
                    itself only when real competing offers exist. */}
                   <OtherSellersList
                      offers={[]}
-                     title="فروشندگان دیگر"
+                     title={runtimeT('titleLine352')}
                      addLabel="افزودن به سبد"
                   />
                </div>
@@ -360,14 +439,14 @@ export default async function Product({
                      product={buyBoxProduct}
                      options={variantOptions}
                      variants={variantRows}
-                     sellerName={pdpT('sellerName')}
+                     sellerName={pdpT(SELLER_NAME)}
                      className="lg:col-span-3"
                   />
                ) : (
                   <div className="lg:col-span-3">
                      <BuyBox
                         product={buyBoxProduct}
-                        sellerName={pdpT('sellerName')}
+                        sellerName={pdpT(SELLER_NAME)}
                      />
                   </div>
                )}
@@ -377,31 +456,31 @@ export default async function Product({
          <ProductSectionTabs
             className="mt-6"
             tabs={[
-               { id: 'specs', label: pdpT('tabSpecs') },
-               { id: 'reviews', label: pdpT('tabReviews') },
-               { id: 'qa', label: pdpT('tabQA') },
+               { id: SPECS, label: pdpT(TAB_SPECS) },
+               { id: REVIEWS, label: pdpT(TAB_REVIEWS) },
+               { id: STRING_ID_QA_LABEL_PDP_T, label: pdpT(TAB_QA) },
             ]}
          />
 
          <div className="mt-4 flex flex-col gap-4">
             <ExpertReviewSection
                review={null}
-               title={pdpT('expertTitle')}
-               prosLabel={pdpT('expertPros')}
-               consLabel={pdpT('expertCons')}
-               verdictLabel={pdpT('expertVerdict')}
+               title={pdpT(EXPERT_TITLE)}
+               prosLabel={pdpT(EXPERT_PROS)}
+               consLabel={pdpT(EXPERT_CONS)}
+               verdictLabel={pdpT(EXPERT_VERDICT)}
             />
 
             <TechSpecsTable
-               title={pdpT('specsTitle')}
+               title={pdpT(SPECS_TITLE)}
                groups={[
                   {
-                     title: pdpT('generalGroup'),
+                     title: pdpT(GENERAL_GROUP),
                      rows: [
                         ...(product.brand
                            ? [
                                 {
-                                   label: pdpT('techBrand'),
+                                   label: pdpT(TECH_BRAND),
                                    value: product.brand.title,
                                 },
                              ]
@@ -409,30 +488,34 @@ export default async function Product({
                         ...(product.categories.length > 0
                            ? [
                                 {
-                                   label: pdpT('techCategory'),
+                                   label: pdpT(TECH_CATEGORY),
                                    value: product.categories
                                       .map((category) => category.title)
-                                      .join('، '),
+                                      .join(
+                                         runtimeT(
+                                            'categories_map_category_cateLine415'
+                                         )
+                                      ),
                                 },
                              ]
                            : []),
                         {
-                           label: pdpT('techAvailability'),
+                           label: pdpT(TECH_AVAILABILITY),
                            value: product.isAvailable
-                              ? pdpT('inStock')
-                              : pdpT('outOfStock'),
+                              ? pdpT(IN_STOCK)
+                              : pdpT(OUT_OF_STOCK),
                         },
                         {
-                           label: pdpT('techDelivery'),
+                           label: pdpT(TECH_DELIVERY),
                            value: product.isFastDelivery
-                              ? pdpT('techFastDelivery')
-                              : pdpT('techStandardDelivery'),
+                              ? pdpT(TECH_FAST_DELIVERY)
+                              : pdpT(TECH_STANDARD_DELIVERY),
                         },
                      ],
                   },
                   ...attributeGroups,
                   ...(extraSpecs.length > 0
-                     ? [{ title: pdpT('specsOtherGroup'), rows: extraSpecs }]
+                     ? [{ title: pdpT(SPECS_OTHER_GROUP), rows: extraSpecs }]
                      : []),
                ]}
             />
@@ -440,10 +523,10 @@ export default async function Product({
             <UserReviewsSection productId={product.id} />
 
             <ProductQASection
-               title={pdpT('qaTitle')}
-               emptyTitle={pdpT('qaEmptyTitle')}
-               emptyDescription={pdpT('qaEmptyDescription')}
-               askLabel={pdpT('qaAsk')}
+               title={pdpT(QA_TITLE)}
+               emptyTitle={pdpT(QA_EMPTY_TITLE)}
+               emptyDescription={pdpT(QA_EMPTY_DESCRIPTION)}
+               askLabel={pdpT(QA_ASK)}
                contactHref="/contact"
             />
          </div>

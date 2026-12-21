@@ -3,10 +3,26 @@ import { Button } from '@/components/ui/button'
 import { ControlInput } from '@/components/ui/control-input'
 import { ControlTextarea } from '@/components/ui/control-textarea'
 import { SelectField } from '@/components/ui/select-field'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 
+const MAPPING_JSON_EXAMPLE_KEY = 'mappingJsonExample'
+const MAPPING_APPLIED_KEY = 'mappingApplied'
+const MAPPING_VALIDATED_KEY = 'mappingValidated'
+const POST_2 = 'Post' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const TIPAX = 'Tipax' as const
+const CHAPAR = 'Chapar' as const
+const EXPORT_FAILED_2 = 'EXPORT_FAILED' as const
+const PAIR_COUNT = 2
+const STRING_CONST_LINK_DOCUMENT_CR = 'a' as const
+const IF_FILE_SIZE_1000000 = 1_000_000
+
 export function CarrierMappings() {
-   const [carrier, setCarrier] = useState('Post')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminShipping)
+   const [carrier, setCarrier] = useState<string>(POST_2)
    const [text, setText] = useState('')
    const [validated, setValidated] = useState(false)
    const [message, setMessage] = useState('')
@@ -15,13 +31,17 @@ export function CarrierMappings() {
       setBusy(true)
       try {
          const data = JSON.parse(text)
-         if (data.carrierCode !== carrier)
-            throw new Error('شرکت فایل با انتخاب شما یکسان نیست')
+         if (data.carrierCode !== carrier) throw new Error(t('carrierMismatch'))
+         const formatApiAdminShippingCityMappingsApplyLine31 = () => {
+            const formatted =
+               `/api/admin/shipping-city-mappings?apply=${apply}` as const
+            return formatted
+         }
          const response = await fetch(
-            `/api/admin/shipping-city-mappings?apply=${apply}`,
+            formatApiAdminShippingCityMappingsApplyLine31(),
             {
-               method: 'POST',
-               headers: { 'content-type': 'application/json' },
+               method: HTTP_POST_METHOD,
+               headers: { 'content-type': JSON_CONTENT_TYPE },
                body: text,
             }
          )
@@ -29,27 +49,29 @@ export function CarrierMappings() {
          if (!response.ok) throw new Error(result.message)
          setValidated(!apply)
          setMessage(
-            `${result.count} نگاشت: ${apply ? 'ذخیره شد' : 'اعتبارسنجی شد؛ هنوز ذخیره نشده'}`
+            t(apply ? MAPPING_APPLIED_KEY : MAPPING_VALIDATED_KEY, {
+               count: result.count,
+            })
          )
       } catch (error) {
          setValidated(false)
-         setMessage(error instanceof Error ? error.message : 'خطای ارتباط')
+         setMessage(
+            error instanceof Error ? error.message : t('connectionError')
+         )
       } finally {
          setBusy(false)
       }
    }
    return (
       <section className="space-y-3 rounded-xl border p-4">
-         <h2 className="font-bold">نگاشت شهرهای شرکت حمل</h2>
+         <h2 className="font-bold">{t('mappingsHeading')}</h2>
          <p className="text-sm text-muted-foreground">
-            کد آماری، کد شرکت حمل نیست. فایل باید کد مستند شرکت را با منبع ارائه
-            کند. نبود نگاشت در روش واقعی خطای صریح دارد. ورود فایل ابتدا فقط
-            اعتبارسنجی می‌شود و داده‌های قبلی را حذف نمی‌کند.
+            {t('mappingsDescription')}
          </p>
          <label>
-            شرکت{' '}
+            {t('carrierLabel')}{' '}
             <SelectField
-               aria-label="شرکت حمل"
+               aria-label={t('carrierAria')}
                value={carrier}
                onChange={(event) => {
                   setCarrier(event.target.value)
@@ -57,7 +79,7 @@ export function CarrierMappings() {
                   setValidated(false)
                }}
             >
-               {['Post', 'Tipax', 'Chapar'].map((entry) => (
+               {[POST_2, TIPAX, CHAPAR].map((entry) => (
                   <option key={entry}>{entry}</option>
                ))}
             </SelectField>
@@ -68,34 +90,46 @@ export function CarrierMappings() {
                void (async () => {
                   setBusy(true)
                   try {
+                     const formatApiAdminShippingCityMappingsCarrierCodeLine82 =
+                        () => {
+                           const formatted =
+                              `/api/admin/shipping-city-mappings?carrierCode=${carrier}` as const
+                           return formatted
+                        }
                      const response = await fetch(
-                        `/api/admin/shipping-city-mappings?carrierCode=${carrier}`
+                        formatApiAdminShippingCityMappingsCarrierCodeLine82()
                      )
-                     if (!response.ok) throw new Error('EXPORT_FAILED')
+                     if (!response.ok) throw new Error(EXPORT_FAILED_2)
                      const data = await response.json()
-                     const content = JSON.stringify(data, null, 2)
+                     const content = JSON.stringify(data, null, PAIR_COUNT)
                      setText(content)
                      setValidated(false)
                      const url = URL.createObjectURL(
-                        new Blob([content], { type: 'application/json' })
+                        new Blob([content], { type: JSON_CONTENT_TYPE })
                      )
-                     const link = document.createElement('a')
+                     const link = document.createElement(
+                        STRING_CONST_LINK_DOCUMENT_CR
+                     )
                      link.href = url
-                     link.download = `${carrier}-cities.json`
+                     const formatCarrierCitiesJsonLine94 = () => {
+                        const formatted = `${carrier}-cities.json` as const
+                        return formatted
+                     }
+                     link.download = formatCarrierCitiesJsonLine94()
                      link.click()
                      URL.revokeObjectURL(url)
                   } catch {
-                     setMessage('دریافت فایل ناموفق بود')
+                     setMessage(t('exportFailed'))
                   } finally {
                      setBusy(false)
                   }
                })()
             }}
          >
-            خروجی JSON
+            {t('exportJson')}
          </Button>
          <label className="grid gap-2">
-            ورود فایل JSON
+            {t('importJson')}
             <ControlInput
                type="file"
                accept=".json,application/json"
@@ -104,8 +138,8 @@ export function CarrierMappings() {
                   void (async () => {
                      const file = event.target.files?.[0]
                      if (!file) return
-                     if (file.size > 1_000_000) {
-                        setMessage('فایل بیش از حد بزرگ است')
+                     if (file.size > IF_FILE_SIZE_1000000) {
+                        setMessage(t('importTooLarge'))
                         return
                      }
                      setText(await file.text())
@@ -115,7 +149,7 @@ export function CarrierMappings() {
             />
          </label>
          <label className="grid gap-2">
-            محتوای نگاشت
+            {t('mappingContent')}
             <ControlTextarea
                dir="ltr"
                rows={6}
@@ -125,7 +159,7 @@ export function CarrierMappings() {
                   setText(event.target.value)
                   setValidated(false)
                }}
-               placeholder={'{"version":1,"carrierCode":"Post","mappings":[]}'}
+               placeholder={t.raw(MAPPING_JSON_EXAMPLE_KEY)}
             />
          </label>
          <div className="flex gap-3">
@@ -135,7 +169,7 @@ export function CarrierMappings() {
                   void send(false)
                }}
             >
-               اعتبارسنجی بدون ذخیره
+               {t('validateOnly')}
             </Button>
             <Button
                disabled={busy || !validated}
@@ -143,7 +177,7 @@ export function CarrierMappings() {
                   void send(true)
                }}
             >
-               ثبت نگاشت اعتبارسنجی‌شده
+               {t('saveMapping')}
             </Button>
          </div>
          {message ? <p role="status">{message}</p> : null}

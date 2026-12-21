@@ -1,13 +1,28 @@
 'use client'
 import { Button } from '@/components/ui/button'
 import { ControlInput } from '@/components/ui/control-input'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { useEffect, useState } from 'react'
 
+const API_ADMIN_SETTINGS = '/api/admin/settings' as const
+const HTTP_PUT_METHOD = 'PUT' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_settings_components_auth_policy_form' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
+
 const labels = {
-   loginEnabled: 'ورود مشتری',
-   signupEnabled: 'ثبت‌نام مشتری جدید',
-   emailLoginEnabled: 'ورود با ایمیل',
-   phoneLoginEnabled: 'ورود با موبایل',
+   loginEnabled: runtimeT('loginEnabledLine7'),
+   signupEnabled: runtimeT('signupEnabledLine8'),
+   emailLoginEnabled: runtimeT('emailLoginEnabledLine9'),
+   phoneLoginEnabled: runtimeT('phoneLoginEnabledLine10'),
 }
 export function AuthPolicyForm() {
    const [policy, setPolicy] = useState({
@@ -21,9 +36,9 @@ export function AuthPolicyForm() {
    const [message, setMessage] = useState('')
    useEffect(() => {
       const controller = new AbortController()
-      fetch('/api/admin/settings', { signal: controller.signal })
+      fetch(API_ADMIN_SETTINGS, { signal: controller.signal })
          .then(async (response) => {
-            if (!response.ok) throw new Error('خواندن تنظیمات ناموفق بود')
+            if (!response.ok) throw new Error(runtimeT('messageLine26'))
             const data = await response.json()
             setPolicy({
                loginEnabled: data.loginEnabled,
@@ -36,7 +51,7 @@ export function AuthPolicyForm() {
          })
          .catch(() => {
             if (!controller.signal.aborted)
-               setMessage('خواندن تنظیمات ناموفق بود')
+               setMessage(runtimeT('messageLine26'))
          })
       return () => {
          controller.abort()
@@ -50,25 +65,27 @@ export function AuthPolicyForm() {
                event.preventDefault()
                setReady(false)
                try {
-                  const response = await fetch('/api/admin/settings', {
-                     method: 'PUT',
-                     headers: { 'content-type': 'application/json' },
+                  const response = await fetch(API_ADMIN_SETTINGS, {
+                     method: HTTP_PUT_METHOD,
+                     headers: { 'content-type': JSON_CONTENT_TYPE },
                      body: JSON.stringify(policy),
                   })
                   setMessage(
-                     response.ok ? 'تنظیمات ذخیره شد' : 'ذخیره ناموفق بود'
+                     response.ok
+                        ? runtimeT('messageLine59')
+                        : runtimeT('messageLine59_2')
                   )
                } catch {
-                  setMessage('ارتباط ناموفق بود')
+                  setMessage(runtimeT('setMessageLine62'))
                } finally {
                   setReady(true)
                }
             })()
          }}
       >
-         <h2 className="font-bold">سیاست ورود و ثبت‌نام</h2>
+         <h2 className="font-bold">{runtimeT('textLine69')}</h2>
          <p className="text-sm text-muted-foreground">
-            این محدودیت‌ها شامل ورود مستقل مدیر نمی‌شوند.
+            {runtimeT('textLine70')}
          </p>
          {Object.entries(labels).map(([key, label]) => (
             <label className="flex gap-2" key={key}>
@@ -84,7 +101,7 @@ export function AuthPolicyForm() {
             </label>
          ))}
          <label className="grid gap-2">
-            پیام غیرفعال بودن
+            {runtimeT('textLine86')}
             <ControlInput
                className="min-w-0 w-full rounded-lg border bg-background p-2"
                required
@@ -99,7 +116,7 @@ export function AuthPolicyForm() {
                }}
             />
          </label>
-         <Button disabled={!ready}>ذخیره سیاست ورود</Button>
+         <Button disabled={!ready}>{runtimeT('textLine102')}</Button>
          {message ? <p role="status">{message}</p> : null}
       </form>
    )

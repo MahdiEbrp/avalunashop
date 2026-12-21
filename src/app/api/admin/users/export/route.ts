@@ -6,58 +6,91 @@ import {
    usersListArgs,
 } from '@/lib/admin/users'
 import prisma from '@/lib/prisma'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
+
+const USERS = 'users' as const
+const USERS_EXPORT = 'users-export' as const
+const TEXT = 'text' as const
+const DATE = 'date' as const
+const NUMBER = 'number' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_api_admin_users_export_route' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 export const runtime = 'nodejs'
 
 const ROLE_LABELS: Record<string, string> = {
-   owner: 'مالک',
-   admin: 'مدیر',
-   sales: 'فروش',
-   catalog: 'کاتالوگ',
-   support: 'پشتیبانی',
+   owner: runtimeT('ownerLine13'),
+   admin: runtimeT('adminLine14'),
+   sales: runtimeT('salesLine15'),
+   catalog: runtimeT('catalogLine16'),
+   support: runtimeT('supportLine17'),
 }
 type Row = Prisma.UserGetPayload<{ select: typeof USERS_LIST_SELECT }>
 function status(row: Row) {
-   if (row.isBanned) return 'مسدود'
-   if (row.isEmailVerified || row.isPhoneVerified) return 'فعال'
-   return 'تأییدنشده'
+   if (row.isBanned) return runtimeT('messageLine21')
+   if (row.isEmailVerified || row.isPhoneVerified)
+      return runtimeT('messageLine22')
+   return runtimeT('messageLine23')
 }
 export const GET = createExportRoute<ReturnType<typeof parseUsersQuery>, Row>({
-   section: 'users',
-   rateKey: 'users-export',
-   filenameBase: 'users',
-   sheetName: 'کاربران',
+   section: USERS,
+   rateKey: USERS_EXPORT,
+   filenameBase: USERS,
+   sheetName: runtimeT('sheetNameLine29'),
    sensitive: true,
    parse: parseUsersQuery,
    count: (query) => prisma.user.count({ where: usersListArgs(query).where }),
    fetch: (query, take) =>
       prisma.user.findMany({ ...usersListArgs(query), skip: 0, take }),
    columns: [
-      { header: 'شناسه کاربر', value: (row) => row.id, kind: 'text' },
-      { header: 'نام', value: (row) => row.name, kind: 'text' },
-      { header: 'ایمیل', value: (row) => row.email, kind: 'text' },
-      { header: 'شماره تماس', value: (row) => row.phone, kind: 'text' },
+      { header: runtimeT('headerLine36'), value: (row) => row.id, kind: TEXT },
       {
-         header: 'نوع حساب',
-         value: (row) => (row.roles.length > 0 ? 'مدیر' : 'مشتری'),
+         header: runtimeT('headerLine37'),
+         value: (row) => row.name,
+         kind: TEXT,
       },
-      { header: 'وضعیت', value: status },
       {
-         header: 'تاریخ عضویت (شمسی)',
+         header: runtimeT('headerLine38'),
+         value: (row) => row.email,
+         kind: TEXT,
+      },
+      {
+         header: runtimeT('headerLine39'),
+         value: (row) => row.phone,
+         kind: TEXT,
+      },
+      {
+         header: runtimeT('headerLine41'),
+         value: (row) =>
+            row.roles.length > 0
+               ? runtimeT('adminLine14')
+               : runtimeT('messageLine42'),
+      },
+      { header: runtimeT('headerLine44'), value: status },
+      {
+         header: runtimeT('headerLine46'),
          value: (row) => row.createdAt,
-         kind: 'date',
+         kind: DATE,
       },
       {
-         header: 'تعداد سفارش‌ها',
+         header: runtimeT('headerLine51'),
          value: (row) => row._count.orders,
-         kind: 'number',
+         kind: NUMBER,
       },
       {
-         header: 'نقش‌ها',
+         header: runtimeT('headerLine56'),
          value: (row) =>
             row.roles
                .map((entry) => ROLE_LABELS[entry.role.id] ?? entry.role.id)
-               .join('، '),
+               .join(runtimeT('roles_map_entry_ROLE_LABELS_Line60')),
       },
    ],
 })

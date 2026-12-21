@@ -1,11 +1,27 @@
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type { StoreCounters as Counters } from '@/actions/get-admin-dashboard-overview'
 import { SectionError } from '@/components/admin/dashboard/section-error'
 import { toFaDigits } from '@/lib/dashboard-range'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type { Settled } from '@/lib/settle'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
 import { Image, Layers, Package, Store, Tag } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import Link from 'next/link'
+
+const SECTION = 'section' as const
+const RETRY = 'retry' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_admin_dashboard_store_counters' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * «موجودی فروشگاه»: the catalog counters that used to pollute the KPI row,
@@ -21,8 +37,8 @@ export const StoreCounters = ({
       return (
          <div className="rounded-md border border-border bg-card px-4 py-2.5">
             <SectionError
-               title={tErrors('section')}
-               retryLabel={tErrors('retry')}
+               title={tErrors(SECTION)}
+               retryLabel={tErrors(RETRY)}
             />
          </div>
       )
@@ -69,7 +85,13 @@ export const StoreCounters = ({
                <span className="font-semibold tabular-nums text-foreground">
                   {value}
                </span>
-               {sub ? <span className="text-xs">({sub})</span> : null}
+               {sub ? (
+                  <span className="text-xs">
+                     {runtimeT('textLine72')}
+                     {sub}
+                     {runtimeT('textLine72_2')}
+                  </span>
+               ) : null}
             </Link>
          ))}
       </div>
