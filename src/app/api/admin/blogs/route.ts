@@ -9,7 +9,7 @@ const CONTRACT_BLOGS = 'blogs' as const
 const READ_ACCESS = 'read' as const
 const CURRENT_PAGE_ARIA = 'page' as const
 const Q_HEADER = 'q' as const
-const SLICE_BOUND_120 = 120
+const MAX_BLOG_SEARCH_LENGTH = 120
 const CASE_INSENSITIVE = 'insensitive' as const
 const SORT_DESCENDING = 'desc' as const
 const SORT_ASCENDING = 'asc' as const
@@ -27,7 +27,7 @@ export async function GET(req: Request) {
    const rawPage = Number(url.searchParams.get(CURRENT_PAGE_ARIA) ?? 1)
    const page = Number.isSafeInteger(rawPage) && rawPage >= 1 ? rawPage : 1
    const query =
-      url.searchParams.get(Q_HEADER)?.trim().slice(0, SLICE_BOUND_120) ?? ''
+      url.searchParams.get(Q_HEADER)?.trim().slice(0, MAX_BLOG_SEARCH_LENGTH) ?? ''
    const where = query
       ? {
            OR: [

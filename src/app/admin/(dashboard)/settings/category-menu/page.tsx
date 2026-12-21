@@ -15,7 +15,7 @@ import { CategoryMenuForm } from './menu-form'
 const INTERNAL_HTTPS_INTERNAL_ADMIN_SETTINGS_CATEGORY_MENU_URL =
    'https://internal/admin/settings/category-menu' as const
 const SORT_ASCENDING = 'asc' as const
-const LENGTH_THRESHOLD_500 = 500
+const MAX_CATEGORY_MENU_COUNT = 500
 
 export const dynamic = 'force-dynamic'
 
@@ -49,7 +49,7 @@ export default async function CategoryMenuPage() {
                title={t('title')}
                description={t('description')}
             />
-            {categories.length > LENGTH_THRESHOLD_500 ? (
+            {categories.length > MAX_CATEGORY_MENU_COUNT ? (
                <p role="alert">{t('limit')}</p>
             ) : (
                <CategoryMenuForm

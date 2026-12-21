@@ -1,7 +1,7 @@
 import type { AttributeTypeName } from '@/lib/attributes'
 import type { VariantRowDraft } from '@/lib/variants'
 
-const SLICE_BOUND_10 = 10
+const ISO_DATE_LENGTH = 10
 
 /* ------------------------------------------------------------------ *
  * The product wizard's specs & variants step.
@@ -129,7 +129,7 @@ export function attributeDraftsFromRows(
       if (row.valueDate) {
          draft.date = new Date(row.valueDate)
             .toISOString()
-            .slice(0, SLICE_BOUND_10)
+            .slice(0, ISO_DATE_LENGTH)
       }
       if (row.option) {
          draft.optionIds = [...(draft.optionIds ?? []), row.option.id]

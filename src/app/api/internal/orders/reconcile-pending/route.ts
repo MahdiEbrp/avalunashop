@@ -7,7 +7,7 @@ const AUTHORIZATION_HEADER = 'authorization' as const
 const CONTRACT_BEARER = 'Bearer ' as const
 const X_CRON_SECRET_HEADER = 'x-cron-secret' as const
 const CONTRACT_UTF8 = 'utf8' as const
-const LENGTH_THRESHOLD_16 = 16
+const MIN_CRON_SECRET_LENGTH = 16
 const CODE_CRON_SECRET_NOT_CONFIGURED = 'CRON_SECRET_NOT_CONFIGURED' as const
 const CONTRACT_UNAUTHORIZED = 'UNAUTHORIZED' as const
 const CODE_INVALID_RECONCILE_OPTIONS = 'INVALID_RECONCILE_OPTIONS' as const
@@ -44,7 +44,7 @@ export const GET = POST
 
 async function reconcile(req: Request) {
    const configuredSecret = process.env.CRON_SECRET?.trim() ?? ''
-   if (configuredSecret.length < LENGTH_THRESHOLD_16) {
+   if (configuredSecret.length < MIN_CRON_SECRET_LENGTH) {
       return NextResponse.json(
          { message: CODE_CRON_SECRET_NOT_CONFIGURED },
          { status: 503, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }

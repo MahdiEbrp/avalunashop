@@ -29,7 +29,7 @@ import { toast } from 'react-hot-toast'
 const CONTRACT_COLOR = 'COLOR' as const
 const CONTRACT_NUMBER = 'NUMBER' as const
 const CONTRACT_TEXT = 'TEXT' as const
-const LENGTH_THRESHOLD_2 = 2
+const MIN_ATTRIBUTE_NAME_LENGTH = 2
 const API_ADMIN_ATTRIBUTES_PATH = '/api/admin/attributes' as const
 const HTTP_POST_METHOD = 'POST' as const
 const JSON_CONTENT_TYPE = 'application/json' as const
@@ -219,7 +219,7 @@ export function AttributeCreateDialog({
       const trimmedName = name.trim()
       /* v8 ignore next 1 -- the create button is disabled for short names and
          while a submit is in flight, so this guard never fires. */
-      if (trimmedName.length < LENGTH_THRESHOLD_2 || creating) return
+      if (trimmedName.length < MIN_ATTRIBUTE_NAME_LENGTH || creating) return
       setCreating(true)
       try {
          const response = await fetch(API_ADMIN_ATTRIBUTES_PATH, {
@@ -391,7 +391,7 @@ export function AttributeCreateDialog({
                </Button>
                <Button
                   type="button"
-                  disabled={creating || name.trim().length < LENGTH_THRESHOLD_2}
+                  disabled={creating || name.trim().length < MIN_ATTRIBUTE_NAME_LENGTH}
                   onClick={() => {
                      void submit()
                   }}

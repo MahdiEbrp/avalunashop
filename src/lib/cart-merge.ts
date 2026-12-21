@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 const MAX_PRODUCT_ID_64 = 64
 const MAX_ITEMS_500 = 500
-const SLICE_BOUND_4 = 4
+const CART_MERGE_SCAN_MULTIPLIER = 4
 
 /**
  * Guest carts live in `localStorage` and are handed to the server exactly once,
@@ -47,7 +47,7 @@ export function parseGuestCart(raw: unknown): CartLine[] {
 
    const merged = new Map<string, CartLine>()
 
-   for (const item of items.data.items.slice(0, MAX_LINES * SLICE_BOUND_4)) {
+   for (const item of items.data.items.slice(0, MAX_LINES * CART_MERGE_SCAN_MULTIPLIER)) {
       const line = guestLine.safeParse(item)
 
       if (!line.success) continue

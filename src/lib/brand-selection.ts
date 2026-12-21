@@ -1,6 +1,6 @@
 const BRAND_ID_SEPARATOR = ',' as const
-const LENGTH_THRESHOLD_120 = 120
-const SLICE_BOUND_20 = 20
+const MAX_BRAND_FILTER_LENGTH = 120
+const MAX_BRAND_SELECTIONS = 20
 
 /** Stable ids for new links; legacy single-title bookmarks remain accepted.
  * Unknown selections are retained as non-matching sentinels, never widened. */
@@ -15,10 +15,10 @@ export function parseBrandSelection(raw: unknown): string[] {
             .map((value) => value.trim())
             .filter(
                (value) =>
-                  value.length > 0 && value.length <= LENGTH_THRESHOLD_120
+                  value.length > 0 && value.length <= MAX_BRAND_FILTER_LENGTH
             )
       ),
-   ].slice(0, SLICE_BOUND_20)
+   ].slice(0, MAX_BRAND_SELECTIONS)
 }
 
 export function resolveBrandSelection(

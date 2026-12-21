@@ -26,13 +26,13 @@ import { useEffect, useRef, useState } from 'react'
 const CONTRACT_ESCAPE = 'Escape' as const
 const CONTRACT_POINTERDOWN = 'pointerdown' as const
 const CONTRACT_KEYDOWN = 'keydown' as const
-const SLICE_BOUND_9 = 9
+const MAX_COLLAPSED_CATEGORIES = 9
 const CONTRACT_ARROWDOWN = 'ArrowDown' as const
 const TRUE_ARIA_VALUE = 'true' as const
 const CONTRACT_LESS = 'less' as const
 const CONTRACT_MORE = 'more' as const
 const CONTRACT_NONE = 'none' as const
-const SLICE_BOUND_7 = 7
+const MAX_VISIBLE_CHILD_CATEGORIES = 7
 
 export interface MegaMenuCategory {
    id: string
@@ -129,7 +129,7 @@ export function CategoryMegaMenu({
 
    const visibleCategories = expanded
       ? categories
-      : categories.slice(0, SLICE_BOUND_9)
+      : categories.slice(0, MAX_COLLAPSED_CATEGORIES)
    const active =
       visibleCategories.find((category) => category.id === activeId) ??
       categories[0]
@@ -219,7 +219,7 @@ export function CategoryMegaMenu({
                         </li>
                      )
                   })}
-                  {categories.length > SLICE_BOUND_9 && (
+                  {categories.length > MAX_COLLAPSED_CATEGORIES && (
                      <li>
                         <Button
                            variant="ghost"
@@ -275,7 +275,7 @@ function MegaColumn({ node }: Readonly<{ node: StorefrontCategoryNode }>) {
          </Link>
          {node.children.length > 0 ? (
             <ul className="mt-2 space-y-1">
-               {node.children.slice(0, SLICE_BOUND_7).map((child) => (
+               {node.children.slice(0, MAX_VISIBLE_CHILD_CATEGORIES).map((child) => (
                   <li key={child.id}>
                      <Link
                         href={categoryHref(child.id)}
@@ -285,7 +285,7 @@ function MegaColumn({ node }: Readonly<{ node: StorefrontCategoryNode }>) {
                      </Link>
                   </li>
                ))}
-               {node.children.length > SLICE_BOUND_7 ? (
+               {node.children.length > MAX_VISIBLE_CHILD_CATEGORIES ? (
                   <li>
                      <Link
                         href={categoryHref(node.id)}

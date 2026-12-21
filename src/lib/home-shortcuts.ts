@@ -10,7 +10,7 @@ const MAX_SORT_ORDER_100000 = 100_000
 const MAX_HOME_SHORTCUT_ITEMS = 200
 const CONTRACT_CUSTOM = 'custom' as const
 const CODE_DUPLICATE_CATEGORY = 'DUPLICATE_CATEGORY' as const
-const SLICE_BOUND_10 = 10
+const MAX_VISIBLE_SHORTCUTS = 10
 
 export const SHORTCUT_ICONS = [
    'phone',
@@ -75,7 +75,7 @@ export function buildHomeShortcuts(
                (b.setting?.sortOrder ?? b.category.sortOrder) ||
             a.index - b.index
       )
-      .slice(0, SLICE_BOUND_10)
+      .slice(0, MAX_VISIBLE_SHORTCUTS)
       .map(({ category, setting }) => ({
          id: category.id,
          label: category.title,

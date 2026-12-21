@@ -4,7 +4,7 @@ import prisma from '@/lib/prisma'
 import { unstable_cache } from 'next/cache'
 
 const SORT_ASCENDING = 'asc' as const
-const LENGTH_THRESHOLD_500 = 500
+const CATEGORY_BATCH_SIZE = 500
 const CONTRACT_BRANDID = 'brandId' as const
 const CONTRACT_DISCOVERY_CATEGORY_COUNTS_V1 =
    'discovery-category-counts-v1' as const
@@ -41,7 +41,7 @@ async function categoryCounts(
             }
          }
       }
-      if (rows.length < LENGTH_THRESHOLD_500) break
+      if (rows.length < CATEGORY_BATCH_SIZE) break
       cursor = rows.at(-1)?.id
    }
    return counts
