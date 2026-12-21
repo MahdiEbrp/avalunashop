@@ -1,6 +1,5 @@
 'use client'
 
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { JalaliRangeCalendar } from '@/components/admin/dashboard/jalali-range-calendar'
 import { Button } from '@/components/admin/ui/button'
 import { ButtonBase } from '@/components/ui/button-base'
@@ -10,11 +9,14 @@ import {
    PopoverTrigger,
 } from '@/components/ui/popover'
 import type { RangeKey } from '@/lib/dashboard-range'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import { CalendarDays, Check, ChevronDown } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+
+const CUSTOM = 'custom' as const
 
 const PRESETS: RangeKey[] = ['today', '7d', '30d']
 
@@ -39,9 +41,9 @@ export const RangeSelector = ({
    const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_range)
    const router = useRouter()
    const [open, setOpen] = useState(false)
-   const [customOpen, setCustomOpen] = useState(range === 'custom')
+   const [customOpen, setCustomOpen] = useState(range === CUSTOM)
 
-   const label = range === 'custom' && customLabel ? customLabel : t(range)
+   const label = range === CUSTOM && customLabel ? customLabel : t(range)
 
    const go = (href: string) => {
       setOpen(false)
@@ -83,7 +85,9 @@ export const RangeSelector = ({
                      aria-checked={range === preset}
                      onClick={() => {
                         setCustomOpen(false)
-                        go(`/admin?range=${preset}`)
+                        const formatAdminRangePreset =
+                           `/admin?range=${preset}` as const
+                        go(formatAdminRangePreset)
                      }}
                      className={cn(
                         'flex h-10 items-center justify-between rounded-md px-3 text-sm transition-colors duration-150',
@@ -101,7 +105,7 @@ export const RangeSelector = ({
                <ButtonBase
                   type="button"
                   role="menuitemradio"
-                  aria-checked={range === 'custom'}
+                  aria-checked={range === CUSTOM}
                   onClick={() => {
                      setCustomOpen((value) => !value)
                   }}
@@ -113,7 +117,7 @@ export const RangeSelector = ({
                   )}
                >
                   {t('custom')}
-                  {range === 'custom' ? (
+                  {range === CUSTOM ? (
                      <Check className="h-4 w-4" aria-hidden />
                   ) : null}
                </ButtonBase>
@@ -124,7 +128,12 @@ export const RangeSelector = ({
                      fromIso={from}
                      toIso={to}
                      onApply={(fromIso, toIso) => {
-                        go(`/admin?range=custom&from=${fromIso}&to=${toIso}`)
+                        const formatAdminRangeCustomFromFromIsoToToIso = () => {
+                           const formatted =
+                              `/admin?range=custom&from=${fromIso}&to=${toIso}` as const
+                           return formatted
+                        }
+                        go(formatAdminRangeCustomFromFromIsoToToIso())
                      }}
                   />
                </div>

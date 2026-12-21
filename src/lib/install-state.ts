@@ -1,6 +1,20 @@
 import { reportRequestError } from '@/lib/observability/errors'
 import prisma from '@/lib/prisma'
 
+const LIMIT_4 = 4
+const P2021_2 = 'P2021' as const
+const P2022_2 = 'P2022' as const
+const POSTGRES_UNDEFINED_TABLE_CODE = '42P01' as const
+const POSTGRES_UNDEFINED_COLUMN_CODE = '42703' as const
+const SCHEMA_NOT_APPLIED_2 = 'schema_not_applied' as const
+const SCHEMA_NOT_APPLIED_3 = 'SCHEMA_NOT_APPLIED' as const
+const DATABASE_UNREACHABLE = 'database_unreachable' as const
+const DATABASE_UNAVAILABLE_2 = 'DATABASE_UNAVAILABLE' as const
+const INSTALLED = 'installed' as const
+const ROUTE = 'route' as const
+const API_INSTALL_STATUS = '/api/install/status' as const
+const UNAVAILABLE = 'unavailable' as const
+
 /**
  * The single source of truth for "is this deployment installed?".
  *
@@ -65,7 +79,7 @@ function codesOf(error: unknown): string[] {
       `meta.driverAdapterError`), so the whole chain is inspected. */
    for (
       let depth = 0;
-      depth < 4 && current !== null && typeof current === 'object';
+      depth < LIMIT_4 && current !== null && typeof current === 'object';
       depth += 1
    ) {
       const record = current as {
@@ -99,14 +113,18 @@ export function classifyDatabaseError(error: unknown): DatabaseFailure {
 
    if (
       MISSING_RELATION.test(message) ||
-      codes.some((code) => ['P2021', 'P2022', '42P01', '42703'].includes(code))
+      codes.some((code) =>
+         ([P2021_2, P2022_2, POSTGRES_UNDEFINED_TABLE_CODE, POSTGRES_UNDEFINED_COLUMN_CODE] as string[]).includes(
+            code
+         )
+      )
    ) {
-      return { reason: 'schema_not_applied', detail: 'SCHEMA_NOT_APPLIED' }
+      return { reason: SCHEMA_NOT_APPLIED_2, detail: SCHEMA_NOT_APPLIED_3 }
    }
 
    return {
-      reason: 'database_unreachable',
-      detail: codes[0] ?? 'DATABASE_UNAVAILABLE',
+      reason: DATABASE_UNREACHABLE,
+      detail: codes[0] ?? DATABASE_UNAVAILABLE_2,
    }
 }
 
@@ -137,7 +155,7 @@ export async function readInstallationState(): Promise<InstallationSnapshot> {
 
       if (state?.completedAt) {
          return {
-            status: 'installed',
+            status: INSTALLED,
             completedAt: state.completedAt,
             legacy: false,
             reason: null,
@@ -156,11 +174,13 @@ export async function readInstallationState(): Promise<InstallationSnapshot> {
          lookup that throws here would turn a working deployment into
          `unavailable`. `Owner` no longer exists — see
          prisma/sql/2027-01-05-merge-owner-into-user.sql. */
-      const owners = await prisma.user.count({ where: { NOT: { isCustomer: true } } })
+      const owners = await prisma.user.count({
+         where: { NOT: { isCustomer: true } },
+      })
       if (!legacyInstallationDetected(state, owners)) return UNINSTALLED
 
       return {
-         status: 'installed',
+         status: INSTALLED,
          completedAt: null,
          legacy: true,
          reason: null,
@@ -174,13 +194,13 @@ export async function readInstallationState(): Promise<InstallationSnapshot> {
       reportRequestError(
          error,
          {},
-         { routeType: 'route', routePath: '/api/install/status' }
+         { routeType: ROUTE, routePath: API_INSTALL_STATUS }
       )
 
       const { reason, detail } = classifyDatabaseError(error)
 
       return {
-         status: 'unavailable',
+         status: UNAVAILABLE,
          completedAt: null,
          legacy: false,
          reason,
@@ -191,5 +211,5 @@ export async function readInstallationState(): Promise<InstallationSnapshot> {
 
 /** Installation is permanent; this is the answer every guard checks first. */
 export function isInstalled(snapshot: InstallationSnapshot): boolean {
-   return snapshot.status === 'installed'
+   return snapshot.status === INSTALLED
 }

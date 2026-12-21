@@ -1,6 +1,5 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import {
    Select,
@@ -11,6 +10,10 @@ import {
 } from '@/components/admin/ui/select'
 import { ControlInput } from '@/components/ui/control-input'
 import { attributeErrorKey, readErrorCode } from '@/lib/admin/attribute-errors'
+import {
+   FETCH_CACHE_NO_STORE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import {
    ArrowDownIcon,
@@ -23,10 +26,15 @@ import { createTranslator } from 'next-intl'
 import { useMemo, useState } from 'react'
 import { toast } from 'react-hot-toast'
 
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_ATTRIBUTES = 'adminAttributes' as const
+const HTTP_PUT_METHOD = 'PUT' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+
 const t = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminAttributes',
+   namespace: ADMIN_ATTRIBUTES,
 })
 
 const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
@@ -129,11 +137,16 @@ export function CategoryAttributesEditor({
 
       setSaving(true)
       try {
+         const formatApiAdminCategoriesCategoryIdAttributes = () => {
+            const formatted =
+               `/api/admin/categories/${categoryId}/attributes` as const
+            return formatted
+         }
          const response = await fetch(
-            `/api/admin/categories/${categoryId}/attributes`,
+            formatApiAdminCategoriesCategoryIdAttributes(),
             {
-               method: 'PUT',
-               headers: { 'Content-Type': 'application/json' },
+               method: HTTP_PUT_METHOD,
+               headers: { 'Content-Type': JSON_CONTENT_TYPE },
                body: JSON.stringify({
                   attributes: links.map((link, index) => ({
                      attributeId: link.attributeId,
@@ -183,6 +196,20 @@ export function CategoryAttributesEditor({
                   const attribute = byId.get(link.attributeId)
                   const position = nf.format(index + 1)
 
+                  const formatTOptionMoveUpPosition = () => {
+                     const formatted =
+                        `${t('optionMoveUp')} ${position}` as const
+                     return formatted
+                  }
+                  const formatTOptionMoveDownPosition = () => {
+                     const formatted =
+                        `${t('optionMoveDown')} ${position}` as const
+                     return formatted
+                  }
+                  const formatTLinkRemovePosition = () => {
+                     const formatted = `${t('linkRemove')} ${position}` as const
+                     return formatted
+                  }
                   return (
                      <li
                         key={link.attributeId}
@@ -218,7 +245,7 @@ export function CategoryAttributesEditor({
                               size="icon"
                               variant="ghost"
                               disabled={disabled || index === 0}
-                              aria-label={`${t('optionMoveUp')} ${position}`}
+                              aria-label={formatTOptionMoveUpPosition()}
                               onClick={() => {
                                  move(index, -1)
                               }}
@@ -233,7 +260,7 @@ export function CategoryAttributesEditor({
                               size="icon"
                               variant="ghost"
                               disabled={disabled || index === links.length - 1}
-                              aria-label={`${t('optionMoveDown')} ${position}`}
+                              aria-label={formatTOptionMoveDownPosition()}
                               /* v8 ignore next -- disabled on the last row */
                               onClick={() => {
                                  move(index, 1)
@@ -250,7 +277,7 @@ export function CategoryAttributesEditor({
                               variant="ghost"
                               className="text-destructive hover:text-destructive"
                               disabled={disabled}
-                              aria-label={`${t('linkRemove')} ${position}`}
+                              aria-label={formatTLinkRemovePosition()}
                               onClick={() => {
                                  remove(index)
                               }}

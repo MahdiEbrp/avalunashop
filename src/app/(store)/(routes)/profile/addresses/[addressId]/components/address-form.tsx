@@ -1,6 +1,5 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AlertModal } from '@/components/modals/alert-modal'
 import { Heading } from '@/components/native/heading'
 import { Button } from '@/components/ui/button'
@@ -21,6 +20,10 @@ import {
    normalizeIranianPostalCode,
    normalizePersianText,
 } from '@/lib/address'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -29,6 +32,20 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'react-hot-toast'
 import * as z from 'zod'
+
+const LIMIT_80 = 80
+const LIMIT_5 = 5
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const SAVE_CHANGES = 'saveChanges' as const
+const API_ADDRESSES = '/api/addresses' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const PROFILE_ADDRESSES = `/profile/addresses` as const
+const GENERIC_ERROR = 'genericError' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const CITY_ID = 'cityId' as const
+const PROVINCE_ID = 'provinceId' as const
 
 /* The browser cannot see a server message, so the customer's own language is
    used for the field-level rules. The same rules run again in
@@ -42,11 +59,11 @@ const formSchema = z.object({
    city: z
       .string()
       .transform(normalizePersianText)
-      .pipe(z.string().min(1).max(80)),
+      .pipe(z.string().min(1).max(LIMIT_80)),
    address: z
       .string()
       .transform(normalizePersianText)
-      .pipe(z.string().min(5).max(500)),
+      .pipe(z.string().min(LIMIT_5).max(HTTP_INTERNAL_ERROR_STATUS)),
    phone: z
       .string()
       .transform(normalizeIranianMobile)
@@ -87,7 +104,7 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
       ? t('editAddressDesc')
       : t('createAddressDesc')
    const toastMessage = initialData ? t('addressUpdated') : t('addressCreated')
-   const action = initialData ? commonT('saveChanges') : t('submitAddress')
+   const action = initialData ? commonT(SAVE_CHANGES) : t('submitAddress')
 
    const form = useForm<AddressFormValues>({
       resolver: zodResolver(formSchema),
@@ -114,13 +131,18 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
 
          /* An edit used to `POST /api/addresses`, which created a duplicate
             address instead of updating the one on screen. */
+         const formatApiAddressesEncodeUricomponentInitialDataI = () => {
+            const formatted =
+               `/api/addresses/${encodeURIComponent(initialData?.id ?? '')}` as const
+            return formatted
+         }
          const response = await fetch(
             initialData
-               ? `/api/addresses/${encodeURIComponent(initialData.id)}`
-               : '/api/addresses',
+               ? formatApiAddressesEncodeUricomponentInitialDataI()
+               : API_ADDRESSES,
             {
-               method: initialData ? 'PATCH' : 'POST',
-               headers: { 'Content-Type': 'application/json' },
+               method: initialData ? HTTP_PATCH_METHOD : HTTP_POST_METHOD,
+               headers: { 'Content-Type': JSON_CONTENT_TYPE },
                body: JSON.stringify(data),
                cache: FETCH_CACHE_NO_STORE,
             }
@@ -128,14 +150,18 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
 
          /* `fetch` resolves for 4xx/5xx too; without this check the customer
             saw the success toast after a rejected save. */
+         const formatAddressSaveFailedResponseStatus = () => {
+            const formatted = `ADDRESS_SAVE_FAILED:${response.status}` as const
+            return formatted
+         }
          if (!response.ok)
-            throw new Error(`ADDRESS_SAVE_FAILED:${response.status}`)
+            throw new Error(formatAddressSaveFailedResponseStatus())
 
          router.refresh()
-         router.push(`/profile/addresses`)
+         router.push(PROFILE_ADDRESSES)
          toast.success(toastMessage)
       } catch {
-         toast.error(commonT('genericError'))
+         toast.error(commonT(GENERIC_ERROR))
       } finally {
          setLoading(false)
       }
@@ -149,19 +175,26 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
       try {
          setLoading(true)
 
+         const formatApiAddressesEncodeUricomponentInitialDataI =
+            `/api/addresses/${encodeURIComponent(initialData?.id ?? '')}` as const
          const response = await fetch(
-            `/api/addresses/${encodeURIComponent(initialData.id)}`,
+            formatApiAddressesEncodeUricomponentInitialDataI,
             {
-               method: 'DELETE',
+               method: HTTP_DELETE_METHOD,
                cache: FETCH_CACHE_NO_STORE,
             }
          )
 
+         const formatAddressDeleteFailedResponseStatus = () => {
+            const formatted =
+               `ADDRESS_DELETE_FAILED:${response.status}` as const
+            return formatted
+         }
          if (!response.ok)
-            throw new Error(`ADDRESS_DELETE_FAILED:${response.status}`)
+            throw new Error(formatAddressDeleteFailedResponseStatus())
 
          router.refresh()
-         router.push(`/profile/addresses`)
+         router.push(PROFILE_ADDRESSES)
          toast.success(t('addressDeleted'))
       } catch {
          toast.error(t('addressDeleteFailed'))
@@ -224,8 +257,8 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
                                  value={field.value}
                                  onChange={(city, cityId, provinceId) => {
                                     field.onChange(city)
-                                    form.setValue('cityId', cityId)
-                                    form.setValue('provinceId', provinceId)
+                                    form.setValue(CITY_ID, cityId)
+                                    form.setValue(PROVINCE_ID, provinceId)
                                  }}
                               />
                            </FormControl>

@@ -2,6 +2,13 @@ import { StatusBadge } from '@/components/admin/ui/status-badge'
 import type { AdminUserDetail } from '@/lib/admin/user-detail'
 import { format } from 'date-fns-jalali'
 
+const EMPTY_VALUE_MARKER = '—' as const
+const SUCCESS = 'success' as const
+const WARNING = 'warning' as const
+const VERIFIED = 'verified' as const
+const UNVERIFIED_BADGE = 'unverifiedBadge' as const
+const YYYY_MM_DD_HH_MM = 'yyyy/MM/dd HH:mm' as const
+
 /**
  * «هویت و تماس» — the facts the profile form does not edit.
  *
@@ -28,12 +35,12 @@ export function IdentityCard({
          label: t('identityEmail'),
          value: (
             <div className="flex flex-wrap items-center gap-2">
-               <span dir="ltr">{user.email || '—'}</span>
+               <span dir="ltr">{user.email || EMPTY_VALUE_MARKER}</span>
                <StatusBadge
-                  status={user.isEmailVerified ? 'success' : 'warning'}
+                  status={user.isEmailVerified ? SUCCESS : WARNING}
                   dot={false}
                >
-                  {t(user.isEmailVerified ? 'verified' : 'unverifiedBadge')}
+                  {t(user.isEmailVerified ? VERIFIED : UNVERIFIED_BADGE)}
                </StatusBadge>
                {user.isEmailSubscribed ? (
                   <span className="text-2xs text-muted-foreground">
@@ -47,12 +54,12 @@ export function IdentityCard({
          label: t('identityPhone'),
          value: (
             <div className="flex flex-wrap items-center gap-2">
-               <span dir="ltr">{user.phone || '—'}</span>
+               <span dir="ltr">{user.phone || EMPTY_VALUE_MARKER}</span>
                <StatusBadge
-                  status={user.isPhoneVerified ? 'success' : 'warning'}
+                  status={user.isPhoneVerified ? SUCCESS : WARNING}
                   dot={false}
                >
-                  {t(user.isPhoneVerified ? 'verified' : 'unverifiedBadge')}
+                  {t(user.isPhoneVerified ? VERIFIED : UNVERIFIED_BADGE)}
                </StatusBadge>
                {user.isPhoneSubscribed ? (
                   <span className="text-2xs text-muted-foreground">
@@ -67,7 +74,7 @@ export function IdentityCard({
          /* `birthday` is a `String?` in the schema, not a `Date` — it holds a
             Jalali date the customer typed. Formatting it as a Date would need a
             parse that can fail on exactly the values nobody validated. */
-         value: user.birthday || '—',
+         value: user.birthday || EMPTY_VALUE_MARKER,
       },
       {
          label: t('identityReferral'),
@@ -76,18 +83,18 @@ export function IdentityCard({
                {user.referralCode}
             </span>
          ) : (
-            '—'
+            EMPTY_VALUE_MARKER
          ),
       },
       {
          label: t('identityJoined'),
-         value: format(user.createdAt, 'yyyy/MM/dd HH:mm'),
+         value: format(user.createdAt, YYYY_MM_DD_HH_MM),
       },
       {
          label: t('identityUpdated'),
          /* Not "last login" — there is no such column, and presenting an update
             timestamp as one would be a lie in a column operators trust. */
-         value: format(user.updatedAt, 'yyyy/MM/dd HH:mm'),
+         value: format(user.updatedAt, YYYY_MM_DD_HH_MM),
       },
    ]
 

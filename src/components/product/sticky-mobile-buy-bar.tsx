@@ -1,12 +1,12 @@
 'use client'
 
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Spinner } from '@/components/native/icons'
 import { Button } from '@/components/ui/button'
 import { QuantityStepper } from '@/components/ui/quantity-stepper'
 import { useAddToCart } from '@/hooks/use-add-to-cart'
 import { type LocalCartProduct, type LocalCartVariant } from '@/lib/cart'
 import { getPriceBreakdown } from '@/lib/price'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import { CartContextProvider } from '@/state/Cart'
 import { ShoppingBasketIcon } from 'lucide-react'
@@ -15,6 +15,8 @@ import Link from 'next/link'
 
 import { DiscountBadge } from './discount-badge'
 import { PriceTag } from './price-tag'
+
+const UNAVAILABLE = 'unavailable' as const
 
 /**
  * The fixed bottom bar shown only on <lg screens with a live CTA. The mobile
@@ -57,6 +59,7 @@ function StickyMobileBuyBarInner({
    variant?: LocalCartVariant | null
 }>) {
    const t = useTranslations(MESSAGE_NAMESPACE.cart)
+   const productCardT = useTranslations(MESSAGE_NAMESPACE.productCard)
    const { count, fetching, changeCount } = useAddToCart(product, variant)
    const breakdown = getPriceBreakdown(product.price, product.discount)
 
@@ -104,7 +107,7 @@ function StickyMobileBuyBarInner({
    } else {
       cta = (
          <Button disabled className="h-11 min-w-32">
-            ناموجود
+            {productCardT(UNAVAILABLE)}
          </Button>
       )
    }

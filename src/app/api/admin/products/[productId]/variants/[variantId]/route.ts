@@ -11,6 +11,23 @@ import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const LIMIT_60 = 60
+const LIMIT_1000000 = 1_000_000
+const AT_LEAST_ONE_FIELD_IS_REQUIRED = 'At least one field is required' as const
+const PRODUCTS = 'products' as const
+const WRITE = 'write' as const
+const VARIANT_ID_REQUIRED_2 = 'VARIANT_ID_REQUIRED' as const
+const VARIANT_NOT_FOUND_2 = 'VARIANT_NOT_FOUND' as const
+const DISCOUNT_EXCEEDS_PRICE_2 = 'DISCOUNT_EXCEEDS_PRICE' as const
+const INVALID_VARIANT_2 = 'INVALID_VARIANT' as const
+const CODE = 'code' as const
+const P2025_2 = 'P2025' as const
+const ADMIN_VARIANT_PATCH_2 = '[ADMIN_VARIANT_PATCH]' as const
+const VARIANT_UPDATE_FAILED_2 = 'VARIANT_UPDATE_FAILED' as const
+const VARIANT_REFERENCED_BY_ORDERS_2 = 'VARIANT_REFERENCED_BY_ORDERS' as const
+const ADMIN_VARIANT_DELETE_2 = '[ADMIN_VARIANT_DELETE]' as const
+const VARIANT_DELETE_FAILED_2 = 'VARIANT_DELETE_FAILED' as const
+
 interface RouteContext {
    params: Promise<{ productId: string; variantId: string }>
 }
@@ -29,15 +46,15 @@ interface RouteContext {
 
 const variantPatchSchema = z
    .object({
-      sku: z.string().trim().min(1).max(60).nullish(),
+      sku: z.string().trim().min(1).max(LIMIT_60).nullish(),
       price: z.number().int().positive().max(MAX_TOMAN).nullish(),
       discount: z.number().int().min(0).max(MAX_TOMAN).nullish(),
-      stock: z.number().int().min(0).max(1_000_000).optional(),
+      stock: z.number().int().min(0).max(LIMIT_1000000).optional(),
       image: mediaUrlSchema.nullish(),
       isAvailable: z.boolean().optional(),
    })
    .refine((value) => Object.keys(value).length > 0, {
-      error: 'At least one field is required',
+      error: AT_LEAST_ONE_FIELD_IS_REQUIRED,
    })
 
 /** Spread-safe update payload: only fields the client actually sent. */
@@ -53,13 +70,13 @@ function buildVariantUpdateData(input: z.infer<typeof variantPatchSchema>) {
 }
 
 export async function PATCH(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'products', 'write'))) return forbidden()
+   if (!(await requirePermission(req, PRODUCTS, WRITE))) return forbidden()
 
    try {
       const { productId, variantId } = await context.params
       if (!productId || !variantId) {
          return NextResponse.json(
-            { message: 'VARIANT_ID_REQUIRED' },
+            { message: VARIANT_ID_REQUIRED_2 },
             { status: 400 }
          )
       }
@@ -78,7 +95,7 @@ export async function PATCH(req: Request, context: RouteContext) {
       })
       if (!existing) {
          return NextResponse.json(
-            { message: 'VARIANT_NOT_FOUND' },
+            { message: VARIANT_NOT_FOUND_2 },
             { status: 404 }
          )
       }
@@ -98,7 +115,7 @@ export async function PATCH(req: Request, context: RouteContext) {
          satisfies the same rule. */
       if (discount !== null && discount > price) {
          return NextResponse.json(
-            { message: 'DISCOUNT_EXCEEDS_PRICE' },
+            { message: DISCOUNT_EXCEEDS_PRICE_2 },
             { status: 400 }
          )
       }
@@ -118,7 +135,7 @@ export async function PATCH(req: Request, context: RouteContext) {
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_VARIANT' },
+            { message: INVALID_VARIANT_2 },
             { status: 400 }
          )
       }
@@ -126,30 +143,30 @@ export async function PATCH(req: Request, context: RouteContext) {
       if (
          typeof error === 'object' &&
          error !== null &&
-         'code' in error &&
-         error.code === 'P2025'
+         CODE in error &&
+         error.code === P2025_2
       ) {
          return NextResponse.json(
-            { message: 'VARIANT_NOT_FOUND' },
+            { message: VARIANT_NOT_FOUND_2 },
             { status: 404 }
          )
       }
-      console.error('[ADMIN_VARIANT_PATCH]', error)
+      console.error(ADMIN_VARIANT_PATCH_2, error)
       return NextResponse.json(
-         { message: 'VARIANT_UPDATE_FAILED' },
+         { message: VARIANT_UPDATE_FAILED_2 },
          { status: 500 }
       )
    }
 }
 
 export async function DELETE(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'products', 'write'))) return forbidden()
+   if (!(await requirePermission(req, PRODUCTS, WRITE))) return forbidden()
 
    try {
       const { productId, variantId } = await context.params
       if (!productId || !variantId) {
          return NextResponse.json(
-            { message: 'VARIANT_ID_REQUIRED' },
+            { message: VARIANT_ID_REQUIRED_2 },
             { status: 400 }
          )
       }
@@ -159,7 +176,7 @@ export async function DELETE(req: Request, context: RouteContext) {
       })
       if (!existing) {
          return NextResponse.json(
-            { message: 'VARIANT_NOT_FOUND' },
+            { message: VARIANT_NOT_FOUND_2 },
             { status: 404 }
          )
       }
@@ -169,7 +186,7 @@ export async function DELETE(req: Request, context: RouteContext) {
       })
       if (referenced > 0) {
          return NextResponse.json(
-            { message: 'VARIANT_REFERENCED_BY_ORDERS' },
+            { message: VARIANT_REFERENCED_BY_ORDERS_2 },
             { status: 409 }
          )
       }
@@ -178,9 +195,9 @@ export async function DELETE(req: Request, context: RouteContext) {
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json({ deleted: true })
    } catch (error) {
-      console.error('[ADMIN_VARIANT_DELETE]', error)
+      console.error(ADMIN_VARIANT_DELETE_2, error)
       return NextResponse.json(
-         { message: 'VARIANT_DELETE_FAILED' },
+         { message: VARIANT_DELETE_FAILED_2 },
          { status: 500 }
       )
    }

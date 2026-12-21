@@ -2,6 +2,35 @@ import { LOW_STOCK_THRESHOLD } from '@/app/admin/(dashboard)/products/components
 import type { Prisma } from '@/generated/prisma/client'
 import { collectSubtreeIds } from '@/lib/category-tree'
 
+const INSENSITIVE = 'insensitive' as const
+const AVAILABLE = 'available' as const
+const UNAVAILABLE = 'unavailable' as const
+const DISCOUNT_ENABLED_QUERY_VALUE = '1' as const
+const LOW_IF_PARAMS_STOCK_LO = 'low' as const
+const OUT_IF_PARAMS_STOCK_OU = 'out' as const
+const LIMIT_25 = 25
+const LIMIT_50 = 50
+const PERCENT_SCALE = 100
+const SORT_ASCENDING = 'asc' as const
+const SORT_DESCENDING = 'desc' as const
+const SALES = 'sales' as const
+const Q_Q = 'q' as const
+const CATEGORY = 'category' as const
+const BRAND = 'brand' as const
+const AVAILABILITY = 'availability' as const
+const DISCOUNT = 'discount' as const
+const STOCK = 'stock' as const
+const PER_PER = 'per' as const
+const SORT = 'sort' as const
+const DIR_QUERY_SET_DIR_DIR = 'dir' as const
+const DISCOUNTED = 'discounted' as const
+const ACTIVE = 'active' as const
+const ALL_RETURN_ALL = 'all' as const
+const PAGE = 'page' as const
+const PAGE_2 = '{page}' as const
+const ADMIN_PRODUCTS = '/admin/products' as const
+const SIZE = '{size}' as const
+
 /**
  * The products list's URL contract, in one place.
  *
@@ -35,7 +64,7 @@ export function buildProductWhere(
    const q = params.q?.trim()
    if (q) {
       where.OR = [
-         { title: { contains: q, mode: 'insensitive' } },
+         { title: { contains: q, mode: INSENSITIVE } },
          { id: { equals: q } },
       ]
    }
@@ -50,16 +79,16 @@ export function buildProductWhere(
       }
    }
    if (params.brand) where.brandId = params.brand
-   if (params.availability === 'available') where.isAvailable = true
-   if (params.availability === 'unavailable') where.isAvailable = false
-   if (params.discount === '1') where.discount = { gt: 0 }
+   if (params.availability === AVAILABLE) where.isAvailable = true
+   if (params.availability === UNAVAILABLE) where.isAvailable = false
+   if (params.discount === DISCOUNT_ENABLED_QUERY_VALUE) where.discount = { gt: 0 }
    /* The low-stock tab means "1 to the threshold". `lte` included zero, so a
       sold-out product counted as low *and* as out, the two tabs disagreed with
       their own counts, and the low-stock badge overstated the problem. */
-   if (params.stock === 'low') {
+   if (params.stock === LOW_IF_PARAMS_STOCK_LO) {
       where.stock = { gte: 1, lte: LOW_STOCK_THRESHOLD }
    }
-   if (params.stock === 'out') where.stock = { equals: 0 }
+   if (params.stock === OUT_IF_PARAMS_STOCK_OU) where.stock = { equals: 0 }
 
    return where
 }
@@ -70,7 +99,7 @@ export function parseProductPage(raw: string | undefined): number {
    return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1
 }
 
-export const PRODUCT_PAGE_SIZES = [25, 50, 100] as const
+export const PRODUCT_PAGE_SIZES = [LIMIT_25, LIMIT_50, PERCENT_SCALE] as const
 export const DEFAULT_PRODUCT_PAGE_SIZE = 25
 
 /**
@@ -133,7 +162,7 @@ export function parseProductSort(
    if (!isProductSortKey(params.sort)) return null
 
    const dir =
-      params.dir === 'asc' || params.dir === 'desc'
+      params.dir === SORT_ASCENDING || params.dir === SORT_DESCENDING
          ? params.dir
          : PRODUCT_SORT_KEYS[params.sort].defaultDir
 
@@ -147,7 +176,7 @@ export function buildProductOrderBy(
    const sort = parseProductSort(params)
    if (!sort) return DEFAULT_PRODUCT_ORDER
 
-   if (sort.key === 'sales') return { orders: { _count: sort.dir } }
+   if (sort.key === SALES) return { orders: { _count: sort.dir } }
 
    /* A computed key is already assignable to Prisma's order-by shape; the
       assertion that used to be here was a no-op the linter was right to flag. */
@@ -155,7 +184,7 @@ export function buildProductOrderBy(
 }
 
 function flipDirection(dir: SortDirection): SortDirection {
-   return dir === 'asc' ? 'desc' : 'asc'
+   return dir === SORT_ASCENDING ? SORT_DESCENDING : SORT_ASCENDING
 }
 
 /**
@@ -178,21 +207,25 @@ export function buildProductSortHref(
 
    const query = new URLSearchParams()
    for (const name of [
-      'q',
-      'category',
-      'brand',
-      'availability',
-      'discount',
-      'stock',
-      'per',
+      Q_Q,
+      CATEGORY,
+      BRAND,
+      AVAILABILITY,
+      DISCOUNT,
+      STOCK,
+      PER_PER,
    ] as const) {
       const value = params[name]
       if (value) query.set(name, value)
    }
-   query.set('sort', key)
-   query.set('dir', dir)
+   query.set(SORT, key)
+   query.set(DIR_QUERY_SET_DIR_DIR, dir)
 
-   return `/admin/products?${query.toString()}`
+   const formatAdminProductsQueryToString = () => {
+      const formatted = `/admin/products?${query.toString()}` as const
+      return formatted
+   }
+   return formatAdminProductsQueryToString()
 }
 
 /** True when at least one filter is narrowing the list. */
@@ -202,7 +235,7 @@ export function hasProductFilters(params: ProductSearchParams): boolean {
       params.category ||
       params.brand ||
       params.availability ||
-      params.discount === '1' ||
+      params.discount === DISCOUNT_ENABLED_QUERY_VALUE ||
       params.stock
    )
 }
@@ -213,11 +246,11 @@ export function hasProductFilters(params: ProductSearchParams): boolean {
  * fall out of sync with the table.
  */
 export function activeProductTab(params: ProductSearchParams): string {
-   if (params.stock === 'out') return 'out'
-   if (params.stock === 'low') return 'low'
-   if (params.discount === '1') return 'discounted'
-   if (params.availability === 'available') return 'active'
-   return 'all'
+   if (params.stock === OUT_IF_PARAMS_STOCK_OU) return OUT_IF_PARAMS_STOCK_OU
+   if (params.stock === LOW_IF_PARAMS_STOCK_LO) return LOW_IF_PARAMS_STOCK_LO
+   if (params.discount === DISCOUNT_ENABLED_QUERY_VALUE) return DISCOUNTED
+   if (params.availability === AVAILABLE) return ACTIVE
+   return ALL_RETURN_ALL
 }
 
 /**
@@ -237,9 +270,13 @@ export function buildProductPageHrefTemplate(
       /* `per` rides along: paging without it would silently reset the size. */
       if (value) query.set(key, value)
    }
-   query.set('page', '{page}')
+   query.set(PAGE, PAGE_2)
 
-   return `/admin/products?${query.toString()}`
+   const formatAdminProductsQueryToString = () => {
+      const formatted = `/admin/products?${query.toString()}` as const
+      return formatted
+   }
+   return formatAdminProductsQueryToString()
 }
 
 /**
@@ -269,12 +306,12 @@ export function buildProductTabHref(
       keep the price ordering the user just chose, not silently reset it to
       newest-first. */
    for (const key of [
-      'q',
-      'category',
-      'brand',
-      'per',
-      'sort',
-      'dir',
+      Q_Q,
+      CATEGORY,
+      BRAND,
+      PER_PER,
+      SORT,
+      DIR_QUERY_SET_DIR_DIR,
    ] as const) {
       const value = params[key]
       if (value) query.set(key, value)
@@ -285,7 +322,11 @@ export function buildProductTabHref(
 
    const qs = query.toString()
 
-   return qs ? `/admin/products?${qs}` : '/admin/products'
+   const formatAdminProductsQs = () => {
+      const formatted = `/admin/products?${qs}` as const
+      return formatted
+   }
+   return qs ? formatAdminProductsQs() : ADMIN_PRODUCTS
 }
 
 /**
@@ -299,10 +340,14 @@ export function buildProductSizeHrefTemplate(
    const query = new URLSearchParams()
    for (const [key, value] of Object.entries(params)) {
       /* `page` is replaced by the pinned 1 below, not carried through. */
-      if (key !== 'page' && key !== 'per' && value) query.set(key, value)
+      if (key !== PAGE && key !== PER_PER && value) query.set(key, value)
    }
-   query.set('per', '{size}')
-   query.set('page', '1')
+   query.set(PER_PER, SIZE)
+   query.set(PAGE, DISCOUNT_ENABLED_QUERY_VALUE)
 
-   return `/admin/products?${query.toString()}`
+   const formatAdminProductsQueryToString = () => {
+      const formatted = `/admin/products?${query.toString()}` as const
+      return formatted
+   }
+   return formatAdminProductsQueryToString()
 }

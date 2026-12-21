@@ -1,10 +1,41 @@
 import { CATALOG_TAG } from '@/lib/catalog'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import { categoryAttributeLinkSchema } from '@/lib/catalog-schemas'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
+
+const CATEGORIES = 'categories' as const
+const READ = 'read' as const
+const CATEGORY_ID_REQUIRED_2 = 'CATEGORY_ID_REQUIRED' as const
+const SORT_ASCENDING = 'asc' as const
+const PRIVATE_NO_STORE = 'private, no-store' as const
+const ADMIN_CATEGORY_ATTRIBUTES_GET_2 =
+   '[ADMIN_CATEGORY_ATTRIBUTES_GET]' as const
+const CATEGORY_ATTRIBUTES_READ_FAILED_2 =
+   'CATEGORY_ATTRIBUTES_READ_FAILED' as const
+const WRITE = 'write' as const
+const NOT_FOUND_2 = 'NOT_FOUND' as const
+const ALREADY_LINKED_2 = 'ALREADY_LINKED' as const
+const INVALID_LINK_2 = 'INVALID_LINK' as const
+const CODE = 'code' as const
+const P2002_2 = 'P2002' as const
+const ADMIN_CATEGORY_ATTRIBUTES_POST_2 =
+   '[ADMIN_CATEGORY_ATTRIBUTES_POST]' as const
+const LINK_CREATE_FAILED_2 = 'LINK_CREATE_FAILED' as const
+const ATTRIBUTE_ID = 'attributeId' as const
+const ADMIN_CATEGORY_ATTRIBUTES_DELETE_2 =
+   '[ADMIN_CATEGORY_ATTRIBUTES_DELETE]' as const
+const UNLINK_FAILED_2 = 'UNLINK_FAILED' as const
+const MILLISECONDS_PER_SECOND = 1000
+const HTTP_OK_STATUS = 200
+const CATEGORY_NOT_FOUND_2 = 'CATEGORY_NOT_FOUND' as const
+const INVALID_ATTRIBUTE_2 = 'INVALID_ATTRIBUTE' as const
+const ATTRIBUTE_NOT_FOUND_2 = 'ATTRIBUTE_NOT_FOUND' as const
+const ADMIN_CATEGORY_ATTRIBUTES_PUT_2 =
+   '[ADMIN_CATEGORY_ATTRIBUTES_PUT]' as const
+const ATTRIBUTE_UPDATE_FAILED_2 = 'ATTRIBUTE_UPDATE_FAILED' as const
 
 interface RouteContext {
    params: Promise<{ categoryId: string }>
@@ -22,13 +53,13 @@ interface RouteContext {
  */
 
 export async function GET(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'categories', 'read'))) return forbidden()
+   if (!(await requirePermission(req, CATEGORIES, READ))) return forbidden()
 
    try {
       const { categoryId } = await context.params
       if (!categoryId) {
          return NextResponse.json(
-            { message: 'CATEGORY_ID_REQUIRED' },
+            { message: CATEGORY_ID_REQUIRED_2 },
             { status: 400 }
          )
       }
@@ -38,35 +69,41 @@ export async function GET(req: Request, context: RouteContext) {
             attribute: {
                include: {
                   options: {
-                     orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }],
+                     orderBy: [
+                        { sortOrder: SORT_ASCENDING },
+                        { label: SORT_ASCENDING },
+                     ],
                   },
                },
             },
          },
-         orderBy: [{ sortOrder: 'asc' }],
+         orderBy: [{ sortOrder: SORT_ASCENDING }],
       })
 
       return NextResponse.json(
-         links.map((link) => ({ ...link.attribute, linkRequired: link.isRequired })),
-         { headers: { 'Cache-Control': 'private, no-store' } }
+         links.map((link) => ({
+            ...link.attribute,
+            linkRequired: link.isRequired,
+         })),
+         { headers: { 'Cache-Control': PRIVATE_NO_STORE } }
       )
    } catch (error) {
-      console.error('[ADMIN_CATEGORY_ATTRIBUTES_GET]', error)
+      console.error(ADMIN_CATEGORY_ATTRIBUTES_GET_2, error)
       return NextResponse.json(
-         { message: 'CATEGORY_ATTRIBUTES_READ_FAILED' },
+         { message: CATEGORY_ATTRIBUTES_READ_FAILED_2 },
          { status: 500 }
       )
    }
 }
 
 export async function POST(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'categories', 'write'))) return forbidden()
+   if (!(await requirePermission(req, CATEGORIES, WRITE))) return forbidden()
 
    try {
       const { categoryId } = await context.params
       if (!categoryId) {
          return NextResponse.json(
-            { message: 'CATEGORY_ID_REQUIRED' },
+            { message: CATEGORY_ID_REQUIRED_2 },
             { status: 400 }
          )
       }
@@ -83,10 +120,7 @@ export async function POST(req: Request, context: RouteContext) {
          }),
       ])
       if (!category || !attribute) {
-         return NextResponse.json(
-            { message: 'NOT_FOUND' },
-            { status: 404 }
-         )
+         return NextResponse.json({ message: NOT_FOUND_2 }, { status: 404 })
       }
 
       const existing = await prisma.categoryAttribute.findUnique({
@@ -100,7 +134,7 @@ export async function POST(req: Request, context: RouteContext) {
       })
       if (existing) {
          return NextResponse.json(
-            { message: 'ALREADY_LINKED' },
+            { message: ALREADY_LINKED_2 },
             { status: 409 }
          )
       }
@@ -117,40 +151,37 @@ export async function POST(req: Request, context: RouteContext) {
       return NextResponse.json(link, { status: 201 })
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
-         return NextResponse.json(
-            { message: 'INVALID_LINK' },
-            { status: 400 }
-         )
+         return NextResponse.json({ message: INVALID_LINK_2 }, { status: 400 })
       }
       if (
          typeof error === 'object' &&
          error !== null &&
-         'code' in error &&
-         error.code === 'P2002'
+         CODE in error &&
+         error.code === P2002_2
       ) {
          return NextResponse.json(
-            { message: 'ALREADY_LINKED' },
+            { message: ALREADY_LINKED_2 },
             { status: 409 }
          )
       }
-      console.error('[ADMIN_CATEGORY_ATTRIBUTES_POST]', error)
+      console.error(ADMIN_CATEGORY_ATTRIBUTES_POST_2, error)
       return NextResponse.json(
-         { message: 'LINK_CREATE_FAILED' },
+         { message: LINK_CREATE_FAILED_2 },
          { status: 500 }
       )
    }
 }
 
 export async function DELETE(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'categories', 'write'))) return forbidden()
+   if (!(await requirePermission(req, CATEGORIES, WRITE))) return forbidden()
 
    try {
       const { categoryId } = await context.params
       const { searchParams } = new URL(req.url)
-      const attributeId = searchParams.get('attributeId')
+      const attributeId = searchParams.get(ATTRIBUTE_ID)
       if (!categoryId || !attributeId) {
          return NextResponse.json(
-            { message: 'CATEGORY_ID_REQUIRED' },
+            { message: CATEGORY_ID_REQUIRED_2 },
             { status: 400 }
          )
       }
@@ -161,11 +192,8 @@ export async function DELETE(req: Request, context: RouteContext) {
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json({ unlinked: true })
    } catch (error) {
-      console.error('[ADMIN_CATEGORY_ATTRIBUTES_DELETE]', error)
-      return NextResponse.json(
-         { message: 'UNLINK_FAILED' },
-         { status: 500 }
-      )
+      console.error(ADMIN_CATEGORY_ATTRIBUTES_DELETE_2, error)
+      return NextResponse.json({ message: UNLINK_FAILED_2 }, { status: 500 })
    }
 }
 const replaceSchema = z.object({
@@ -174,10 +202,15 @@ const replaceSchema = z.object({
          z.object({
             attributeId: z.string().min(1),
             isRequired: z.boolean().optional(),
-            sortOrder: z.number().int().min(0).max(1000).optional(),
+            sortOrder: z
+               .number()
+               .int()
+               .min(0)
+               .max(MILLISECONDS_PER_SECOND)
+               .optional(),
          })
       )
-      .max(200),
+      .max(HTTP_OK_STATUS),
 })
 
 /**
@@ -192,13 +225,13 @@ const replaceSchema = z.object({
  * in this category's form. T7 cleans those up explicitly, with a notice.
  */
 export async function PUT(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'categories', 'write'))) return forbidden()
+   if (!(await requirePermission(req, CATEGORIES, WRITE))) return forbidden()
 
    try {
       const { categoryId } = await context.params
       if (!categoryId) {
          return NextResponse.json(
-            { message: 'CATEGORY_ID_REQUIRED' },
+            { message: CATEGORY_ID_REQUIRED_2 },
             { status: 400 }
          )
       }
@@ -210,7 +243,7 @@ export async function PUT(req: Request, context: RouteContext) {
       })
       if (!category) {
          return NextResponse.json(
-            { message: 'CATEGORY_NOT_FOUND' },
+            { message: CATEGORY_NOT_FOUND_2 },
             { status: 404 }
          )
       }
@@ -218,7 +251,7 @@ export async function PUT(req: Request, context: RouteContext) {
       const ids = input.attributes.map((link) => link.attributeId)
       if (new Set(ids).size !== ids.length) {
          return NextResponse.json(
-            { message: 'INVALID_ATTRIBUTE' },
+            { message: INVALID_ATTRIBUTE_2 },
             { status: 422 }
          )
       }
@@ -229,7 +262,7 @@ export async function PUT(req: Request, context: RouteContext) {
       })
       if (existing.length !== ids.length) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_NOT_FOUND' },
+            { message: ATTRIBUTE_NOT_FOUND_2 },
             { status: 422 }
          )
       }
@@ -254,20 +287,20 @@ export async function PUT(req: Request, context: RouteContext) {
       const saved = await prisma.categoryAttribute.findMany({
          where: { categoryId },
          select: { attributeId: true, isRequired: true, sortOrder: true },
-         orderBy: [{ sortOrder: 'asc' }],
+         orderBy: [{ sortOrder: SORT_ASCENDING }],
       })
 
       return NextResponse.json(saved)
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_ATTRIBUTE' },
+            { message: INVALID_ATTRIBUTE_2 },
             { status: 422 }
          )
       }
-      console.error('[ADMIN_CATEGORY_ATTRIBUTES_PUT]', error)
+      console.error(ADMIN_CATEGORY_ATTRIBUTES_PUT_2, error)
       return NextResponse.json(
-         { message: 'ATTRIBUTE_UPDATE_FAILED' },
+         { message: ATTRIBUTE_UPDATE_FAILED_2 },
          { status: 500 }
       )
    }

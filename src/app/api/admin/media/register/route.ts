@@ -1,4 +1,3 @@
-import { FETCH_CACHE_NO_STORE, RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import {
    MAX_UPLOAD_FILE_BYTES,
    verifyCloudinaryUploadSignature,
@@ -17,11 +16,36 @@ import {
    tooManyRequests,
 } from '@/lib/rate-limit'
 import { forbidden, requirePermission } from '@/lib/require-permission'
+import {
+   FETCH_CACHE_NO_STORE,
+   RESPONSE_CACHE_NO_STORE,
+} from '@/lib/runtime-contracts'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
+const ROOT_PATH_2 = '/' as const
+const IMAGE = 'image' as const
+
+const LIMIT_512 = 512
+const MEDIA = 'media' as const
+const WRITE = 'write' as const
+const ADMIN_MEDIA_REGISTER_2 = 'admin-media-register' as const
+const INVALID_MEDIA_UPLOAD_2 = 'INVALID_MEDIA_UPLOAD' as const
+const MEDIA_SOURCE_NOT_CONFIGURED_2 = 'MEDIA_SOURCE_NOT_CONFIGURED' as const
+const PARENT_SEGMENT = '..' as const
+const ROOT_PATH = '/' as const
+const BASE64 = 'base64' as const
+const LIMIT_8000 = 8000
+const HTTP_NOT_FOUND_STATUS = 404
+const MEDIA_UPLOAD_NOT_FOUND_2 = 'MEDIA_UPLOAD_NOT_FOUND' as const
+const CLOUDINARY_LOOKUP_FAILED_2 = 'CLOUDINARY_LOOKUP_FAILED' as const
+const CLOUDINARY = 'Cloudinary' as const
+const ADMIN_MEDIA_REGISTER_3 = '[ADMIN_MEDIA_REGISTER]' as const
+const MEDIA_UPLOAD_REGISTRATION_FAILED_2 =
+   'MEDIA_UPLOAD_REGISTRATION_FAILED' as const
+
 const resultSchema = z.object({
-   public_id: z.string().min(1).max(512),
+   public_id: z.string().min(1).max(LIMIT_512),
    version: z.number().int().positive(),
    signature: z.string().regex(/^[a-f0-9]{40}$/i),
 })
@@ -45,11 +69,11 @@ const MIME_BY_FORMAT: Record<string, string> = {
 }
 
 export async function POST(request: Request) {
-   const actor = await requirePermission(request, 'media', 'write')
+   const actor = await requirePermission(request, MEDIA, WRITE)
    if (!actor) return forbidden()
 
    const verdict = await consume(
-      limitKey('admin-media-register', clientIp(request), actor.id),
+      limitKey(ADMIN_MEDIA_REGISTER_2, clientIp(request), actor.id),
       ADMIN_WRITE_POLICY
    )
    if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
@@ -57,7 +81,7 @@ export async function POST(request: Request) {
    const parsed = resultSchema.safeParse(await request.json().catch(() => null))
    if (!parsed.success) {
       return NextResponse.json(
-         { message: 'INVALID_MEDIA_UPLOAD' },
+         { message: INVALID_MEDIA_UPLOAD_2 },
          { status: 400 }
       )
    }
@@ -67,46 +91,60 @@ export async function POST(request: Request) {
    const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim()
    if (!cloudName || !apiKey || !apiSecret) {
       return NextResponse.json(
-         { message: 'MEDIA_SOURCE_NOT_CONFIGURED' },
+         { message: MEDIA_SOURCE_NOT_CONFIGURED_2 },
          { status: 503 }
       )
    }
 
    const { public_id: publicId, version, signature } = parsed.data
+   const formatUploadFolder = `${UPLOAD_FOLDER}/` as const
    if (
-      !publicId.startsWith(`${UPLOAD_FOLDER}/`) ||
-      publicId.includes('..') ||
+      !publicId.startsWith(formatUploadFolder) ||
+      publicId.includes(PARENT_SEGMENT) ||
       !verifyCloudinaryUploadSignature(publicId, version, signature, apiSecret)
    ) {
       return NextResponse.json(
-         { message: 'INVALID_MEDIA_UPLOAD' },
+         { message: INVALID_MEDIA_UPLOAD_2 },
          { status: 400 }
       )
    }
 
    try {
       const resourcePath = publicId
-         .split('/')
+         .split(ROOT_PATH)
          .map((segment) => encodeURIComponent(segment))
-         .join('/')
-      const authorization = Buffer.from(`${apiKey}:${apiSecret}`).toString(
-         'base64'
+         .join(ROOT_PATH)
+      const formatApiKeyApiSecret = () => {
+         const formatted = `${apiKey}:${apiSecret}` as const
+         return formatted
+      }
+      const authorization = Buffer.from(formatApiKeyApiSecret()).toString(
+         BASE64
       )
+      const formatHttpsApiCloudinaryComV1_1CloudNameResourc = () => {
+         const formatted =
+            `https://api.cloudinary.com/v1_1/${cloudName}/resources/image/upload/${resourcePath}` as const
+         return formatted
+      }
+      const formatBasicAuthorization = () => {
+         const formatted = `Basic ${authorization}` as const
+         return formatted
+      }
       const response = await fetch(
-         `https://api.cloudinary.com/v1_1/${cloudName}/resources/image/upload/${resourcePath}`,
+         formatHttpsApiCloudinaryComV1_1CloudNameResourc(),
          {
-            headers: { Authorization: `Basic ${authorization}` },
+            headers: { Authorization: formatBasicAuthorization() },
             cache: FETCH_CACHE_NO_STORE,
-            signal: AbortSignal.timeout(8000),
+            signal: AbortSignal.timeout(LIMIT_8000),
          }
       )
-      if (response.status === 404) {
+      if (response.status === HTTP_NOT_FOUND_STATUS) {
          return NextResponse.json(
-            { message: 'MEDIA_UPLOAD_NOT_FOUND' },
+            { message: MEDIA_UPLOAD_NOT_FOUND_2 },
             { status: 400 }
          )
       }
-      if (!response.ok) throw new Error('CLOUDINARY_LOOKUP_FAILED')
+      if (!response.ok) throw new Error(CLOUDINARY_LOOKUP_FAILED_2)
 
       const resource = (await response.json()) as CloudinaryResource
       const format =
@@ -134,17 +172,22 @@ export async function POST(request: Request) {
          Number.isNaN(createdAt.getTime())
       ) {
          return NextResponse.json(
-            { message: 'INVALID_MEDIA_UPLOAD' },
+            { message: INVALID_MEDIA_UPLOAD_2 },
             { status: 400 }
          )
       }
 
+      const formatPublicIdSplitAt_1ImageFormat = () => {
+         const formatted =
+            `${publicId.split(ROOT_PATH_2).at(-1) ?? IMAGE}.${format}` as const
+         return formatted
+      }
       const asset = await saveMediaAsset(
          {
-            provider: 'Cloudinary',
+            provider: CLOUDINARY,
             url,
             pathname: publicId,
-            name: `${publicId.split('/').at(-1) ?? 'image'}.${format}`,
+            name: formatPublicIdSplitAt_1ImageFormat(),
             mime,
             bytes,
             width: typeof resource.width === 'number' ? resource.width : null,
@@ -159,9 +202,9 @@ export async function POST(request: Request) {
          headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch (error) {
-      console.error('[ADMIN_MEDIA_REGISTER]', error)
+      console.error(ADMIN_MEDIA_REGISTER_3, error)
       return NextResponse.json(
-         { message: 'MEDIA_UPLOAD_REGISTRATION_FAILED' },
+         { message: MEDIA_UPLOAD_REGISTRATION_FAILED_2 },
          { status: 502 }
       )
    }

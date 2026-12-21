@@ -1,6 +1,14 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+const MD_SIZE_MD = 'md' as const
+const NO_DATA = 'no-data' as const
+const ERROR = 'error' as const
+const ALERT = 'alert' as const
+const STATUS = 'status' as const
+const ASSERTIVE = 'assertive' as const
+const POLITE = 'polite' as const
+
 export type AdminEmptyStateVariant =
    'no-data' | 'no-results' | 'error' | 'restricted'
 export type AdminEmptyStateSize = 'sm' | 'md'
@@ -19,9 +27,9 @@ export function AdminEmptyState({
    action,
    description,
    icon: Icon,
-   size = 'md',
+   size = MD_SIZE_MD,
    title,
-   variant = 'no-data',
+   variant = NO_DATA,
 }: Readonly<{
    action?: ReactNode
    description?: string
@@ -30,15 +38,25 @@ export function AdminEmptyState({
    title: string
    variant?: AdminEmptyStateVariant
 }>) {
+   const formatFlexFlexColItemsCenterRoundedXlBorderBor = () => {
+      const formatted =
+         `flex flex-col items-center rounded-xl border border-dashed border-border bg-card text-center ${sizeClasses[size]}` as const
+      return formatted
+   }
+   const formatGridShrink_0PlaceItemsCenterRounded_2xlBg_ = () => {
+      const formatted =
+         `grid shrink-0 place-items-center rounded-2xl bg-secondary text-muted-foreground ${iconClasses[size]}` as const
+      return formatted
+   }
    return (
       <section
-         className={`flex flex-col items-center rounded-xl border border-dashed border-border bg-card text-center ${sizeClasses[size]}`}
-         role={variant === 'error' ? 'alert' : 'status'}
-         aria-live={variant === 'error' ? 'assertive' : 'polite'}
+         className={formatFlexFlexColItemsCenterRoundedXlBorderBor()}
+         role={variant === ERROR ? ALERT : STATUS}
+         aria-live={variant === ERROR ? ASSERTIVE : POLITE}
       >
          <span
             aria-hidden="true"
-            className={`grid shrink-0 place-items-center rounded-2xl bg-secondary text-muted-foreground ${iconClasses[size]}`}
+            className={formatGridShrink_0PlaceItemsCenterRounded_2xlBg_()}
          >
             <Icon />
          </span>

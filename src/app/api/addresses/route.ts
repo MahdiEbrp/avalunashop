@@ -8,12 +8,20 @@ import prisma from '@/lib/prisma'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
 
+const X_USER_ID = 'X-USER-ID' as const
+const UNAUTHORIZED = 'Unauthorized' as const
+const ADDRESSES_GET_2 = '[ADDRESSES_GET]' as const
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+const INVALID_ADDRESS_2 = 'INVALID_ADDRESS' as const
+const ADDRESS_LIMIT_REACHED_2 = 'ADDRESS_LIMIT_REACHED' as const
+const ADDRESS_POST_2 = '[ADDRESS_POST]' as const
+
 export async function GET(req: Request) {
    try {
-      const userId = req.headers.get('X-USER-ID')
+      const userId = req.headers.get(X_USER_ID)
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return new NextResponse(UNAUTHORIZED, { status: 401 })
       }
 
       const addresses = await prisma.address.findMany({
@@ -24,8 +32,8 @@ export async function GET(req: Request) {
 
       return NextResponse.json(addresses)
    } catch (error) {
-      console.error('[ADDRESSES_GET]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      console.error(ADDRESSES_GET_2, error)
+      return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
    }
 }
 
@@ -41,14 +49,14 @@ async function readAddressInput(
    try {
       body = await req.json()
    } catch {
-      return NextResponse.json({ message: 'INVALID_ADDRESS' }, { status: 400 })
+      return NextResponse.json({ message: INVALID_ADDRESS_2 }, { status: 400 })
    }
 
    const parsed = addressInputSchema.safeParse(body)
    if (!parsed.success) {
       return NextResponse.json(
          {
-            message: 'INVALID_ADDRESS',
+            message: INVALID_ADDRESS_2,
             fields: addressFieldIssues(parsed.error.issues),
          },
          { status: 400 }
@@ -60,10 +68,10 @@ async function readAddressInput(
 
 export async function POST(req: Request) {
    try {
-      const userId = req.headers.get('X-USER-ID')
+      const userId = req.headers.get(X_USER_ID)
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return new NextResponse(UNAUTHORIZED, { status: 401 })
       }
 
       const banned = await rejectBannedUser(userId)
@@ -77,7 +85,7 @@ export async function POST(req: Request) {
       const count = await prisma.address.count({ where: { userId } })
       if (count >= MAX_ADDRESSES_PER_USER) {
          return NextResponse.json(
-            { message: 'ADDRESS_LIMIT_REACHED' },
+            { message: ADDRESS_LIMIT_REACHED_2 },
             { status: 409 }
          )
       }
@@ -104,7 +112,7 @@ export async function POST(req: Request) {
       /* The body is parsed and validated by `readAddressInput` before this
          point, so a `SyntaxError`/`ZodError` here can only come from Prisma —
          treating it as a client error would hide a real database fault. */
-      console.error('[ADDRESS_POST]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      console.error(ADDRESS_POST_2, error)
+      return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
    }
 }

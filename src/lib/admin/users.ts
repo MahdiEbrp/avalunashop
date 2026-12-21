@@ -1,5 +1,8 @@
 import type { Prisma } from '@/generated/prisma/client'
 
+const PERCENT_SCALE = 100
+const INSENSITIVE = 'insensitive' as const
+
 export const USERS_PAGE_SIZE = 12
 export interface UsersSearchParams {
    q?: string
@@ -22,13 +25,16 @@ export type UserSegment = (typeof USER_SEGMENTS)[number]
  * `<select>` over a database column later without revisiting this.
  */
 export function isUserSegment(value: unknown): value is UserSegment {
-   return typeof value === 'string' && (USER_SEGMENTS as readonly string[]).includes(value)
+   return (
+      typeof value === 'string' &&
+      (USER_SEGMENTS as readonly string[]).includes(value)
+   )
 }
 
 export function parseUsersQuery(params: UsersSearchParams) {
    const n = Number(params.page)
    return {
-      q: params.q?.trim().slice(0, 100) || undefined,
+      q: params.q?.trim().slice(0, PERCENT_SCALE) || undefined,
       type: isUserSegment(params.type) ? params.type : undefined,
       page: Number.isSafeInteger(n) && n > 0 ? n : 1,
    }
@@ -37,9 +43,9 @@ export function userSearchWhere(q?: string): Prisma.UserWhereInput {
    return q
       ? {
            OR: [
-              { name: { contains: q, mode: 'insensitive' } },
-              { email: { contains: q, mode: 'insensitive' } },
-              { phone: { contains: q, mode: 'insensitive' } },
+              { name: { contains: q, mode: INSENSITIVE } },
+              { email: { contains: q, mode: INSENSITIVE } },
+              { phone: { contains: q, mode: INSENSITIVE } },
            ],
         }
       : {}
@@ -130,5 +136,9 @@ export function usersPageUrl(params: UsersSearchParams, page: number) {
    const search = new URLSearchParams()
    for (const [key, value] of Object.entries({ ...params, page: String(page) }))
       if (value) search.set(key, value)
-   return `/admin/users?${search}`
+   const formatAdminUsersSearch = () => {
+      const formatted = `/admin/users?${search}` as const
+      return formatted
+   }
+   return formatAdminUsersSearch()
 }

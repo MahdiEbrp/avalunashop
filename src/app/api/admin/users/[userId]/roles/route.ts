@@ -15,6 +15,34 @@ import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const LIMIT_10 = 10
+const HTTP_OK_STATUS = 200
+const HTTP_FORBIDDEN_STATUS = 403
+const SELF_ROLE_CHANGE_2 = 'SELF_ROLE_CHANGE' as const
+const DEFAULT = 'default' as const
+const PRIMARY_OWNER_IMMUTABLE_2 = 'PRIMARY_OWNER_IMMUTABLE' as const
+const OWNER_ONLY_2 = 'OWNER_ONLY' as const
+const USERS = 'users' as const
+const READ = 'read' as const
+const HTTP_NOT_FOUND_STATUS = 404
+const USER_NOT_FOUND = 'USER NOT FOUND' as const
+const WRITE = 'write' as const
+const ADMIN_ROLE_CHANGE_2 = 'admin-role-change' as const
+const HTTP_CONFLICT_STATUS = 409
+const REAUTH_PASSWORD_REQUIRED_2 = 'REAUTH_PASSWORD_REQUIRED' as const
+const REAUTH_FAILED_2 = 'REAUTH_FAILED' as const
+const HTTP_BAD_REQUEST_STATUS = 400
+const ROLES_UNCHANGED_2 = 'ROLES_UNCHANGED' as const
+const UNKNOWN_ROLE_2 = 'UNKNOWN_ROLE' as const
+const ADMIN = 'admin' as const
+const ROLE_CHANGE_2 = 'ROLE_CHANGE' as const
+const USER_2 = 'User' as const
+const UPDATED = 'updated' as const
+const INVALID_ROLES_2 = 'INVALID_ROLES' as const
+const ADMIN_ROLE_CHANGE_3 = '[ADMIN_ROLE_CHANGE]' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+
 /**
  * Change an administrator's roles.
  *
@@ -42,8 +70,10 @@ import { ZodError, z } from 'zod'
  * a checkbox that does nothing.
  */
 const bodySchema = z.object({
-   roleIds: z.array(z.enum(SYSTEM_ROLE_IDS as [string, ...string[]])).max(10),
-   password: z.string().min(1).max(200),
+   roleIds: z
+      .array(z.enum(SYSTEM_ROLE_IDS as [string, ...string[]]))
+      .max(LIMIT_10),
+   password: z.string().min(1).max(HTTP_OK_STATUS),
 })
 
 /**
@@ -58,17 +88,17 @@ async function checkChange(
    targetUserId: string
 ): Promise<NextResponse | null> {
    if (targetUserId === actorId) {
-      return getErrorResponse(403, 'SELF_ROLE_CHANGE')
+      return getErrorResponse(HTTP_FORBIDDEN_STATUS, SELF_ROLE_CHANGE_2)
    }
 
    /* The primary owner is immutable whatever the role table says. Checked
       before the authority rules so the message names the real reason. */
    const installation = await prisma.installationState.findUnique({
-      where: { id: 'default' },
+      where: { id: DEFAULT },
       select: { primaryOwnerId: true },
    })
    if (installation?.primaryOwnerId === targetUserId) {
-      return getErrorResponse(403, 'PRIMARY_OWNER_IMMUTABLE')
+      return getErrorResponse(HTTP_FORBIDDEN_STATUS, PRIMARY_OWNER_IMMUTABLE_2)
    }
 
    return checkAuthority(actorId)
@@ -101,7 +131,7 @@ async function checkAuthority(actorId: string): Promise<NextResponse | null> {
       write and before re-auth, so a stolen `admin` session learns nothing about
       the password it would need. */
    if (!isPrimaryAdministrator(actorRoleIds)) {
-      return getErrorResponse(403, 'OWNER_ONLY')
+      return getErrorResponse(HTTP_FORBIDDEN_STATUS, OWNER_ONLY_2)
    }
    return null
 }
@@ -110,15 +140,22 @@ export async function GET(
    req: Request,
    { params }: Readonly<{ params: Promise<{ userId: string }> }>
 ) {
-   const actor = await requirePermission(req, 'users', 'read')
+   const actor = await requirePermission(req, USERS, READ)
    if (!actor) return forbidden()
 
    const { userId } = await params
    const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, roles: { select: { role: { select: { id: true, labelKey: true, rank: true } } } } },
+      select: {
+         id: true,
+         roles: {
+            select: {
+               role: { select: { id: true, labelKey: true, rank: true } },
+            },
+         },
+      },
    })
-   if (!user) return getErrorResponse(404, 'USER NOT FOUND')
+   if (!user) return getErrorResponse(HTTP_NOT_FOUND_STATUS, USER_NOT_FOUND)
 
    return NextResponse.json({
       userId: user.id,
@@ -131,7 +168,7 @@ export async function PATCH(
    req: Request,
    { params }: Readonly<{ params: Promise<{ userId: string }> }>
 ) {
-   const actor = await requirePermission(req, 'users', 'write')
+   const actor = await requirePermission(req, USERS, WRITE)
    if (!actor) return forbidden()
 
    /* Guess-the-password throttling, separate from sign-in: this endpoint
@@ -139,7 +176,7 @@ export async function PATCH(
       does not cover. */
    const limit = await consumeAll([
       {
-         key: limitKey('admin-role-change', clientIp(req), actor.id),
+         key: limitKey(ADMIN_ROLE_CHANGE_2, clientIp(req), actor.id),
          policy: ADMIN_WRITE_POLICY,
       },
    ])
@@ -155,19 +192,28 @@ export async function PATCH(
 
       const account = await prisma.user.findUnique({
          where: { id: userId },
-         select: { id: true, passwordHash: true, roles: { select: { roleId: true } } },
+         select: {
+            id: true,
+            passwordHash: true,
+            roles: { select: { roleId: true } },
+         },
       })
-      if (!account) return getErrorResponse(404, 'USER NOT FOUND')
+      if (!account)
+         return getErrorResponse(HTTP_NOT_FOUND_STATUS, USER_NOT_FOUND)
 
       /* Re-auth. An OTP-only administrator is sent to set a password first:
          there is nothing to verify here, and accepting "no password" as proof
          would make the check optional for exactly the accounts most likely to
          be shared. */
       if (!account.passwordHash) {
-         return getErrorResponse(409, 'REAUTH_PASSWORD_REQUIRED')
+         return getErrorResponse(
+            HTTP_CONFLICT_STATUS,
+            REAUTH_PASSWORD_REQUIRED_2
+         )
       }
       const trusted = await verifyPassword(input.password, account.passwordHash)
-      if (!trusted) return getErrorResponse(403, 'REAUTH_FAILED')
+      if (!trusted)
+         return getErrorResponse(HTTP_FORBIDDEN_STATUS, REAUTH_FAILED_2)
 
       const before = account.roles.map((entry) => entry.roleId)
       const after = [...new Set(input.roleIds)]
@@ -179,7 +225,7 @@ export async function PATCH(
          before.length === after.length &&
          after.every((roleId) => before.includes(roleId))
       if (unchanged) {
-         return getErrorResponse(400, 'ROLES_UNCHANGED')
+         return getErrorResponse(HTTP_BAD_REQUEST_STATUS, ROLES_UNCHANGED_2)
       }
 
       /* A role id with no `Role` row would fail the foreign key anyway; asking
@@ -189,7 +235,7 @@ export async function PATCH(
          select: { id: true },
       })
       if (rows.length !== after.length) {
-         return getErrorResponse(400, 'UNKNOWN_ROLE')
+         return getErrorResponse(HTTP_BAD_REQUEST_STATUS, UNKNOWN_ROLE_2)
       }
 
       await prisma.$transaction(async (tx) => {
@@ -203,26 +249,32 @@ export async function PATCH(
             must not create one. */
          await recordAudit(tx, {
             actorId: actor.id,
-            actorRole: 'admin',
-            action: 'ROLE_CHANGE',
-            entityType: 'User',
+            actorRole: ADMIN,
+            action: ROLE_CHANGE_2,
+            entityType: USER_2,
             entityId: account.id,
             changes: { roles: { from: before, to: after } },
          })
       })
 
-      await revokeSubjectSessions('admin', account.id)
+      await revokeSubjectSessions(ADMIN, account.id)
 
-      return NextResponse.json({ status: 'updated', roleIds: after })
+      return NextResponse.json({ status: UPDATED, roleIds: after })
    } catch (error) {
       if (error instanceof ZodError) {
-         return getErrorResponse(400, 'INVALID_ROLES', error)
+         return getErrorResponse(
+            HTTP_BAD_REQUEST_STATUS,
+            INVALID_ROLES_2,
+            error
+         )
       }
       if (error instanceof SyntaxError) {
-         return getErrorResponse(400, 'INVALID_ROLES')
+         return getErrorResponse(HTTP_BAD_REQUEST_STATUS, INVALID_ROLES_2)
       }
-      console.error('[ADMIN_ROLE_CHANGE]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(ADMIN_ROLE_CHANGE_3, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }
-

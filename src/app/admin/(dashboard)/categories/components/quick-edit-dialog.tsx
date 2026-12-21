@@ -18,10 +18,29 @@ import { toast } from 'react-hot-toast'
 
 import { type ParentOption, ParentPicker } from './parent-picker'
 
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_CATEGORIES = 'adminCategories' as const
+const PAIR_COUNT = 2
+const TITLE_TOO_SHORT_TOAST = 'titleTooShortToast' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const HTTP_CONFLICT_STATUS = 409
+const DUPLICATE_TOAST = 'duplicateToast' as const
+const PATCH_FAILED = 'PATCH failed' as const
+const SAVED_TOAST = 'savedToast' as const
+const SAVE_FAILED_TOAST = 'saveFailedToast' as const
+const QUICK_EDIT_TITLE = 'quickEditTitle' as const
+const QUICK_EDIT_DESC = 'quickEditDesc' as const
+const TITLE_LABEL = 'titleLabel' as const
+const DESCRIPTION_LABEL = 'descriptionLabel' as const
+const CANCEL = 'cancel' as const
+const SAVING = 'saving' as const
+const SAVE_CHANGES = 'saveChanges' as const
+
 const categoriesT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminCategories',
+   namespace: ADMIN_CATEGORIES,
 })
 
 export interface QuickEditTarget {
@@ -64,15 +83,19 @@ export function QuickEditDialog({
       /* v8 ignore next -- the dialog only renders its controls while a target is open */
       if (!target) return
       const trimmed = title.trim()
-      if (trimmed.length < 2) {
-         toast.error(categoriesT('titleTooShortToast'))
+      if (trimmed.length < PAIR_COUNT) {
+         toast.error(categoriesT(TITLE_TOO_SHORT_TOAST))
          return
       }
       try {
          setSaving(true)
-         const response = await fetch(`/api/admin/categories/${target.id}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+         const formatApiAdminCategoriesTargetId = () => {
+            const formatted = `/api/admin/categories/${target.id}` as const
+            return formatted
+         }
+         const response = await fetch(formatApiAdminCategoriesTargetId(), {
+            method: HTTP_PATCH_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({
                title: trimmed,
                parentId,
@@ -80,17 +103,17 @@ export function QuickEditDialog({
             }),
          })
          if (!response.ok) {
-            if (response.status === 409) {
-               toast.error(categoriesT('duplicateToast'))
+            if (response.status === HTTP_CONFLICT_STATUS) {
+               toast.error(categoriesT(DUPLICATE_TOAST))
                return
             }
-            throw new Error('PATCH failed')
+            throw new Error(PATCH_FAILED)
          }
-         toast.success(categoriesT('savedToast'))
+         toast.success(categoriesT(SAVED_TOAST))
          onOpenChange(false)
          onSaved()
       } catch {
-         toast.error(categoriesT('saveFailedToast'))
+         toast.error(categoriesT(SAVE_FAILED_TOAST))
       } finally {
          setSaving(false)
       }
@@ -100,15 +123,15 @@ export function QuickEditDialog({
       <Dialog open={open} onOpenChange={onOpenChange}>
          <DialogContent className="max-w-md">
             <DialogHeader>
-               <DialogTitle>{categoriesT('quickEditTitle')}</DialogTitle>
+               <DialogTitle>{categoriesT(QUICK_EDIT_TITLE)}</DialogTitle>
                <DialogDescription>
-                  {categoriesT('quickEditDesc')}
+                  {categoriesT(QUICK_EDIT_DESC)}
                </DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
                <div className="space-y-1.5">
                   <Label htmlFor="quick-title">
-                     {categoriesT('titleLabel')}
+                     {categoriesT(TITLE_LABEL)}
                   </Label>
                   <Input
                      id="quick-title"
@@ -121,7 +144,7 @@ export function QuickEditDialog({
                </div>
                <div className="space-y-1.5">
                   <Label htmlFor="quick-description">
-                     {categoriesT('descriptionLabel')}
+                     {categoriesT(DESCRIPTION_LABEL)}
                   </Label>
                   <Input
                      id="quick-description"
@@ -149,7 +172,7 @@ export function QuickEditDialog({
                      onOpenChange(false)
                   }}
                >
-                  {categoriesT('cancel')}
+                  {categoriesT(CANCEL)}
                </Button>
                <Button
                   type="button"
@@ -158,7 +181,7 @@ export function QuickEditDialog({
                      void onSave()
                   }}
                >
-                  {saving ? categoriesT('saving') : categoriesT('saveChanges')}
+                  {saving ? categoriesT(SAVING) : categoriesT(SAVE_CHANGES)}
                </Button>
             </DialogFooter>
          </DialogContent>

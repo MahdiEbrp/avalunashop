@@ -5,6 +5,9 @@ import {
    visibleMenu,
 } from '@/lib/content-schema'
 
+const FOOTER_MENU_REGION = 'footer'
+const LEGACY_GROUP_PREFIX = 'legacy:'
+
 export interface FooterColumn {
    id: string
    title: string
@@ -21,7 +24,7 @@ export function groupFooterLinks(content: StorefrontContent): FooterColumn[] {
    const legacy = new Map<string, FooterColumn>()
    const firstVisible = ordered.find((group) => group.visible)
 
-   for (const item of visibleMenu(content, 'footer')) {
+   for (const item of visibleMenu(content, FOOTER_MENU_REGION)) {
       const name = item.group.trim()
       let group =
          ordered.find((candidate) => candidate.id === name) ??
@@ -48,7 +51,7 @@ export function groupFooterLinks(content: StorefrontContent): FooterColumn[] {
          // Preserve unknown free-text groups from older documents, even when
          // no configured group is visible. Prefix avoids collisions with IDs.
          const column = legacy.get(name) ?? {
-            id: `legacy:${name}`,
+            id: `${LEGACY_GROUP_PREFIX}${name}`,
             title: name,
             links: [],
          }

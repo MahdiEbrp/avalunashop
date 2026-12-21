@@ -1,10 +1,13 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader } from '@/components/ui/loader'
 import { useAuthenticated } from '@/hooks/useAuthentication'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -13,6 +16,15 @@ import { z } from 'zod'
 
 import { UserCombobox } from '../components/switcher'
 import { UserForm } from './components/user-form'
+
+const LOADING = 'loading' as const
+const API_PROFILE = '/api/profile' as const
+const PROFILE_READ_FAILED_2 = 'PROFILE_READ_FAILED' as const
+const READY = 'ready' as const
+const PROFILE_READ_UNABLE_TO_LOAD_PROFILE =
+   '[PROFILE_READ] unable to load profile' as const
+const ERROR = 'error' as const
+const RETRY = 'retry' as const
 
 const profileSchema = z.object({
    name: z.string().nullable(),
@@ -42,7 +54,7 @@ function ProfileEditor({
    const t = useTranslations(MESSAGE_NAMESPACE.profile)
    const common = useTranslations(MESSAGE_NAMESPACE.common)
    const pathname = usePathname()
-   const [state, setState] = useState<ProfileState>({ status: 'loading' })
+   const [state, setState] = useState<ProfileState>({ status: LOADING })
    const [attempt, setAttempt] = useState(0)
 
    useEffect(() => {
@@ -50,17 +62,17 @@ function ProfileEditor({
       const controller = new AbortController()
       async function load() {
          try {
-            const response = await fetch('/api/profile', {
+            const response = await fetch(API_PROFILE, {
                cache: FETCH_CACHE_NO_STORE,
                signal: controller.signal,
             })
-            if (!response.ok) throw new Error('PROFILE_READ_FAILED')
+            if (!response.ok) throw new Error(PROFILE_READ_FAILED_2)
             const user = profileSchema.parse(await response.json())
-            if (!controller.signal.aborted) setState({ status: 'ready', user })
+            if (!controller.signal.aborted) setState({ status: READY, user })
          } catch {
             if (controller.signal.aborted) return
-            console.error('[PROFILE_READ] unable to load profile')
-            setState({ status: 'error' })
+            console.error(PROFILE_READ_UNABLE_TO_LOAD_PROFILE)
+            setState({ status: ERROR })
          }
       }
       void load()
@@ -72,19 +84,19 @@ function ProfileEditor({
    let content: React.ReactNode
    if (!authenticated)
       content = <Link href="/login">{t('signInToContinue')}</Link>
-   else if (state.status === 'ready')
+   else if (state.status === READY)
       content = <UserForm initialData={state.user} />
-   else if (state.status === 'error')
+   else if (state.status === ERROR)
       content = (
          <div role="alert" className="space-y-3">
             <p>{t('loadFailed')}</p>
             <Button
                onClick={() => {
-                  setState({ status: 'loading' })
+                  setState({ status: LOADING })
                   setAttempt((value) => value + 1)
                }}
             >
-               {common('retry')}
+               {common(RETRY)}
             </Button>
          </div>
       )

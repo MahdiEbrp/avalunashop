@@ -1,11 +1,27 @@
 import { CATALOG_TAG } from '@/lib/catalog'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import { attributeOptionInputSchema } from '@/lib/catalog-schemas'
-import { MAX_OPTION_VALUES } from '@/lib/variants'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
+import { MAX_OPTION_VALUES } from '@/lib/variants'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
+
+const ATTRIBUTES = 'attributes' as const
+const WRITE = 'write' as const
+const ATTRIBUTE_ID_REQUIRED_2 = 'ATTRIBUTE_ID_REQUIRED' as const
+const ATTRIBUTE_NOT_FOUND_2 = 'ATTRIBUTE_NOT_FOUND' as const
+const INVALID_OPTION_2 = 'INVALID_OPTION' as const
+const CODE = 'code' as const
+const P2002_2 = 'P2002' as const
+const OPTION_ALREADY_EXISTS_2 = 'OPTION_ALREADY_EXISTS' as const
+const ADMIN_ATTRIBUTE_OPTIONS_POST_2 = '[ADMIN_ATTRIBUTE_OPTIONS_POST]' as const
+const OPTION_CREATE_FAILED_2 = 'OPTION_CREATE_FAILED' as const
+const DUPLICATE_OPTION_VALUES = 'Duplicate option values' as const
+const OPTION_IN_USE_2 = 'OPTION_IN_USE' as const
+const SORT_ASCENDING = 'asc' as const
+const ADMIN_ATTRIBUTE_OPTIONS_PUT_2 = '[ADMIN_ATTRIBUTE_OPTIONS_PUT]' as const
+const OPTION_UPDATE_FAILED_2 = 'OPTION_UPDATE_FAILED' as const
 
 interface RouteContext {
    params: Promise<{ attributeId: string }>
@@ -30,13 +46,13 @@ interface RouteContext {
  */
 
 export async function POST(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'attributes', 'write'))) return forbidden()
+   if (!(await requirePermission(req, ATTRIBUTES, WRITE))) return forbidden()
 
    try {
       const { attributeId } = await context.params
       if (!attributeId) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_ID_REQUIRED' },
+            { message: ATTRIBUTE_ID_REQUIRED_2 },
             { status: 400 }
          )
       }
@@ -48,7 +64,7 @@ export async function POST(req: Request, context: RouteContext) {
       })
       if (!definition?.isActive) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_NOT_FOUND' },
+            { message: ATTRIBUTE_NOT_FOUND_2 },
             { status: 404 }
          )
       }
@@ -83,24 +99,24 @@ export async function POST(req: Request, context: RouteContext) {
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_OPTION' },
+            { message: INVALID_OPTION_2 },
             { status: 400 }
          )
       }
       if (
          typeof error === 'object' &&
          error !== null &&
-         'code' in error &&
-         error.code === 'P2002'
+         CODE in error &&
+         error.code === P2002_2
       ) {
          return NextResponse.json(
-            { message: 'OPTION_ALREADY_EXISTS' },
+            { message: OPTION_ALREADY_EXISTS_2 },
             { status: 409 }
          )
       }
-      console.error('[ADMIN_ATTRIBUTE_OPTIONS_POST]', error)
+      console.error(ADMIN_ATTRIBUTE_OPTIONS_POST_2, error)
       return NextResponse.json(
-         { message: 'OPTION_CREATE_FAILED' },
+         { message: OPTION_CREATE_FAILED_2 },
          { status: 500 }
       )
    }
@@ -114,18 +130,18 @@ const reorderSchema = z.object({
             const values = options.map((option) => option.value)
             return new Set(values).size === values.length
          },
-         { message: 'Duplicate option values' }
+         { message: DUPLICATE_OPTION_VALUES }
       ),
 })
 
 export async function PUT(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'attributes', 'write'))) return forbidden()
+   if (!(await requirePermission(req, ATTRIBUTES, WRITE))) return forbidden()
 
    try {
       const { attributeId } = await context.params
       if (!attributeId) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_ID_REQUIRED' },
+            { message: ATTRIBUTE_ID_REQUIRED_2 },
             { status: 400 }
          )
       }
@@ -137,7 +153,7 @@ export async function PUT(req: Request, context: RouteContext) {
       })
       if (!definition?.isActive) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_NOT_FOUND' },
+            { message: ATTRIBUTE_NOT_FOUND_2 },
             { status: 404 }
          )
       }
@@ -155,10 +171,7 @@ export async function PUT(req: Request, context: RouteContext) {
       const droppedInUse = dropped.filter((option) => option._count.values > 0)
 
       if (droppedInUse.length > 0) {
-         return NextResponse.json(
-            { message: 'OPTION_IN_USE' },
-            { status: 409 }
-         )
+         return NextResponse.json({ message: OPTION_IN_USE_2 }, { status: 409 })
       }
 
       /* One transaction: a half-applied reorder would leave the list with
@@ -175,12 +188,14 @@ export async function PUT(req: Request, context: RouteContext) {
                colorCode: option.colorCode ?? null,
                sortOrder: index,
             }
-            await (option.id && current.some((row) => row.id === option.id) ? tx.attributeOption.update({
-                  where: { id: option.id },
-                  data,
-               }) : tx.attributeOption.create({
-                  data: { definitionId: attributeId, ...data },
-               }));
+            await (option.id && current.some((row) => row.id === option.id)
+               ? tx.attributeOption.update({
+                    where: { id: option.id },
+                    data,
+                 })
+               : tx.attributeOption.create({
+                    data: { definitionId: attributeId, ...data },
+                 }))
          }
       })
 
@@ -188,20 +203,20 @@ export async function PUT(req: Request, context: RouteContext) {
 
       const saved = await prisma.attributeOption.findMany({
          where: { definitionId: attributeId },
-         orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }],
+         orderBy: [{ sortOrder: SORT_ASCENDING }, { label: SORT_ASCENDING }],
       })
 
       return NextResponse.json(saved)
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_OPTION' },
+            { message: INVALID_OPTION_2 },
             { status: 422 }
          )
       }
-      console.error('[ADMIN_ATTRIBUTE_OPTIONS_PUT]', error)
+      console.error(ADMIN_ATTRIBUTE_OPTIONS_PUT_2, error)
       return NextResponse.json(
-         { message: 'OPTION_UPDATE_FAILED' },
+         { message: OPTION_UPDATE_FAILED_2 },
          { status: 500 }
       )
    }

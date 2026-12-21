@@ -1,14 +1,26 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ButtonBase } from '@/components/ui/button-base'
 import { useAuthenticated } from '@/hooks/useAuthentication'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import { cn, isVariableValid } from '@/lib/utils'
 import { HeartIcon, Loader2Icon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'react-hot-toast'
+
+const LOADING = 'loading' as const
+const API_WISHLIST = '/api/wishlist' as const
+const DONE = 'done' as const
+const LOGIN = '/login' as const
+const HTTP_POST_METHOD = 'POST' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const WISHLIST_WRITE_FAILED_2 = 'WISHLIST_WRITE_FAILED' as const
 
 /**
  * Heart toggle overlaid on product-card imagery. Guests are sent to /login
@@ -25,9 +37,13 @@ export function WishlistHeart({
    className?: string
 }>) {
    const { authenticated } = useAuthenticated()
+   const formatProductIdAuthenticated = () => {
+      const formatted = `${productId}:${authenticated}` as const
+      return formatted
+   }
    return (
       <WishlistHeartState
-         key={`${productId}:${authenticated}`}
+         key={formatProductIdAuthenticated()}
          productId={productId}
          productTitle={productTitle}
          className={className}
@@ -55,14 +71,17 @@ function WishlistHeartState({
    const [active, setActive] = useState(false)
    /* Guests never fetch, so they are never loading: derive it instead of
       clearing a flag inside an effect. */
-   const [fetchState, setFetchState] = useState<'loading' | 'done'>('loading')
-   const loading = authenticated && fetchState === 'loading'
+   const [fetchState, setFetchState] = useState<'loading' | 'done'>(LOADING)
+   const loading = authenticated && fetchState === LOADING
 
    useEffect(() => {
       if (!authenticated) return
 
       const controller = new AbortController()
-      fetch('/api/wishlist', { cache: FETCH_CACHE_NO_STORE, signal: controller.signal })
+      fetch(API_WISHLIST, {
+         cache: FETCH_CACHE_NO_STORE,
+         signal: controller.signal,
+      })
          .then((response) => (response.ok ? response.json() : []))
          .then((list: unknown) => {
             if (controller.signal.aborted) return
@@ -75,11 +94,11 @@ function WishlistHeartState({
                   )
                )
             }
-            setFetchState('done')
+            setFetchState(DONE)
          })
          .catch(() => {
             if (controller.signal.aborted) return
-            setFetchState('done')
+            setFetchState(DONE)
          })
 
       return () => {
@@ -90,7 +109,7 @@ function WishlistHeartState({
 
    async function toggle() {
       if (!authenticated) {
-         router.push('/login')
+         router.push(LOGIN)
          return
       }
       // A ref closes the same-event-loop gap before disabled reaches the DOM.
@@ -102,14 +121,14 @@ function WishlistHeartState({
       const next = !active
       setActive(next)
       try {
-         const response = await fetch('/api/wishlist', {
-            method: next ? 'POST' : 'DELETE',
+         const response = await fetch(API_WISHLIST, {
+            method: next ? HTTP_POST_METHOD : HTTP_DELETE_METHOD,
             signal: controller.signal,
             body: JSON.stringify({ productId, connect: next }),
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             cache: FETCH_CACHE_NO_STORE,
          })
-         if (!response.ok) throw new Error('WISHLIST_WRITE_FAILED')
+         if (!response.ok) throw new Error(WISHLIST_WRITE_FAILED_2)
       } catch {
          if (controller.signal.aborted) return
          setActive(!next)
@@ -121,8 +140,12 @@ function WishlistHeartState({
    }
 
    const actionLabel = active ? t('removeFromWishlist') : t('addToWishlist')
+   const formatActionLabelProductTitle = () => {
+      const formatted = `${actionLabel}: ${productTitle}` as const
+      return formatted
+   }
    const accessibleLabel = productTitle
-      ? `${actionLabel}: ${productTitle}`
+      ? formatActionLabelProductTitle()
       : actionLabel
 
    return (

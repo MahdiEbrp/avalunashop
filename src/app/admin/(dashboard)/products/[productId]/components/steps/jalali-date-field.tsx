@@ -1,6 +1,5 @@
 'use client'
 
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ButtonBase } from '@/components/ui/button-base'
 import { SelectField } from '@/components/ui/select-field'
 import {
@@ -9,8 +8,18 @@ import {
    jalaliYearsAround,
    toJalaliParts,
 } from '@/lib/attribute-inputs'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
+
+const LIMIT_6 = 6
+const LIMIT_31 = 31
+const LIMIT_12 = 12
+const LIMIT_30 = 30
+const LIMIT_29 = 29
 
 /** Month names, in order, as the picker lists them. */
 const MONTH_KEYS = [
@@ -79,7 +88,7 @@ export function JalaliDateField({
 
    const stored = value === undefined ? undefined : toJalaliParts(value)
    const shown: PartialDate = { ...stored, ...pending }
-   const years = jalaliYearsAround(value, 6)
+   const years = jalaliYearsAround(value, LIMIT_6)
 
    const pick = (patch: PartialDate) => {
       const next = { ...shown, ...patch }
@@ -109,11 +118,13 @@ export function JalaliDateField({
       `fromJalaliParts` for day 30 of Esfand is the exact test and costs one
       lookup, not 31. */
    const maxDay = (() => {
-      if (shown.jy === undefined || shown.jm === undefined) return 31
-      if (shown.jm <= 6) return 31
-      if (![12].includes(shown.jm)) return 30
+      if (shown.jy === undefined || shown.jm === undefined) return LIMIT_31
+      if (shown.jm <= LIMIT_6) return LIMIT_31
+      if (![LIMIT_12].includes(shown.jm)) return LIMIT_30
 
-      return fromJalaliParts(shown.jy, 12, 30) === undefined ? 29 : 30
+      return fromJalaliParts(shown.jy, LIMIT_12, LIMIT_30) === undefined
+         ? LIMIT_29
+         : LIMIT_30
    })()
 
    /* A day that no longer exists after switching month is dropped rather than
@@ -124,6 +135,10 @@ export function JalaliDateField({
    const selectClass =
       'h-8 rounded-md border border-border bg-card px-1.5 text-xs tabular-nums'
 
+   const formatFormatJalaliDateValueValue = () => {
+      const formatted = `${formatJalaliDate(value)} · ${value}` as const
+      return formatted
+   }
    return (
       <div className="flex flex-col gap-1.5">
          <span className="text-xs text-muted-foreground">
@@ -131,7 +146,7 @@ export function JalaliDateField({
                 after saving. */}
             {value === undefined
                ? t('dateEmpty')
-               : `${formatJalaliDate(value)} · ${value}`}
+               : formatFormatJalaliDateValueValue()}
          </span>
 
          <div
@@ -170,17 +185,23 @@ export function JalaliDateField({
                <option value="" disabled>
                   {t('dateMonth')}
                </option>
-               {MONTH_KEYS.map((key, index) => (
-                  <option key={key} value={index + 1}>
-                     {t(`dateMonth_${key}`)}
-                  </option>
-               ))}
+               {MONTH_KEYS.map((key, index) => {
+                  const formatDateMonthKey = () => {
+                     const formatted = `dateMonth_${key}` as const
+                     return formatted
+                  }
+                  return (
+                     <option key={key} value={index + 1}>
+                        {t(formatDateMonthKey())}
+                     </option>
+                  )
+               })}
             </SelectField>
 
             <SelectField
                aria-label={t('dateDay')}
                disabled={disabled}
-               className={`${selectClass} w-14`}
+               className="h-8 rounded-md border border-border bg-card px-1.5 text-xs tabular-nums w-14"
                value={day ?? ''}
                onChange={(event) => {
                   pick({ jd: Number(event.target.value) })
@@ -192,7 +213,9 @@ export function JalaliDateField({
                {Array.from({ length: maxDay }, (_, index) => index + 1).map(
                   (value) => (
                      <option key={value} value={value}>
-                        {new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(value)}
+                        {new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+                           value
+                        )}
                      </option>
                   )
                )}

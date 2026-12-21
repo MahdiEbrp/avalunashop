@@ -1,6 +1,9 @@
 import { cn } from '@/lib/utils'
 import type { TechSpecGroup } from '@/types/product'
 
+const SPEC_ROW_KEY_SEPARATOR = '-'
+const SPEC_STRIPE_INTERVAL = 2
+
 /**
  * «مشخصات فنی» — specification groups as striped definition lists. Purely
  * data-driven; the page builds rows from real product fields only.
@@ -53,13 +56,17 @@ export function TechSpecsTable({
                   <dl className="overflow-hidden rounded-xl border border-border">
                      {group.rows.map((row, index) => (
                         <div
-                           key={`${row.label}-${index}`}
+                           key={`${row.label}${SPEC_ROW_KEY_SEPARATOR}${index}`}
                            className={cn(
                               'grid grid-cols-2 gap-2 p-2.5 text-xs md:grid-cols-3',
-                              index % 2 === 0 ? 'bg-secondary/60' : 'bg-card'
+                              index % SPEC_STRIPE_INTERVAL === 0
+                                 ? 'bg-secondary/60'
+                                 : 'bg-card'
                            )}
                         >
-                           <dt className="text-muted-foreground">{row.label}</dt>
+                           <dt className="text-muted-foreground">
+                              {row.label}
+                           </dt>
                            <dd className="font-medium text-foreground md:col-span-2">
                               {row.value}
                            </dd>

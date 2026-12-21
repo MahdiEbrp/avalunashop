@@ -1,3 +1,7 @@
+const WRITE = 'write' as const
+const DELETE = 'delete' as const
+const READ = 'read' as const
+const SETTINGS = 'settings' as const
 /**
  * Who may do what in the admin panel.
  *
@@ -107,13 +111,13 @@ export const ROLE_MATRIX: Readonly<
  * value outside the supported permission levels.
  */
 function ownerGrants(): Record<Section, Level> {
-   const grants = grantAll('write')
-   grants.media = 'delete'
+   const grants = grantAll(WRITE)
+   grants.media = DELETE
    return grants
 }
 
 function adminGrants(): Record<Section, Level> {
-   const grants = grantAll('write')
+   const grants = grantAll(WRITE)
    delete (grants as Partial<Record<Section, Level>>).settings
    return grants
 }
@@ -161,9 +165,9 @@ export function effectiveLevel(
    for (const roleId of roleIds) {
       const granted = ROLE_MATRIX[roleId]?.[section]
       if (!granted) continue
-      if (granted === 'delete') return 'delete'
-      if (granted === 'write') best = 'write'
-      else if (best === null) best = 'read'
+      if (granted === DELETE) return DELETE
+      if (granted === WRITE) best = WRITE
+      else if (best === null) best = READ
    }
 
    return best
@@ -225,11 +229,17 @@ export const BOOT_ROLES: readonly {
    id: string
    labelKey: string
    rank: number
-}[] = Object.entries(ROLE_RANK).map(([id, rank]) => ({
-   id,
-   labelKey: `adminUsers.role_${id}`,
-   rank,
-}))
+}[] = Object.entries(ROLE_RANK).map(([id, rank]) => {
+   const formatAdminUsersRoleId = () => {
+      const formatted = `adminUsers.role_${id}` as const
+      return formatted
+   }
+   return {
+      id,
+      labelKey: formatAdminUsersRoleId(),
+      rank,
+   }
+})
 
 /**
  * Owner only, for the sections the matrix withholds from everyone else.
@@ -241,7 +251,7 @@ export const BOOT_ROLES: readonly {
  * this set of roles reach `settings` at all?
  */
 export function isPrimaryAdministrator(roleIds: readonly string[]): boolean {
-   return effectiveLevel(roleIds, 'settings') === 'write'
+   return effectiveLevel(roleIds, SETTINGS) === WRITE
 }
 
 export function highestRank(roleIds: readonly string[]): number {

@@ -1,4 +1,3 @@
-import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import type { Prisma } from '@/generated/prisma/client'
 import { recordAudit } from '@/lib/audit'
 import { buildCsv, formatJalaliDate, normalizePersianText } from '@/lib/csv'
@@ -12,8 +11,29 @@ import {
    tooManyRequests,
 } from '@/lib/rate-limit'
 import { forbidden, requirePermission } from '@/lib/require-permission'
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+
+const CSV_CONST_FORMAT_SCHEMA_Z_E = 'csv' as const
+const CSV_SEMICOLON = 'csv-semicolon' as const
+const XLSX = 'xlsx' as const
+const LIMIT_10 = 10
+const HYPHEN_SEPARATOR = '-' as const
+const READ = 'read' as const
+const FORMAT = 'format' as const
+const INVALID_EXPORT_FORMAT_2 = 'INVALID_EXPORT_FORMAT' as const
+const LIMIT_5000 = 5000
+const SEMICOLON_SEPARATOR = ';' as const
+const COMMA_SEPARATOR = ',' as const
+const UNKNOWN = 'unknown' as const
+const EXPORT_2 = 'EXPORT' as const
+const EXPORT_3 = 'Export' as const
+const APPLICATION_VND_OPENXMLFORMATS_OFFICEDOCUMENT_SP =
+   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' as const
+const TEXT_CSV_CHARSET_UTF_8 = 'text/csv; charset=utf-8' as const
+const EXPORT_TRUNCATED_HEADER_VALUE = '1' as const
+const EXPORT_FAILED_2 = 'EXPORT_FAILED' as const
 
 export type ExportFormat = 'csv' | 'csv-semicolon' | 'xlsx'
 export type ExportValue = string | number | boolean | Date | null | undefined
@@ -37,8 +57,9 @@ export interface ExportConfig<Query, Row> {
    columns: readonly ExportColumn<Row>[]
 }
 
-const formatSchema = z.enum(['csv', 'csv-semicolon', 'xlsx'])
-const dayStamp = () => new Date().toISOString().slice(0, 10).replaceAll('-', '')
+const formatSchema = z.enum([CSV_CONST_FORMAT_SCHEMA_Z_E, CSV_SEMICOLON, XLSX])
+const dayStamp = () =>
+   new Date().toISOString().slice(0, LIMIT_10).replaceAll(HYPHEN_SEPARATOR, '')
 
 // eslint-disable-next-line sonarjs/function-return-type -- spreadsheet cells intentionally preserve numeric and boolean types
 function cellValue(value: ExportValue): string | number | boolean {
@@ -67,16 +88,16 @@ export function createExportRoute<Query, Row>(
    config: ExportConfig<Query, Row>
 ) {
    return async function GET(req: Request): Promise<Response> {
-      const actor = await requirePermission(req, config.section, 'read')
+      const actor = await requirePermission(req, config.section, READ)
       if (!actor) return forbidden()
 
       const url = new URL(req.url)
       const format = formatSchema.safeParse(
-         url.searchParams.get('format') ?? 'csv'
+         url.searchParams.get(FORMAT) ?? CSV_CONST_FORMAT_SCHEMA_Z_E
       )
       if (!format.success) {
          return NextResponse.json(
-            { message: 'INVALID_EXPORT_FORMAT' },
+            { message: INVALID_EXPORT_FORMAT_2 },
             { status: 400 }
          )
       }
@@ -91,14 +112,18 @@ export function createExportRoute<Query, Row>(
       const params = Object.fromEntries(url.searchParams.entries())
       try {
          const query = config.parse(params)
-         const maxRows = Math.min(5000, Math.max(1, config.maxRows ?? 5000))
+         const maxRows = Math.min(
+            LIMIT_5000,
+            Math.max(1, config.maxRows ?? LIMIT_5000)
+         )
          const [total, rows] = await Promise.all([
             config.count(query),
             config.fetch(query, maxRows),
          ])
          const { data: selectedFormat } = format
-         const isXlsx = selectedFormat === 'xlsx'
-         const delimiter = selectedFormat === 'csv-semicolon' ? ';' : ','
+         const isXlsx = selectedFormat === XLSX
+         const delimiter =
+            selectedFormat === CSV_SEMICOLON ? SEMICOLON_SEPARATOR : COMMA_SEPARATOR
          const body = isXlsx
             ? await xlsxBody(config, rows)
             : buildCsv({
@@ -114,9 +139,9 @@ export function createExportRoute<Query, Row>(
             await prisma.$transaction(async (tx: Prisma.TransactionClient) =>
                recordAudit(tx, {
                   actorId: actor.id,
-                  actorRole: actor.roles[0] ?? 'unknown',
-                  action: 'EXPORT',
-                  entityType: 'Export',
+                  actorRole: actor.roles[0] ?? UNKNOWN,
+                  action: EXPORT_2,
+                  entityType: EXPORT_3,
                   entityId: config.section,
                   metadata: {
                      section: config.section,
@@ -127,26 +152,35 @@ export function createExportRoute<Query, Row>(
             )
          }
 
-         const extension = isXlsx ? 'xlsx' : 'csv'
+         const extension = isXlsx ? XLSX : CSV_CONST_FORMAT_SCHEMA_Z_E
          const filename = `${config.filenameBase}-${dayStamp()}.${extension}`
          const responseBody = isXlsx
             ? new Blob([Uint8Array.from(body as Uint8Array)])
             : (body as string)
+         const formatAttachmentFilenameFilenameFilenameUtf_8Enco = () => {
+            const formatted =
+               `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}` as const
+            return formatted
+         }
          return new Response(responseBody, {
             headers: {
                'Content-Type': isXlsx
-                  ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-                  : 'text/csv; charset=utf-8',
-               'Content-Disposition': `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+                  ? APPLICATION_VND_OPENXMLFORMATS_OFFICEDOCUMENT_SP
+                  : TEXT_CSV_CHARSET_UTF_8,
+               'Content-Disposition':
+                  formatAttachmentFilenameFilenameFilenameUtf_8Enco(),
                'X-Total-Count': String(total),
                'X-Exported-Count': String(rows.length),
-               ...(total > rows.length ? { 'X-Export-Truncated': '1' } : {}),
+               ...(total > rows.length
+                  ? { 'X-Export-Truncated': EXPORT_TRUNCATED_HEADER_VALUE }
+                  : {}),
                'Cache-Control': RESPONSE_CACHE_NO_STORE,
             },
          })
       } catch (error) {
-         console.error(`${config.rateKey} failed`, error)
-         return NextResponse.json({ message: 'EXPORT_FAILED' }, { status: 500 })
+         const formatConfigRateKeyFailed = `${config.rateKey} failed` as const
+         console.error(formatConfigRateKeyFailed, error)
+         return NextResponse.json({ message: EXPORT_FAILED_2 }, { status: 500 })
       }
    }
 }

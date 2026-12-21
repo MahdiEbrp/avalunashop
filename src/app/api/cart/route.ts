@@ -1,10 +1,27 @@
-import prisma from '@/lib/prisma'
 import { shapeCartForClient } from '@/lib/cart'
-import { isProductSellable } from '@/lib/variants'
+import prisma from '@/lib/prisma'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { getErrorResponse } from '@/lib/utils'
+import { isProductSellable } from '@/lib/variants'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
+
+const LIMIT_64 = 64
+const LIMIT_99 = 99
+const HTTP_UNAUTHORIZED_STATUS = 401
+const UNAUTHORIZED_2 = 'UNAUTHORIZED' as const
+const CODE = 'code' as const
+const P2002_2 = 'P2002' as const
+const X_USER_ID = 'X-USER-ID' as const
+const GET_CART_2 = '[GET_CART]' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+const HTTP_NOT_FOUND_STATUS = 404
+const PRODUCT_NOT_AVAILABLE = 'PRODUCT NOT AVAILABLE' as const
+const VARIANT_NOT_AVAILABLE = 'VARIANT NOT AVAILABLE' as const
+const HTTP_BAD_REQUEST_STATUS = 400
+const INVALID_CART_LINE = 'INVALID CART LINE' as const
+const POST_CART_2 = '[POST_CART]' as const
 
 /**
  * The cart is keyed off `X-USER-ID`, which `proxy.ts` derives from the signed
@@ -19,9 +36,9 @@ import { ZodError, z } from 'zod'
  * from another product is a 404, never a silent mismatch.
  */
 const cartLine = z.object({
-   productId: z.string().min(1).max(64),
-   count: z.coerce.number().int().min(0).max(99),
-   variantId: z.string().min(1).max(64).nullish(),
+   productId: z.string().min(1).max(LIMIT_64),
+   count: z.coerce.number().int().min(0).max(LIMIT_99),
+   variantId: z.string().min(1).max(LIMIT_64).nullish(),
 })
 
 /**
@@ -52,7 +69,7 @@ const cartInclude = {
 } as const
 
 function unauthorized() {
-   return getErrorResponse(401, 'UNAUTHORIZED')
+   return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, UNAUTHORIZED_2)
 }
 
 /**
@@ -110,8 +127,8 @@ async function writeCartLine(
       const raced =
          typeof error === 'object' &&
          error !== null &&
-         'code' in error &&
-         error.code === 'P2002'
+         CODE in error &&
+         error.code === P2002_2
       if (!raced) throw error
       /* Lost the race with a parallel submit — update instead. */
       const winner = await prisma.cartItem.findFirst({
@@ -128,7 +145,7 @@ async function writeCartLine(
 }
 
 export async function GET(req: Request) {
-   const userId = req.headers.get('X-USER-ID')
+   const userId = req.headers.get(X_USER_ID)
 
    if (!userId) return unauthorized()
 
@@ -141,15 +158,20 @@ export async function GET(req: Request) {
          include: cartInclude,
       })
 
-      return NextResponse.json(shapeCartForClient(cart) ?? { userId, items: [] })
+      return NextResponse.json(
+         shapeCartForClient(cart) ?? { userId, items: [] }
+      )
    } catch (error) {
-      console.error('[GET_CART]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(GET_CART_2, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }
 
 export async function POST(req: Request) {
-   const userId = req.headers.get('X-USER-ID')
+   const userId = req.headers.get(X_USER_ID)
 
    if (!userId) return unauthorized()
 
@@ -180,13 +202,19 @@ export async function POST(req: Request) {
          })
 
          if (!product || !isProductSellable(product)) {
-            return getErrorResponse(404, 'PRODUCT NOT AVAILABLE')
+            return getErrorResponse(
+               HTTP_NOT_FOUND_STATUS,
+               PRODUCT_NOT_AVAILABLE
+            )
          }
 
          if (variantId) {
             const variant = await findSellableVariant(productId, variantId)
             if (!variant) {
-               return getErrorResponse(404, 'VARIANT NOT AVAILABLE')
+               return getErrorResponse(
+                  HTTP_NOT_FOUND_STATUS,
+                  VARIANT_NOT_AVAILABLE
+               )
             }
          }
 
@@ -205,13 +233,22 @@ export async function POST(req: Request) {
          },
       })
 
-      return NextResponse.json(shapeCartForClient(cart) ?? { userId, items: [] })
+      return NextResponse.json(
+         shapeCartForClient(cart) ?? { userId, items: [] }
+      )
    } catch (error) {
       if (error instanceof ZodError) {
-         return getErrorResponse(400, 'INVALID CART LINE', error)
+         return getErrorResponse(
+            HTTP_BAD_REQUEST_STATUS,
+            INVALID_CART_LINE,
+            error
+         )
       }
 
-      console.error('[POST_CART]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(POST_CART_2, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }

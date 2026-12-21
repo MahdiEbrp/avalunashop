@@ -6,6 +6,22 @@ import { NextResponse } from 'next/server'
 import { twMerge } from 'tailwind-merge'
 import { ZodError, z } from 'zod'
 
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const REQUEST_ERROR = 'request_error' as const
+const ERROR = 'error' as const
+const ROUTE = 'route' as const
+const GET_ERROR_RESPONSE = 'getErrorResponse' as const
+const APP_ROUTER = 'App Router' as const
+const UNKNOWN_2 = 'UNKNOWN' as const
+const UNKNOWN_3 = 'unknown' as const
+const HANDLED_ERROR = 'HandledError' as const
+const FAIL = 'fail' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const COMPACT = 'compact' as const
+const PERSIAN_LOCALE = 'fa' as const
+const COMMON = 'common' as const
+const TOMAN = 'toman' as const
+
 export function cn(...inputs: ClassValue[]) {
    return twMerge(clsx(inputs))
 }
@@ -45,22 +61,22 @@ export function isVariableValid<T>(
  * and a 4xx is a normal answer to the client and nothing more.
  */
 export function getErrorResponse(
-   status = 500,
+   status = HTTP_INTERNAL_ERROR_STATUS,
    message: string,
    errors: ZodError | null = null
 ) {
-   if (status >= 500) {
+   if (status >= HTTP_INTERNAL_ERROR_STATUS) {
       console.error(
          JSON.stringify({
-            event: 'request_error',
-            severity: 'error',
-            kind: 'route',
-            routePath: 'getErrorResponse',
-            routerKind: 'App Router',
-            method: 'UNKNOWN',
-            path: 'unknown',
+            event: REQUEST_ERROR,
+            severity: ERROR,
+            kind: ROUTE,
+            routePath: GET_ERROR_RESPONSE,
+            routerKind: APP_ROUTER,
+            method: UNKNOWN_2,
+            path: UNKNOWN_3,
             digest: null,
-            errorName: 'HandledError',
+            errorName: HANDLED_ERROR,
             errorCode: message,
             status,
             at: new Date().toISOString(),
@@ -74,13 +90,13 @@ export function getErrorResponse(
 
    return new NextResponse(
       JSON.stringify({
-         status: status < 500 ? 'fail' : 'error',
+         status: status < HTTP_INTERNAL_ERROR_STATUS ? FAIL : ERROR,
          message,
          errors: errors ? z.flattenError(errors) : null,
       }),
       {
          status,
-         headers: { 'Content-Type': 'application/json' },
+         headers: { 'Content-Type': JSON_CONTENT_TYPE },
       }
    )
 }
@@ -98,20 +114,20 @@ const persianNumberFormatter = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, {
  * one that reads «۲ میلیون» and «۳ میلیون» for neighbouring gridlines.
  */
 const compactNumberFormatter = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, {
-   notation: 'compact',
+   notation: COMPACT,
    maximumFractionDigits: 1,
 })
 
 const commonT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'common',
+   namespace: COMMON,
 })
 
 export const formatter = {
    /** Money: digits plus the «تومان» unit. Never use this for a count. */
    format: (value: number) =>
-      commonT('toman', {
+      commonT(TOMAN, {
          amount: persianNumberFormatter.format(Math.round(value)),
       }),
 

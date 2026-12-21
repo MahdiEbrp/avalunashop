@@ -1,5 +1,20 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 
+const APP_SETTINGS_ENCRYPTION_KEY_IS_NOT_CONFIGURED =
+   'APP_SETTINGS_ENCRYPTION_KEY is not configured' as const
+const COMMA_SEPARATOR = ',' as const
+const HEX_BUFFER_FROM_RAW_HEX = 'hex' as const
+const BASE64 = 'base64' as const
+const LIMIT_32 = 32
+const APP_SETTINGS_ENCRYPTION_KEY_MUST_ENCODE_EXACTLY_32_BYTES =
+   'APP_SETTINGS_ENCRYPTION_KEY must encode exactly 32 bytes' as const
+const SECRET_FIELD_SEPARATOR = '\u001F' as const
+const UTF8 = 'utf8' as const
+const SETTING_SECRET_REQUIRED_2 = 'SETTING_SECRET_REQUIRED' as const
+const LIMIT_12 = 12
+const DOT_SEPARATOR = '.' as const
+const INVALID_ENCRYPTED_SETTING_2 = 'INVALID_ENCRYPTED_SETTING' as const
+
 const ALGORITHM = 'aes-256-gcm'
 const LEGACY_VERSION = 'v1'
 const CURRENT_VERSION = 'v2'
@@ -31,7 +46,7 @@ export interface SettingSecretPurpose {
  */
 function primaryKey(): string {
    const raw = process.env.APP_SETTINGS_ENCRYPTION_KEY
-   if (!raw) throw new Error('APP_SETTINGS_ENCRYPTION_KEY is not configured')
+   if (!raw) throw new Error(APP_SETTINGS_ENCRYPTION_KEY_IS_NOT_CONFIGURED)
 
    return raw
 }
@@ -44,7 +59,7 @@ function encryptionKey(): Buffer {
 /** Decryption walks the current key first, then every rotated-out key. */
 function decryptionKeys(): Buffer[] {
    const previous = (process.env.APP_SETTINGS_ENCRYPTION_KEY_PREVIOUS ?? '')
-      .split(',')
+      .split(COMMA_SEPARATOR)
       .map((value) => value.trim())
       .filter(Boolean)
 
@@ -53,13 +68,11 @@ function decryptionKeys(): Buffer[] {
 
 function decodeKey(raw: string): Buffer {
    const key = /^[a-f0-9]{64}$/i.test(raw)
-      ? Buffer.from(raw, 'hex')
-      : Buffer.from(raw, 'base64')
+      ? Buffer.from(raw, HEX_BUFFER_FROM_RAW_HEX)
+      : Buffer.from(raw, BASE64)
 
-   if (key.length !== 32) {
-      throw new Error(
-         'APP_SETTINGS_ENCRYPTION_KEY must encode exactly 32 bytes'
-      )
+   if (key.length !== LIMIT_32) {
+      throw new Error(APP_SETTINGS_ENCRYPTION_KEY_MUST_ENCODE_EXACTLY_32_BYTES)
    }
 
    return key
@@ -68,9 +81,9 @@ function decodeKey(raw: string): Buffer {
 function encodePurpose(purpose: SettingSecretPurpose): Buffer {
    return Buffer.from(
       [purpose.table, purpose.idColumn, purpose.id, purpose.column].join(
-         '\u001F'
+         SECRET_FIELD_SEPARATOR
       ),
-      'utf8'
+      UTF8
    )
 }
 
@@ -84,24 +97,24 @@ export function encryptSettingSecret(
    value: string,
    purpose: SettingSecretPurpose
 ) {
-   if (!value) throw new Error('SETTING_SECRET_REQUIRED')
+   if (!value) throw new Error(SETTING_SECRET_REQUIRED_2)
 
    const key = encryptionKey()
-   const iv = randomBytes(12)
+   const iv = randomBytes(LIMIT_12)
    const cipher = createCipheriv(ALGORITHM, key, iv)
    cipher.setAAD(encodePurpose(purpose))
 
    const ciphertext = Buffer.concat([
-      cipher.update(value, 'utf8'),
+      cipher.update(value, UTF8),
       cipher.final(),
    ])
 
    return [
       CURRENT_VERSION,
-      iv.toString('base64'),
-      cipher.getAuthTag().toString('base64'),
-      ciphertext.toString('base64'),
-   ].join('.')
+      iv.toString(BASE64),
+      cipher.getAuthTag().toString(BASE64),
+      ciphertext.toString(BASE64),
+   ].join(DOT_SEPARATOR)
 }
 
 function decryptWithKeys(
@@ -118,7 +131,7 @@ function decryptWithKeys(
    return Buffer.concat([
       decipher.update(ciphertext),
       decipher.final(),
-   ]).toString('utf8')
+   ]).toString(UTF8)
 }
 
 /**
@@ -133,17 +146,17 @@ export function decryptSettingSecret(
    value: string,
    purpose?: SettingSecretPurpose
 ) {
-   const [version, iv, tag, ciphertext, ...extra] = value.split('.')
+   const [version, iv, tag, ciphertext, ...extra] = value.split(DOT_SEPARATOR)
    if (!iv || !tag || !ciphertext || extra.length > 0) {
-      throw new Error('INVALID_ENCRYPTED_SETTING')
+      throw new Error(INVALID_ENCRYPTED_SETTING_2)
    }
 
-   const ivBytes = Buffer.from(iv, 'base64')
-   const tagBytes = Buffer.from(tag, 'base64')
-   const ciphertextBytes = Buffer.from(ciphertext, 'base64')
+   const ivBytes = Buffer.from(iv, BASE64)
+   const tagBytes = Buffer.from(tag, BASE64)
+   const ciphertextBytes = Buffer.from(ciphertext, BASE64)
 
    if (version === CURRENT_VERSION) {
-      if (!purpose) throw new Error('INVALID_ENCRYPTED_SETTING')
+      if (!purpose) throw new Error(INVALID_ENCRYPTED_SETTING_2)
 
       for (const key of decryptionKeys()) {
          try {
@@ -159,7 +172,7 @@ export function decryptSettingSecret(
          }
       }
 
-      throw new Error('INVALID_ENCRYPTED_SETTING')
+      throw new Error(INVALID_ENCRYPTED_SETTING_2)
    }
 
    if (version === LEGACY_VERSION) {
@@ -172,6 +185,5 @@ export function decryptSettingSecret(
       }
    }
 
-   throw new Error('INVALID_ENCRYPTED_SETTING')
+   throw new Error(INVALID_ENCRYPTED_SETTING_2)
 }
-

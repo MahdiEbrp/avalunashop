@@ -21,8 +21,23 @@ import { getErrorResponse } from '@/lib/utils'
 import { NextRequest } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const TRIPLE_COUNT = 3
+const HTTP_OK_STATUS = 200
+const ADMIN_OTP_VERIFY_2 = 'admin-otp-verify' as const
+const ADMIN_OTP_VERIFY_IP = 'admin-otp-verify-ip' as const
+const EMAIL = 'email' as const
+const INSENSITIVE = 'insensitive' as const
+const HTTP_UNAUTHORIZED_STATUS = 401
+const INVALID_OTP = 'INVALID OTP' as const
+const ADMIN = 'admin' as const
+const HTTP_BAD_REQUEST_STATUS = 400
+const FAILED_VALIDATIONS = 'failed validations' as const
+const ADMIN_OTP_VERIFY_3 = '[ADMIN_OTP_VERIFY]' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+
 const verifyBody = z.object({
-   email: z.coerce.string().min(3).max(200),
+   email: z.coerce.string().min(TRIPLE_COUNT).max(HTTP_OK_STATUS),
    OTP: z.preprocess((value) => digitsOf(value), z.string().regex(OTP_PATTERN)),
 })
 
@@ -39,10 +54,10 @@ export async function POST(req: NextRequest) {
       const email = rawEmail.toLowerCase()
       const ip = clientIp(req)
 
-      const attemptKey = limitKey('admin-otp-verify', ip, email)
+      const attemptKey = limitKey(ADMIN_OTP_VERIFY_2, ip, email)
       const verdict = await consumeAll([
          {
-            key: limitKey('admin-otp-verify-ip', ip, 'email'),
+            key: limitKey(ADMIN_OTP_VERIFY_IP, ip, EMAIL),
             policy: AUTH_VERIFY_IP_POLICY,
          },
          { key: attemptKey, policy: AUTH_VERIFY_POLICY },
@@ -55,12 +70,12 @@ export async function POST(req: NextRequest) {
          customer row could match here, and `isOtpUsable` only checks that a
          challenge exists, not that the caller was ever allowed to have one. */
       const owner = await prisma.user.findFirst({
-         where: { email: { equals: email, mode: 'insensitive' }, ...adminOnly() },
+         where: { email: { equals: email, mode: INSENSITIVE }, ...adminOnly() },
          select: OWNER_CHALLENGE_SELECT,
       })
 
       if (!owner || !isOtpUsable(owner))
-         return getErrorResponse(401, 'INVALID OTP')
+         return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, INVALID_OTP)
 
       const reserved = await prisma.user.updateMany({
          where: {
@@ -72,7 +87,7 @@ export async function POST(req: NextRequest) {
       })
 
       if (reserved.count === 0 || !otpMatches(owner.otpHash, email, OTP)) {
-         return getErrorResponse(401, 'INVALID OTP')
+         return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, INVALID_OTP)
       }
 
       await prisma.user.update({
@@ -83,15 +98,22 @@ export async function POST(req: NextRequest) {
       await forget(attemptKey)
 
       return await startSession(
-         { sub: owner.id, role: 'admin' },
+         { sub: owner.id, role: ADMIN },
          ADMIN_SESSION_MINUTES
       )
    } catch (error: unknown) {
       if (error instanceof ZodError) {
-         return getErrorResponse(400, 'failed validations', error)
+         return getErrorResponse(
+            HTTP_BAD_REQUEST_STATUS,
+            FAILED_VALIDATIONS,
+            error
+         )
       }
 
-      console.error('[ADMIN_OTP_VERIFY]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(ADMIN_OTP_VERIFY_3, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }

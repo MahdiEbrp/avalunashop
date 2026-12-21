@@ -1,14 +1,20 @@
-import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ButtonBase } from '@/components/ui/button-base'
 import { getPriceBreakdown } from '@/lib/price'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import type { OtherSellerOffer } from '@/types/product'
+import { useTranslations } from 'next-intl'
 
 import { DeliveryTag } from './delivery-tag'
 import { PriceTag } from './price-tag'
 import { RatingStars } from './rating-stars'
 
-const faDigits = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, { useGrouping: false })
+const faDigits = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, {
+   useGrouping: false,
+})
 
 /**
  * «فروشندگان دیگر» — renders nothing when this store is the only seller
@@ -28,6 +34,7 @@ export function OtherSellersList({
    onAddToCart?: (offerId: string) => void
    className?: string
 }>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.otherSellers)
    if (offers.length === 0) return null
 
    return (
@@ -68,7 +75,9 @@ export function OtherSellersList({
                      <div className="flex flex-col items-end gap-1">
                         <PriceTag price={breakdown.price} size="sm" />
                         <span className="text-xs text-muted-foreground">
-                           ارسال {faDigits.format(offer.deliveryDays)}روزه
+                           {t('deliveryDays', {
+                              days: faDigits.format(offer.deliveryDays),
+                           })}
                         </span>
                      </div>
                      {onAddToCart ? (

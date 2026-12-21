@@ -1,5 +1,7 @@
 import type { AttributeFacet, AttributeFacetValue } from './product-filters'
 
+const PRODUCTS = '/products' as const
+
 /** How many values a collapsed facet shows before «بیشتر». */
 export const FACET_COLLAPSED_COUNT = 6
 
@@ -46,9 +48,7 @@ export function visibleFacetValues(
  * only way back. A facet with nine values shows «بیشتر» collapsed and «کمتر»
  * expanded, and its collapse state lives in the URL.
  */
-export function hasHiddenFacetValues(
-   values: AttributeFacetValue[]
-): boolean {
+export function hasHiddenFacetValues(values: AttributeFacetValue[]): boolean {
    const relevant = values.filter(
       (value) => value.count > 0 || value.active
    ).length
@@ -90,11 +90,16 @@ export function activeFilterChips(
 
          const next = queryWithoutValue(facet.key, value.value)
 
+         const formatFacetNameValueLabel = () => {
+            const formatted = `${facet.name}: ${value.label}` as const
+            return formatted
+         }
+         const formatProductsNext = `/products?${next}` as const
          chips.push({
             key: facet.key,
             value: value.value,
-            label: `${facet.name}: ${value.label}`,
-            removeHref: next === '' ? '/products' : `/products?${next}`,
+            label: formatFacetNameValueLabel(),
+            removeHref: next === '' ? PRODUCTS : formatProductsNext,
          })
       }
    }

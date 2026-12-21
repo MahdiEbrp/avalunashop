@@ -11,6 +11,17 @@ import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const INVALID_UNSUBSCRIBE_TOKEN_2 = 'INVALID_UNSUBSCRIBE_TOKEN' as const
+const X_USER_ID = 'X-USER-ID' as const
+const UNAUTHORIZED = 'Unauthorized' as const
+const SUBSCRIPTION_2 = '[SUBSCRIPTION]' as const
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+const EMAIL_UNSUBSCRIBE = 'email-unsubscribe' as const
+const TOKEN = 'token' as const
+const CODE = 'code' as const
+const P2025_2 = 'P2025' as const
+const UNSUBSCRIBE_TOKEN_NOT_FOUND_2 = 'UNSUBSCRIBE_TOKEN_NOT_FOUND' as const
+
 /**
  * Only a CSPRNG token is accepted (see `lib/unsubscribe`): the column's
  * `cuid()` default is enumerable, so a legacy cuid link is rejected with 400
@@ -18,16 +29,16 @@ import { ZodError, z } from 'zod'
  */
 const unsubscribeSchema = z.object({
    emailUnsubscribeToken: z.string().trim().regex(UNSUBSCRIBE_TOKEN_PATTERN, {
-      message: 'INVALID_UNSUBSCRIBE_TOKEN',
+      message: INVALID_UNSUBSCRIBE_TOKEN_2,
    }),
 })
 
 export async function POST(req: Request) {
    try {
-      const userId = req.headers.get('X-USER-ID')
+      const userId = req.headers.get(X_USER_ID)
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return new NextResponse(UNAUTHORIZED, { status: 401 })
       }
 
       const banned = await rejectBannedUser(userId)
@@ -51,14 +62,14 @@ export async function POST(req: Request) {
          isEmailSubscribed: user.isEmailSubscribed,
       })
    } catch (error) {
-      console.error('[SUBSCRIPTION]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      console.error(SUBSCRIPTION_2, error)
+      return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
    }
 }
 
 export async function DELETE(req: Request) {
    const verdict = await consume(
-      limitKey('email-unsubscribe', clientIp(req), 'token'),
+      limitKey(EMAIL_UNSUBSCRIBE, clientIp(req), TOKEN),
       AUTH_VERIFY_IP_POLICY
    )
    if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
@@ -88,7 +99,7 @@ export async function DELETE(req: Request) {
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_UNSUBSCRIBE_TOKEN' },
+            { message: INVALID_UNSUBSCRIBE_TOKEN_2 },
             { status: 400 }
          )
       }
@@ -97,15 +108,15 @@ export async function DELETE(req: Request) {
       if (
          typeof error === 'object' &&
          error !== null &&
-         'code' in error &&
-         error.code === 'P2025'
+         CODE in error &&
+         error.code === P2025_2
       ) {
          return NextResponse.json(
-            { message: 'UNSUBSCRIBE_TOKEN_NOT_FOUND' },
+            { message: UNSUBSCRIBE_TOKEN_NOT_FOUND_2 },
             { status: 404 }
          )
       }
-      console.error('[SUBSCRIPTION]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      console.error(SUBSCRIPTION_2, error)
+      return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
    }
 }

@@ -3,9 +3,23 @@
  * independent query bundle so sections can fail in isolation (see
  * `src/lib/settle.ts`) — no function here throws on its own.
  */
+import { type DashboardRange, bucketIndexFor } from '@/lib/dashboard-range'
 import prisma from '@/lib/prisma'
 
-import { bucketIndexFor, type DashboardRange } from '@/lib/dashboard-range'
+const PERCENT_SCALE = 100
+const LIMIT_60 = 60
+const MILLISECONDS_PER_SECOND = 1000
+const LIMIT_24 = 24
+const PROCESSING = 'Processing' as const
+const FAILED = 'Failed' as const
+const DENIED = 'Denied' as const
+const LIMIT_5 = 5
+const SORT_DESCENDING = 'desc' as const
+const PRODUCT_ID = 'productId' as const
+const LIMIT_6 = 6
+const ORDER = 'order' as const
+const CUSTOMER = 'customer' as const
+const FAILED_PAYMENT = 'failedPayment' as const
 
 export interface RevenuePoint {
    label: string
@@ -61,7 +75,10 @@ export const getRevenueOverview = async (
       ].previous += order.payable
    }
 
-   const currentTotal = currentPaid.reduce((sum, order) => sum + order.payable, 0)
+   const currentTotal = currentPaid.reduce(
+      (sum, order) => sum + order.payable,
+      0
+   )
    const previousTotal = previousPaid.reduce(
       (sum, order) => sum + order.payable,
       0
@@ -90,7 +107,9 @@ export interface DashboardKpis {
 }
 
 const monthDelta = (current: number, previous: number): number | null =>
-   previous > 0 ? Math.round(((current - previous) / previous) * 100) : null
+   previous > 0
+      ? Math.round(((current - previous) / previous) * PERCENT_SCALE)
+      : null
 
 export const getDashboardKpis = async (
    range: DashboardRange
@@ -175,30 +194,40 @@ export const getNeedsAttention = async (
    now: Date = new Date()
 ): Promise<AttentionCounts> => {
    const delayedBefore = new Date(
-      now.getTime() - DELAYED_SHIPMENT_HOURS * 60 * 60 * 1000
+      now.getTime() -
+         DELAYED_SHIPMENT_HOURS * LIMIT_60 * LIMIT_60 * MILLISECONDS_PER_SECOND
    )
    const failedSince = new Date(
-      now.getTime() - FAILED_PAYMENT_WINDOW_DAYS * 24 * 60 * 60 * 1000
+      now.getTime() -
+         FAILED_PAYMENT_WINDOW_DAYS *
+            LIMIT_24 *
+            LIMIT_60 *
+            LIMIT_60 *
+            MILLISECONDS_PER_SECOND
    )
 
-   const [pendingProcessing, delayedShipments, failedPayments, lowStockProducts] =
-      await Promise.all([
-         prisma.order.count({
-            where: { status: 'Processing', createdAt: { gte: delayedBefore } },
-         }),
-         prisma.order.count({
-            where: { status: 'Processing', createdAt: { lt: delayedBefore } },
-         }),
-         prisma.payment.count({
-            where: {
-               status: { in: ['Failed', 'Denied'] },
-               createdAt: { gte: failedSince },
-            },
-         }),
-         prisma.product.count({
-            where: { isAvailable: true, stock: { lte: LOW_STOCK_THRESHOLD } },
-         }),
-      ])
+   const [
+      pendingProcessing,
+      delayedShipments,
+      failedPayments,
+      lowStockProducts,
+   ] = await Promise.all([
+      prisma.order.count({
+         where: { status: PROCESSING, createdAt: { gte: delayedBefore } },
+      }),
+      prisma.order.count({
+         where: { status: PROCESSING, createdAt: { lt: delayedBefore } },
+      }),
+      prisma.payment.count({
+         where: {
+            status: { in: [FAILED, DENIED] },
+            createdAt: { gte: failedSince },
+         },
+      }),
+      prisma.product.count({
+         where: { isAvailable: true, stock: { lte: LOW_STOCK_THRESHOLD } },
+      }),
+   ])
 
    return {
       pendingProcessing,
@@ -218,9 +247,11 @@ export interface RecentOrder {
    createdAt: Date
 }
 
-export const getRecentOrders = async (take = 5): Promise<RecentOrder[]> => {
+export const getRecentOrders = async (
+   take = LIMIT_5
+): Promise<RecentOrder[]> => {
    const orders = await prisma.order.findMany({
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: SORT_DESCENDING },
       take,
       select: {
          id: true,
@@ -253,10 +284,10 @@ export interface TopProduct {
 
 export const getTopProducts = async (
    range: DashboardRange,
-   take = 5
+   take = LIMIT_5
 ): Promise<TopProduct[]> => {
    const grouped = await prisma.orderItem.groupBy({
-      by: ['productId'],
+      by: [PRODUCT_ID],
       where: {
          order: {
             isPaid: true,
@@ -264,7 +295,7 @@ export const getTopProducts = async (
          },
       },
       _sum: { count: true },
-      orderBy: { _sum: { count: 'desc' } },
+      orderBy: { _sum: { count: SORT_DESCENDING } },
       take,
    })
 
@@ -299,20 +330,20 @@ export interface ActivityItem {
 
 export const getRecentActivity = async (
    range: DashboardRange,
-   take = 6
+   take = LIMIT_6
 ): Promise<ActivityItem[]> => {
    const inRange = { gte: range.from, lt: range.to }
 
    const [orders, users, failedPayments] = await Promise.all([
       prisma.order.findMany({
          where: { createdAt: inRange },
-         orderBy: { createdAt: 'desc' },
+         orderBy: { createdAt: SORT_DESCENDING },
          take,
          select: { id: true, number: true, createdAt: true },
       }),
       prisma.user.findMany({
          where: { createdAt: inRange },
-         orderBy: { createdAt: 'desc' },
+         orderBy: { createdAt: SORT_DESCENDING },
          take,
          select: {
             id: true,
@@ -324,34 +355,52 @@ export const getRecentActivity = async (
       }),
       prisma.payment.findMany({
          where: {
-            status: { in: ['Failed', 'Denied'] },
+            status: { in: [FAILED, DENIED] },
             createdAt: inRange,
          },
-         orderBy: { createdAt: 'desc' },
+         orderBy: { createdAt: SORT_DESCENDING },
          take,
          select: { id: true, number: true, createdAt: true },
       }),
    ])
 
    const items: ActivityItem[] = [
-      ...orders.map((order) => ({
-         id: `order-${order.id}`,
-         kind: 'order' as const,
-         reference: String(order.number),
-         at: order.createdAt,
-      })),
-      ...users.map((user) => ({
-         id: `customer-${user.id}`,
-         kind: 'customer' as const,
-         reference: user.name ?? user.email ?? user.phone ?? '',
-         at: user.createdAt,
-      })),
-      ...failedPayments.map((payment) => ({
-         id: `payment-${payment.id}`,
-         kind: 'failedPayment' as const,
-         reference: String(payment.number),
-         at: payment.createdAt,
-      })),
+      ...orders.map((order) => {
+         const formatOrderOrderId = () => {
+            const formatted = `order-${order.id}` as const
+            return formatted
+         }
+         return {
+            id: formatOrderOrderId(),
+            kind: ORDER,
+            reference: String(order.number),
+            at: order.createdAt,
+         }
+      }),
+      ...users.map((user) => {
+         const formatCustomerUserId = () => {
+            const formatted = `customer-${user.id}` as const
+            return formatted
+         }
+         return {
+            id: formatCustomerUserId(),
+            kind: CUSTOMER,
+            reference: user.name ?? user.email ?? user.phone ?? '',
+            at: user.createdAt,
+         }
+      }),
+      ...failedPayments.map((payment) => {
+         const formatPaymentPaymentId = () => {
+            const formatted = `payment-${payment.id}` as const
+            return formatted
+         }
+         return {
+            id: formatPaymentPaymentId(),
+            kind: FAILED_PAYMENT,
+            reference: String(payment.number),
+            at: payment.createdAt,
+         }
+      }),
    ]
 
    return items

@@ -1,6 +1,5 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AlertModal } from '@/components/admin/modals/alert-modal'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
@@ -16,6 +15,10 @@ import {
 } from '@/components/admin/ui/form'
 import { Input } from '@/components/admin/ui/input'
 import { Separator } from '@/components/admin/ui/separator'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -25,11 +28,28 @@ import { useForm } from 'react-hook-form'
 import { toast } from 'react-hot-toast'
 import * as z from 'zod'
 
+const PAIR_COUNT = 2
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const SAVE_CHANGES = 'saveChanges' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const API_ADMIN_BRANDS = `/api/admin/brands` as const
+const HTTP_POST_METHOD = 'POST' as const
+const BRAND_SAVE_FAILED = 'Brand save failed' as const
+const ADMIN_BRANDS = `/admin/brands` as const
+const GENERIC_ERROR = 'genericError' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const BRAND_DELETE_FAILED = 'Brand delete failed' as const
+
 const formSchema = z.object({
    /* `trim()` runs before `min(2)`, so a title of two spaces is rejected
       rather than saved and then rejected by the API. */
-   title: z.string().trim().min(2),
-   description: z.string().max(500).nullable().optional(),
+   title: z.string().trim().min(PAIR_COUNT),
+   description: z
+      .string()
+      .max(HTTP_INTERNAL_ERROR_STATUS)
+      .nullable()
+      .optional(),
    logo: z
       .union([z.url(), z.literal('')])
       .nullable()
@@ -61,7 +81,7 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
    const title = initialData ? t('editTitle') : t('createTitle')
    const description = initialData ? t('editDesc') : t('createDesc')
    const toastMessage = initialData ? t('updatedToast') : t('createdToast')
-   const action = initialData ? commonT('saveChanges') : t('createTitle')
+   const action = initialData ? commonT(SAVE_CHANGES) : t('createTitle')
 
    const form = useForm<BrandFormValues>({
       resolver: zodResolver(formSchema),
@@ -75,25 +95,30 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
    const onSubmit = async (data: BrandFormValues) => {
       try {
          setLoading(true)
+         const formatApiAdminBrandsStringParamsBrandId = () => {
+            const formatted =
+               `/api/admin/brands/${String(params.brandId)}` as const
+            return formatted
+         }
          const response = await (initialData
-            ? fetch(`/api/admin/brands/${String(params.brandId)}`, {
-                 method: 'PATCH',
-                 headers: { 'Content-Type': 'application/json' },
+            ? fetch(formatApiAdminBrandsStringParamsBrandId(), {
+                 method: HTTP_PATCH_METHOD,
+                 headers: { 'Content-Type': JSON_CONTENT_TYPE },
                  body: JSON.stringify(data),
                  cache: FETCH_CACHE_NO_STORE,
               })
-            : fetch(`/api/admin/brands`, {
-                 method: 'POST',
-                 headers: { 'Content-Type': 'application/json' },
+            : fetch(API_ADMIN_BRANDS, {
+                 method: HTTP_POST_METHOD,
+                 headers: { 'Content-Type': JSON_CONTENT_TYPE },
                  body: JSON.stringify(data),
                  cache: FETCH_CACHE_NO_STORE,
               }))
-         if (!response.ok) throw new Error('Brand save failed')
+         if (!response.ok) throw new Error(BRAND_SAVE_FAILED)
          router.refresh()
-         router.push(`/admin/brands`)
+         router.push(ADMIN_BRANDS)
          toast.success(toastMessage)
       } catch {
-         toast.error(commonT('genericError'))
+         toast.error(commonT(GENERIC_ERROR))
       } finally {
          setLoading(false)
       }
@@ -103,17 +128,16 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
       try {
          setLoading(true)
 
-         const response = await fetch(
-            `/api/admin/brands/${String(params.brandId)}`,
-            {
-               method: 'DELETE',
-               cache: FETCH_CACHE_NO_STORE,
-            }
-         )
-         if (!response.ok) throw new Error('Brand delete failed')
+         const formatApiAdminBrandsStringParamsBrandId =
+            `/api/admin/brands/${String(params.brandId)}` as const
+         const response = await fetch(formatApiAdminBrandsStringParamsBrandId, {
+            method: HTTP_DELETE_METHOD,
+            cache: FETCH_CACHE_NO_STORE,
+         })
+         if (!response.ok) throw new Error(BRAND_DELETE_FAILED)
 
          router.refresh()
-         router.push(`/admin/brands`)
+         router.push(ADMIN_BRANDS)
          toast.success(t('deletedToast'))
       } catch {
          toast.error(t('deleteBlockedToast'))

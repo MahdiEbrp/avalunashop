@@ -1,5 +1,35 @@
 import type { Prisma } from '@/generated/prisma/client'
 
+const PERCENT_SCALE = 100
+const ALL_STATUS_STATUSES_HAS_STA = 'all' as const
+const ORDER = 'order' as const
+const INSENSITIVE = 'insensitive' as const
+const ACTIVE = 'active' as const
+const ARCHIVED = 'archived' as const
+const REQUIRED = 'required' as const
+const NAME = 'name' as const
+const SORT_ASCENDING = 'asc' as const
+const USAGE = 'usage' as const
+const SORT_DESCENDING = 'desc' as const
+const Q_IF_MERGED_Q_PARAMS_SET = 'q' as const
+const TYPE = 'type' as const
+const GROUP = 'group' as const
+const STATUS = 'status' as const
+const SORT = 'sort' as const
+const PAGE = 'page' as const
+const ADMIN_ATTRIBUTES = '/admin/attributes' as const
+const COLOR_2 = 'COLOR' as const
+const NUMBER_2 = 'NUMBER' as const
+const NUMBER_VALUE_KEY = 'valueNumber' as const
+const BOOLEAN_2 = 'BOOLEAN' as const
+const BOOLEAN_VALUE_KEY = 'valueBoolean' as const
+const DATE_2 = 'DATE' as const
+const DATE_VALUE_KEY = 'valueDate' as const
+const SINGLE_SELECT_2 = 'SINGLE_SELECT' as const
+const MULTI_SELECT_2 = 'MULTI_SELECT' as const
+const OPTION_ID = 'optionId' as const
+const TEXT_VALUE_KEY = 'valueText' as const
+
 /**
  * Shared query contract for the admin attributes list (`/admin/attributes`).
  *
@@ -58,7 +88,7 @@ const STATUSES = new Set<string>(ATTRIBUTE_STATUSES)
 function trim(value: string | undefined): string | undefined {
    const trimmed = value?.trim()
 
-   return trimmed ? trimmed.slice(0, 100) : undefined
+   return trimmed ? trimmed.slice(0, PERCENT_SCALE) : undefined
 }
 
 function parsePage(raw: string | undefined): number {
@@ -86,8 +116,10 @@ export function parseAttributesQuery(
       q: trim(params.q),
       type: validTypes.includes(type) ? type : undefined,
       group: group === NO_GROUP || group ? group : undefined,
-      status: STATUSES.has(status) ? (status as AttributeStatusFilter) : 'all',
-      sort: SORTS.has(sort) ? (sort as AttributeSort) : 'order',
+      status: STATUSES.has(status)
+         ? (status as AttributeStatusFilter)
+         : ALL_STATUS_STATUSES_HAS_STA,
+      sort: SORTS.has(sort) ? (sort as AttributeSort) : ORDER,
       page: parsePage(params.page),
    }
 }
@@ -108,8 +140,8 @@ export function buildAttributeWhere(
       /* `mode: 'insensitive'` matters for the Latin key next to Persian
          names; Persian itself has no case. */
       where.OR = [
-         { name: { contains: query.q, mode: 'insensitive' } },
-         { key: { contains: query.q, mode: 'insensitive' } },
+         { name: { contains: query.q, mode: INSENSITIVE } },
+         { key: { contains: query.q, mode: INSENSITIVE } },
       ]
    }
 
@@ -121,9 +153,9 @@ export function buildAttributeWhere(
       where.groupId = query.group
    }
 
-   if (query.status === 'active') where.isActive = true
-   if (query.status === 'archived') where.isActive = false
-   if (query.status === 'required') where.isRequired = true
+   if (query.status === ACTIVE) where.isActive = true
+   if (query.status === ARCHIVED) where.isActive = false
+   if (query.status === REQUIRED) where.isRequired = true
 
    return where
 }
@@ -132,20 +164,23 @@ export function getAttributeOrderBy(
    sort: AttributeSort
 ): Prisma.AttributeDefinitionOrderByWithRelationInput[] {
    switch (sort) {
-      case 'name': {
-         return [{ name: 'asc' }]
+      case NAME: {
+         return [{ name: SORT_ASCENDING }]
       }
-      case 'usage': {
+      case USAGE: {
          /* Most-used first; the tie-break keeps paging stable. */
-         return [{ values: { _count: 'desc' } }, { name: 'asc' }]
+         return [
+            { values: { _count: SORT_DESCENDING } },
+            { name: SORT_ASCENDING },
+         ]
       }
-      case 'order': {
+      case ORDER: {
          /* `sortOrder` is on the group, so within the list the stable order is
             the group's, then the attribute's own name. */
-         return [{ groupId: 'asc' }, { name: 'asc' }]
+         return [{ groupId: SORT_ASCENDING }, { name: SORT_ASCENDING }]
       }
       default: {
-         return [{ groupId: 'asc' }, { name: 'asc' }]
+         return [{ groupId: SORT_ASCENDING }, { name: SORT_ASCENDING }]
       }
    }
 }
@@ -153,10 +188,10 @@ export function getAttributeOrderBy(
 export function hasActiveAttributeFilters(query: AttributesQuery): boolean {
    return Boolean(
       query.q ||
-         query.type ||
-         query.group ||
-         query.status !== 'all' ||
-         query.sort !== 'order'
+      query.type ||
+      query.group ||
+      query.status !== ALL_STATUS_STATUSES_HAS_STA ||
+      query.sort !== ORDER
    )
 }
 
@@ -168,18 +203,22 @@ export function buildAttributesPageUrl(
    const merged = { ...query, ...overrides }
    const params = new URLSearchParams()
 
-   if (merged.q) params.set('q', merged.q)
-   if (merged.type) params.set('type', merged.type)
-   if (merged.group) params.set('group', merged.group)
-   if (merged.status && merged.status !== 'all') {
-      params.set('status', merged.status)
+   if (merged.q) params.set(Q_IF_MERGED_Q_PARAMS_SET, merged.q)
+   if (merged.type) params.set(TYPE, merged.type)
+   if (merged.group) params.set(GROUP, merged.group)
+   if (merged.status && merged.status !== ALL_STATUS_STATUSES_HAS_STA) {
+      params.set(STATUS, merged.status)
    }
-   if (merged.sort && merged.sort !== 'order') params.set('sort', merged.sort)
-   if (merged.page && merged.page > 1) params.set('page', String(merged.page))
+   if (merged.sort && merged.sort !== ORDER) params.set(SORT, merged.sort)
+   if (merged.page && merged.page > 1) params.set(PAGE, String(merged.page))
 
    const search = params.toString()
 
-   return search ? `/admin/attributes?${search}` : '/admin/attributes'
+   const formatAdminAttributesSearch = () => {
+      const formatted = `/admin/attributes?${search}` as const
+      return formatted
+   }
+   return search ? formatAdminAttributesSearch() : ADMIN_ATTRIBUTES
 }
 
 /**
@@ -209,7 +248,7 @@ export function hasOptions(type: string): boolean {
 
 /** Types whose options may carry a colour. */
 export function supportsOptionColor(type: string): boolean {
-   return type === 'COLOR'
+   return type === COLOR_2
 }
 
 /**
@@ -220,22 +259,22 @@ export function supportsOptionColor(type: string): boolean {
  */
 export function valueColumnFor(type: string): string {
    switch (type) {
-      case 'NUMBER': {
-         return 'valueNumber'
+      case NUMBER_2: {
+         return NUMBER_VALUE_KEY
       }
-      case 'BOOLEAN': {
-         return 'valueBoolean'
+      case BOOLEAN_2: {
+         return BOOLEAN_VALUE_KEY
       }
-      case 'DATE': {
-         return 'valueDate'
+      case DATE_2: {
+         return DATE_VALUE_KEY
       }
-      case 'SINGLE_SELECT':
-      case 'MULTI_SELECT':
-      case 'COLOR': {
-         return 'optionId'
+      case SINGLE_SELECT_2:
+      case MULTI_SELECT_2:
+      case COLOR_2: {
+         return OPTION_ID
       }
       default: {
-         return 'valueText'
+         return TEXT_VALUE_KEY
       }
    }
 }

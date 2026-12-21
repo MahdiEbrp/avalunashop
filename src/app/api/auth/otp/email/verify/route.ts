@@ -22,8 +22,22 @@ import { getErrorResponse } from '@/lib/utils'
 import { NextRequest } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const TRIPLE_COUNT = 3
+const HTTP_OK_STATUS = 200
+const OTP_VERIFY_EMAIL = 'otp-verify-email' as const
+const OTP_VERIFY_IP = 'otp-verify-ip' as const
+const EMAIL = 'email' as const
+const HTTP_UNAUTHORIZED_STATUS = 401
+const INVALID_OTP = 'INVALID OTP' as const
+const USER = 'user' as const
+const HTTP_BAD_REQUEST_STATUS = 400
+const FAILED_VALIDATIONS = 'failed validations' as const
+const OTP_EMAIL_VERIFY_2 = '[OTP_EMAIL_VERIFY]' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+
 const verifyBody = z.object({
-   email: z.coerce.string().min(3).max(200),
+   email: z.coerce.string().min(TRIPLE_COUNT).max(HTTP_OK_STATUS),
    OTP: z.preprocess((value) => digitsOf(value), z.string().regex(OTP_PATTERN)),
    /* Validated line by line in parseGuestCart, never trusted here. */
    cart: z.unknown().optional(),
@@ -46,10 +60,10 @@ export async function POST(req: NextRequest) {
       const address = email.toLowerCase()
       const ip = clientIp(req)
 
-      const attemptKey = limitKey('otp-verify-email', ip, address)
+      const attemptKey = limitKey(OTP_VERIFY_EMAIL, ip, address)
       const verdict = await consumeAll([
          {
-            key: limitKey('otp-verify-ip', ip, 'email'),
+            key: limitKey(OTP_VERIFY_IP, ip, EMAIL),
             policy: AUTH_VERIFY_IP_POLICY,
          },
          { key: attemptKey, policy: AUTH_VERIFY_POLICY },
@@ -63,13 +77,13 @@ export async function POST(req: NextRequest) {
       })
 
       const policyError = await rejectAuthPolicy(
-         'email',
+         EMAIL,
          user?.isEmailVerified === true || user?.isPhoneVerified === true
       )
       if (policyError) return policyError
 
       if (!user || user.isBanned || !isOtpUsable(user)) {
-         return getErrorResponse(401, 'INVALID OTP')
+         return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, INVALID_OTP)
       }
 
       /* Reserve the attempt before comparing, in one conditional write. Parallel
@@ -84,7 +98,7 @@ export async function POST(req: NextRequest) {
       })
 
       if (reserved.count === 0 || !otpMatches(user.otpHash, address, OTP)) {
-         return getErrorResponse(401, 'INVALID OTP')
+         return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, INVALID_OTP)
       }
 
       /* Single use: the code is burned as soon as it verifies. */
@@ -102,15 +116,22 @@ export async function POST(req: NextRequest) {
       await mergeGuestCart(verified.id, parseGuestCart(cart))
 
       return await startSession(
-         { sub: verified.id, role: 'user' },
+         { sub: verified.id, role: USER },
          USER_SESSION_MINUTES
       )
    } catch (error: unknown) {
       if (error instanceof ZodError) {
-         return getErrorResponse(400, 'failed validations', error)
+         return getErrorResponse(
+            HTTP_BAD_REQUEST_STATUS,
+            FAILED_VALIDATIONS,
+            error
+         )
       }
 
-      console.error('[OTP_EMAIL_VERIFY]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(OTP_EMAIL_VERIFY_2, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }

@@ -1,6 +1,5 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AlertModal } from '@/components/admin/modals/alert-modal'
 import { Button } from '@/components/admin/ui/button'
 import {
@@ -12,12 +11,10 @@ import {
 } from '@/components/admin/ui/dialog'
 import { Form } from '@/components/admin/ui/form'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
-import type { BannerCategoryOption } from './banner-form-fields'
-import { BannerFormFields } from './banner-form-fields'
 import {
-   type BannerFormValues,
-   bannerFormSchema,
-} from './banner-form-schema'
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import type { BannerWithIncludes } from '@/types/prisma'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash } from 'lucide-react'
@@ -26,6 +23,21 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { type Resolver, useForm } from 'react-hook-form'
 import { toast } from 'react-hot-toast'
+
+import type { BannerCategoryOption } from './banner-form-fields'
+import { BannerFormFields } from './banner-form-fields'
+import { type BannerFormValues, bannerFormSchema } from './banner-form-schema'
+
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const API_ADMIN_BANNERS = '/api/admin/banners' as const
+const HTTP_POST_METHOD = 'POST' as const
+const ADMIN_BANNERS = '/admin/banners' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const SAVE_CHANGES = 'saveChanges' as const
+const SAVING = 'saving' as const
+const DELETE_2 = 'delete' as const
+const CANCEL = 'cancel' as const
 
 interface BannerFormProps {
    initialData: BannerWithIncludes | null
@@ -66,7 +78,9 @@ export const BannerForm: React.FC<BannerFormProps> = ({
    const toastMessage = initialData ? t('updatedToast') : t('createdToast')
 
    const form = useForm<BannerFormValues>({
-      resolver: zodResolver(bannerFormSchema) as unknown as Resolver<BannerFormValues>,
+      resolver: zodResolver(
+         bannerFormSchema
+      ) as unknown as Resolver<BannerFormValues>,
       defaultValues: {
          label: initialData?.label ?? '',
          image: initialData?.image ?? '',
@@ -74,7 +88,9 @@ export const BannerForm: React.FC<BannerFormProps> = ({
          linkUrl: initialData?.linkUrl ?? null,
          isActive: initialData?.isActive ?? true,
          sortOrder: initialData?.sortOrder ?? 0,
-         categoryIds: (initialData?.categories ?? []).map((category) => category.id),
+         categoryIds: (initialData?.categories ?? []).map(
+            (category) => category.id
+         ),
       },
    })
    useUnsavedChangesGuard(form.formState.isDirty && !loading && dialogOpen)
@@ -89,7 +105,9 @@ export const BannerForm: React.FC<BannerFormProps> = ({
          linkUrl: initialData?.linkUrl ?? null,
          isActive: initialData?.isActive ?? true,
          sortOrder: initialData?.sortOrder ?? 0,
-         categoryIds: (initialData?.categories ?? []).map((category) => category.id),
+         categoryIds: (initialData?.categories ?? []).map(
+            (category) => category.id
+         ),
       })
       /* eslint-disable-next-line react-hooks/exhaustive-deps -- form.reset keeps a stable identity; re-seed only when the open target changes */
    }, [dialogOpen, initialData])
@@ -106,21 +124,31 @@ export const BannerForm: React.FC<BannerFormProps> = ({
             sortOrder: data.sortOrder,
             categoryIds: data.categoryIds,
          }
+         const formatApiAdminBannersInitialDataId = () => {
+            const formatted =
+               `/api/admin/banners/${initialData?.id ?? ''}` as const
+            return formatted
+         }
          const response = await (initialData
-            ? fetch(`/api/admin/banners/${initialData.id}`, {
-                 method: 'PATCH',
-                 headers: { 'content-type': 'application/json' },
+            ? fetch(formatApiAdminBannersInitialDataId(), {
+                 method: HTTP_PATCH_METHOD,
+                 headers: { 'content-type': JSON_CONTENT_TYPE },
                  body: JSON.stringify(payload),
                  cache: FETCH_CACHE_NO_STORE,
               })
-            : fetch('/api/admin/banners', {
-                 method: 'POST',
-                 headers: { 'content-type': 'application/json' },
+            : fetch(API_ADMIN_BANNERS, {
+                 method: HTTP_POST_METHOD,
+                 headers: { 'content-type': JSON_CONTENT_TYPE },
                  body: JSON.stringify(payload),
                  cache: FETCH_CACHE_NO_STORE,
               }))
          if (!response.ok) {
-            throw new Error(`Banner save failed with ${response.status}`)
+            const formatBannerSaveFailedWithResponseStatus = () => {
+               const formatted =
+                  `Banner save failed with ${response.status}` as const
+               return formatted
+            }
+            throw new Error(formatBannerSaveFailedWithResponseStatus())
          }
          toast.success(toastMessage)
          onSaved?.()
@@ -129,7 +157,7 @@ export const BannerForm: React.FC<BannerFormProps> = ({
             return
          }
          router.refresh()
-         router.push('/admin/banners')
+         router.push(ADMIN_BANNERS)
       } catch {
          toast.error(t('saveFailedToast'))
       } finally {
@@ -142,12 +170,19 @@ export const BannerForm: React.FC<BannerFormProps> = ({
       if (!initialData) return
       try {
          setLoading(true)
-         const response = await fetch(`/api/admin/banners/${initialData.id}`, {
-            method: 'DELETE',
+         const formatApiAdminBannersInitialDataId =
+            `/api/admin/banners/${initialData?.id ?? ''}` as const
+         const response = await fetch(formatApiAdminBannersInitialDataId, {
+            method: HTTP_DELETE_METHOD,
             cache: FETCH_CACHE_NO_STORE,
          })
          if (!response.ok) {
-            throw new Error(`Banner delete failed with ${response.status}`)
+            const formatBannerDeleteFailedWithResponseStatus = () => {
+               const formatted =
+                  `Banner delete failed with ${response.status}` as const
+               return formatted
+            }
+            throw new Error(formatBannerDeleteFailedWithResponseStatus())
          }
          toast.success(t('deletedToast'))
          onDeleted?.()
@@ -156,7 +191,7 @@ export const BannerForm: React.FC<BannerFormProps> = ({
             return
          }
          router.refresh()
-         router.push('/admin/banners')
+         router.push(ADMIN_BANNERS)
       } catch {
          toast.error(t('deleteFailedToast'))
       } finally {
@@ -166,8 +201,8 @@ export const BannerForm: React.FC<BannerFormProps> = ({
    }
 
    let submitLabel = t('createTitle')
-   if (initialData) submitLabel = commonT('saveChanges')
-   if (loading) submitLabel = commonT('saving')
+   if (initialData) submitLabel = commonT(SAVE_CHANGES)
+   if (loading) submitLabel = commonT(SAVING)
 
    const body = (
       <>
@@ -193,7 +228,7 @@ export const BannerForm: React.FC<BannerFormProps> = ({
                   disabled={loading}
                   variant="destructive"
                   size="sm"
-                  aria-label={commonT('delete')}
+                  aria-label={commonT(DELETE_2)}
                   onClick={() => {
                      setConfirmDelete(true)
                   }}
@@ -210,11 +245,20 @@ export const BannerForm: React.FC<BannerFormProps> = ({
                }}
                className="space-y-6"
             >
-               <BannerFormFields form={form} categories={categories} disabled={loading} />
+               <BannerFormFields
+                  form={form}
+                  categories={categories}
+                  disabled={loading}
+               />
                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
                   {isDialog ? (
-                     <Button type="button" variant="ghost" disabled={loading} onClick={closeDialog}>
-                        {commonT('cancel')}
+                     <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={loading}
+                        onClick={closeDialog}
+                     >
+                        {commonT(CANCEL)}
                      </Button>
                   ) : null}
                   <Button disabled={loading} type="submit">

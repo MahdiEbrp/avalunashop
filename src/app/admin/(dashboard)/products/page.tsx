@@ -1,4 +1,3 @@
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminPageSection } from '@/components/admin/shared/page-shell'
@@ -19,6 +18,10 @@ import {
    parseProductSort,
 } from '@/lib/admin/product-filters'
 import prisma from '@/lib/prisma'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { PlusIcon } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
@@ -27,6 +30,22 @@ import { LOW_STOCK_THRESHOLD } from './components/constants'
 import { ProductsFilters } from './components/filters'
 import { type ProductColumn } from './components/table'
 import { ProductsTableShell } from './components/table-shell'
+
+const SORT_ASCENDING = 'asc' as const
+const EMPTY_VALUE_MARKER = '—' as const
+const XLSX = 'xlsx' as const
+const CSV_SEMICOLON = 'csv-semicolon' as const
+const CSV_FORMATS_XLSX_CSV_S = 'csv' as const
+const ALL_ID_ALL = 'all' as const
+const ACTIVE = 'active' as const
+const SUCCESS = 'success' as const
+const AVAILABLE = 'available' as const
+const LOW_ID_LOW = 'low' as const
+const WARNING = 'warning' as const
+const OUT_ID_OUT = 'out' as const
+const DANGER = 'danger' as const
+const DISCOUNTED = 'discounted' as const
+const DISCOUNT_ENABLED_QUERY_VALUE = '1' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -42,7 +61,7 @@ export default async function ProductsPage({
    const pageSize = parseProductPageSize(params.per)
    const categories = await prisma.category.findMany({
       select: { id: true, title: true, parentId: true },
-      orderBy: { title: 'asc' },
+      orderBy: { title: SORT_ASCENDING },
    })
    const where = buildProductWhere(params, categories)
    const filtersActive = hasProductFilters(params)
@@ -97,7 +116,7 @@ export default async function ProductsPage({
       }),
       prisma.brand.findMany({
          select: { id: true, title: true },
-         orderBy: { title: 'asc' },
+         orderBy: { title: SORT_ASCENDING },
       }),
    ])
 
@@ -106,8 +125,8 @@ export default async function ProductsPage({
       title: product.title,
       priceValue: product.price,
       discountValue: product.discount,
-      category: product.categories[0]?.title ?? '—',
-      brand: product.brand?.title ?? '—',
+      category: product.categories[0]?.title ?? EMPTY_VALUE_MARKER,
+      brand: product.brand?.title ?? EMPTY_VALUE_MARKER,
       sales: product._count.orders,
       stock: product.stock,
       isAvailable: product.isAvailable,
@@ -125,7 +144,7 @@ export default async function ProductsPage({
                      count={filteredCount}
                      params={{ ...params }}
                      endpoint="/api/admin/products/export"
-                     formats={['xlsx', 'csv-semicolon', 'csv']}
+                     formats={[XLSX, CSV_SEMICOLON, CSV_FORMATS_XLSX_CSV_S]}
                      filename="products.csv"
                      label={t('exportCsvCount', {
                         count: nf.format(filteredCount),
@@ -148,39 +167,39 @@ export default async function ProductsPage({
             activeId={activeProductTab(params)}
             tabs={[
                {
-                  id: 'all',
+                  id: ALL_ID_ALL,
                   label: t('tabAll'),
                   count: nf.format(totalProducts),
                   href: buildProductTabHref(params, {}),
                },
                {
-                  id: 'active',
+                  id: ACTIVE,
                   label: t('tabActive'),
                   count: nf.format(totalAvailable),
-                  dot: 'success',
+                  dot: SUCCESS,
                   href: buildProductTabHref(params, {
-                     availability: 'available',
+                     availability: AVAILABLE,
                   }),
                },
                {
-                  id: 'low',
+                  id: LOW_ID_LOW,
                   label: t('tabLow'),
                   count: nf.format(totalLowStock),
-                  dot: 'warning',
-                  href: buildProductTabHref(params, { stock: 'low' }),
+                  dot: WARNING,
+                  href: buildProductTabHref(params, { stock: LOW_ID_LOW }),
                },
                {
-                  id: 'out',
+                  id: OUT_ID_OUT,
                   label: t('tabOut'),
                   count: nf.format(totalOut),
-                  dot: 'danger',
-                  href: buildProductTabHref(params, { stock: 'out' }),
+                  dot: DANGER,
+                  href: buildProductTabHref(params, { stock: OUT_ID_OUT }),
                },
                {
-                  id: 'discounted',
+                  id: DISCOUNTED,
                   label: t('tabDiscounted'),
                   count: nf.format(totalDiscounted),
-                  href: buildProductTabHref(params, { discount: '1' }),
+                  href: buildProductTabHref(params, { discount: DISCOUNT_ENABLED_QUERY_VALUE }),
                },
             ]}
          />
@@ -205,7 +224,7 @@ export default async function ProductsPage({
                   count={filteredCount}
                   params={{ ...params }}
                   endpoint="/api/admin/products/export"
-                  formats={['xlsx', 'csv-semicolon', 'csv']}
+                  formats={[XLSX, CSV_SEMICOLON, CSV_FORMATS_XLSX_CSV_S]}
                   filename="products.csv"
                   label={t('exportCsvCount', {
                      count: nf.format(filteredCount),

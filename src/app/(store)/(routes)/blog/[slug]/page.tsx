@@ -1,7 +1,7 @@
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import MDXComponents from '@/components/native/mdx/MDXComponents'
 import { Separator } from '@/components/native/separator'
 import prisma from '@/lib/prisma'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { MDXRemote } from 'next-mdx-remote'
 import { serialize } from 'next-mdx-remote/serialize'
@@ -9,6 +9,11 @@ import { unstable_cache } from 'next/cache'
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+
+const BLOG_MDX_V1 = 'blog-mdx-v1' as const
+const BLOG_MDX = 'blog-mdx' as const
+const SORT_DESCENDING = 'desc' as const
+const SORT_ASCENDING = 'asc' as const
 
 type BlogWithAuthor = Awaited<ReturnType<typeof loadBlog>>
 type MdxDocument = Awaited<ReturnType<typeof serialize>>
@@ -30,8 +35,8 @@ function loadBlog(slug: string) {
 const compileMdx = unstable_cache(
    (content: string) =>
       serialize(content, { blockJS: true, blockDangerousJS: true }),
-   ['blog-mdx-v1'],
-   { revalidate: 3600, tags: ['blog-mdx'] }
+   [BLOG_MDX_V1],
+   { revalidate: 3600, tags: [BLOG_MDX] }
 )
 
 export const dynamic = 'force-dynamic'
@@ -56,7 +61,7 @@ export default async function Blog({
          OR: [{ publishedAt: null }, { publishedAt: { lte: new Date() } }],
       },
       include: { author: { select: { name: true } } },
-      orderBy: [{ createdAt: 'desc' }, { slug: 'asc' }],
+      orderBy: [{ createdAt: SORT_DESCENDING }, { slug: SORT_ASCENDING }],
       take: 3,
    })
 
@@ -115,9 +120,13 @@ function Recomendations({
             }) => {
                const { slug, author, title, image } = rec
 
+               const formatBlogSlug = () => {
+                  const formatted = `/blog/${slug}` as const
+                  return formatted
+               }
                return (
                   <div key={slug} className="mb-4 w-full">
-                     <Link href={`/blog/${slug}`}>
+                     <Link href={formatBlogSlug()}>
                         <div className="w-full rounded-lg border border-border bg-card">
                            <div className="relative h-40 w-full">
                               <Image

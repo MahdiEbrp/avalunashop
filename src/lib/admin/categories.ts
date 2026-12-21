@@ -1,5 +1,15 @@
 import type { CategoryNode } from '@/lib/category-tree'
 
+const PERCENT_SCALE = 100
+const ACTIVE = 'active' as const
+const INACTIVE = 'inactive' as const
+const WITH = 'with' as const
+const WITHOUT = 'without' as const
+const FIRST_PAGE_QUERY_VALUE = '1' as const
+const PERSIAN_LOCALE = 'fa' as const
+const TITLE = 'title' as const
+const PRODUCTS = 'products' as const
+
 /**
  * Shared query contract for the admin categories list — used by the RSC page
  * (`/admin/categories`). The list is a tree, not a paginated table, so the
@@ -49,19 +59,19 @@ const SORTS = new Set<CategorySort>(['default', 'title', 'products'])
 function trim(value: string | undefined): string | undefined {
    const trimmed = value?.trim()
 
-   return trimmed ? trimmed.slice(0, 100) : undefined
+   return trimmed ? trimmed.slice(0, PERCENT_SCALE) : undefined
 }
 
 function statusFilter(value: string | undefined): boolean | undefined {
-   if (value === 'active') return true
-   if (value === 'inactive') return false
+   if (value === ACTIVE) return true
+   if (value === INACTIVE) return false
 
    return undefined
 }
 
 function productsFilter(value: string | undefined): boolean | undefined {
-   if (value === 'with') return true
-   if (value === 'without') return false
+   if (value === WITH) return true
+   if (value === WITHOUT) return false
 
    return undefined
 }
@@ -74,14 +84,17 @@ export function parseCategoriesQuery(
          ? (params.sort as CategorySort)
          : DEFAULT_CATEGORY_SORT
 
-   const requestedPage = Number.parseInt(params.page ?? '1', 10)
+   const requestedPage = Number.parseInt(params.page ?? FIRST_PAGE_QUERY_VALUE, 10)
 
    return {
       q: trim(params.q),
       isActive: statusFilter(params.status),
       hasProducts: productsFilter(params.products),
       sort,
-      page: Number.isFinite(requestedPage) && requestedPage >= 1 ? requestedPage : 1,
+      page:
+         Number.isFinite(requestedPage) && requestedPage >= 1
+            ? requestedPage
+            : 1,
    }
 }
 
@@ -89,9 +102,9 @@ export function parseCategoriesQuery(
 export const hasActiveCategoryFilters = (query: CategoriesQuery): boolean =>
    Boolean(
       query.q ||
-         query.isActive !== undefined ||
-         query.hasProducts !== undefined ||
-         query.sort !== DEFAULT_CATEGORY_SORT
+      query.isActive !== undefined ||
+      query.hasProducts !== undefined ||
+      query.sort !== DEFAULT_CATEGORY_SORT
    )
 
 function nodeMatches(
@@ -101,7 +114,7 @@ function nodeMatches(
 ): boolean {
    if (
       loweredQuery &&
-      !node.title.toLocaleLowerCase('fa').includes(loweredQuery)
+      !node.title.toLocaleLowerCase(PERSIAN_LOCALE).includes(loweredQuery)
    ) {
       return false
    }
@@ -117,13 +130,17 @@ function nodeMatches(
    return true
 }
 
-function sortSiblings(nodes: CategoryNode[], sort: CategorySort): CategoryNode[] {
-   if (sort === 'title') {
-      nodes.sort((a, b) => a.title.localeCompare(b.title, 'fa'))
-   } else if (sort === 'products') {
+function sortSiblings(
+   nodes: CategoryNode[],
+   sort: CategorySort
+): CategoryNode[] {
+   if (sort === TITLE) {
+      nodes.sort((a, b) => a.title.localeCompare(b.title, PERSIAN_LOCALE))
+   } else if (sort === PRODUCTS) {
       nodes.sort(
          (a, b) =>
-            b.productCount - a.productCount || a.title.localeCompare(b.title, 'fa')
+            b.productCount - a.productCount ||
+            a.title.localeCompare(b.title, PERSIAN_LOCALE)
       )
    }
    /* 'default' keeps the incoming sortOrder (already applied by buildCategoryTree). */
@@ -135,7 +152,7 @@ export function filterCategoryTree(
    nodes: CategoryNode[],
    query: CategoriesQuery
 ): CategoryNode[] {
-   const loweredQuery = query.q?.toLocaleLowerCase('fa')
+   const loweredQuery = query.q?.toLocaleLowerCase(PERSIAN_LOCALE)
 
    const walk = (node: CategoryNode): CategoryNode | null => {
       const children = node.children
@@ -159,7 +176,10 @@ export function filterCategoryTree(
 
 /** Number of nodes in a pruned tree — used for the «دسته‌بندی‌ها (N)» header. */
 export function countCategoryNodes(nodes: CategoryNode[]): number {
-   return nodes.reduce((count, node) => count + 1 + countCategoryNodes(node.children), 0)
+   return nodes.reduce(
+      (count, node) => count + 1 + countCategoryNodes(node.children),
+      0
+   )
 }
 
 /** Raw-params page URL helper shared by the page footer links. */
@@ -168,9 +188,16 @@ export function buildCategoriesPageUrl(
    page: number
 ) {
    const query = new URLSearchParams()
-   for (const [key, value] of Object.entries({ ...params, page: String(page) })) {
+   for (const [key, value] of Object.entries({
+      ...params,
+      page: String(page),
+   })) {
       if (value) query.set(key, value)
    }
 
-   return `/admin/categories?${query.toString()}`
+   const formatAdminCategoriesQueryToString = () => {
+      const formatted = `/admin/categories?${query.toString()}` as const
+      return formatted
+   }
+   return formatAdminCategoriesQueryToString()
 }

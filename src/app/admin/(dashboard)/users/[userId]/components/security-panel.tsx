@@ -1,14 +1,36 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { PASSWORD_MIN_LENGTH } from '@/lib/password-policy'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
 import { toast } from 'react-hot-toast'
+
+const PASSWORD_TOO_SHORT_2 = 'PASSWORD_TOO_SHORT' as const
+const PASSWORD_TOO_LONG_2 = 'PASSWORD_TOO_LONG' as const
+const PASSWORD_MISMATCH_2 = 'PASSWORD_MISMATCH' as const
+const PASSWORD_UNCHANGED_2 = 'PASSWORD_UNCHANGED' as const
+const CURRENT_PASSWORD_WRONG_2 = 'CURRENT_PASSWORD_WRONG' as const
+const NO_PASSWORD_SET_2 = 'NO_PASSWORD_SET' as const
+const API_ADMIN_AUTH_LOGOUT = '/api/admin/auth/logout' as const
+const HTTP_POST_METHOD = 'POST' as const
+const API_ADMIN_AUTH_CREDENTIAL_STATE =
+   '/api/admin/auth/credential-state' as const
+const API_ADMIN_AUTH_CHANGE_PASSWORD =
+   '/api/admin/auth/change-password' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const ADMIN_LOGIN = '/admin/login' as const
+const CURRENT_PASSWORD = 'currentPassword' as const
+const NEW_PASSWORD = 'newPassword' as const
+const CONFIRMATION = 'confirmation' as const
 
 /**
  * The security tab: your own password and your own sessions.
@@ -36,7 +58,7 @@ type Translator = ReturnType<typeof useTranslations<'adminUsers'>>
 
 function fieldError(t: Translator, problem: Problem) {
    switch (problem.message) {
-      case 'PASSWORD_TOO_SHORT': {
+      case PASSWORD_TOO_SHORT_2: {
          /* The number is formatted in the reader's digits: «۱۲ نویسه», not
             «12 نویسه» inside an otherwise Persian sentence. */
          return (
@@ -49,19 +71,19 @@ function fieldError(t: Translator, problem: Problem) {
             })
          )
       }
-      case 'PASSWORD_TOO_LONG': {
+      case PASSWORD_TOO_LONG_2: {
          return t('passwordTooShort')
       }
-      case 'PASSWORD_MISMATCH': {
+      case PASSWORD_MISMATCH_2: {
          return t('passwordMismatch')
       }
-      case 'PASSWORD_UNCHANGED': {
+      case PASSWORD_UNCHANGED_2: {
          return t('passwordUnchanged')
       }
-      case 'CURRENT_PASSWORD_WRONG': {
+      case CURRENT_PASSWORD_WRONG_2: {
          return t('currentPasswordWrong')
       }
-      case 'NO_PASSWORD_SET': {
+      case NO_PASSWORD_SET_2: {
          return t('noPasswordSet')
       }
       default: {
@@ -80,7 +102,7 @@ function fieldError(t: Translator, problem: Problem) {
  */
 async function signOutLocally(): Promise<void> {
    try {
-      await fetch('/api/admin/auth/logout', { method: 'POST' })
+      await fetch(API_ADMIN_AUTH_LOGOUT, { method: HTTP_POST_METHOD })
    } catch {
       /* A failed logout must not trap the operator on a page whose session is
          already dead; the redirect is still the right move. */
@@ -114,7 +136,7 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
 
       const load = async () => {
          try {
-            const response = await fetch('/api/admin/auth/credential-state', {
+            const response = await fetch(API_ADMIN_AUTH_CREDENTIAL_STATE, {
                cache: FETCH_CACHE_NO_STORE,
             })
             const payload = (await response.json()) as { hasPassword?: boolean }
@@ -148,9 +170,9 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
       event.preventDefault()
       setPending(true)
       try {
-         const response = await fetch('/api/admin/auth/change-password', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
+         const response = await fetch(API_ADMIN_AUTH_CHANGE_PASSWORD, {
+            method: HTTP_POST_METHOD,
+            headers: { 'content-type': JSON_CONTENT_TYPE },
             body: JSON.stringify(form),
          })
 
@@ -185,15 +207,20 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
    /** The honest exit once the codes are acknowledged: the session is dead. */
    const leaveForSignIn = async () => {
       await signOutLocally()
-      router.push('/admin/login')
+      router.push(ADMIN_LOGIN)
    }
 
    const revokeAll = async () => {
       setRevoking(true)
       try {
+         const formatApiAdminUsersEncodeUricomponentUserIdRevo = () => {
+            const formatted =
+               `/api/admin/users/${encodeURIComponent(userId)}/revoke-sessions` as const
+            return formatted
+         }
          const response = await fetch(
-            `/api/admin/users/${encodeURIComponent(userId)}/revoke-sessions`,
-            { method: 'POST' }
+            formatApiAdminUsersEncodeUricomponentUserIdRevo(),
+            { method: HTTP_POST_METHOD }
          )
          if (!response.ok) {
             toast.error(t('revokeFailed'))
@@ -201,7 +228,7 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
          }
          toast.success(t('revoked'))
          await signOutLocally()
-         router.push('/admin/login')
+         router.push(ADMIN_LOGIN)
       } catch {
          toast.error(t('revokeFailed'))
       } finally {
@@ -275,7 +302,7 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
                         value={form.currentPassword}
                         autoComplete="current-password"
                         onChange={(event) => {
-                           set('currentPassword', event.target.value)
+                           set(CURRENT_PASSWORD, event.target.value)
                         }}
                      />
                   </label>
@@ -287,7 +314,7 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
                      value={form.newPassword}
                      autoComplete="new-password"
                      onChange={(event) => {
-                        set('newPassword', event.target.value)
+                        set(NEW_PASSWORD, event.target.value)
                      }}
                   />
                </label>
@@ -298,7 +325,7 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
                      value={form.confirmation}
                      autoComplete="new-password"
                      onChange={(event) => {
-                        set('confirmation', event.target.value)
+                        set(CONFIRMATION, event.target.value)
                      }}
                   />
                </label>

@@ -20,15 +20,34 @@ import { isIranianPhoneNumberValid } from '@/lib/validators'
 import { NextRequest, NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const LIMIT_32 = 32
+const HTTP_BAD_REQUEST_STATUS = 400
+const INCORRECT_PHONE = 'Incorrect phone' as const
+const OTP_SEND_IP = 'otp-send-ip' as const
+const PHONE = 'phone' as const
+const OTP_SEND_PHONE = 'otp-send-phone' as const
+const OTP_DAILY_PHONE = 'otp-daily-phone' as const
+const GLOBAL = 'global' as const
+const SMS_BUDGET = 'sms-budget' as const
+const TRANSACTIONAL = 'transactional' as const
+const SUCCESS = 'success' as const
+const SMS_CHANNEL_SMS = 'sms' as const
+const OTP_TEMPLATE_OTP = 'otp' as const
+const CODE = 'Code' as const
+const FAILED_VALIDATIONS = 'failed validations' as const
+const OTP_PHONE_TRY_2 = '[OTP_PHONE_TRY]' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+
 const tryPhoneSchema = z.object({
-   phone: z.preprocess((val) => digitsOf(val), z.string().min(1).max(32)),
+   phone: z.preprocess((val) => digitsOf(val), z.string().min(1).max(LIMIT_32)),
 })
 
 export async function POST(req: NextRequest) {
    try {
       const parsed = tryPhoneSchema.safeParse(await req.json())
       if (!parsed.success || !isIranianPhoneNumberValid(parsed.data.phone)) {
-         return getErrorResponse(400, 'Incorrect phone')
+         return getErrorResponse(HTTP_BAD_REQUEST_STATUS, INCORRECT_PHONE)
       }
 
       const phone = parsed.data.phone
@@ -37,19 +56,19 @@ export async function POST(req: NextRequest) {
 
       const verdict = await consumeAll([
          {
-            key: limitKey('otp-send-ip', ip, 'phone'),
+            key: limitKey(OTP_SEND_IP, ip, PHONE),
             policy: AUTH_IP_POLICY,
          },
          {
-            key: limitKey('otp-send-phone', ip, number),
+            key: limitKey(OTP_SEND_PHONE, ip, number),
             policy: AUTH_SEND_POLICY,
          },
          {
-            key: limitKey('otp-daily-phone', 'global', number),
+            key: limitKey(OTP_DAILY_PHONE, GLOBAL, number),
             policy: AUTH_TARGET_DAILY_POLICY,
          },
          {
-            key: limitKey('sms-budget', 'global', 'transactional'),
+            key: limitKey(SMS_BUDGET, GLOBAL, TRANSACTIONAL),
             policy: SMS_GLOBAL_HOURLY_POLICY,
          },
       ])
@@ -69,7 +88,7 @@ export async function POST(req: NextRequest) {
       })
 
       const policyError = await rejectAuthPolicy(
-         'phone',
+         PHONE,
          existing?.isPhoneVerified === true ||
             existing?.isEmailVerified === true
       )
@@ -79,7 +98,7 @@ export async function POST(req: NextRequest) {
          existing?.isBanned ||
          isOtpCoolingDown(existing?.otpExpiresAt ?? null)
       ) {
-         return NextResponse.json({ status: 'success', phone }, { status: 200 })
+         return NextResponse.json({ status: SUCCESS, phone }, { status: 200 })
       }
 
       const OTP = generateOtp()
@@ -98,25 +117,32 @@ export async function POST(req: NextRequest) {
       })
 
       await deliverNotification({
-         channel: 'sms',
-         template: 'otp',
+         channel: SMS_CHANNEL_SMS,
+         template: OTP_TEMPLATE_OTP,
          recipient: phone,
          context: { userId: number },
          send: () =>
             sendTransactionalSMS({
                Mobile: phone,
                TemplateId: 100_000,
-               Parameters: [{ name: 'Code', value: OTP }],
+               Parameters: [{ name: CODE, value: OTP }],
             }),
       })
 
-      return NextResponse.json({ status: 'success', phone }, { status: 200 })
+      return NextResponse.json({ status: SUCCESS, phone }, { status: 200 })
    } catch (error) {
       if (error instanceof ZodError) {
-         return getErrorResponse(400, 'failed validations', error)
+         return getErrorResponse(
+            HTTP_BAD_REQUEST_STATUS,
+            FAILED_VALIDATIONS,
+            error
+         )
       }
 
-      console.error('[OTP_PHONE_TRY]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(OTP_PHONE_TRY_2, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }

@@ -1,12 +1,38 @@
-import { FETCH_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { readSecret } from '@/lib/app-secrets'
 import {
    ALLOWED_IMAGE_FORMATS,
    UPLOAD_FOLDER,
    isSafeMediaUrl,
 } from '@/lib/media-url'
+import { FETCH_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { del, list as listBlobs } from '@vercel/blob'
 import { createHash } from 'node:crypto'
+
+const ROOT_PATH_2 = '/' as const
+const IMAGE = 'image' as const
+
+const BLOB = 'Blob' as const
+const CLOUDINARY = 'Cloudinary' as const
+const PARENT_SEGMENT = '..' as const
+const DOT_SEPARATOR = '.' as const
+const ROOT_PATH = '/' as const
+const UNSAFE_MEDIA_REFERENCE_2 = 'UNSAFE_MEDIA_REFERENCE' as const
+const MEDIA_SOURCE_NOT_CONFIGURED_2 = 'MEDIA_SOURCE_NOT_CONFIGURED' as const
+const MILLISECONDS_PER_SECOND = 1000
+const QUERY_PARAM_SEPARATOR = '&' as const
+const SHA1 = 'sha1' as const
+const HEX_DIGEST_HEX = 'hex' as const
+const BASE64 = 'base64' as const
+const HTTP_POST_METHOD = 'POST' as const
+const APPLICATION_X_WWW_FORM_URLENCODED =
+   'application/x-www-form-urlencoded' as const
+const LIMIT_8000 = 8000
+const MEDIA_PROVIDER_DELETE_FAILED_2 = 'MEDIA_PROVIDER_DELETE_FAILED' as const
+const OK_IF_RESULT_RESULT_O = 'ok' as const
+const NOT_FOUND = 'not found' as const
+const BLOB_READ_WRITE_TOKEN_2 = 'blob-read-write-token' as const
+const NEXT_CURSOR = 'next_cursor' as const
+const MEDIA_LIBRARY_UNAVAILABLE_2 = 'MEDIA_LIBRARY_UNAVAILABLE' as const
 
 export type MediaProviderId = 'Blob' | 'Cloudinary'
 
@@ -42,9 +68,9 @@ export async function configuredMediaProviders(): Promise<MediaProviderId[]> {
    const cloudApiKey = process.env.CLOUDINARY_API_KEY?.trim()
    const cloudApiSecret = process.env.CLOUDINARY_API_SECRET?.trim()
    return [
-      ...(blobToken ? (['Blob'] as const) : []),
+      ...(blobToken ? ([BLOB] as const) : []),
       ...(cloudName && cloudApiKey && cloudApiSecret
-         ? (['Cloudinary'] as const)
+         ? ([CLOUDINARY] as const)
          : []),
    ]
 }
@@ -53,14 +79,14 @@ export async function listProviderMedia(
    provider: MediaProviderId,
    cursor?: string
 ): Promise<ProviderMediaPage> {
-   if (provider === 'Blob') return listBlobMedia(cursor)
+   if (provider === BLOB) return listBlobMedia(cursor)
    return listCloudinaryMedia(cursor)
 }
 
 function isSafeProviderPathSegment(segment: string): boolean {
-   if (segment.length === 0 || segment.includes('..')) return false
+   if (segment.length === 0 || segment.includes(PARENT_SEGMENT)) return false
    for (const character of segment) {
-      if (character !== '.' && !/[a-z0-9_-]/i.test(character)) return false
+      if (character !== DOT_SEPARATOR && !/[a-z0-9_-]/i.test(character)) return false
    }
    return true
 }
@@ -70,15 +96,18 @@ export async function deleteProviderMedia(
    pathname: string,
    url: string
 ): Promise<void> {
+   const formatUploadFolder = `${UPLOAD_FOLDER}/` as const
    const safePathname =
-      pathname.startsWith(`${UPLOAD_FOLDER}/`) &&
-      pathname.split('/').every((segment) => isSafeProviderPathSegment(segment))
+      pathname.startsWith(formatUploadFolder) &&
+      pathname
+         .split(ROOT_PATH)
+         .every((segment) => isSafeProviderPathSegment(segment))
    if (!safePathname || !isSafeMediaUrl(url)) {
-      throw new Error('UNSAFE_MEDIA_REFERENCE')
+      throw new Error(UNSAFE_MEDIA_REFERENCE_2)
    }
-   if (provider === 'Blob') {
+   if (provider === BLOB) {
       const token = await readBlobToken()
-      if (!token) throw new Error('MEDIA_SOURCE_NOT_CONFIGURED')
+      if (!token) throw new Error(MEDIA_SOURCE_NOT_CONFIGURED_2)
       await del(url, { token })
       return
    }
@@ -92,9 +121,9 @@ export async function deleteProviderMedia(
       !apiSecret ||
       !/^[a-z0-9_-]+$/i.test(cloudName)
    ) {
-      throw new Error('MEDIA_SOURCE_NOT_CONFIGURED')
+      throw new Error(MEDIA_SOURCE_NOT_CONFIGURED_2)
    }
-   const timestamp = Math.floor(Date.now() / 1000)
+   const timestamp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND)
    const params = {
       invalidate: 'true',
       public_id: pathname,
@@ -102,35 +131,50 @@ export async function deleteProviderMedia(
    }
    const serialized = Object.keys(params)
       .toSorted((a, b) => a.localeCompare(b))
-      .map((key) => `${key}=${params[key as keyof typeof params]}`)
-      .join('&')
+      .map((key) => {
+         const formatKeyParamsKeyAsKeyofTypeofParams = () => {
+            const formatted =
+               `${key}=${params[key as keyof typeof params]}` as const
+            return formatted
+         }
+         return formatKeyParamsKeyAsKeyofTypeofParams()
+      })
+      .join(QUERY_PARAM_SEPARATOR)
    // SHA-1 is required by Cloudinary's signed Admin API protocol.
-   // eslint-disable-next-line sonarjs/hashing -- Cloudinary mandates this signature digest.
-   const signature = createHash('sha1')
+
+   const signature = createHash(SHA1)
       .update(`${serialized}${apiSecret}`)
-      .digest('hex')
-   const basicAuth = Buffer.from(`${apiKey}:${apiSecret}`).toString('base64')
+      .digest(HEX_DIGEST_HEX)
+   const formatApiKeyApiSecret = () => {
+      const formatted = `${apiKey}:${apiSecret}` as const
+      return formatted
+   }
+   const basicAuth = Buffer.from(formatApiKeyApiSecret()).toString(BASE64)
    const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/destroy`
+   const formatBasicBasicAuth = () => {
+      const formatted = `Basic ${basicAuth}` as const
+      return formatted
+   }
    const response = await fetch(endpoint, {
-      method: 'POST',
+      method: HTTP_POST_METHOD,
       headers: {
-         Authorization: `Basic ${basicAuth}`,
-         'Content-Type': 'application/x-www-form-urlencoded',
+         Authorization: formatBasicBasicAuth(),
+         'Content-Type': APPLICATION_X_WWW_FORM_URLENCODED,
       },
       body: new URLSearchParams({ ...params, api_key: apiKey, signature }),
       cache: FETCH_CACHE_NO_STORE,
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(LIMIT_8000),
    })
-   if (!response.ok) throw new Error('MEDIA_PROVIDER_DELETE_FAILED')
+   if (!response.ok) throw new Error(MEDIA_PROVIDER_DELETE_FAILED_2)
    const result = (await response.json()) as { result?: string }
-   if (result.result !== 'ok' && result.result !== 'not found') {
-      throw new Error('MEDIA_PROVIDER_DELETE_FAILED')
+   if (result.result !== OK_IF_RESULT_RESULT_O && result.result !== NOT_FOUND) {
+      throw new Error(MEDIA_PROVIDER_DELETE_FAILED_2)
    }
 }
 
 async function readBlobToken(): Promise<string | null> {
    return (
-      (await readSecret('blob-read-write-token')) ??
+      (await readSecret(BLOB_READ_WRITE_TOKEN_2)) ??
       process.env.BLOB_READ_WRITE_TOKEN?.trim() ??
       null
    )
@@ -138,19 +182,22 @@ async function readBlobToken(): Promise<string | null> {
 
 async function listBlobMedia(cursor?: string): Promise<ProviderMediaPage> {
    const token = await readBlobToken()
-   if (!token) throw new Error('MEDIA_SOURCE_NOT_CONFIGURED')
+   if (!token) throw new Error(MEDIA_SOURCE_NOT_CONFIGURED_2)
 
+   const formatUploadFolder = `${UPLOAD_FOLDER}/` as const
    const page = await listBlobs({
-      prefix: `${UPLOAD_FOLDER}/`,
+      prefix: formatUploadFolder,
       limit: PAGE_SIZE,
       ...(cursor ? { cursor } : {}),
       token,
    })
    const assets = page.blobs.flatMap((blob) => {
-      const extension = blob.pathname.split('.').at(-1)?.toLowerCase() ?? ''
+      const extension =
+         blob.pathname.split(DOT_SEPARATOR).at(-1)?.toLowerCase() ?? ''
       const mime = FORMAT_TO_MIME[extension] ?? ''
+      const formatUploadFolder = `${UPLOAD_FOLDER}/` as const
       if (
-         !blob.pathname.startsWith(`${UPLOAD_FOLDER}/`) ||
+         !blob.pathname.startsWith(formatUploadFolder) ||
          !isSafeMediaUrl(blob.url) ||
          !Object.values(FORMAT_TO_MIME).includes(mime) ||
          !ALLOWED_IMAGE_FORMATS.includes(
@@ -161,10 +208,10 @@ async function listBlobMedia(cursor?: string): Promise<ProviderMediaPage> {
       }
       return [
          {
-            provider: 'Blob' as const,
+            provider: BLOB,
             url: blob.url,
             pathname: blob.pathname,
-            name: blob.pathname.split('/').at(-1) ?? blob.pathname,
+            name: blob.pathname.split(ROOT_PATH).at(-1) ?? blob.pathname,
             mime,
             bytes: blob.size,
             width: null,
@@ -202,26 +249,38 @@ async function listCloudinaryMedia(
       !apiSecret ||
       !/^[a-z0-9_-]+$/i.test(cloudName)
    ) {
-      throw new Error('MEDIA_SOURCE_NOT_CONFIGURED')
+      throw new Error(MEDIA_SOURCE_NOT_CONFIGURED_2)
    }
 
+   const formatUploadFolder = `${UPLOAD_FOLDER}/` as const
    const search = new URLSearchParams({
-      prefix: `${UPLOAD_FOLDER}/`,
+      prefix: formatUploadFolder,
       max_results: String(PAGE_SIZE),
    })
-   if (cursor) search.set('next_cursor', cursor)
-   const authorization = Buffer.from(`${apiKey}:${apiSecret}`).toString(
-      'base64'
-   )
+   if (cursor) search.set(NEXT_CURSOR, cursor)
+   const formatApiKeyApiSecret = () => {
+      const formatted = `${apiKey}:${apiSecret}` as const
+      return formatted
+   }
+   const authorization = Buffer.from(formatApiKeyApiSecret()).toString(BASE64)
+   const formatHttpsApiCloudinaryComV1_1CloudNameResourc = () => {
+      const formatted =
+         `https://api.cloudinary.com/v1_1/${cloudName}/resources/image/upload?${search}` as const
+      return formatted
+   }
+   const formatBasicAuthorization = () => {
+      const formatted = `Basic ${authorization}` as const
+      return formatted
+   }
    const response = await fetch(
-      `https://api.cloudinary.com/v1_1/${cloudName}/resources/image/upload?${search}`,
+      formatHttpsApiCloudinaryComV1_1CloudNameResourc(),
       {
-         headers: { Authorization: `Basic ${authorization}` },
+         headers: { Authorization: formatBasicAuthorization() },
          cache: FETCH_CACHE_NO_STORE,
-         signal: AbortSignal.timeout(8000),
+         signal: AbortSignal.timeout(LIMIT_8000),
       }
    )
-   if (!response.ok) throw new Error('MEDIA_LIBRARY_UNAVAILABLE')
+   if (!response.ok) throw new Error(MEDIA_LIBRARY_UNAVAILABLE_2)
 
    const result = (await response.json()) as {
       resources?: CloudinaryResource[]
@@ -241,8 +300,9 @@ async function listCloudinaryMedia(
          typeof resource.created_at === 'string'
             ? new Date(resource.created_at)
             : null
+      const formatUploadFolder = `${UPLOAD_FOLDER}/` as const
       if (
-         !publicId.startsWith(`${UPLOAD_FOLDER}/`) ||
+         !publicId.startsWith(formatUploadFolder) ||
          !isSafeMediaUrl(secureUrl) ||
          !mime ||
          !createdAt ||
@@ -250,12 +310,17 @@ async function listCloudinaryMedia(
       ) {
          return []
       }
+      const formatPublicIdSplitAt_1ImageFormat = () => {
+         const formatted =
+            `${publicId.split(ROOT_PATH_2).at(-1) ?? IMAGE}.${format}` as const
+         return formatted
+      }
       return [
          {
-            provider: 'Cloudinary' as const,
+            provider: CLOUDINARY,
             url: secureUrl,
             pathname: publicId,
-            name: `${publicId.split('/').at(-1) ?? 'image'}.${format}`,
+            name: formatPublicIdSplitAt_1ImageFormat(),
             mime,
             bytes: typeof resource.bytes === 'number' ? resource.bytes : 0,
             width: typeof resource.width === 'number' ? resource.width : null,

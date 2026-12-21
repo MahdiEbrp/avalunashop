@@ -29,6 +29,10 @@ import {
    Wallet,
 } from 'lucide-react'
 
+const ADMIN = '/admin' as const
+const ADMIN_2 = '/admin/' as const
+const DASHBOARD = 'dashboard' as const
+
 export interface NavItem {
    href: string
    key: string
@@ -126,10 +130,15 @@ export interface AdminNavRoute {
    active: boolean
 }
 
-export const isRouteActive = (href: string, currentPath: string): boolean =>
-   href === '/admin'
-      ? currentPath === '/admin' || currentPath === '/admin/'
-      : currentPath === href || currentPath.startsWith(`${href}/`)
+export const isRouteActive = (href: string, currentPath: string): boolean => {
+   const formatHref = () => {
+      const formatted = `${href}/` as const
+      return formatted
+   }
+   return href === ADMIN
+      ? currentPath === ADMIN || currentPath === ADMIN_2
+      : currentPath === href || currentPath.startsWith(formatHref())
+}
 
 export const buildAdminNavRoutes = (
    translate: (key: AdminNavRouteKey) => string,
@@ -156,7 +165,7 @@ export const buildAdminNavGroups = (
       items: [
          {
             href: ADMIN_HOME.href,
-            label: translate('dashboard'),
+            label: translate(DASHBOARD),
             icon: ADMIN_HOME.icon,
             active: isRouteActive(ADMIN_HOME.href, currentPath),
          },
