@@ -1,4 +1,6 @@
 'use client'
+
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import type { UserSegment } from '@/lib/admin/users'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
@@ -36,7 +38,7 @@ export function SegmentTabs({
    /** The current `q`, so a tab keeps the search the operator typed. */
    search?: string
 }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    const params = useSearchParams()
 
    const hrefFor = (id: UserSegment | 'all') => {
@@ -78,7 +80,7 @@ export function SegmentTabs({
                            : 'bg-secondary text-muted-foreground',
                      ].join(' ')}
                   >
-                     {new Intl.NumberFormat('fa-IR').format(
+                     {new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
                         counts[tab.countKey]
                      )}
                   </span>

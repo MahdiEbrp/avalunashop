@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { Label } from '@/components/admin/ui/label'
@@ -101,7 +102,7 @@ export function InstallWizard({
    version,
    mailPasswordStored,
 }: Readonly<InstallWizardProps>) {
-   const t = useTranslations('install')
+   const t = useTranslations(MESSAGE_NAMESPACE.install)
    const [step, setStep] = React.useState<WizardStep>('system')
    const [mail, setMail] = React.useState<MailForm>(EMPTY_MAIL)
    const [admin, setAdmin] = React.useState<AdminForm>(EMPTY_ADMIN)
@@ -164,7 +165,7 @@ export function InstallWizard({
                to: mail.recipient.trim(),
                mail: mailPayload,
             }),
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          const data = await readJson(response)
 
@@ -202,7 +203,7 @@ export function InstallWizard({
                },
                mail: mailPayload,
             }),
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          const data = await readJson(response)
 

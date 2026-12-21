@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
@@ -35,8 +36,8 @@ export default async function BrandsPage({
    const params = (await searchParams) ?? {}
    const query = parseBrandsQuery(params)
    const [t, commonT] = await Promise.all([
-      getTranslations('adminBrands'),
-      getTranslations('common'),
+      getTranslations(MESSAGE_NAMESPACE.adminBrands),
+      getTranslations(MESSAGE_NAMESPACE.common),
    ])
    const where = buildBrandWhere(query)
 
@@ -67,7 +68,7 @@ export default async function BrandsPage({
 
    const totalPages = Math.max(1, Math.ceil(filteredCount / BRANDS_PAGE_SIZE))
    const brandsWithoutProducts = totalBrands - brandsWithProducts
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    const formattedBrands: BrandColumn[] = brands.map((brand) => ({
       id: brand.id,
       title: brand.title,

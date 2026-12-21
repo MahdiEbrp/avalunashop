@@ -1,5 +1,6 @@
 'use client'
 
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { type ProductColumn, ProductsTable } from './table'
 import type { BulkAction } from './bulk-bar'
 import type { ProductSortKey, SortDirection } from '@/lib/admin/product-filters'
@@ -67,7 +68,7 @@ async function postBulkAction(ids: string[], action: BulkAction) {
          unchanged: number
          skipped: number
       }
-      const nf = new Intl.NumberFormat('fa-IR')
+      const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
       if (result.skipped > 0) {
          /* A warning, not a success: part of what the admin selected was not

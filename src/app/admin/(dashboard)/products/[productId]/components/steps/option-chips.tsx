@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Input } from '@/components/admin/ui/input'
 import { ButtonBase } from '@/components/ui/button-base'
 import { toAsciiDigits } from '@/lib/attribute-inputs'
@@ -80,7 +81,7 @@ export function OptionChips({
    disabled,
    onSelect,
 }: Readonly<OptionChipsProps>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
    const [term, setTerm] = useState('')
    const wantsSearch = definition.options.length > OPTION_SEARCH_THRESHOLD
    const visible = useMemo(
@@ -111,10 +112,10 @@ export function OptionChips({
                <span className="text-xs text-muted-foreground tabular-nums">
                   {t('optionSearchCount', {
                      /* Persian digits, like every other count in the panel. */
-                     shown: new Intl.NumberFormat('fa-IR').format(
+                     shown: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
                         visible.length
                      ),
-                     total: new Intl.NumberFormat('fa-IR').format(
+                     total: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
                         definition.options.length
                      ),
                   })}

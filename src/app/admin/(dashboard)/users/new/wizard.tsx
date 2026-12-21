@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { Checkbox } from '@/components/admin/ui/checkbox'
@@ -94,8 +95,8 @@ function stepBadgeClass(isDone: boolean, isCurrent: boolean) {
 }
 
 export function NewCustomerWizard() {
-   const t = useTranslations('adminUsers')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
    const [step, setStep] = React.useState<Step>('identity')
    const [form, setForm] = React.useState<FormState>(EMPTY)

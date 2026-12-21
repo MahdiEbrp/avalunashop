@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type { SetupStatus } from '@/actions/get-admin-dashboard-overview'
 import { SectionError } from '@/components/admin/dashboard/section-error'
 import { cn } from '@/lib/utils'
@@ -13,8 +14,8 @@ import Link from 'next/link'
 export const SetupChecklist = ({
    result,
 }: Readonly<{ result: Settled<SetupStatus> }>) => {
-   const t = useTranslations('adminDashboard.setup')
-   const tErrors = useTranslations('adminDashboard.errors')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_setup)
+   const tErrors = useTranslations(MESSAGE_NAMESPACE.adminDashboard_errors)
 
    if (!result.ok) {
       return (

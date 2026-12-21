@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FiltersCard } from '@/components/admin/filters-card'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
@@ -56,7 +57,7 @@ const messageFor = (code: string, fallback: string) =>
 const inputClass =
    'w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary'
 
-const nf = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 2 })
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, { maximumFractionDigits: 2 })
 
 /** `rate` is stored as a fraction; the operator reads a percentage. */
 const rateLabel = (rate: number) =>
@@ -71,8 +72,8 @@ export default function TaxPage() {
 }
 
 function TaxContent() {
-   const t = useTranslations('adminTax')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminTax)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
    const params = useSearchParams()
    const urlQuery = params.get('q') ?? ''
@@ -118,7 +119,7 @@ function TaxContent() {
       setLoading(true)
       try {
          const response = await fetch('/api/admin/tax-rates', {
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          const data = await response.json()
          if (!response.ok)

@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import {
    Accordion,
@@ -24,7 +25,7 @@ const ProductPage = async ({
 }) => {
    const [{ orderId }, t] = await Promise.all([
       params,
-      getTranslations('adminOrders'),
+      getTranslations(MESSAGE_NAMESPACE.adminOrders),
    ])
 
    const order = await prisma.order.findUnique({

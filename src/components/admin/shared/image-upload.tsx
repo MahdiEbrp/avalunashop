@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { ControlInput } from '@/components/ui/control-input'
 import { SelectField } from '@/components/ui/select-field'
@@ -69,7 +70,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
    multiple = false,
    triggerRef,
 }) => {
-   const t = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.common)
    const isMounted = useIsClient()
    const fileInput = useRef<HTMLInputElement>(null)
    const [uploading, setUploading] = useState(false)

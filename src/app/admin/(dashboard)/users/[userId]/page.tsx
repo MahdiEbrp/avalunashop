@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Card, CardContent } from '@/components/admin/ui/card'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { StatusBadge, userStatusTone } from '@/components/admin/ui/status-badge'
@@ -46,9 +47,9 @@ const UserPage = async ({
    const [{ userId }, query, t, ordersT, commonT] = await Promise.all([
       params,
       searchParams ?? Promise.resolve({} as { tab?: string; page?: string }),
-      getTranslations('adminUsers'),
-      getTranslations('adminOrders'),
-      getTranslations('common'),
+      getTranslations(MESSAGE_NAMESPACE.adminUsers),
+      getTranslations(MESSAGE_NAMESPACE.adminOrders),
+      getTranslations(MESSAGE_NAMESPACE.common),
    ])
 
    const user = await loadUser(userId)
@@ -62,7 +63,7 @@ const UserPage = async ({
 
    const isSelf = user.id === viewerId
    const tab: UserTab = isUserTab(query.tab) ? query.tab : 'overview'
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    const status = userStatusTone(user)
    const isAdministrator = user.roles.length > 0
 

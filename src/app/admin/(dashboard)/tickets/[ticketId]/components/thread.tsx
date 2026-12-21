@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
 import {
@@ -48,14 +49,14 @@ export interface AdminTicketDetail {
 const PRIORITIES = ['LOW', 'NORMAL', 'HIGH', 'URGENT'] as const
 const STATUSES = ['OPEN', 'PENDING', 'RESOLVED', 'CLOSED'] as const
 
-const nf = new Intl.NumberFormat('fa-IR')
-const dateTimeFormat = new Intl.DateTimeFormat('fa-IR', {
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
+const dateTimeFormat = new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE, {
    dateStyle: 'short',
    timeStyle: 'short',
 })
 
 export function TicketThread({ ticket }: Readonly<{ ticket: AdminTicketDetail }>) {
-   const t = useTranslations('adminTickets')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminTickets)
    const router = useRouter()
    const [pending, startTransition] = useTransition()
 

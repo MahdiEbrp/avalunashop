@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { signCloudinaryUpload } from '@/lib/cloudinary'
 import { UPLOAD_FOLDER } from '@/lib/media-url'
 import prisma from '@/lib/prisma'
@@ -77,7 +78,7 @@ export async function POST(request: Request, context: RouteContext) {
       })
       return NextResponse.json(
          { ...signed, targetPublicId: asset.pathname },
-         { headers: { 'Cache-Control': 'no-store' } }
+         { headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    } catch (error) {
       console.error('[ADMIN_MEDIA_REPLACE_SIGN]', error)

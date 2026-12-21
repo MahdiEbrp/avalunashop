@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -16,7 +17,7 @@ export function CategoryMenuForm({
    categories: { id: string; title: string; sortOrder: number }[]
    initialSettings: CategoryMenuSetting[]
 }>) {
-   const t = useTranslations('adminCategoryMenu')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminCategoryMenu)
    const router = useRouter()
    const source = useMemo(
       () =>

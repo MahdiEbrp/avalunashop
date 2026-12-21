@@ -139,6 +139,36 @@ const config = [
       },
    },
 
+   /* Phase 2c: fully migrated modules from the 227-file contract sweep.
+      The other touched files still have findings in the full audit; only
+      clean files enter ordinary lint. No baseline is applied. */
+   {
+      files: [
+         'src/lib/runtime-contracts.ts',
+         'src/app/(store)/(routes)/cart/page.tsx',
+         'src/app/(store)/(routes)/products/[productId]/components/product-extras.tsx',
+         'src/app/admin/(dashboard)/payments/[paymentId]/page.tsx',
+         'src/app/admin/(dashboard)/products/[productId]/components/steps/variant-axes.tsx',
+         'src/app/admin/(dashboard)/users/new/page.tsx',
+         'src/app/admin/(dashboard)/users/owners/new/page.tsx',
+         'src/app/api/auth/policy/route.ts',
+         'src/app/api/install/status/route.ts',
+         'src/app/not-found.tsx',
+         'src/components/admin/modals/alert-modal.tsx',
+         'src/components/admin/shared/media-field.tsx',
+         'src/components/admin/theme-picker.tsx',
+         'src/components/admin/ui/dialog.tsx',
+         'src/components/modals/alert-modal.tsx',
+         'src/components/native/mdx/ConsCard.tsx',
+         'src/components/native/mdx/ProsCard.tsx',
+         'src/components/product/variant-purchase.tsx',
+      ],
+      rules: {
+         'hardcodes/no-runtime-text': 'error',
+         '@typescript-eslint/no-magic-numbers': ['error', magicNumbersPolicy],
+      },
+   },
+
    /* ---------------- @shadcn/lint: design system ---------------- */
    /* All six rules at "error". The design system is enforced, not advisory:
       the palette is fully tokenised, off-scale values are gone, primitives own

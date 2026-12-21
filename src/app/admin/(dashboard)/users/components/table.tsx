@@ -1,4 +1,6 @@
 'use client'
+
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
@@ -28,14 +30,14 @@ export interface UserColumn {
 }
 
 /** `۱۴۰۳/۰۵/۱۲` — the calendar the rest of the panel uses. */
-const dateFormatter = new Intl.DateTimeFormat('fa-IR', {
+const dateFormatter = new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE, {
    year: 'numeric',
    month: '2-digit',
    day: '2-digit',
 })
 
 function StatusCell({ item }: Readonly<{ item: UserColumn }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    return (
       <StatusBadge status={USER_STATUS_BADGE[item.status]} dot>
          {t(`status_${item.status}`)}
@@ -62,7 +64,7 @@ export function UsersTable({
    data,
    hasActiveFilters = false,
 }: Readonly<{ data: UserColumn[]; hasActiveFilters?: boolean }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
 
    /* Selected ids, as a set-like array. Kept here rather than in the page
       because the checkboxes are here; the bar is rendered alongside the table so
@@ -257,7 +259,7 @@ export function UsersTable({
    )
 }
 function OrderLink({ item }: Readonly<{ item: UserColumn }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    if (item.type === 'owner') return <span>—</span>
    return (
       <Link
@@ -265,7 +267,7 @@ function OrderLink({ item }: Readonly<{ item: UserColumn }>) {
          href={`/admin/orders?userId=${encodeURIComponent(item.id)}`}
       >
          {t('ordersBadge', {
-            count: new Intl.NumberFormat('fa-IR').format(item.orders ?? 0),
+            count: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(item.orders ?? 0),
          })}
       </Link>
    )

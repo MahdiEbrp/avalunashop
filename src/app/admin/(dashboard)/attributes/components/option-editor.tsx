@@ -1,5 +1,6 @@
 'use client'
 
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ColorPicker } from '@/components/admin/color-picker'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
@@ -22,7 +23,7 @@ const t = createTranslator({
    namespace: 'adminAttributes',
 })
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /** One row of the option list, as the editor holds it. */
 export interface OptionDraft {

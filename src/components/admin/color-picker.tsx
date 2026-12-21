@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Input } from '@/components/admin/ui/input'
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
@@ -37,7 +38,7 @@ export function ColorPicker({
    disabled = false,
    onPickName,
 }: Readonly<ColorPickerProps>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
    const hexInputId = useId()
    const selected = normalizeHex(value)
    /* The hex field keeps its own draft while the user types. Driving it

@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
@@ -26,7 +27,7 @@ import {
    deriveOptionValue,
 } from './option-editor'
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 const TYPE_KEYS = {
    TEXT: 'typeTEXT',
@@ -107,7 +108,7 @@ export function AttributeForm({
    initialData,
    groups,
 }: Readonly<AttributeFormProps>) {
-   const t = useTranslations('adminAttributes')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminAttributes)
    const router = useRouter()
 
    const [form, setForm] = useState<AttributeFormValue>(
@@ -159,7 +160,7 @@ export function AttributeForm({
                method: isEdit ? 'PATCH' : 'POST',
                headers: { 'Content-Type': 'application/json' },
                body: JSON.stringify(payload),
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             }
          )
 
@@ -194,7 +195,7 @@ export function AttributeForm({
                            colorCode: option.colorCode,
                         })),
                   }),
-                  cache: 'no-store',
+                  cache: FETCH_CACHE_NO_STORE,
                }
             )
 
@@ -223,7 +224,7 @@ export function AttributeForm({
             `/api/admin/attributes/${String(form.id)}`,
             {
                method: 'DELETE',
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             }
          )
 

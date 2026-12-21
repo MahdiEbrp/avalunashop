@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import prisma from '@/lib/prisma'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
@@ -25,7 +26,7 @@ export async function GET() {
             currency: settings?.currency ?? 'IRT',
          },
          {
-            headers: { 'Cache-Control': 'no-store' },
+            headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
          }
       )
    } catch (error) {

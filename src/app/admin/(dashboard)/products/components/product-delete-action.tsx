@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
 import { Trash } from 'lucide-react'
@@ -9,8 +10,8 @@ import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 
 export function ProductDeleteAction({ id }: Readonly<{ id: string }>) {
-   const t = useTranslations('adminProducts')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
    const [open, setOpen] = useState(false)
    const [loading, setLoading] = useState(false)

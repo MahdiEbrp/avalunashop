@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import {
    type MediaProviderId,
    configuredMediaProviders,
@@ -179,7 +180,7 @@ export async function GET(request: Request) {
          const providers = await configuredMediaProviders()
          return NextResponse.json(
             { sources: providers.map((provider) => provider.toLowerCase()) },
-            { headers: { 'Cache-Control': 'no-store' } }
+            { headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
          )
       }
 
@@ -191,7 +192,7 @@ export async function GET(request: Request) {
          )
       }
       return NextResponse.json(await listAssets({ ...parsed.data, source }), {
-         headers: { 'Cache-Control': 'no-store' },
+         headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch (error) {
       console.error('[ADMIN_MEDIA_GET]', error)

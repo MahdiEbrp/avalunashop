@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { carrierCityCode } from '@/lib/carrier-city-code'
 import { resolveLocation } from '@/lib/geography'
 import prisma from '@/lib/prisma'
@@ -120,7 +121,7 @@ export async function GET(req: Request) {
       })
 
       return NextResponse.json(result, {
-         headers: { 'Cache-Control': 'no-store' },
+         headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch (error) {
       console.error('[SHIPPING_METHODS_GET]', error)

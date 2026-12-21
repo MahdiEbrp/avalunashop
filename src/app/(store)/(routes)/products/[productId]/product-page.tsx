@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Breadcrumb } from '@/components/product/breadcrumb'
 import { BuyBox } from '@/components/product/buy-box'
 import { ExpertReviewSection } from '@/components/product/expert-review-section'
@@ -41,7 +42,7 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
    const [{ productId }, t] = await Promise.all([
       params,
-      getTranslations('productDetail'),
+      getTranslations(MESSAGE_NAMESPACE.productDetail),
    ])
    const product = await prisma.product.findFirst({
       where: { id: productId, status: 'PUBLISHED' },
@@ -72,7 +73,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
    }
 }
 
-const faDigits = new Intl.NumberFormat('fa-IR')
+const faDigits = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /** Scalar key/value pairs from the free-form `metadata` JSON column. */
 function metadataSpecs(metadata: unknown): { label: string; value: string }[] {
@@ -128,8 +129,8 @@ export default async function Product({
 }>) {
    const { productId } = await params
    const [t, pdpT] = await Promise.all([
-      getTranslations('productDetail'),
-      getTranslations('pdp'),
+      getTranslations(MESSAGE_NAMESPACE.productDetail),
+      getTranslations(MESSAGE_NAMESPACE.pdp),
    ])
 
    const product = await prisma.product.findFirst({

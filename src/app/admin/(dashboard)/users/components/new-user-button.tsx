@@ -1,4 +1,6 @@
 'use client'
+
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import {
    DropdownMenu,
@@ -25,7 +27,7 @@ import Link from 'next/link'
  * exists.
  */
 export function NewUserButton({ canCreateAdmin }: Readonly<{ canCreateAdmin: boolean }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
 
    return (
       <DropdownMenu>

@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
@@ -77,7 +78,7 @@ function shortDate(value: string | null) {
    const parsed = new Date(value)
    if (Number.isNaN(parsed.getTime())) return null
 
-   return new Intl.DateTimeFormat('fa-IR', {
+   return new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE, {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -110,7 +111,7 @@ function ValueCell({
    revealed: boolean
    onToggle: () => void
 }>) {
-   const t = useTranslations('adminSettings')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminSettings)
 
    if (item.kind === 'secret') {
       return (
@@ -156,8 +157,8 @@ function ValueCell({
 export function SettingsTable({
    initial,
 }: Readonly<{ initial: SettingRowView[] }>) {
-   const t = useTranslations('adminSettings')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminSettings)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const [rows, setRows] = React.useState(initial)
    const [revealed, setRevealed] = React.useState<string[]>([])
    const [draft, setDraft] = React.useState<SettingDraft | null>(null)
@@ -178,7 +179,7 @@ export function SettingsTable({
 
    const reload = React.useCallback(async () => {
       const response = await fetch('/api/admin/settings/keys', {
-         cache: 'no-store',
+         cache: FETCH_CACHE_NO_STORE,
       })
       const payload = (await response.json()) as { settings?: SettingRowView[] }
       if (response.ok && payload.settings) setRows(payload.settings)
@@ -550,8 +551,8 @@ function SettingDialog({
    onCancel: () => void
    onSubmit: (event: { preventDefault: () => void }) => Promise<void>
 }>) {
-   const t = useTranslations('adminSettings')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminSettings)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
 
    return (
       <div

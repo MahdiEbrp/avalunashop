@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import {
@@ -55,8 +56,8 @@ interface UserFormProps {
 }
 
 export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
-   const t = useTranslations('adminUsers')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const params = useParams()
    const router = useRouter()
 
@@ -111,7 +112,7 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                method: 'PATCH',
                headers: { 'content-type': 'application/json' },
                body: JSON.stringify(data),
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             }
          )
 

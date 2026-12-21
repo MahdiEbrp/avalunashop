@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { CompassIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -5,7 +6,7 @@ import Link from 'next/link'
 
 /* A 404 that keeps the visitor inside the shop instead of dead-ending. */
 export default function NotFound() {
-   const t = useTranslations('notFound')
+   const t = useTranslations(MESSAGE_NAMESPACE.notFound)
 
    return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">

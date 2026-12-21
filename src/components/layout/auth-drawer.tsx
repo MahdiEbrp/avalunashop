@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { UserAuthForm } from '@/app/login/components/user-auth-form'
 import { Button } from '@/components/ui/button'
 import { Drawer } from '@/components/ui/drawer'
@@ -14,9 +15,9 @@ export function GuestAuthButton({
    navigation = false,
    className,
 }: Readonly<{ navigation?: boolean; className?: string }>) {
-   const t = useTranslations('authButton')
-   const authT = useTranslations('auth')
-   const navT = useTranslations('mobileBottomNav')
+   const t = useTranslations(MESSAGE_NAMESPACE.authButton)
+   const authT = useTranslations(MESSAGE_NAMESPACE.auth)
+   const navT = useTranslations(MESSAGE_NAMESPACE.mobileBottomNav)
    const trigger = useRef<HTMLAnchorElement>(null)
    const [returnTo, setReturnTo] = useState<string | null>(null)
    const isOpen = returnTo !== null

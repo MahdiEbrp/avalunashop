@@ -1,3 +1,4 @@
+import { FETCH_CACHE_NO_STORE, RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { diffFields, recordAudit } from '@/lib/audit'
 import {
    MAX_UPLOAD_FILE_BYTES,
@@ -117,7 +118,7 @@ export async function POST(request: Request, context: RouteContext) {
          `https://api.cloudinary.com/v1_1/${cloudName}/resources/image/upload/${resourcePath}`,
          {
             headers: { Authorization: `Basic ${authorization}` },
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
             signal: AbortSignal.timeout(8000),
          }
       )
@@ -197,7 +198,7 @@ export async function POST(request: Request, context: RouteContext) {
          )
       }
       return NextResponse.json(result, {
-         headers: { 'Cache-Control': 'no-store' },
+         headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch (error) {
       console.error('[ADMIN_MEDIA_REPLACE_COMPLETE]', error)

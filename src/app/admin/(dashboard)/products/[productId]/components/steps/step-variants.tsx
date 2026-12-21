@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type { OptionAxisDraft } from '@/lib/product-wizard'
 import {
    exceedsVariantCap,
@@ -32,7 +33,7 @@ interface StepVariantsProps {
  * change — which is only true when they are in the same step.
  */
 export function StepVariants({ form, disabled }: Readonly<StepVariantsProps>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
    const axes = form.watch('options') ?? []
    const variants = form.watch('variants') ?? []
    /* The draft stores definition *ids*, not names, so this step cannot tell

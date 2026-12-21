@@ -1,3 +1,4 @@
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { sendMail } from '@/lib/mail'
 import { sendTransactionalSMS } from '@/lib/sms'
 import messages from '@/message/fa.json'
@@ -163,7 +164,7 @@ export async function notifyOrderPaid(input: {
    payable: number
    context?: NotificationContext
 }) {
-   const amount = new Intl.NumberFormat('fa-IR').format(input.payable)
+   const amount = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(input.payable)
 
    /* Captured in a `const`: TypeScript does not carry the truthiness narrowing of
       `input.mobile` into a closure that runs later, and `send` is exactly that. */
@@ -244,7 +245,7 @@ export async function notifyRefundDecision(input: {
    /* Narrowed for the deferred `send` closure below. */
    const email = input.email
 
-   const amount = new Intl.NumberFormat('fa-IR').format(input.amount)
+   const amount = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(input.amount)
    const subject = faT(
       input.approved ? 'refundApprovedSubject' : 'refundDeniedSubject',
       { orderNumber: String(input.orderNumber) }
@@ -282,7 +283,7 @@ export async function notifyRefundReceived(input: {
    /* Narrowed for the deferred `send` closure below. */
    const email = input.email
 
-   const amount = new Intl.NumberFormat('fa-IR').format(input.amount)
+   const amount = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(input.amount)
 
    return deliverNotification({
       channel: 'email',

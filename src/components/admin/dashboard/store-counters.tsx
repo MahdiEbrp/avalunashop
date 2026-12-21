@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type { StoreCounters as Counters } from '@/actions/get-admin-dashboard-overview'
 import { SectionError } from '@/components/admin/dashboard/section-error'
 import { toFaDigits } from '@/lib/dashboard-range'
@@ -13,8 +14,8 @@ import Link from 'next/link'
 export const StoreCounters = ({
    result,
 }: Readonly<{ result: Settled<Counters> }>) => {
-   const t = useTranslations('adminDashboard.counters')
-   const tErrors = useTranslations('adminDashboard.errors')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_counters)
+   const tErrors = useTranslations(MESSAGE_NAMESPACE.adminDashboard_errors)
 
    if (!result.ok) {
       return (

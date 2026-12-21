@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { SettingsLayout } from '@/components/admin/shared/settings-layout'
 import { readHomeShortcutSettings } from '@/lib/home-shortcut-settings'
@@ -20,7 +21,7 @@ export default async function ShortcutSettingsPage() {
    )
    if (!actor || !isPrimaryAdministrator(actor.roles)) notFound()
    const [t, categories, settings] = await Promise.all([
-      getTranslations('adminShortcuts'),
+      getTranslations(MESSAGE_NAMESPACE.adminShortcuts),
       prisma.category.findMany({
          where: { parentId: null, isActive: true },
          select: { id: true, title: true, image: true, sortOrder: true },

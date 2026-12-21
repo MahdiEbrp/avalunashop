@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { ButtonBase } from '@/components/ui/button-base'
@@ -21,7 +22,7 @@ const t = createTranslator({
    namespace: 'adminAttributes',
 })
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 export interface PickableCategory {
    id: string
@@ -84,7 +85,7 @@ export function AttributeCategoriesPicker({
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ categoryIds: [...selected] }),
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
 
          if (!response.ok) {

@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { ChevronLeft, Search } from 'lucide-react'
@@ -13,7 +14,7 @@ import { ADMIN_NAV_ROUTES } from './nav-routes'
 
 /** Label for a path segment, falling back to the raw segment. */
 function useCrumbs(pathname: string) {
-   const t = useTranslations('adminNav')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
 
    return React.useMemo(() => {
       const segments = pathname.split('/').filter(Boolean)
@@ -61,7 +62,7 @@ export function AdminTopbar({
    onOpenSearch?: () => void
    user?: { name: string | null; email: string | null }
 }>) {
-   const t = useTranslations('adminNav')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
    const pathname = usePathname()
    const crumbs = useCrumbs(pathname)
    const shortcut = useShortcutLabel()

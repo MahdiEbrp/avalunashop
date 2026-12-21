@@ -1,3 +1,4 @@
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 /**
  * Compact delta badge shared by the dashboard KPI cards. Colours are semantic
  * only: green for a positive trend, red for negative, neutral otherwise.
@@ -5,7 +6,7 @@
 import { cn } from '@/lib/utils'
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react'
 
-const fa = (value: number) => new Intl.NumberFormat('fa-IR').format(value)
+const fa = (value: number) => new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(value)
 
 const STYLE_BY_DIRECTION = {
    up: 'bg-success/10 text-success',

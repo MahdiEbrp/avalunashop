@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -14,7 +15,7 @@ import { type SyntheticEvent, useState } from 'react'
 import { UserCombobox } from '../../components/switcher'
 
 export default function NewTicketPage() {
-   const t = useTranslations('profileTickets')
+   const t = useTranslations(MESSAGE_NAMESPACE.profileTickets)
    const { authenticated } = useAuthenticated()
    const router = useRouter()
    const [subject, setSubject] = useState('')

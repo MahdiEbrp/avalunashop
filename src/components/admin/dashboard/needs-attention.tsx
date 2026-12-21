@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type { AttentionCounts } from '@/actions/get-admin-dashboard-overview'
 import { SectionError } from '@/components/admin/dashboard/section-error'
 import type { Settled } from '@/lib/settle'
@@ -29,8 +30,8 @@ interface AttentionChip {
 export const NeedsAttention = ({
    result,
 }: Readonly<{ result: Settled<AttentionCounts> }>) => {
-   const t = useTranslations('adminDashboard.attention')
-   const tErrors = useTranslations('adminDashboard.errors')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_attention)
+   const tErrors = useTranslations(MESSAGE_NAMESPACE.adminDashboard_errors)
 
    if (!result.ok) {
       return (

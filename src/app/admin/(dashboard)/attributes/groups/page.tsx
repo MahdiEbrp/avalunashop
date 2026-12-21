@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import prisma from '@/lib/prisma'
 import { getTranslations } from 'next-intl/server'
@@ -7,7 +8,7 @@ import { GroupManager } from './components/group-manager'
 export const dynamic = 'force-dynamic'
 
 export default async function AttributeGroupsPage() {
-   const t = await getTranslations('adminAttributes')
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminAttributes)
    const groups = await prisma.attributeGroup.findMany({
       select: {
          id: true,

@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
@@ -37,7 +38,7 @@ export function DataTable<TData extends RowData>({
    data,
    searchKey,
 }: Readonly<DataTableProps<TData>>) {
-   const t = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.common)
    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
    const table = useTable({
       features: avaluaTableFeatures,

@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import {
    Command,
@@ -43,7 +44,7 @@ interface BrandOption {
 export function SortBy({
    initialData,
 }: Readonly<{ initialData?: string | null }>) {
-   const t = useTranslations('products')
+   const t = useTranslations(MESSAGE_NAMESPACE.products)
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
@@ -90,7 +91,7 @@ export function CategoriesCombobox({
    categories: CategoryOption[]
    initialCategory?: string | null
 }>) {
-   const t = useTranslations('products')
+   const t = useTranslations(MESSAGE_NAMESPACE.products)
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
@@ -176,7 +177,7 @@ export function BrandsCombobox({
    brands: BrandOption[]
    initialBrand?: string | null
 }>) {
-   const t = useTranslations('products')
+   const t = useTranslations(MESSAGE_NAMESPACE.products)
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
@@ -258,7 +259,7 @@ export function BrandsCombobox({
 export function AvailableToggle({
    initialData,
 }: Readonly<{ initialData?: string | null }>) {
-   const t = useTranslations('products')
+   const t = useTranslations(MESSAGE_NAMESPACE.products)
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()

@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ColorPicker } from '@/components/admin/color-picker'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
@@ -54,7 +55,7 @@ function OptionRow({
       React.SetStateAction<{ label: string; color: string }[]>
    >
 }>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
 
    /* Every write is a functional update: the picker fires `onChange` and
       `onPickName` in the same click, so mapping over a captured snapshot let
@@ -175,8 +176,8 @@ export function AttributeCreateDialog({
    categoryIds: string[]
    onCreated: () => void
 }>) {
-   const t = useTranslations('adminProducts')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
 
    const [name, setName] = useState('')
    const [type, setType] = useState<AttributeTypeName>('TEXT')
@@ -219,7 +220,7 @@ export function AttributeCreateDialog({
                   categoryIds,
                })
             ),
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          if (!response.ok) {
             toast.error(commonT('genericError'))

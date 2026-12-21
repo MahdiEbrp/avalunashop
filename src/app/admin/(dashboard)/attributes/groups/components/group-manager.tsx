@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
@@ -24,7 +25,7 @@ const t = createTranslator({
    namespace: 'adminAttributes',
 })
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 export interface GroupRow {
    id: string
@@ -66,7 +67,7 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
             method,
             headers: body ? { 'Content-Type': 'application/json' } : undefined,
             body: body ? JSON.stringify(body) : undefined,
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
 
          if (!response.ok) {

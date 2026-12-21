@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import prisma from '@/lib/prisma'
 import {
    HEALTH_POLICY,
@@ -41,14 +42,14 @@ export async function GET(req: Request) {
                ? 'shared'
                : 'per-instance',
          },
-         { headers: { 'Cache-Control': 'no-store' } }
+         { headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    } catch (error) {
       console.error('[HEALTH]', error)
 
       return NextResponse.json(
          { status: 'fail', database: 'unreachable' },
-         { status: 503, headers: { 'Cache-Control': 'no-store' } }
+         { status: 503, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    }
 }

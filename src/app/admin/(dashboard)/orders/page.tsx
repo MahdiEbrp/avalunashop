@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
@@ -35,8 +36,8 @@ export default async function OrdersPage({
    const params = (await searchParams) ?? {}
    const query = parseOrdersQuery(params)
    const [t, commonT] = await Promise.all([
-      getTranslations('adminOrders'),
-      getTranslations('common'),
+      getTranslations(MESSAGE_NAMESPACE.adminOrders),
+      getTranslations(MESSAGE_NAMESPACE.common),
    ])
    const where = buildOrderWhere(query)
 
@@ -73,7 +74,7 @@ export default async function OrdersPage({
    ])
 
    const totalPages = Math.max(1, Math.ceil(filteredCount / ORDERS_PAGE_SIZE))
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    /* Unit doubles default aggregate() to null — treat it as "no revenue yet". */
    const paidRevenue = revenueAggregate?._sum?.payable ?? 0
    const formattedOrders: OrderColumn[] = orders.map((order) => {

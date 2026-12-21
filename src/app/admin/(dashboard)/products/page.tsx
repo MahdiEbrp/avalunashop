@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminPageSection } from '@/components/admin/shared/page-shell'
@@ -45,13 +46,13 @@ export default async function ProductsPage({
    })
    const where = buildProductWhere(params, categories)
    const filtersActive = hasProductFilters(params)
-   const t = await getTranslations('adminProducts')
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminProducts)
 
    /* Templates, not functions: `PaginationBar` is a Client Component and a
       function cannot cross that boundary. */
    const hrefTemplate = buildProductPageHrefTemplate(params)
    const sizeTemplate = buildProductSizeHrefTemplate(params)
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
    const [
       totalProducts,

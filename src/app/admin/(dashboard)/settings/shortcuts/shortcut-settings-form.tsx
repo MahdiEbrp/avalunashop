@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import { Input } from '@/components/admin/ui/input'
@@ -36,7 +37,7 @@ export function ShortcutSettingsForm({
    categories: CategoryChoice[]
    initialSettings: ShortcutSetting[]
 }>) {
-   const t = useTranslations('adminShortcuts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminShortcuts)
    const router = useRouter()
    const serverEntries = useMemo<ShortcutSetting[]>(
       () =>

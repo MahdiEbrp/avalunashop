@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { redisCredentials } from '@/lib/redis-credentials'
 import { Redis } from '@upstash/redis'
 import { NextResponse } from 'next/server'
@@ -304,7 +305,7 @@ export function tooManyRequests(retryAfterSeconds: number): NextResponse {
          status: 429,
          headers: {
             'Retry-After': String(retryAfterSeconds),
-            'Cache-Control': 'no-store',
+            'Cache-Control': RESPONSE_CACHE_NO_STORE,
          },
       }
    )

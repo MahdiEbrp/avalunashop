@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import type { Brand, Category } from '@/generated/prisma/client'
 import { getPriceBreakdown } from '@/lib/price'
@@ -41,7 +42,7 @@ function Section({
    )
 }
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 export function StepReview({
    form,
@@ -49,7 +50,7 @@ export function StepReview({
    brands,
    onEditStep,
 }: Readonly<StepReviewProps>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
    const values = form.getValues()
    const breakdown = getPriceBreakdown(
       values.price || 0,

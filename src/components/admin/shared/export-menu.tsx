@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import {
    DropdownMenu,
@@ -38,7 +39,7 @@ export function ExportMenu({
    label,
    formats = ['csv'],
 }: Readonly<ExportMenuProps>) {
-   const t = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.common)
    const [pending, setPending] = useState(false)
    const [error, setError] = useState(false)
    const [truncated, setTruncated] = useState(false)
@@ -62,7 +63,7 @@ export function ExportMenu({
 
          if (formats.length > 1) query.set('format', format)
          const response = await fetch(`${endpoint}?${query.toString()}`, {
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          if (!response.ok) throw new Error('EXPORT_FAILED')
          setTruncated(response.headers.get('X-Export-Truncated') === '1')

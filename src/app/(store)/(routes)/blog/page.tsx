@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { BlogPostCard } from '@/components/native/BlogCard'
 import { Button } from '@/components/ui/button'
 import prisma from '@/lib/prisma'
@@ -25,7 +26,7 @@ export default async function Index({
       OR: [{ publishedAt: null }, { publishedAt: { lte: now } }],
    }
    const [t, blogs] = await Promise.all([
-      getTranslations('blog'),
+      getTranslations(MESSAGE_NAMESPACE.blog),
       prisma.blog.findMany({
          where: publicationFilter,
          include: { author: { select: { name: true } } },

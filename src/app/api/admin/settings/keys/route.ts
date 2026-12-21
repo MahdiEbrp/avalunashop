@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import prisma from '@/lib/prisma'
 import { adminActor, forbidden } from '@/lib/require-permission'
 import { isPrimaryAdministrator } from '@/lib/permissions'
@@ -130,7 +131,7 @@ export async function GET(req: Request) {
       "sometimes it 500s" to the next person. */
    return NextResponse.json(
       { settings: await listSettings() },
-      { headers: { 'Cache-Control': 'no-store' } }
+      { headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
    )
 }
 

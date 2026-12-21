@@ -1,4 +1,6 @@
 'use client'
+
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AlertModal } from '@/components/modals/alert-modal'
 import { Heading } from '@/components/native/heading'
 import { Button } from '@/components/ui/button'
@@ -73,8 +75,8 @@ interface AddressFormProps {
 }
 
 export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
-   const t = useTranslations('profile')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.profile)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
 
    const [open, setOpen] = useState(false)
@@ -120,7 +122,7 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
                method: initialData ? 'PATCH' : 'POST',
                headers: { 'Content-Type': 'application/json' },
                body: JSON.stringify(data),
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             }
          )
 
@@ -151,7 +153,7 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
             `/api/addresses/${encodeURIComponent(initialData.id)}`,
             {
                method: 'DELETE',
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             }
          )
 

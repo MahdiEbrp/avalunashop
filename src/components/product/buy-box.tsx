@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Spinner } from '@/components/native/icons'
 import { Button } from '@/components/ui/button'
 import { QuantityStepper } from '@/components/ui/quantity-stepper'
@@ -66,8 +67,8 @@ function BuyBoxInner({
    className?: string
    variant?: LocalCartVariant | null
 }>) {
-   const t = useTranslations('cart')
-   const pdpT = useTranslations('pdp')
+   const t = useTranslations(MESSAGE_NAMESPACE.cart)
+   const pdpT = useTranslations(MESSAGE_NAMESPACE.pdp)
    const { count, fetching, changeCount } = useAddToCart(product, variant)
 
    const breakdown = getPriceBreakdown(product.price, product.discount)
@@ -162,7 +163,7 @@ function BuyBoxInner({
          {cta}
          {product.isAvailable && product.stock > 0 && product.stock <= 5 ? (
             <p className="text-2xs font-semibold text-crimson">
-               فقط {new Intl.NumberFormat('fa-IR').format(product.stock)} عدد
+               فقط {new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(product.stock)} عدد
                باقی مانده است
             </p>
          ) : null}

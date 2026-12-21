@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type { TopProduct } from '@/actions/get-admin-dashboard-overview'
 import { DashboardCard } from '@/components/admin/dashboard/dashboard-card'
 import { SectionError } from '@/components/admin/dashboard/section-error'
@@ -13,8 +14,8 @@ import Link from 'next/link'
 export const TopProducts = ({
    result,
 }: Readonly<{ result: Settled<TopProduct[]> }>) => {
-   const t = useTranslations('adminDashboard.products')
-   const tErrors = useTranslations('adminDashboard.errors')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_products)
+   const tErrors = useTranslations(MESSAGE_NAMESPACE.adminDashboard_errors)
 
    let body: ReactNode
    if (!result.ok) {

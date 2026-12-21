@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -46,7 +47,7 @@ export function UserAuthForm({
    returnTo,
    ...props
 }: Readonly<UserAuthFormProps>) {
-   const t = useTranslations('auth')
+   const t = useTranslations(MESSAGE_NAMESPACE.auth)
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
@@ -175,7 +176,7 @@ function ChangeMethodButton({
    method,
    onChange,
 }: ChangeMethodButtonProps) {
-   const t = useTranslations('auth')
+   const t = useTranslations(MESSAGE_NAMESPACE.auth)
 
    if (method === 'phone')
       return (
@@ -226,7 +227,7 @@ function TryComponents({
    phone,
    setPhone,
 }: TryComponentsProps) {
-   const t = useTranslations('auth')
+   const t = useTranslations(MESSAGE_NAMESPACE.auth)
 
    async function onSubmitEmail() {
       const signal = requestScope.current?.signal
@@ -239,7 +240,7 @@ function TryComponents({
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email }),
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
 
          if (signal?.aborted) return
@@ -269,7 +270,7 @@ function TryComponents({
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ phone }),
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
 
          if (signal?.aborted) return
@@ -391,7 +392,7 @@ function VerifyComponents({
    otp,
    setOtp,
 }: VerifyComponentsProps) {
-   const t = useTranslations('auth')
+   const t = useTranslations(MESSAGE_NAMESPACE.auth)
 
    async function onVerifyOTP() {
       const signal = requestScope.current?.signal
@@ -415,7 +416,7 @@ function VerifyComponents({
                      then clear the copy on this device. */
                   cart: getLocalCart(),
                }),
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             }
          )
 

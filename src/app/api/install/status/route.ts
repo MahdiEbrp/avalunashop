@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { installStatusPayload } from '@/lib/install'
 import { NextResponse } from 'next/server'
 
@@ -21,6 +22,6 @@ export async function GET() {
 
    return NextResponse.json(payload, {
       status: 200,
-      headers: { 'Cache-Control': 'no-store' },
+      headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
    })
 }

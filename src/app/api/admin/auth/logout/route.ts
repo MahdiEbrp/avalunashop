@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { observeRouteHandler } from '@/lib/observability/errors'
 import { terminateSession } from '@/lib/session'
 import { NextResponse } from 'next/server'
@@ -15,6 +16,6 @@ export async function POST(req: Request) {
 export function GET() {
    return NextResponse.json(
       { status: 'fail', message: 'METHOD_NOT_ALLOWED' },
-      { status: 405, headers: { Allow: 'POST', 'Cache-Control': 'no-store' } }
+      { status: 405, headers: { Allow: 'POST', 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
    )
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Loader } from '@/components/ui/loader'
@@ -59,12 +60,12 @@ export interface OrderTrackingView {
 type LoadState =
    'idle' | 'loading' | 'ready' | 'unauthorized' | 'not-found' | 'error'
 
-const money = new Intl.NumberFormat('fa-IR')
+const money = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
-   const t = useTranslations('profile')
-   const commonT = useTranslations('common')
-   const wishlistT = useTranslations('wishlist')
+   const t = useTranslations(MESSAGE_NAMESPACE.profile)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
+   const wishlistT = useTranslations(MESSAGE_NAMESPACE.wishlist)
    const { orderId } = use(params)
    const { authenticated } = useAuthenticated()
    const [order, setOrder] = useState<OrderTrackingView | null>(null)
@@ -98,7 +99,7 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
             `/api/orders/${encodeURIComponent(orderId)}`,
             {
                method: 'GET',
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             }
          )
 

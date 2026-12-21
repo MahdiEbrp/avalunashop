@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AttributeCategoriesPicker } from '@/components/admin/attribute-categories-picker'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { buildCategoryPaths } from '@/lib/category-tree'
@@ -15,7 +16,7 @@ const AttributePage = async ({
    params: Promise<{ attributeId: string }>
 }) => {
    const { attributeId } = await params
-   const t = await getTranslations('adminAttributes')
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminAttributes)
 
    const [attribute, groups, categories, categoryLinks] = await Promise.all([
       prisma.attributeDefinition.findUnique({

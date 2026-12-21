@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { verifyCsrf } from '@/lib/csrf'
 import { type SessionRole, verifyJWT } from '@/lib/jwt'
 import {
@@ -189,7 +190,7 @@ function sessionStoreUnavailable(
       status: 503,
       headers: {
          'Content-Type': 'text/html; charset=utf-8',
-         'Cache-Control': 'no-store',
+         'Cache-Control': RESPONSE_CACHE_NO_STORE,
          'Retry-After': '30',
       },
    })

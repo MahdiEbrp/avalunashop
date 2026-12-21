@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { ButtonBase } from '@/components/ui/button-base'
 import { Loader } from '@/components/ui/loader'
@@ -39,7 +40,7 @@ type LoadState = 'loading' | 'ready' | 'error'
 
 const STARS = [1, 2, 3, 4, 5] as const
 
-const faNumber = new Intl.NumberFormat('fa-IR', { useGrouping: false })
+const faNumber = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, { useGrouping: false })
 
 const STATUS_ERROR_KEYS: Partial<
    Record<
@@ -223,7 +224,7 @@ function ReviewsFilterBar({
 export function UserReviewsSection({
    productId,
 }: Readonly<{ productId: string }>) {
-   const t = useTranslations('reviews')
+   const t = useTranslations(MESSAGE_NAMESPACE.reviews)
    const format = useFormatter()
    const { authenticated } = useAuthenticated()
    const { voted, toggle } = useHelpfulVotes()
@@ -246,7 +247,7 @@ export function UserReviewsSection({
       try {
          const response = await fetch(
             `/api/products/${encodeURIComponent(productId)}/reviews`,
-            { cache: 'no-store' }
+            { cache: FETCH_CACHE_NO_STORE }
          )
          if (!response.ok) {
             setState('error')

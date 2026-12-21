@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { diffFields, recordAudit } from '@/lib/audit'
 import { findMediaUsage } from '@/lib/media-usage'
 import prisma from '@/lib/prisma'
@@ -39,7 +40,7 @@ export async function GET(request: Request, context: RouteContext) {
       const usage = await findMediaUsage(asset)
       return NextResponse.json(
          { asset, usage },
-         { headers: { 'Cache-Control': 'no-store' } }
+         { headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    } catch (error) {
       console.error('[ADMIN_MEDIA_DETAIL_GET]', error)

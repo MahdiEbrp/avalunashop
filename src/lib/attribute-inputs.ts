@@ -1,3 +1,4 @@
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 /**
  * Input behaviour for the attribute controls, as plain functions.
  *
@@ -85,7 +86,7 @@ export function parseNumberInput(raw: string): number | undefined {
 export function formatNumberInput(value?: number): string {
    if (value === undefined || Number.isNaN(value)) return ''
 
-   return new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 20 }).format(
+   return new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, { maximumFractionDigits: 20 }).format(
       value
    )
 }

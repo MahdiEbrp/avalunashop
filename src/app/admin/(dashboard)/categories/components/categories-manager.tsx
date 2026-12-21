@@ -1,5 +1,6 @@
 'use client'
 
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
@@ -28,7 +29,7 @@ const categoriesT = createTranslator({
    messages,
    namespace: 'adminCategories',
 })
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 interface CategoriesManagerProps {
    /** Page-sliced, already-pruned tree — what the user sees. */

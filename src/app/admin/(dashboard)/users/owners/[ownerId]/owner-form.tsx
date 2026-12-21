@@ -1,4 +1,6 @@
 'use client'
+
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { useTranslations } from 'next-intl'
@@ -19,8 +21,8 @@ export function OwnerForm({
       phone: string | null
    }
 }>) {
-   const t = useTranslations('adminUsers')
-   const common = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
+   const common = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
    const [name, setName] = useState(owner.name ?? '')
    const [email, setEmail] = useState(owner.email ?? '')

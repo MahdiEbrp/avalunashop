@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type {
    DashboardKpis,
    RevenueOverview,
@@ -25,9 +26,9 @@ export const KpiRow = ({
    revenueResult: Settled<RevenueOverview>
    kpisResult: Settled<DashboardKpis>
 }>) => {
-   const t = useTranslations('adminDashboard.kpis')
-   const tErrors = useTranslations('adminDashboard.errors')
-   const tPrev = useTranslations('adminDashboard')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_kpis)
+   const tErrors = useTranslations(MESSAGE_NAMESPACE.adminDashboard_errors)
+   const tPrev = useTranslations(MESSAGE_NAMESPACE.adminDashboard)
 
    let revenueValue: number | null = null
    if (kpisResult.ok) {

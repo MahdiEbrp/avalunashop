@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import prisma from '@/lib/prisma'
 import { getTranslations } from 'next-intl/server'
@@ -11,7 +12,7 @@ export default async function AdminTicketPage({
    params,
 }: Readonly<{ params: Promise<{ ticketId: string }> }>) {
    const { ticketId } = await params
-   const t = await getTranslations('adminTickets')
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminTickets)
 
    const ticket = await prisma.ticket.findUnique({
       where: { id: ticketId },

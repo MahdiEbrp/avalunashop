@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { TicketStatusBadge } from '@/app/(store)/(routes)/profile/tickets/components/ticket-status-badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -33,10 +34,10 @@ interface TicketDetail {
    messages: ThreadMessage[]
 }
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 export default function TicketThreadPage() {
-   const t = useTranslations('profileTickets')
+   const t = useTranslations(MESSAGE_NAMESPACE.profileTickets)
    const { authenticated } = useAuthenticated()
    const params = useParams<{ ticketId: string }>()
    const router = useRouter()
@@ -53,7 +54,7 @@ export default function TicketThreadPage() {
 
       async function getTicket() {
          const response = await fetch(`/api/tickets/${ticketId}`, {
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          if (response.status === 404) {
             setMissing(true)
@@ -88,7 +89,7 @@ export default function TicketThreadPage() {
             setBody('')
             router.refresh()
             const refreshed = await fetch(`/api/tickets/${ticketId}`, {
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             })
             if (refreshed.ok) {
                setTicket((await refreshed.json()) as TicketDetail)

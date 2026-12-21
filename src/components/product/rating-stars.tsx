@@ -1,13 +1,14 @@
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import type { CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 import { StarIcon } from 'lucide-react'
 
-const faDigits = new Intl.NumberFormat('fa-IR', {
+const faDigits = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, {
    useGrouping: false,
    minimumFractionDigits: 1,
    maximumFractionDigits: 1,
 })
-const faCount = new Intl.NumberFormat('fa-IR')
+const faCount = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /**
  * Five-star rating with fractional fill. The fill layer is absolutely clipped

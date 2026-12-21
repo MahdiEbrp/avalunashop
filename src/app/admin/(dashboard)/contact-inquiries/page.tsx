@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
@@ -30,7 +31,7 @@ export default async function ContactInquiriesPage({
          : 1
    const pageSize = 25
    const [t, total] = await Promise.all([
-      getTranslations('adminContactInquiries'),
+      getTranslations(MESSAGE_NAMESPACE.adminContactInquiries),
       prisma.contactInquiry.count(),
    ])
    const pages = Math.max(1, Math.ceil(total / pageSize))
@@ -68,7 +69,7 @@ export default async function ContactInquiriesPage({
                            <h2 className="font-semibold">{inquiry.subject}</h2>
                            <p className="text-sm text-muted-foreground">
                               {t('name')}: {inquiry.name} ·{' '}
-                              {new Intl.DateTimeFormat('fa-IR', {
+                              {new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE, {
                                  dateStyle: 'medium',
                                  timeStyle: 'short',
                               }).format(inquiry.createdAt)}

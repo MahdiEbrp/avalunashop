@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { AlertModal } from '@/components/admin/modals/alert-modal'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Button } from '@/components/admin/ui/button'
@@ -29,7 +30,7 @@ interface OrderEntry {
 }
 
 function StatusCell({ isActive }: Readonly<{ isActive: boolean }>) {
-   const t = useTranslations('adminBanners')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminBanners)
    return (
       <span
          className={cn(
@@ -58,11 +59,11 @@ export function BannersTable({
    order: OrderEntry[]
    hasActiveFilters: boolean
 }>) {
-   const t = useTranslations('adminBanners')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminBanners)
    const router = useRouter()
    const [busy, setBusy] = useState(false)
    const [target, setTarget] = useState<string | null>(null)
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
    async function move(index: number, offset: number) {
       const items = [...order]
@@ -303,8 +304,8 @@ function Actions({
    onMove: (index: number, offset: number) => Promise<void>
    onDelete: (id: string) => void
 }>) {
-   const t = useTranslations('adminBanners')
-   const common = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminBanners)
+   const common = useTranslations(MESSAGE_NAMESPACE.common)
    return (
       <div className="flex items-center gap-1">
          <Button

@@ -1,4 +1,6 @@
 'use client'
+
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Label } from '@/components/admin/ui/label'
 import {
    Select,
@@ -28,7 +30,7 @@ export function ParentPicker({
    disabled: boolean
    excludeId?: string
 }>) {
-   const t = useTranslations('adminCategories')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminCategories)
    const excluded = excludeId
       ? collectSubtreeIds(categories, excludeId)
       : new Set<string>()

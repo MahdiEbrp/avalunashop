@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { LogOut, Menu, X } from 'lucide-react'
@@ -35,7 +36,7 @@ const SIDEBAR_PX = 280
 export function AdminMobileNav({
    user,
 }: Readonly<{ user?: { name: string | null; email: string | null } }> = {}) {
-   const t = useTranslations('adminNav')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
    const pathname = usePathname()
    const [open, setOpen] = React.useState(false)
    const [dragX, setDragX] = React.useState(0)

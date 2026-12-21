@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
@@ -35,8 +36,8 @@ export default async function PaymentsPage({
    const params = (await searchParams) ?? {}
    const query = parsePaymentsQuery(params)
    const [t, commonT] = await Promise.all([
-      getTranslations('adminPayments'),
-      getTranslations('common'),
+      getTranslations(MESSAGE_NAMESPACE.adminPayments),
+      getTranslations(MESSAGE_NAMESPACE.common),
    ])
    const where = buildPaymentWhere(query)
 
@@ -72,7 +73,7 @@ export default async function PaymentsPage({
    ])
 
    const totalPages = Math.max(1, Math.ceil(filteredCount / PAYMENTS_PAGE_SIZE))
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    /* Unit doubles default aggregate() to null — treat it as "nothing yet". */
    const successfulAmount = successfulAggregate?._sum?.payable ?? 0
    const formattedPayments: PaymentColumn[] = payments.map((payment) => {

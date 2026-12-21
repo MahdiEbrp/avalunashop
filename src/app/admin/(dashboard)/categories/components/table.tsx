@@ -1,5 +1,6 @@
 'use client'
 
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
@@ -57,7 +58,7 @@ interface CategoryTableProps {
    onChanged: () => void
 }
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 function collectIds(nodes: CategoryNode[]): string[] {
    return nodes.flatMap((node) => [node.id, ...collectIds(node.children)])

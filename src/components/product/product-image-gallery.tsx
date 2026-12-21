@@ -1,5 +1,6 @@
 'use client'
 
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ButtonBase } from '@/components/ui/button-base'
 import { Modal } from '@/components/ui/modal'
 import { preferredScrollBehavior } from '@/lib/motion'
@@ -12,7 +13,7 @@ import type { CSSProperties } from 'react'
 
 import { useVariantImage } from './variant-image-context'
 
-const faDigits = new Intl.NumberFormat('fa-IR', { useGrouping: false })
+const faDigits = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, { useGrouping: false })
 
 /**
  * PDP gallery: Embla main track (swipe on mobile) + thumbnail rail; hover

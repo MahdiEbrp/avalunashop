@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type { LocalCartProduct, LocalCartVariant } from '@/lib/cart'
 import { cn } from '@/lib/utils'
 import {
@@ -71,7 +72,7 @@ export function VariantPurchase({
    sellerName: string
    className?: string
 }>) {
-   const t = useTranslations('pdp')
+   const t = useTranslations(MESSAGE_NAMESPACE.pdp)
    const [selection, setSelection] = useState<VariantSelection>({})
 
    const selected = selectVariantForSelection(variants, selection)

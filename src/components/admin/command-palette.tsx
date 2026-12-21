@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
 import { cn } from '@/lib/utils'
@@ -33,7 +34,7 @@ export function CommandPalette({
    open,
    onOpenChange,
 }: Readonly<CommandPaletteProps>) {
-   const t = useTranslations('adminNav')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
    const router = useRouter()
    const [query, setQuery] = React.useState('')
    const [active, setActive] = React.useState(0)

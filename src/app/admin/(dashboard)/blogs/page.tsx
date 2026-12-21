@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
@@ -24,7 +25,7 @@ export default async function BlogsAdminPage({
    const query = parseBlogsQuery(params)
    const where = buildBlogWhere(query)
    const [t, total, posts] = await Promise.all([
-      getTranslations('adminBlogs'),
+      getTranslations(MESSAGE_NAMESPACE.adminBlogs),
       prisma.blog.count({ where }),
       prisma.blog.findMany({
          where,
@@ -110,7 +111,7 @@ export default async function BlogsAdminPage({
                                  )}
                               </td>
                               <td className="p-3">
-                                 {new Intl.DateTimeFormat('fa-IR').format(
+                                 {new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE).format(
                                     post.createdAt
                                  )}
                               </td>
@@ -154,7 +155,7 @@ export default async function BlogsAdminPage({
                               )}
                            </span>
                            <time dateTime={post.createdAt.toISOString()}>
-                              {new Intl.DateTimeFormat('fa-IR').format(
+                              {new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE).format(
                                  post.createdAt
                               )}
                            </time>

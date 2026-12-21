@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import {
    getDashboardKpis,
    getNeedsAttention,
@@ -41,7 +42,7 @@ export default async function DashboardPage({
 }: Readonly<DashboardPageProps>) {
    const params = (await searchParams) ?? {}
    const range = resolveDashboardRange(params)
-   const t = await getTranslations('adminDashboard')
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminDashboard)
 
    /* Every query is settled independently: one broken query surfaces as an
       inline card error, never as a broken page. */

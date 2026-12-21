@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { JalaliRangeCalendar } from '@/components/admin/dashboard/jalali-range-calendar'
 import { Button } from '@/components/admin/ui/button'
 import { ButtonBase } from '@/components/ui/button-base'
@@ -35,7 +36,7 @@ export const RangeSelector = ({
    /** Preformatted «۱۰ آبان – ۱۵ آبان» label for a custom range. */
    customLabel?: string
 }>) => {
-   const t = useTranslations('adminDashboard.range')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_range)
    const router = useRouter()
    const [open, setOpen] = useState(false)
    const [customOpen, setCustomOpen] = useState(range === 'custom')

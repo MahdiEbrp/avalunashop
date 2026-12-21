@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Heading } from '@/components/native/heading'
 import { ProductCard } from '@/components/product/product-card'
 import { ButtonBase } from '@/components/ui/button-base'
@@ -166,8 +167,8 @@ function ProductsPagination({
    totalPages: number
    filters: ProductsFilters
 }>) {
-   const t = useTranslations('products')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.products)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
 
    if (totalPages <= 1) return null
    return (
@@ -425,7 +426,7 @@ export default async function Products({
    searchParams: Promise<ProductsSearchParams>
 }>) {
    const params = (await searchParams) ?? {}
-   const t = await getTranslations('products')
+   const t = await getTranslations(MESSAGE_NAMESPACE.products)
    const { sort, isAvailable, category, brand, query, requestedPage, orderBy } =
       parseListingParams(params)
    const activeAttributes = parseAttributeFilters(params)

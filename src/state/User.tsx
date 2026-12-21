@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { isVariableValid } from '@/lib/utils'
 import React, { createContext, useContext, useEffect, useState } from 'react'
@@ -57,7 +58,7 @@ function UserStateProvider({
          if (!authenticated) return
 
          const response = await fetch(`/api/profile`, {
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
 
          const json = await response.json()
@@ -76,7 +77,7 @@ function UserStateProvider({
       async function fetchProfile() {
          try {
             const response = await fetch(`/api/profile`, {
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             })
 
             const json = await response.json()

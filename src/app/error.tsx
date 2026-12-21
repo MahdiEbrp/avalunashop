@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { RotateCcwIcon, TriangleAlertIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -15,8 +16,8 @@ export default function StorefrontError({
    error,
    reset,
 }: Readonly<{ error: Error & { digest?: string }; reset: () => void }>) {
-   const t = useTranslations('error')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.error)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
 
    return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">

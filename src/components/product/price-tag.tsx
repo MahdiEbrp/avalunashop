@@ -1,7 +1,8 @@
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import { getPriceBreakdown } from '@/lib/price'
 
-const toman = new Intl.NumberFormat('fa-IR')
+const toman = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /**
  * Price display: struck-through shelf price + bold final price, or only the

@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
@@ -201,7 +202,7 @@ export function MediaLibrary({
    canWrite,
    canDelete,
 }: Readonly<{ canWrite: boolean; canDelete: boolean }>) {
-   const t = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.common)
    const [sources, setSources] = useState<Source[]>([])
    const [source, setSource] = useState<Source | ''>('')
    const [assets, setAssets] = useState<MediaAsset[]>([])
@@ -251,7 +252,7 @@ export function MediaLibrary({
       try {
          if (!source) {
             const response = await fetch('/api/admin/media', {
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             })
             if (!response.ok) throw new Error('دریافت منابع رسانه ناموفق بود.')
             const result = (await response.json()) as { sources: Source[] }
@@ -262,7 +263,7 @@ export function MediaLibrary({
             return
          }
          const response = await fetch(`/api/admin/media?${params}`, {
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          if (!response.ok)
             throw new Error('بارگذاری کتابخانه رسانه ناموفق بود.')
@@ -316,7 +317,7 @@ export function MediaLibrary({
       try {
          const response = await fetch(
             `/api/admin/media/${encodeURIComponent(asset.id)}`,
-            { cache: 'no-store' }
+            { cache: FETCH_CACHE_NO_STORE }
          )
          if (!response.ok) throw new Error('جزئیات رسانه دریافت نشد.')
          const result = (await response.json()) as {

@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { ButtonBase } from '@/components/ui/button-base'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { productPath } from '@/lib/product-url'
@@ -39,7 +40,7 @@ export function MobileProductTopBar({
    useEffect(() => {
       if (!authenticated) return
       const controller = new AbortController()
-      fetch('/api/wishlist', { cache: 'no-store', signal: controller.signal })
+      fetch('/api/wishlist', { cache: FETCH_CACHE_NO_STORE, signal: controller.signal })
          .then((response) => (response.ok ? response.json() : []))
          .then((list: unknown) => {
             if (Array.isArray(list)) {
@@ -73,7 +74,7 @@ export function MobileProductTopBar({
             method: next ? 'POST' : 'DELETE',
             body: JSON.stringify({ productId, connect: next }),
             headers: { 'Content-Type': 'application/json' },
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          if (!response.ok) setWishlisted(!next)
       } catch {

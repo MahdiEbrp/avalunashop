@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { adminOnly } from '@/lib/admin-scope'
 import prisma from '@/lib/prisma'
@@ -23,7 +24,7 @@ export default async function OwnerPage({
       select: { id: true, name: true, email: true, phone: true },
    })
    if (!owner) notFound()
-   const t = await getTranslations('adminUsers')
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminUsers)
    return (
       <main className="space-y-4 py-5 sm:py-6" dir="rtl">
          <AdminPageHeader

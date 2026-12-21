@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { PaginationBar } from '@/components/admin/shared/pagination-bar'
@@ -25,8 +26,8 @@ export default async function TicketsPage({
    const params = (await searchParams) ?? {}
    const query = parseTicketQuery(params)
    const where = buildTicketWhere(query)
-   const t = await getTranslations('adminTickets')
-   const commonT = await getTranslations('common')
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminTickets)
+   const commonT = await getTranslations(MESSAGE_NAMESPACE.common)
 
    const [total, open, pending, resolved, closed, filtered, tickets] =
       await Promise.all([
@@ -62,7 +63,7 @@ export default async function TicketsPage({
    const waitingOnUs = open
    const waitingOnThem = pending
 
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    const activeStatus = query.status ?? 'all'
 
    const tabs = [

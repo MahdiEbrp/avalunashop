@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import * as React from 'react'
 
 /**
@@ -22,7 +23,7 @@ export function useAdminLogout() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: '{}',
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          if (response.status === 200) globalThis.location.reload()
       } catch {

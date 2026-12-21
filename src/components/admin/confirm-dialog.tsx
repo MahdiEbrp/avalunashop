@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import {
    Dialog,
    DialogContent,
@@ -49,7 +50,7 @@ export function ConfirmDialog({
    loading = false,
    tone = 'danger',
 }: Readonly<ConfirmDialogProps>) {
-   const t = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.common)
 
    return (
       <Dialog open={open} onOpenChange={onOpenChange}>

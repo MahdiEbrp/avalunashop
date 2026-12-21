@@ -1,4 +1,6 @@
 'use client'
+
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { ButtonBase } from '@/components/ui/button-base'
@@ -95,8 +97,8 @@ export interface ShippingFormData {
 export function ShippingForm({
    initialData,
 }: Readonly<{ initialData?: ShippingFormData }>) {
-   const t = useTranslations('adminShipping')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminShipping)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
    const editingId = initialData?.id ?? ''
    const [draft, setDraft] = useState<Draft>(

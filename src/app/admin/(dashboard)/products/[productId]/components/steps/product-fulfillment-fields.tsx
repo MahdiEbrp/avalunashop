@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import {
    FormControl,
    FormDescription,
@@ -24,7 +25,7 @@ export function ProductFulfillmentFields({
    form,
    disabled,
 }: Readonly<{ form: UseFormReturn<ProductFormValues>; disabled: boolean }>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
    return (
       <>
          {fields.map(([name, label]) => (

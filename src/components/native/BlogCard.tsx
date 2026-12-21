@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { useTranslations } from 'next-intl'
 import Image from 'next/image'
@@ -12,7 +13,7 @@ export interface BlogPost {
 }
 
 export function BlogPostCard({ post }: Readonly<{ post: BlogPost }>) {
-   const t = useTranslations('blogCard')
+   const t = useTranslations(MESSAGE_NAMESPACE.blogCard)
    const { title, image, slug, author } = post
 
    return (

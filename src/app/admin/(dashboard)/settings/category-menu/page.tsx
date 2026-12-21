@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { SettingsLayout } from '@/components/admin/shared/settings-layout'
 import { readCategoryMenuSettings } from '@/lib/category-menu-settings'
@@ -20,7 +21,7 @@ export default async function CategoryMenuPage() {
       })
    )
    if (!actor || !isPrimaryAdministrator(actor.roles)) notFound()
-   const t = await getTranslations('adminCategoryMenu')
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminCategoryMenu)
    const [categories, settings] = await Promise.all([
       prisma.category.findMany({
          select: { id: true, title: true, parentId: true, sortOrder: true },

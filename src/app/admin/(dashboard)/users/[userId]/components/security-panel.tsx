@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
@@ -42,7 +43,7 @@ function fieldError(t: Translator, problem: Problem) {
             t('passwordTooShort') +
             ' ' +
             t('passwordRule', {
-               count: new Intl.NumberFormat('fa-IR').format(
+               count: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
                   problem.minLength ?? PASSWORD_MIN_LENGTH
                ),
             })
@@ -87,7 +88,7 @@ async function signOutLocally(): Promise<void> {
 }
 
 export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    const router = useRouter()
    const [form, setForm] = React.useState({
       currentPassword: '',
@@ -114,7 +115,7 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
       const load = async () => {
          try {
             const response = await fetch('/api/admin/auth/credential-state', {
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             })
             const payload = (await response.json()) as { hasPassword?: boolean }
             /* The `cancelled` guard is for a closed tab: the request outlives

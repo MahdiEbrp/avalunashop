@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { Label } from '@/components/admin/ui/label'
@@ -31,7 +32,7 @@ export function UserAuthForm({
    className,
    ...props
 }: Readonly<UserAuthFormProps>) {
-   const t = useTranslations('adminAuth')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminAuth)
    const [method, setMethod] = React.useState<'password' | 'otp'>('password')
    const [step, setStep] = React.useState<'email' | 'otp'>('email')
    const [email, setEmail] = React.useState('')
@@ -49,7 +50,7 @@ export function UserAuthForm({
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, password }),
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
 
          if (response.ok) {
@@ -76,7 +77,7 @@ export function UserAuthForm({
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email }),
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
 
          if (!response.ok) {
@@ -103,7 +104,7 @@ export function UserAuthForm({
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, OTP: otp }),
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
 
          if (response.ok) {

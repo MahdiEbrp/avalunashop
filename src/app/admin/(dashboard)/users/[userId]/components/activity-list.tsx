@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { format } from 'date-fns-jalali'
 import { useTranslations } from 'next-intl'
 
@@ -62,7 +63,7 @@ export function ActivityList({
    total: number
    pageSize: number
 }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    const pageCount = Math.max(1, Math.ceil(total / pageSize))
 
    if (rows.length === 0) {

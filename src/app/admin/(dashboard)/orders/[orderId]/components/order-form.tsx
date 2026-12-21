@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import {
    Form,
@@ -39,8 +40,8 @@ interface OrderFormProps {
 }
 
 export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
-   const t = useTranslations('adminOrders')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminOrders)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const params = useParams()
    const router = useRouter()
    const [loading, setLoading] = useState(false)
@@ -67,7 +68,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
                method: 'PATCH',
                headers: { 'content-type': 'application/json' },
                body: JSON.stringify(data),
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             }
          )
 

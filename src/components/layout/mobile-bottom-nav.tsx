@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ContentIcon } from '@/components/content/content-icon'
 import { useStorefrontContent } from '@/components/content/content-provider'
 import { ButtonBase } from '@/components/ui/button-base'
@@ -15,7 +16,7 @@ import { usePathname } from 'next/navigation'
 
 import { GuestAuthButton } from './auth-drawer'
 
-const faCount = new Intl.NumberFormat('fa-IR')
+const faCount = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 const itemClass = (active: boolean) =>
    cn(
       'flex h-full flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors',
@@ -36,7 +37,7 @@ export function MobileBottomNav() {
 }
 
 function MobileBottomNavInner() {
-   const t = useTranslations('mobileBottomNav')
+   const t = useTranslations(MESSAGE_NAMESPACE.mobileBottomNav)
    const { content } = useStorefrontContent()
    const pathname = usePathname()
    const { authenticated } = useAuthenticated()

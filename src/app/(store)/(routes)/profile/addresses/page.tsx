@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader } from '@/components/ui/loader'
@@ -15,7 +16,7 @@ import type { AddressColumn } from './components/table'
 import { AddressTable } from './components/table'
 
 export default function AddressesPage() {
-   const t = useTranslations('profile')
+   const t = useTranslations(MESSAGE_NAMESPACE.profile)
    const { authenticated } = useAuthenticated()
    const [addresses, setAddresses] = useState(null)
    const pathname = usePathname()
@@ -24,7 +25,7 @@ export default function AddressesPage() {
       async function getOrder() {
          try {
             const response = await fetch(`/api/addresses`, {
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             })
 
             const json = await response.json()
