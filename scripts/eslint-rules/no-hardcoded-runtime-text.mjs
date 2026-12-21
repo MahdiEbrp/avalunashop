@@ -63,6 +63,21 @@ function isNamedConstant(node) {
    return false
 }
 
+// next/font's build-time transform reads the AST, not evaluated constants.
+// Its options must remain literal so Turbopack can produce font assets.
+function isFontLoaderOption(node, fontLoaders) {
+   let current = node
+   while (current.parent && current.parent.type !== 'CallExpression')
+      current = current.parent
+   const call = current.parent
+   return (
+      call?.callee?.type === 'Identifier' &&
+      fontLoaders.has(call.callee.name) &&
+      current.type === 'ObjectExpression' &&
+      call.arguments.includes(current)
+   )
+}
+
 function isStyleLiteral(node) {
    for (let current = node.parent; current; current = current.parent) {
       if (current.type === 'JSXAttribute' && current.name.name === 'className')
@@ -158,6 +173,18 @@ const noHardcodedRuntimeText = {
       },
    },
    create(context) {
+      const fontLoaders = new Set(
+         context.sourceCode.ast.body
+            .filter(
+               (statement) =>
+                  statement.type === 'ImportDeclaration' &&
+                  typeof statement.source.value === 'string' &&
+                  statement.source.value.startsWith('next/font/')
+            )
+            .flatMap((statement) =>
+               statement.specifiers.map((specifier) => specifier.local.name)
+            )
+      )
       return {
          JSXText(node) {
             if (node.value.trim())
@@ -167,6 +194,7 @@ const noHardcodedRuntimeText = {
             if (
                typeof node.value !== 'string' ||
                !node.value.trim() ||
+               isFontLoaderOption(node, fontLoaders) ||
                isStructural(node)
             )
                return

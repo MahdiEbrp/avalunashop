@@ -9,10 +9,6 @@ import { Baloo_Bhaijaan_2 } from 'next/font/google'
 
 import './globals.css'
 
-const ARABIC = 'arabic' as const
-const LATIN = 'latin' as const
-const SWAP = 'swap' as const
-const FONT_BALOO = '--font-baloo' as const
 const PERSIAN_LOCALE = 'fa' as const
 const SITE = 'site' as const
 const TITLE_DEFAULT = 'titleDefault' as const
@@ -26,9 +22,9 @@ const KW_HAIR_ACCESSORIES = 'kwHairAccessories' as const
 const NAME = 'name' as const
 
 const baloo = Baloo_Bhaijaan_2({
-   subsets: [ARABIC, LATIN],
-   display: SWAP,
-   variable: FONT_BALOO,
+   subsets: ['arabic', 'latin'],
+   display: 'swap',
+   variable: '--font-baloo',
 })
 
 const siteT = createTranslator({
