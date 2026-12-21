@@ -1,6 +1,9 @@
 import type { EditablePage, EditablePageId } from '@/lib/content-schema'
 import { getTranslations } from 'next-intl/server'
 
+const TITLE = 'title' as const
+const INTRO = 'intro' as const
+
 const pageDefinitions = [
    { id: 'about', namespace: 'aboutPage', count: 2 },
    { id: 'faq', namespace: 'faqPage', count: 5 },
@@ -25,15 +28,29 @@ export async function getEditablePageDefaults(): Promise<
          return [
             id,
             {
-               title: typed('title'),
-               intro: typed('intro'),
+               title: typed(TITLE),
+               intro: typed(INTRO),
                updatedAt: null,
-               sections: Array.from({ length: count }, (_, index) => ({
-                  id: `section-${index + 1}`,
-                  heading: typed(`section${index + 1}Title`),
-                  body: typed(`section${index + 1}Body`),
-                  group: '',
-               })),
+               sections: Array.from({ length: count }, (_, index) => {
+                  const formatSectionIndex_1 = () => {
+                     const formatted = `section-${index + 1}` as const
+                     return formatted
+                  }
+                  const formatSectionIndex_1Title = () => {
+                     const formatted = `section${index + 1}Title` as const
+                     return formatted
+                  }
+                  const formatSectionIndex_1Body = () => {
+                     const formatted = `section${index + 1}Body` as const
+                     return formatted
+                  }
+                  return {
+                     id: formatSectionIndex_1(),
+                     heading: typed(formatSectionIndex_1Title()),
+                     body: typed(formatSectionIndex_1Body()),
+                     group: '',
+                  }
+               }),
             },
          ] as const
       })

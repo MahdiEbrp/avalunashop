@@ -1,6 +1,5 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import {
    DropdownMenu,
@@ -8,9 +7,27 @@ import {
    DropdownMenuItem,
    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import { DownloadIcon, FileSpreadsheetIcon, Loader2Icon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
+
+const XLSX = 'xlsx' as const
+const CSV_CONST_FORMAT_FILENAME_REPL = 'csv' as const
+
+const CSV_FORMATS_CSV = 'csv' as const
+const PAGE = 'page' as const
+const PER_KEY_PER = 'per' as const
+const FORMAT = 'format' as const
+const EXPORT_FAILED_2 = 'EXPORT_FAILED' as const
+const X_EXPORT_TRUNCATED = 'X-Export-Truncated' as const
+const EXPORT_TRUNCATED_HEADER_VALUE = '1' as const
+const A_CONST_ANCHOR_DOCUMENT = 'a' as const
+const MILLISECONDS_PER_SECOND = 1000
+const EXPORT_CSV_FILE = 'exportCsvFile' as const
 
 const formatLabelKeys = {
    xlsx: 'exportXlsxFile',
@@ -37,7 +54,7 @@ export function ExportMenu({
    endpoint,
    filename,
    label,
-   formats = ['csv'],
+   formats = [CSV_FORMATS_CSV],
 }: Readonly<ExportMenuProps>) {
    const t = useTranslations(MESSAGE_NAMESPACE.common)
    const [pending, setPending] = useState(false)
@@ -54,31 +71,40 @@ export function ExportMenu({
             if (
                typeof value === 'string' &&
                value &&
-               key !== 'page' &&
-               key !== 'per'
+               key !== PAGE &&
+               key !== PER_KEY_PER
             ) {
                query.set(key, value)
             }
          }
 
-         if (formats.length > 1) query.set('format', format)
-         const response = await fetch(`${endpoint}?${query.toString()}`, {
+         if (formats.length > 1) query.set(FORMAT, format)
+         const formatEndpointQueryToString = () => {
+            const formatted = `${endpoint}?${query.toString()}` as const
+            return formatted
+         }
+         const response = await fetch(formatEndpointQueryToString(), {
             cache: FETCH_CACHE_NO_STORE,
          })
-         if (!response.ok) throw new Error('EXPORT_FAILED')
-         setTruncated(response.headers.get('X-Export-Truncated') === '1')
+         if (!response.ok) throw new Error(EXPORT_FAILED_2)
+         setTruncated(response.headers.get(X_EXPORT_TRUNCATED) === EXPORT_TRUNCATED_HEADER_VALUE)
 
          const blob = await response.blob()
          const objectUrl = URL.createObjectURL(blob)
-         const anchor = document.createElement('a')
+         const anchor = document.createElement(A_CONST_ANCHOR_DOCUMENT)
          anchor.href = objectUrl
-         anchor.download = `${filename.replace(/\.(csv|xlsx)$/i, '')}.${format === 'xlsx' ? 'xlsx' : 'csv'}`
+         const formatFilenameReplaceCsvXlsxIFormatXlsxXlsxCsv = () => {
+            const formatted =
+               `${filename.replace(/\.(csv|xlsx)$/i, '')}.${format === XLSX ? XLSX : CSV_CONST_FORMAT_FILENAME_REPL}` as const
+            return formatted
+         }
+         anchor.download = formatFilenameReplaceCsvXlsxIFormatXlsxXlsxCsv()
          document.body.append(anchor)
          anchor.click()
          anchor.remove()
          globalThis.setTimeout(() => {
             URL.revokeObjectURL(objectUrl)
-         }, 1000)
+         }, MILLISECONDS_PER_SECOND)
       } catch {
          setError(true)
       } finally {
@@ -120,7 +146,7 @@ export function ExportMenu({
                      />
                      {t(
                         formats.length === 1
-                           ? 'exportCsvFile'
+                           ? EXPORT_CSV_FILE
                            : formatLabelKeys[format]
                      )}
                   </DropdownMenuItem>

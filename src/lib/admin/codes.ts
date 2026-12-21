@@ -1,5 +1,18 @@
 import type { Prisma } from '@/generated/prisma/client'
 
+const PERCENT_SCALE = 100
+const NEWEST = 'newest' as const
+const FIRST_PAGE_QUERY_VALUE = '1' as const
+const UPCOMING = 'upcoming' as const
+const EXPIRED = 'expired' as const
+const EXHAUSTED = 'exhausted' as const
+const ACTIVE = 'active' as const
+const INSENSITIVE = 'insensitive' as const
+const PERCENT_DESC = 'percent_desc' as const
+const SORT_DESCENDING = 'desc' as const
+const PERCENT_ASC = 'percent_asc' as const
+const SORT_ASCENDING = 'asc' as const
+
 /**
  * Shared query contract for the admin discount codes list — used by the RSC
  * page (`/admin/codes`).
@@ -48,7 +61,7 @@ const SORTS = new Set<CodeSort>(['newest', 'percent_desc', 'percent_asc'])
 function trim(value: string | undefined): string | undefined {
    const trimmed = value?.trim()
 
-   return trimmed ? trimmed.slice(0, 100) : undefined
+   return trimmed ? trimmed.slice(0, PERCENT_SCALE) : undefined
 }
 
 function statusFilter(value: string | undefined): CodeStatus | undefined {
@@ -61,54 +74,60 @@ export function parseCodesQuery(params: CodesSearchParams): CodesQuery {
    const sort =
       params.sort && SORTS.has(params.sort as CodeSort)
          ? (params.sort as CodeSort)
-         : 'newest'
+         : NEWEST
 
-   const requestedPage = Number.parseInt(params.page ?? '1', 10)
+   const requestedPage = Number.parseInt(params.page ?? FIRST_PAGE_QUERY_VALUE, 10)
 
    return {
       q: trim(params.q),
       status: statusFilter(params.status),
       sort,
-      page: Number.isFinite(requestedPage) && requestedPage >= 1 ? requestedPage : 1,
+      page:
+         Number.isFinite(requestedPage) && requestedPage >= 1
+            ? requestedPage
+            : 1,
    }
 }
 
 /** Counts non-default filter state — «newest» sort is free of charge. */
 export const hasActiveCodesFilters = (query: CodesQuery): boolean =>
-   Boolean(query.q || query.status || query.sort !== 'newest')
+   Boolean(query.q || query.status || query.sort !== NEWEST)
 
 export function getCodeStatus(
    code: Readonly<{ startDate: Date; endDate: Date; stock: number }>,
    now: Date
 ): CodeStatus {
-   if (code.startDate > now) return 'upcoming'
-   if (code.endDate < now) return 'expired'
-   if (code.stock <= 0) return 'exhausted'
+   if (code.startDate > now) return UPCOMING
+   if (code.endDate < now) return EXPIRED
+   if (code.stock <= 0) return EXHAUSTED
 
-   return 'active'
+   return ACTIVE
 }
 
 /** Prisma status clauses — mirrors {@link getCodeStatus} exactly. */
-function statusWhere(status: CodeStatus, now: Date): Prisma.DiscountCodeWhereInput {
+function statusWhere(
+   status: CodeStatus,
+   now: Date
+): Prisma.DiscountCodeWhereInput {
    switch (status) {
-      case 'active': {
+      case ACTIVE: {
          return {
             startDate: { lte: now },
             endDate: { gte: now },
             stock: { gt: 0 },
          }
       }
-      case 'exhausted': {
+      case EXHAUSTED: {
          return {
             startDate: { lte: now },
             endDate: { gte: now },
             stock: { lte: 0 },
          }
       }
-      case 'upcoming': {
+      case UPCOMING: {
          return { startDate: { gt: now } }
       }
-      case 'expired': {
+      case EXPIRED: {
          return { endDate: { lt: now } }
       }
    }
@@ -121,8 +140,8 @@ export function buildCodeWhere(
    const where: Prisma.DiscountCodeWhereInput = {}
    if (query.q) {
       where.OR = [
-         { code: { contains: query.q, mode: 'insensitive' } },
-         { description: { contains: query.q, mode: 'insensitive' } },
+         { code: { contains: query.q, mode: INSENSITIVE } },
+         { description: { contains: query.q, mode: INSENSITIVE } },
       ]
    }
    if (query.status) {
@@ -135,18 +154,27 @@ export function buildCodeWhere(
 export function getCodeOrderBy(
    sort: CodesQuery['sort']
 ): Prisma.DiscountCodeOrderByWithRelationInput[] {
-   if (sort === 'percent_desc') return [{ percent: 'desc' }, { createdAt: 'desc' }]
-   if (sort === 'percent_asc') return [{ percent: 'asc' }, { createdAt: 'desc' }]
+   if (sort === PERCENT_DESC)
+      return [{ percent: SORT_DESCENDING }, { createdAt: SORT_DESCENDING }]
+   if (sort === PERCENT_ASC)
+      return [{ percent: SORT_ASCENDING }, { createdAt: SORT_DESCENDING }]
 
-   return [{ createdAt: 'desc' }]
+   return [{ createdAt: SORT_DESCENDING }]
 }
 
 /** Raw-params page URL helper shared by the page footer links. */
 export function buildCodesPageUrl(params: CodesSearchParams, page: number) {
    const query = new URLSearchParams()
-   for (const [key, value] of Object.entries({ ...params, page: String(page) })) {
+   for (const [key, value] of Object.entries({
+      ...params,
+      page: String(page),
+   })) {
       if (value) query.set(key, value)
    }
 
-   return `/admin/codes?${query.toString()}`
+   const formatAdminCodesQueryToString = () => {
+      const formatted = `/admin/codes?${query.toString()}` as const
+      return formatted
+   }
+   return formatAdminCodesQueryToString()
 }

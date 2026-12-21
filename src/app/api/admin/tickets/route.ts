@@ -9,6 +9,16 @@ import {
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 
+const TICKETS = 'tickets' as const
+const READ = 'read' as const
+const Q_Q_URL_SEARCH_PARAMS_GET = 'q' as const
+const STATUS = 'status' as const
+const PRIORITY = 'priority' as const
+const PAGE = 'page' as const
+const ADMIN_TICKETS_GET_2 = '[ADMIN_TICKETS_GET]' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+
 /**
  * The support queue.
  *
@@ -17,15 +27,15 @@ import { NextResponse } from 'next/server'
  * together. Listing does not need a write path, so it does not have one.
  */
 export async function GET(req: Request) {
-   if (!(await requirePermission(req, 'tickets', 'read'))) return forbidden()
+   if (!(await requirePermission(req, TICKETS, READ))) return forbidden()
 
    try {
       const url = new URL(req.url)
       const query = parseTicketQuery({
-         q: url.searchParams.get('q') ?? undefined,
-         status: url.searchParams.get('status') ?? undefined,
-         priority: url.searchParams.get('priority') ?? undefined,
-         page: url.searchParams.get('page') ?? undefined,
+         q: url.searchParams.get(Q_Q_URL_SEARCH_PARAMS_GET) ?? undefined,
+         status: url.searchParams.get(STATUS) ?? undefined,
+         priority: url.searchParams.get(PRIORITY) ?? undefined,
+         page: url.searchParams.get(PAGE) ?? undefined,
       })
       const where = buildTicketWhere(query)
 
@@ -45,7 +55,9 @@ export async function GET(req: Request) {
                priority: true,
                lastMessageAt: true,
                createdAt: true,
-               customer: { select: { id: true, name: true, email: true, phone: true } },
+               customer: {
+                  select: { id: true, name: true, email: true, phone: true },
+               },
                order: { select: { id: true, number: true } },
                _count: { select: { messages: true } },
             },
@@ -54,7 +66,10 @@ export async function GET(req: Request) {
 
       return NextResponse.json({ tickets, total, filtered })
    } catch (error) {
-      console.error('[ADMIN_TICKETS_GET]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(ADMIN_TICKETS_GET_2, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }

@@ -1,10 +1,18 @@
 'use client'
 
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import type { UserSegment } from '@/lib/admin/users'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
+
+const PAGE = 'page' as const
+const ALL_IF_ID_ALL_NEXT_D = 'all' as const
+const TYPE = 'type' as const
+const ADMIN_USERS = '/admin/users' as const
 
 /**
  * The four segments, as links rather than a control with state.
@@ -45,11 +53,15 @@ export function SegmentTabs({
       const next = new URLSearchParams(params.toString())
       /* Switching segment resets to page 1: page 4 of "all" is not page 4 of
          "admins", and keeping it lands on an empty page. */
-      next.delete('page')
-      if (id === 'all') next.delete('type')
-      else next.set('type', id)
+      next.delete(PAGE)
+      if (id === ALL_IF_ID_ALL_NEXT_D) next.delete(TYPE)
+      else next.set(TYPE, id)
       const query = next.toString()
-      return query ? `/admin/users?${query}` : '/admin/users'
+      const formatAdminUsersQuery = () => {
+         const formatted = `/admin/users?${query}` as const
+         return formatted
+      }
+      return query ? formatAdminUsersQuery() : ADMIN_USERS
    }
 
    return (
@@ -59,11 +71,15 @@ export function SegmentTabs({
       >
          {TABS.map((tab) => {
             const isActive = tab.id === active
+            const formatSegmentTabId = () => {
+               const formatted = `segment_${tab.id}` as const
+               return formatted
+            }
             return (
                <Link
                   key={tab.id}
                   href={hrefFor(tab.id)}
-                  aria-current={isActive ? 'page' : undefined}
+                  aria-current={isActive ? PAGE : undefined}
                   className={[
                      'flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors',
                      isActive
@@ -71,7 +87,7 @@ export function SegmentTabs({
                         : 'text-muted-foreground hover:bg-secondary/60',
                   ].join(' ')}
                >
-                  {t(`segment_${tab.id}`)}
+                  {t(formatSegmentTabId())}
                   <span
                      className={[
                         'rounded-md px-1.5 text-2xs tabular-nums',

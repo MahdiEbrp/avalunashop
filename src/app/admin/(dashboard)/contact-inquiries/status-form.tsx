@@ -4,6 +4,10 @@ import { ButtonBase } from '@/components/ui/button-base'
 import { SelectField } from '@/components/ui/select-field'
 import { type SyntheticEvent, useState } from 'react'
 
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const UPDATE_FAILED = 'Update failed' as const
+
 type Status = 'OPEN' | 'IN_PROGRESS' | 'CLOSED'
 interface Labels {
    open: string
@@ -33,21 +37,30 @@ export function InquiryStatusForm({
       setPending(true)
       setMessage('')
       try {
+         const formatApiAdminContactInquiriesEncodeUricomponent_ = () => {
+            const formatted =
+               `/api/admin/contact-inquiries/${encodeURIComponent(id)}` as const
+            return formatted
+         }
          const response = await fetch(
-            `/api/admin/contact-inquiries/${encodeURIComponent(id)}`,
+            formatApiAdminContactInquiriesEncodeUricomponent_(),
             {
-               method: 'PATCH',
-               headers: { 'content-type': 'application/json' },
+               method: HTTP_PATCH_METHOD,
+               headers: { 'content-type': JSON_CONTENT_TYPE },
                body: JSON.stringify({ status }),
             }
          )
-         if (!response.ok) throw new Error('Update failed')
+         if (!response.ok) throw new Error(UPDATE_FAILED)
          setMessage(labels.updated)
       } catch {
          setMessage(labels.failed)
       } finally {
          setPending(false)
       }
+   }
+   const formatStatusId = () => {
+      const formatted = `status-${id}` as const
+      return formatted
    }
    return (
       <form
@@ -56,11 +69,11 @@ export function InquiryStatusForm({
          }}
          className="flex flex-wrap items-center gap-2"
       >
-         <label className="sr-only" htmlFor={`status-${id}`}>
+         <label className="sr-only" htmlFor={formatStatusId()}>
             {labels.save}
          </label>
          <SelectField
-            id={`status-${id}`}
+            id={formatStatusId()}
             value={status}
             onChange={(event) => {
                setStatus(event.target.value as Status)

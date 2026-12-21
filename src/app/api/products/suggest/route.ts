@@ -1,4 +1,3 @@
-import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import prisma from '@/lib/prisma'
 import {
    SEARCH_SUGGEST_POLICY,
@@ -7,8 +6,26 @@ import {
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { normalizeSearchInput, searchVariants } from '@/lib/search'
 import { NextResponse } from 'next/server'
+
+const VERCEL_ENABLED_ENV_VALUE = '1' as const
+const X_VERCEL_FORWARDED_FOR = 'x-vercel-forwarded-for' as const
+const TRUE = 'true' as const
+const CF_CONNECTING_IP = 'cf-connecting-ip' as const
+const SEARCH_SUGGEST = 'search-suggest' as const
+const SUGGEST_RATE_LIMIT_LIMITER_UNAVAILABLE_SEARCH_IS_FAILING_O =
+   '[SUGGEST_RATE_LIMIT] limiter unavailable; search is failing open' as const
+const Q_CONST_RAW_SEARCH_PARAMS = 'q' as const
+const LIMIT_80 = 80
+const PAIR_COUNT = 2
+const INSENSITIVE = 'insensitive' as const
+const PUBLISHED_2 = 'PUBLISHED' as const
+const SORT_DESCENDING = 'desc' as const
+const PERSIAN_REGION_LOCALE = 'fa-IR' as const
+const LIMIT_4 = 4
+const SUGGEST_2 = '[SUGGEST]' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -26,26 +43,24 @@ export async function GET(req: Request) {
       // Trust edge-specific identity only when this deployment actually uses it.
       // Cloudflare origins must also block direct, non-Cloudflare ingress.
       const headers = new Headers(req.headers)
-      if (process.env.VERCEL !== '1') headers.delete('x-vercel-forwarded-for')
-      if (process.env.TRUST_CLOUDFLARE_PROXY !== 'true')
-         headers.delete('cf-connecting-ip')
+      if (process.env.VERCEL !== VERCEL_ENABLED_ENV_VALUE) headers.delete(X_VERCEL_FORWARDED_FOR)
+      if (process.env.TRUST_CLOUDFLARE_PROXY !== TRUE)
+         headers.delete(CF_CONNECTING_IP)
       const ip = clientIp(new Request(req.url, { headers }))
       const verdict = await consume(
-         limitKey('search-suggest', ip, ''),
+         limitKey(SEARCH_SUGGEST, ip, ''),
          SEARCH_SUGGEST_POLICY
       )
       if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
    } catch {
-      console.error(
-         '[SUGGEST_RATE_LIMIT] limiter unavailable; search is failing open'
-      )
+      console.error(SUGGEST_RATE_LIMIT_LIMITER_UNAVAILABLE_SEARCH_IS_FAILING_O)
    }
 
    const { searchParams } = new URL(req.url)
-   const raw = searchParams.get('q') ?? ''
-   const query = normalizeSearchInput(raw).slice(0, 80).trim()
+   const raw = searchParams.get(Q_CONST_RAW_SEARCH_PARAMS) ?? ''
+   const query = normalizeSearchInput(raw).slice(0, LIMIT_80).trim()
 
-   if (query.length < 2) {
+   if (query.length < PAIR_COUNT) {
       return NextResponse.json(
          { products: [], suggestions: [] },
          { headers: RESPONSE_HEADERS }
@@ -55,23 +70,26 @@ export async function GET(req: Request) {
    try {
       const variants = searchVariants(query)
       const or = variants.flatMap((variant) => [
-         { title: { contains: variant, mode: 'insensitive' as const } },
+         { title: { contains: variant, mode: INSENSITIVE } },
          {
             brand: {
-               title: { contains: variant, mode: 'insensitive' as const },
+               title: { contains: variant, mode: INSENSITIVE },
             },
          },
       ])
 
       const products = await prisma.product.findMany({
-         where: { status: 'PUBLISHED', isAvailable: true, OR: or },
+         where: { status: PUBLISHED_2, isAvailable: true, OR: or },
          select: {
             id: true,
             title: true,
             images: true,
             brand: { select: { title: true } },
          },
-         orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
+         orderBy: [
+            { isFeatured: SORT_DESCENDING },
+            { createdAt: SORT_DESCENDING },
+         ],
          take: 8,
       })
 
@@ -84,14 +102,16 @@ export async function GET(req: Request) {
                   .map((word) => word.trim())
                   .filter(
                      (word) =>
-                        word.length >= 2 &&
+                        word.length >= PAIR_COUNT &&
                         word
-                           .toLocaleLowerCase('fa-IR')
-                           .includes(query.toLocaleLowerCase('fa-IR'))
+                           .toLocaleLowerCase(PERSIAN_REGION_LOCALE)
+                           .includes(
+                              query.toLocaleLowerCase(PERSIAN_REGION_LOCALE)
+                           )
                   )
             )
          ),
-      ].slice(0, 4)
+      ].slice(0, LIMIT_4)
 
       return NextResponse.json(
          {
@@ -108,7 +128,7 @@ export async function GET(req: Request) {
          }
       )
    } catch (error) {
-      console.error('[SUGGEST]', error)
+      console.error(SUGGEST_2, error)
       return NextResponse.json(
          { products: [], suggestions: [] },
          { headers: RESPONSE_HEADERS }

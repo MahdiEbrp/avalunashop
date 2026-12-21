@@ -1,5 +1,7 @@
 import { type Options, hash, verify } from '@node-rs/argon2'
 
+const ARGON2_HASH_PREFIX = '$argon2'
+
 export {
    type PasswordProblem,
    PASSWORD_MAX_LENGTH,
@@ -48,7 +50,7 @@ export async function verifyPassword(
    storedHash: string,
    password: string
 ): Promise<boolean> {
-   if (!storedHash.startsWith('$argon2')) return false
+   if (!storedHash.startsWith(ARGON2_HASH_PREFIX)) return false
 
    try {
       return await verify(storedHash, password)

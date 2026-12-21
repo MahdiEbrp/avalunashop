@@ -1,10 +1,13 @@
 'use client'
 
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { CURRENT_PAGE_ARIA_VALUE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+
+const PROFILE_PATH_SEPARATOR = '/'
 
 export function ProfileNavigation() {
    const t = useTranslations(MESSAGE_NAMESPACE.profile)
@@ -24,12 +27,15 @@ export function ProfileNavigation() {
          <ul className="space-y-1">
             {links.map(({ href, label }) => {
                const active =
-                  pathname === href || pathname.startsWith(`${href}/`)
+                  pathname === href ||
+                  pathname.startsWith(`${href}${PROFILE_PATH_SEPARATOR}`)
                return (
                   <li key={href}>
                      <Link
                         href={href}
-                        aria-current={active ? 'page' : undefined}
+                        aria-current={
+                           active ? CURRENT_PAGE_ARIA_VALUE : undefined
+                        }
                         className={cn(
                            'block rounded-xl px-3 py-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                            active

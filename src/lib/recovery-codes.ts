@@ -1,5 +1,8 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto'
 
+const SHA256 = 'sha256' as const
+const HEX_RETURN_CREATE_HASH_SHA25 = 'hex' as const
+
 /**
  * One-time recovery codes for an administrator who has no e-mail.
  *
@@ -62,7 +65,9 @@ export function normalizeRecoveryCode(input: string): string {
 
 /** Exported so a conditional write can name exactly one stored digest. */
 export function hashRecoveryCode(code: string): string {
-   return createHash('sha256').update(normalizeRecoveryCode(code)).digest('hex')
+   return createHash(SHA256)
+      .update(normalizeRecoveryCode(code))
+      .digest(HEX_RETURN_CREATE_HASH_SHA25)
 }
 
 /**
@@ -74,7 +79,11 @@ export function generateRecoveryCodes(count = RECOVERY_CODE_COUNT): string[] {
 
    while (codes.size < count) {
       let code = ''
-      for (let character = 0; character < RECOVERY_CODE_LENGTH; character += 1) {
+      for (
+         let character = 0;
+         character < RECOVERY_CODE_LENGTH;
+         character += 1
+      ) {
          /* `randomInt` is the CSPRNG, not `Math.random`: a guessable recovery
             code is a permanent password, which is exactly what this must not
             be. */
@@ -103,10 +112,13 @@ export function findRecoveryCodeIndex(
    storedHashes: readonly string[],
    candidate: string
 ): number {
-   const digest = Buffer.from(hashRecoveryCode(candidate), 'hex')
+   const digest = Buffer.from(
+      hashRecoveryCode(candidate),
+      HEX_RETURN_CREATE_HASH_SHA25
+   )
 
    return storedHashes.findIndex((stored) => {
-      const other = Buffer.from(stored, 'hex')
+      const other = Buffer.from(stored, HEX_RETURN_CREATE_HASH_SHA25)
       if (other.length !== digest.length) return false
 
       return timingSafeEqual(digest, other)

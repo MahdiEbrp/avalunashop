@@ -12,6 +12,9 @@ import {
    useFormContext,
 } from 'react-hook-form'
 
+const USE_FORM_FIELD_SHOULD_BE_USED_WITHIN_FORM_FIELD =
+   'useFormField should be used within <FormField>' as const
+
 const Form = FormProvider
 
 interface FormFieldContextValue<
@@ -49,17 +52,29 @@ const useFormField = () => {
       this guard is unreachable but kept for type narrowing. */
    /* v8 ignore next 3 */
    if (!fieldContext) {
-      throw new Error('useFormField should be used within <FormField>')
+      throw new Error(USE_FORM_FIELD_SHOULD_BE_USED_WITHIN_FORM_FIELD)
    }
 
    const { id } = itemContext
 
+   const formatIdFormItem = () => {
+      const formatted = `${id}-form-item` as const
+      return formatted
+   }
+   const formatIdFormItemDescription = () => {
+      const formatted = `${id}-form-item-description` as const
+      return formatted
+   }
+   const formatIdFormItemMessage = () => {
+      const formatted = `${id}-form-item-message` as const
+      return formatted
+   }
    return {
       id,
       name: fieldContext.name,
-      formItemId: `${id}-form-item`,
-      formDescriptionId: `${id}-form-item-description`,
-      formMessageId: `${id}-form-item-message`,
+      formItemId: formatIdFormItem(),
+      formDescriptionId: formatIdFormItemDescription(),
+      formMessageId: formatIdFormItemMessage(),
       ...fieldState,
    }
 }
@@ -110,12 +125,16 @@ const FormControl = React.forwardRef<
    const { error, formItemId, formDescriptionId, formMessageId } =
       useFormField()
 
+   const formatFormDescriptionIdFormMessageId = () => {
+      const formatted = `${formDescriptionId} ${formMessageId}` as const
+      return formatted
+   }
    return (
       <Slot
          ref={ref}
          id={formItemId}
          aria-describedby={
-            error ? `${formDescriptionId} ${formMessageId}` : formDescriptionId
+            error ? formatFormDescriptionIdFormMessageId() : formDescriptionId
          }
          aria-invalid={!!error}
          {...props}

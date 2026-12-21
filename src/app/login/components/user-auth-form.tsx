@@ -1,12 +1,15 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuthPolicy } from '@/hooks/use-auth-policy'
 import { getLocalCart, writeLocalCart } from '@/lib/cart'
 import { toLatinDigits } from '@/lib/digits'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import { safeNextPath } from '@/lib/site-url'
 import { cn, isVariableValid } from '@/lib/utils'
 import { isEmailValid, isIranianPhoneNumberValid } from '@/lib/validators'
@@ -14,6 +17,8 @@ import { Loader, MailIcon, SmartphoneIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import * as React from 'react'
+
+const EMPTY_NEXT_PATH = ''
 
 type UserAuthFormProps = React.HTMLAttributes<HTMLDivElement> & {
    /** Embedded login keeps method state local and returns here after sign-in. */
@@ -76,7 +81,7 @@ export function UserAuthForm({
       }
       // Allowlist navigation state; never copy contact details or OTP params.
       const query = new URLSearchParams({ method: nextMethod })
-      const safeNext = safeNextPath(next, '')
+      const safeNext = safeNextPath(next, EMPTY_NEXT_PATH)
       if (safeNext) query.set('next', safeNext)
       router.replace(`${pathname}?${query.toString()}`, { scroll: false })
    }

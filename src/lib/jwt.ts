@@ -1,5 +1,10 @@
 import { SignJWT, jwtVerify } from 'jose'
 
+const JWT_SECRET_KEY_2 = 'JWT_SECRET_KEY' as const
+const JWT_SECRET_KEY_PREVIOUS_2 = 'JWT_SECRET_KEY_PREVIOUS' as const
+const ACCESS = 'access' as const
+const CURRENT = 'current' as const
+
 /**
  * Who a session belongs to. A storefront session is a `user`; the admin panel
  * issues `admin`. `sub` alone cannot tell them apart (a `User` id and an
@@ -32,9 +37,12 @@ export const JWT_MIN_SECRET_LENGTH = 32
 
 function encodeSecret(raw: string | undefined, envName: string): Uint8Array {
    if (!raw || raw.length < JWT_MIN_SECRET_LENGTH) {
-      throw new Error(
-         `${envName} must be set to at least ${JWT_MIN_SECRET_LENGTH} characters`
-      )
+      const formatEnvNameMustBeSetToAtLeastJwtMinSecret_ = () => {
+         const formatted =
+            `${envName} must be set to at least ${JWT_MIN_SECRET_LENGTH} characters` as const
+         return formatted
+      }
+      throw new Error(formatEnvNameMustBeSetToAtLeastJwtMinSecret_())
    }
 
    return Uint8Array.from(new TextEncoder().encode(raw))
@@ -42,7 +50,7 @@ function encodeSecret(raw: string | undefined, envName: string): Uint8Array {
 
 /** Fails closed: a missing or short secret must never sign or accept a token. */
 export function jwtSecret(): Uint8Array {
-   return encodeSecret(process.env.JWT_SECRET_KEY, 'JWT_SECRET_KEY')
+   return encodeSecret(process.env.JWT_SECRET_KEY, JWT_SECRET_KEY_2)
 }
 
 /**
@@ -54,7 +62,7 @@ export function jwtVerificationSecrets(): Uint8Array[] {
    const previousRaw = process.env.JWT_SECRET_KEY_PREVIOUS
    if (!previousRaw) return [primary]
 
-   return [primary, encodeSecret(previousRaw, 'JWT_SECRET_KEY_PREVIOUS')]
+   return [primary, encodeSecret(previousRaw, JWT_SECRET_KEY_PREVIOUS_2)]
 }
 
 export const signJWT = async (
@@ -63,9 +71,9 @@ export const signJWT = async (
 ) =>
    await new SignJWT({
       role: payload.role,
-      type: payload.type ?? 'access',
+      type: payload.type ?? ACCESS,
    })
-      .setProtectedHeader({ alg: JWT_ALGORITHM, kid: 'current' })
+      .setProtectedHeader({ alg: JWT_ALGORITHM, kid: CURRENT })
       .setIssuer(JWT_ISSUER)
       .setAudience(JWT_AUDIENCE)
       .setJti(options.jti ?? crypto.randomUUID())

@@ -24,10 +24,15 @@
  */
 import type { ProviderMode } from '@/generated/prisma/enums'
 
+const FAKE_PROVIDER_IN_PRODUCTION_ERROR =
+   'FakeProviderInProductionError' as const
+const FAKE = 'Fake' as const
+const PRODUCTION = 'production' as const
+const TRUE = 'true' as const
+
 // Re-exported so callers need one import for the type and its rules.
 // eslint-disable-next-line unicorn/prefer-export-from -- the type is also used *in* this module, so a bare `export … from` would duplicate the import
 export type { ProviderMode }
-
 
 /**
  * Refuse a fake adapter in production.
@@ -41,8 +46,13 @@ export type { ProviderMode }
  */
 export class FakeProviderInProductionError extends Error {
    constructor(readonly provider: string) {
-      super(`FAKE_PROVIDER_FORBIDDEN_IN_PRODUCTION:${provider}`)
-      this.name = 'FakeProviderInProductionError'
+      const formatFakeProviderForbiddenInProductionProvider = () => {
+         const formatted =
+            `FAKE_PROVIDER_FORBIDDEN_IN_PRODUCTION:${provider}` as const
+         return formatted
+      }
+      super(formatFakeProviderForbiddenInProductionProvider())
+      this.name = FAKE_PROVIDER_IN_PRODUCTION_ERROR
    }
 }
 
@@ -57,8 +67,8 @@ export function isFakeAllowed(
    mode: ProviderMode,
    nodeEnv: string | undefined = process.env.NODE_ENV
 ) {
-   if (mode !== 'Fake') return true
-   if (nodeEnv === 'production') throw new FakeProviderInProductionError(provider)
+   if (mode !== FAKE) return true
+   if (nodeEnv === PRODUCTION) throw new FakeProviderInProductionError(provider)
 
    return true
 }
@@ -80,7 +90,7 @@ export function settingFlag(
       return fallback
    const value = (settings as Record<string, unknown>)[key]
    if (typeof value === 'boolean') return value
-   if (typeof value === 'string') return value.toLowerCase() === 'true'
+   if (typeof value === 'string') return value.toLowerCase() === TRUE
    if (typeof value === 'number') return value !== 0
 
    return fallback

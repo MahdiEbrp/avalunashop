@@ -34,6 +34,9 @@ ruleTester.run(
             code: '<p className={cn("text-sm", active && "font-bold")}>{heading}</p>',
          },
          { code: '<input type="text" name="query" />' },
+         {
+            code: "import { Baloo_Bhaijaan_2 } from 'next/font/google'; Baloo_Bhaijaan_2({ subsets: ['arabic', 'latin'], display: 'swap', variable: '--font-baloo' })",
+         },
       ],
       invalid: [
          { code: '<p>Save changes</p>', errors: [{ messageId: 'translate' }] },
@@ -59,6 +62,10 @@ ruleTester.run(
          {
             code: 'toast.error(`Failed: ${error}`)',
             errors: [{ messageId: 'translate' }],
+         },
+         {
+            code: "import { Baloo_Bhaijaan_2 } from 'next/font/google'; fetch('arabic'); Baloo_Bhaijaan_2({ subsets: ['arabic'] })",
+            errors: [{ messageId: 'constant' }],
          },
          { code: 'fetch("/api/items")', errors: [{ messageId: 'constant' }] },
          {

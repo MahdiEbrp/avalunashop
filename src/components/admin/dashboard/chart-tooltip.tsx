@@ -1,4 +1,6 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { formatter } from '@/lib/utils'
+import { useTranslations } from 'next-intl'
 
 export interface ChartTooltipEntry {
    dataKey?: string | number
@@ -19,6 +21,7 @@ export const ChartTooltip = ({
    payload?: ChartTooltipEntry[]
    label?: string
 }>) => {
+   const t = useTranslations(MESSAGE_NAMESPACE.common)
    if (!active || !payload || payload.length === 0) return null
 
    return (
@@ -30,7 +33,8 @@ export const ChartTooltip = ({
                   key={String(entry.dataKey)}
                   className="flex items-center gap-2 whitespace-nowrap text-muted-foreground"
                >
-                  {entry.name}:
+                  {entry.name}
+                  {t('labelSeparator')}
                   <span className="font-semibold tabular-nums text-foreground">
                      {formatter.format(Math.round(Number(entry.value ?? 0)))}
                   </span>

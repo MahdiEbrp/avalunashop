@@ -1,4 +1,3 @@
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Heading } from '@/components/native/heading'
 import { ProductCard } from '@/components/product/product-card'
 import { ButtonBase } from '@/components/ui/button-base'
@@ -34,6 +33,7 @@ import type {
 } from '@/lib/product-filters'
 import { VARIANT_CARD_INCLUDE, toProductSummary } from '@/lib/product-mapper'
 import { getRatingSummaries } from '@/lib/ratings'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { normalizeSearchInput, searchVariants } from '@/lib/search'
 import { getStorefrontCategories } from '@/lib/storefront-categories'
 import {
@@ -50,6 +50,25 @@ import { ListingFilters } from './components/listing-filters'
 import { SortBy } from './components/options'
 import { ResponsiveFilters } from './components/responsive-filters'
 
+const LIMIT_100000 = 100_000
+const LIMIT_120 = 120
+const LIMIT_80 = 80
+const PAGE = 'page' as const
+const INSENSITIVE = 'insensitive' as const
+const PUBLISHED_2 = 'PUBLISHED' as const
+const TRUE = 'true' as const
+const PREVIOUS = 'previous' as const
+const PERSIAN_REGION_LOCALE = 'fa-IR' as const
+const NEXT = 'next' as const
+const SORT_DESCENDING = 'desc' as const
+const MOST_EXPENSIVE = 'most_expensive' as const
+const LEAST_EXPENSIVE = 'least_expensive' as const
+const SORT_ASCENDING = 'asc' as const
+const COMMA_SEPARATOR = ',' as const
+const NUMBER_2 = 'NUMBER' as const
+const CATEGORIES = 'categories' as const
+const BRAND = 'brand' as const
+
 export const dynamic = 'force-dynamic'
 
 const PAGE_SIZE = 12
@@ -62,18 +81,18 @@ type ProductsFilters = Record<string, string | string[] | undefined>
 function toPage(raw: unknown): number {
    const parsed = typeof raw === 'string' ? Number.parseInt(raw, 10) : 1
    if (!Number.isFinite(parsed) || parsed < 1) return 1
-   return Math.min(parsed, 100_000)
+   return Math.min(parsed, LIMIT_100000)
 }
 
 function toFilterValue(raw: unknown): string | undefined {
-   return typeof raw === 'string' && raw.length > 0 && raw.length <= 120
+   return typeof raw === 'string' && raw.length > 0 && raw.length <= LIMIT_120
       ? raw
       : undefined
 }
 
 function toSearchQuery(raw: unknown): string | undefined {
    const value = toFilterValue(raw)
-   return value ? normalizeSearchInput(value).slice(0, 80) : undefined
+   return value ? normalizeSearchInput(value).slice(0, LIMIT_80) : undefined
 }
 
 function pageHref(page: number, filters: ProductsFilters) {
@@ -87,8 +106,12 @@ function pageHref(page: number, filters: ProductsFilters) {
       }
    }
 
-   params.set('page', String(page))
-   return `/products?${params.toString()}`
+   params.set(PAGE, String(page))
+   const formatProductsParamsToString = () => {
+      const formatted = `/products?${params.toString()}` as const
+      return formatted
+   }
+   return formatProductsParamsToString()
 }
 
 /**
@@ -101,11 +124,11 @@ function searchOrClauses(query: string | undefined) {
    const variants = query ? searchVariants(query) : []
 
    return variants.flatMap((variant) => [
-      { title: { contains: variant, mode: 'insensitive' as const } },
+      { title: { contains: variant, mode: INSENSITIVE } },
       {
          description: {
             contains: variant,
-            mode: 'insensitive' as const,
+            mode: INSENSITIVE,
          },
       },
       {
@@ -113,7 +136,7 @@ function searchOrClauses(query: string | undefined) {
             is: {
                title: {
                   contains: variant,
-                  mode: 'insensitive' as const,
+                  mode: INSENSITIVE,
                },
             },
          },
@@ -142,8 +165,8 @@ function buildProductsWhere(
    return {
       /* Drafts and archived products never appear in the shop, regardless of
          the isAvailable filter. */
-      status: 'PUBLISHED' as const,
-      isAvailable: isAvailable === 'true' ? true : undefined,
+      status: PUBLISHED_2,
+      isAvailable: isAvailable === TRUE ? true : undefined,
       ...(subtreeIds
          ? { categories: { some: { id: { in: subtreeIds } } } }
          : {}),
@@ -181,20 +204,20 @@ function ProductsPagination({
                href={pageHref(page - 1, filters)}
                className="rounded-xl border border-border px-4 py-2 text-sm hover:bg-muted"
             >
-               {commonT('previous')}
+               {commonT(PREVIOUS)}
             </Link>
          ) : (
             <span
                aria-disabled="true"
                className="rounded-xl border border-border/50 px-4 py-2 text-sm text-muted-foreground/50"
             >
-               {commonT('previous')}
+               {commonT(PREVIOUS)}
             </span>
          )}
          <span className="text-sm text-muted-foreground">
             {t('pageOf', {
-               page: page.toLocaleString('fa-IR'),
-               totalPages: totalPages.toLocaleString('fa-IR'),
+               page: page.toLocaleString(PERSIAN_REGION_LOCALE),
+               totalPages: totalPages.toLocaleString(PERSIAN_REGION_LOCALE),
             })}
          </span>
          {page < totalPages ? (
@@ -202,14 +225,14 @@ function ProductsPagination({
                href={pageHref(page + 1, filters)}
                className="rounded-xl border border-border px-4 py-2 text-sm hover:bg-muted"
             >
-               {commonT('next')}
+               {commonT(NEXT)}
             </Link>
          ) : (
             <span
                aria-disabled="true"
                className="rounded-xl border border-border/50 px-4 py-2 text-sm text-muted-foreground/50"
             >
-               {commonT('next')}
+               {commonT(NEXT)}
             </span>
          )}
       </nav>
@@ -256,17 +279,17 @@ function parseListingParams(params: ProductsSearchParams) {
    let orderBy:
       | { price: 'asc' | 'desc' }
       | ({ isFeatured: 'desc' } | { createdAt: 'desc' })[] = [
-      { isFeatured: 'desc' },
-      { createdAt: 'desc' },
+      { isFeatured: SORT_DESCENDING },
+      { createdAt: SORT_DESCENDING },
    ]
-   if (sort === 'most_expensive') orderBy = { price: 'desc' }
-   else if (sort === 'least_expensive') orderBy = { price: 'asc' }
+   if (sort === MOST_EXPENSIVE) orderBy = { price: SORT_DESCENDING }
+   else if (sort === LEAST_EXPENSIVE) orderBy = { price: SORT_ASCENDING }
    return {
       sort,
       orderBy,
       isAvailable: toFilterValue(params.isAvailable),
       category: toFilterValue(params.category),
-      brand: parseBrandSelection(params.brand).join(',') || undefined,
+      brand: parseBrandSelection(params.brand).join(COMMA_SEPARATOR) || undefined,
       query: toSearchQuery(params.q),
       requestedPage: toPage(params.page),
    }
@@ -326,7 +349,7 @@ async function loadFacets(
          where: {
             isFilterable: true,
             isActive: true,
-            type: 'NUMBER',
+            type: NUMBER_2,
             ...attributeScope,
          },
          select: { id: true, key: true, name: true, unit: true },
@@ -439,9 +462,9 @@ export default async function Products({
    const [categories, brands] = await Promise.all([
       getStorefrontCategories(),
       prisma.brand.findMany({
-         where: { products: { some: { status: 'PUBLISHED' } } },
+         where: { products: { some: { status: PUBLISHED_2 } } },
          select: { id: true, title: true },
-         orderBy: { title: 'asc' },
+         orderBy: { title: SORT_ASCENDING },
       }),
    ])
    const selectedBrandIds = brand
@@ -487,10 +510,10 @@ export default async function Products({
          : { ...baseWhere, AND: attributeClauses }
 
    const categoryCountWhere = Object.fromEntries(
-      Object.entries(where).filter(([key]) => key !== 'categories')
+      Object.entries(where).filter(([key]) => key !== CATEGORIES)
    )
    const brandCountWhere = Object.fromEntries(
-      Object.entries(where).filter(([key]) => key !== 'brand')
+      Object.entries(where).filter(([key]) => key !== BRAND)
    )
    const [discoveryCategoryCounts, discoveryBrandCounts] = await Promise.all([
       getDiscoveryCategoryCounts(
@@ -522,10 +545,10 @@ export default async function Products({
    /* Attribute selections as a flat record (`attr.<key>` → values) so
       pagination links and the search form's hidden inputs preserve them. */
    const attributeParams: ProductsFilters = Object.fromEntries(
-      Object.entries(activeAttributes).map(([key, values]) => [
-         `attr.${key}`,
-         values,
-      ])
+      Object.entries(activeAttributes).map(([key, values]) => {
+         const formatAttrKey = `attr.${key}` as const
+         return [formatAttrKey, values]
+      })
    )
    /* Numeric selections flatten the same way (`min_<key>` / `max_<key>`) so
       pagination and the search form preserve them too. */
@@ -608,14 +631,21 @@ export default async function Products({
                />
             ))}
             {Object.entries(activeAttributes).flatMap(([key, values]) =>
-               values.map((value) => (
-                  <ControlInput
-                     key={`${key}:${value}`}
-                     type="hidden"
-                     name={`attr.${key}`}
-                     value={value}
-                  />
-               ))
+               values.map((value) => {
+                  const formatKeyValue = () => {
+                     const formatted = `${key}:${value}` as const
+                     return formatted
+                  }
+                  const formatAttrKey = `attr.${key}` as const
+                  return (
+                     <ControlInput
+                        key={formatKeyValue()}
+                        type="hidden"
+                        name={formatAttrKey}
+                        value={value}
+                     />
+                  )
+               })
             )}
             <ButtonBase
                type="submit"
@@ -659,7 +689,7 @@ export default async function Products({
                      ...row,
                      productCount: discoveryBrandCounts[row.id] ?? 0,
                   }))}
-                  brand={selectedBrandIds?.filter(Boolean).join(',')}
+                  brand={selectedBrandIds?.filter(Boolean).join(COMMA_SEPARATOR)}
                   isAvailable={isAvailable}
                   query={facetQuery}
                />
@@ -692,7 +722,9 @@ export default async function Products({
                <div className="mb-4 flex items-center justify-between gap-3 text-sm text-muted-foreground">
                   <p>
                      {t('foundCount', {
-                        count: totalProducts.toLocaleString('fa-IR'),
+                        count: totalProducts.toLocaleString(
+                           PERSIAN_REGION_LOCALE
+                        ),
                      })}
                   </p>
                   {query ? (

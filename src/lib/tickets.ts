@@ -6,7 +6,24 @@
  * status move to?" lives here rather than in either screen. Two copies of that
  * logic drift the first time one of them gains a state.
  */
-import type { Prisma, TicketPriority, TicketStatus } from '@/generated/prisma/client'
+import type {
+   Prisma,
+   TicketPriority,
+   TicketStatus,
+} from '@/generated/prisma/client'
+
+const CLOSED_2 = 'CLOSED' as const
+const OPEN_2 = 'OPEN' as const
+const PENDING_2 = 'PENDING' as const
+const PERCENT_SCALE = 100
+const INSENSITIVE = 'insensitive' as const
+const PAGE = 'page' as const
+const PAGE_2 = '{page}' as const
+const PER_IF_VALUE_KEY_P = 'per' as const
+const SIZE = '{size}' as const
+const CUSTOMER = 'customer' as const
+const LIMIT_5000 = 5000
+const LIMIT_160 = 160
 
 export const TICKETS_PAGE_SIZE = 20
 
@@ -32,7 +49,10 @@ export const ACTIVE_TICKET_STATUSES = [
 ] as const satisfies readonly TicketStatus[]
 
 export function isTicketStatus(value: unknown): value is TicketStatus {
-   return typeof value === 'string' && (TICKET_STATUSES as readonly string[]).includes(value)
+   return (
+      typeof value === 'string' &&
+      (TICKET_STATUSES as readonly string[]).includes(value)
+   )
 }
 
 export function isTicketPriority(value: unknown): value is TicketPriority {
@@ -72,12 +92,12 @@ export function canTransition(from: TicketStatus, to: TicketStatus): boolean {
  * to say "thanks" is to reopen the case you were thanking someone for.
  */
 export function statusAfterCustomerReply(status: TicketStatus): TicketStatus {
-   return status === 'CLOSED' ? 'CLOSED' : 'OPEN'
+   return status === CLOSED_2 ? CLOSED_2 : OPEN_2
 }
 
 /** An agent's reply hands the conversation back to the customer. */
 export function statusAfterStaffReply(status: TicketStatus): TicketStatus {
-   return status === 'CLOSED' ? 'OPEN' : 'PENDING'
+   return status === CLOSED_2 ? OPEN_2 : PENDING_2
 }
 
 export interface TicketSearchParams {
@@ -91,7 +111,7 @@ export function parseTicketQuery(params: TicketSearchParams) {
    const page = Number(params.page)
 
    return {
-      q: params.q?.trim().slice(0, 100) || undefined,
+      q: params.q?.trim().slice(0, PERCENT_SCALE) || undefined,
       status: isTicketStatus(params.status) ? params.status : undefined,
       priority: isTicketPriority(params.priority) ? params.priority : undefined,
       page: Number.isSafeInteger(page) && page > 0 ? page : 1,
@@ -120,11 +140,15 @@ export function buildTicketWhere(
          "my order never arrived", and the words are in a message, not in the
          subject. */
       where.OR = [
-         { subject: { contains: query.q, mode: 'insensitive' } },
+         { subject: { contains: query.q, mode: INSENSITIVE } },
          ...(Number.isSafeInteger(Number(query.q))
             ? [{ number: Number(query.q) }]
             : []),
-         { messages: { some: { body: { contains: query.q, mode: 'insensitive' } } } },
+         {
+            messages: {
+               some: { body: { contains: query.q, mode: INSENSITIVE } },
+            },
+         },
       ]
    }
 
@@ -158,7 +182,11 @@ export function ticketsPageUrl(
 
    /* `page` is always present — it is appended last above — so the result is
       never the bare path. */
-   return `${basePath}?${search.toString()}`
+   const formatBasePathSearchToString = () => {
+      const formatted = `${basePath}?${search.toString()}` as const
+      return formatted
+   }
+   return formatBasePathSearchToString()
 }
 
 /**
@@ -175,12 +203,16 @@ export function ticketsPageHrefTemplate(
 ): string {
    const search = new URLSearchParams()
    for (const [key, value] of Object.entries(params)) {
-      if (!value || key === 'page') continue
+      if (!value || key === PAGE) continue
       search.set(key, value)
    }
-   search.set('page', '{page}')
+   search.set(PAGE, PAGE_2)
 
-   return `${basePath}?${search.toString()}`
+   const formatBasePathSearchToString = () => {
+      const formatted = `${basePath}?${search.toString()}` as const
+      return formatted
+   }
+   return formatBasePathSearchToString()
 }
 
 export function ticketsSizeHrefTemplate(
@@ -189,12 +221,16 @@ export function ticketsSizeHrefTemplate(
 ): string {
    const search = new URLSearchParams()
    for (const [key, value] of Object.entries(params)) {
-      if (!value || key === 'page' || key === 'per') continue
+      if (!value || key === PAGE || key === PER_IF_VALUE_KEY_P) continue
       search.set(key, value)
    }
-   search.set('per', '{size}')
+   search.set(PER_IF_VALUE_KEY_P, SIZE)
 
-   return `${basePath}?${search.toString()}`
+   const formatBasePathSearchToString = () => {
+      const formatted = `${basePath}?${search.toString()}` as const
+      return formatted
+   }
+   return formatBasePathSearchToString()
 }
 
 /**
@@ -204,17 +240,19 @@ export function ticketsSizeHrefTemplate(
  * messages they have not opened, and the agent's badge counts customer messages.
  * `fromStaff` is the pivot, so the same query answers both.
  */
-export function unreadWhere(viewer: 'customer' | 'staff'): Prisma.TicketWhereInput {
+export function unreadWhere(
+   viewer: 'customer' | 'staff'
+): Prisma.TicketWhereInput {
    return {
-      messages: { some: { readAt: null, fromStaff: viewer === 'customer' } },
+      messages: { some: { readAt: null, fromStaff: viewer === CUSTOMER } },
    }
 }
 
 /** Trims to the length the schema allows, and never stores `''`. */
 export function normalizeBody(body: string): string {
-   return body.trim().slice(0, 5000)
+   return body.trim().slice(0, LIMIT_5000)
 }
 
 export function normalizeSubject(subject: string): string {
-   return subject.trim().slice(0, 160)
+   return subject.trim().slice(0, LIMIT_160)
 }

@@ -1,6 +1,5 @@
 'use client'
 
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import {
    DropdownMenu,
@@ -9,10 +8,13 @@ import {
    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useSyncedState } from '@/hooks/use-synced-state'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ChevronsUpDownIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import React from 'react'
+
+const PAGE = 'page' as const
 
 export function UserCombobox({
    initialValue,
@@ -45,7 +47,14 @@ export function UserCombobox({
 
    function getCategoryTitle() {
       for (const category of categories) {
-         if (value === category.value || value.startsWith(`${category.value}/`))
+         const formatCategoryValue = () => {
+            const formatted = `${category.value}/` as const
+            return formatted
+         }
+         if (
+            value === category.value ||
+            value.startsWith(formatCategoryValue())
+         )
             return category.title
       }
       return t('accountTitle')
@@ -63,20 +72,26 @@ export function UserCombobox({
             </Button>
          </DropdownMenuTrigger>
          <DropdownMenuContent>
-            {categories.map(({ title, value: href }) => (
-               <DropdownMenuItem asChild key={title}>
-                  <Link
-                     href={href}
-                     aria-current={
-                        value === href || value.startsWith(`${href}/`)
-                           ? 'page'
-                           : undefined
-                     }
-                  >
-                     {title}
-                  </Link>
-               </DropdownMenuItem>
-            ))}
+            {categories.map(({ title, value: href }) => {
+               const formatHref = () => {
+                  const formatted = `${href}/` as const
+                  return formatted
+               }
+               return (
+                  <DropdownMenuItem asChild key={title}>
+                     <Link
+                        href={href}
+                        aria-current={
+                           value === href || value.startsWith(formatHref())
+                              ? PAGE
+                              : undefined
+                        }
+                     >
+                        {title}
+                     </Link>
+                  </DropdownMenuItem>
+               )
+            })}
          </DropdownMenuContent>
       </DropdownMenu>
    )

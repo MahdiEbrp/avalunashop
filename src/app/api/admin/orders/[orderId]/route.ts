@@ -1,11 +1,38 @@
 import { recordAudit } from '@/lib/audit'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import { notifyOrderShipped } from '@/lib/notifications'
 import { ORDER_STATUSES, canTransitionOrderStatus } from '@/lib/order-status'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
+
+const PERCENT_SCALE = 100
+const AT_LEAST_ONE_FIELD_IS_REQUIRED = 'At least one field is required' as const
+const ORDERS = 'orders' as const
+const READ = 'read' as const
+const HTTP_NOT_FOUND_STATUS = 404
+const ORDER_NOT_FOUND = 'ORDER NOT FOUND' as const
+const ADMIN_ORDER_GET_2 = '[ADMIN_ORDER_GET]' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+const HTTP_CONFLICT_STATUS = 409
+const INVALID_ORDER_STATUS_TRANSITION =
+   'INVALID ORDER STATUS TRANSITION' as const
+const ORDER_NOT_PAID = 'ORDER NOT PAID' as const
+const SHIPPED = 'Shipped' as const
+const DELIVERED = 'Delivered' as const
+const HTTP_BAD_REQUEST_STATUS = 400
+const TRACKING_NUMBER_REQUIRED = 'TRACKING NUMBER REQUIRED' as const
+const ADMIN_ORDER_SHIPPED_NOTIFY_2 = '[ADMIN_ORDER_SHIPPED_NOTIFY]' as const
+const WRITE = 'write' as const
+const ADMIN = 'admin' as const
+const ORDER_STATUS_CHANGE_2 = 'ORDER_STATUS_CHANGE' as const
+const ORDER_2 = 'Order' as const
+const ORDER_STATE_CONFLICT = 'ORDER STATE CONFLICT' as const
+const ORDER_UPDATE_2 = 'ORDER_UPDATE' as const
+const INVALID_ORDER = 'INVALID ORDER' as const
+const ADMIN_ORDER_PATCH_2 = '[ADMIN_ORDER_PATCH]' as const
 
 const orderPatch = z
    .object({
@@ -13,19 +40,19 @@ const orderPatch = z
       shippingTrackingNumber: z
          .string()
          .trim()
-         .max(100)
+         .max(PERCENT_SCALE)
          .nullable()
          .transform((value) => (value === '' ? null : value)),
    })
    .partial()
    .refine((value) => Object.keys(value).length > 0, {
-      message: 'At least one field is required',
+      message: AT_LEAST_ONE_FIELD_IS_REQUIRED,
    })
 
 type RouteContext = Readonly<{ params: Promise<{ orderId: string }> }>
 
 export async function GET(req: Request, { params }: RouteContext) {
-   if (!(await requirePermission(req, 'orders', 'read'))) return forbidden()
+   if (!(await requirePermission(req, ORDERS, READ))) return forbidden()
 
    const { orderId } = await params
 
@@ -42,12 +69,16 @@ export async function GET(req: Request, { params }: RouteContext) {
          },
       })
 
-      if (!order) return getErrorResponse(404, 'ORDER NOT FOUND')
+      if (!order)
+         return getErrorResponse(HTTP_NOT_FOUND_STATUS, ORDER_NOT_FOUND)
 
       return NextResponse.json(order)
    } catch (error) {
-      console.error('[ADMIN_ORDER_GET]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(ADMIN_ORDER_GET_2, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }
 
@@ -65,12 +96,15 @@ function validateOrderFulfilmentPatch(
 ): NextResponse | null {
    if (data.status && data.status !== existing.status) {
       if (!canTransitionOrderStatus(existing.status, data.status)) {
-         return getErrorResponse(409, 'INVALID ORDER STATUS TRANSITION')
+         return getErrorResponse(
+            HTTP_CONFLICT_STATUS,
+            INVALID_ORDER_STATUS_TRANSITION
+         )
       }
 
       /* Payment state is written only by the verified gateway lifecycle. */
       if (!existing.isPaid) {
-         return getErrorResponse(409, 'ORDER NOT PAID')
+         return getErrorResponse(HTTP_CONFLICT_STATUS, ORDER_NOT_PAID)
       }
    }
 
@@ -80,10 +114,10 @@ function validateOrderFulfilmentPatch(
          ? existing.shippingTrackingNumber
          : data.shippingTrackingNumber
    if (
-      (targetStatus === 'Shipped' || targetStatus === 'Delivered') &&
+      (targetStatus === SHIPPED || targetStatus === DELIVERED) &&
       !trackingNumber
    ) {
-      return getErrorResponse(400, 'TRACKING NUMBER REQUIRED')
+      return getErrorResponse(HTTP_BAD_REQUEST_STATUS, TRACKING_NUMBER_REQUIRED)
    }
 
    return null
@@ -116,12 +150,12 @@ async function sendShippingNotification(orderId: string) {
          context: { orderId, orderNumber: order.number },
       })
    } catch (error) {
-      console.error('[ADMIN_ORDER_SHIPPED_NOTIFY]', error)
+      console.error(ADMIN_ORDER_SHIPPED_NOTIFY_2, error)
    }
 }
 
 export async function PATCH(req: Request, { params }: RouteContext) {
-   const admin = await requirePermission(req, 'orders', 'write')
+   const admin = await requirePermission(req, ORDERS, WRITE)
    if (!admin) return forbidden()
 
    const { orderId } = await params
@@ -138,7 +172,8 @@ export async function PATCH(req: Request, { params }: RouteContext) {
          },
       })
 
-      if (!existing) return getErrorResponse(404, 'ORDER NOT FOUND')
+      if (!existing)
+         return getErrorResponse(HTTP_NOT_FOUND_STATUS, ORDER_NOT_FOUND)
 
       const validationError = validateOrderFulfilmentPatch(existing, data)
       if (validationError) return validationError
@@ -158,7 +193,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
                },
                data: {
                   ...data,
-                  ...(data.status === 'Delivered' ? { isCompleted: true } : {}),
+                  ...(data.status === DELIVERED ? { isCompleted: true } : {}),
                },
             })
 
@@ -168,9 +203,9 @@ export async function PATCH(req: Request, { params }: RouteContext) {
 
             await recordAudit(tx, {
                actorId: admin.id,
-               actorRole: 'admin',
-               action: 'ORDER_STATUS_CHANGE',
-               entityType: 'Order',
+               actorRole: ADMIN,
+               action: ORDER_STATUS_CHANGE_2,
+               entityType: ORDER_2,
                entityId: orderId,
                changes: {
                   status: { from: existing.status, to: data.status },
@@ -189,12 +224,12 @@ export async function PATCH(req: Request, { params }: RouteContext) {
          })
 
          if (!applied) {
-            return getErrorResponse(409, 'ORDER STATE CONFLICT')
+            return getErrorResponse(HTTP_CONFLICT_STATUS, ORDER_STATE_CONFLICT)
          }
 
          /* Only the transition *into* `Shipped` mails the customer; a later
             correction of the tracking number must not send a second copy. */
-         if (data.status === 'Shipped') await sendShippingNotification(orderId)
+         if (data.status === SHIPPED) await sendShippingNotification(orderId)
 
          const order = await prisma.order.findUnique({ where: { id: orderId } })
          return NextResponse.json(order)
@@ -209,9 +244,9 @@ export async function PATCH(req: Request, { params }: RouteContext) {
          })
          await recordAudit(tx, {
             actorId: admin.id,
-            actorRole: 'admin',
-            action: 'ORDER_UPDATE',
-            entityType: 'Order',
+            actorRole: ADMIN,
+            action: ORDER_UPDATE_2,
+            entityType: ORDER_2,
             entityId: orderId,
             changes: {
                shippingTrackingNumber: {
@@ -226,10 +261,13 @@ export async function PATCH(req: Request, { params }: RouteContext) {
       return NextResponse.json(order)
    } catch (error) {
       if (error instanceof ZodError) {
-         return getErrorResponse(400, 'INVALID ORDER', error)
+         return getErrorResponse(HTTP_BAD_REQUEST_STATUS, INVALID_ORDER, error)
       }
 
-      console.error('[ADMIN_ORDER_PATCH]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(ADMIN_ORDER_PATCH_2, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }

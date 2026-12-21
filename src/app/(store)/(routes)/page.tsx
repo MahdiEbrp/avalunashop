@@ -1,4 +1,3 @@
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AmazingOffersSection } from '@/components/home/amazing-offers-section'
 import { BrandStrip } from '@/components/home/brand-strip'
 import { CategoryGrid } from '@/components/home/category-grid'
@@ -18,6 +17,7 @@ import { soldPercent } from '@/lib/price'
 import prisma from '@/lib/prisma'
 import { VARIANT_CARD_INCLUDE, toProductSummary } from '@/lib/product-mapper'
 import { getRatingSummaries } from '@/lib/ratings'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { getSoldCounts } from '@/lib/sales'
 import { getStorefrontCategories } from '@/lib/storefront-categories'
 import {
@@ -38,6 +38,27 @@ import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
+const PUBLISHED_2 = 'PUBLISHED' as const
+const SORT_DESCENDING = 'desc' as const
+const SORT_ASCENDING = 'asc' as const
+const TRIPLE_COUNT = 3
+const LIMIT_7 = 7
+const LIMIT_12 = 12
+const HERO = 'hero' as const
+const PRODUCTS = '/products' as const
+const SHORTCUTS = 'shortcuts' as const
+const OFFERS = 'offers' as const
+const DISCOUNTED_PRODUCTS = '#discounted-products' as const
+const DISCOUNTED = 'discounted' as const
+const PROMOS = 'promos' as const
+const CATEGORIES = 'categories' as const
+const CATEGORY_COUNT = 'categoryCount' as const
+const NEW_ARRIVALS = 'newArrivals' as const
+const BRANDS = 'brands' as const
+const MAGAZINE = 'magazine' as const
+const BLOG = '/blog' as const
+const SEO_TITLE_SECTION_HEADING_S = 'seo' as const
+
 export const revalidate = 60
 
 export default async function Index() {
@@ -46,14 +67,14 @@ export default async function Index() {
    const [products, discountCandidates, categoryIndex, banners, brands, posts] =
       await Promise.all([
          prisma.product.findMany({
-            where: { status: 'PUBLISHED', isAvailable: true },
+            where: { status: PUBLISHED_2, isAvailable: true },
             include: { brand: true, categories: true, ...VARIANT_CARD_INCLUDE },
-            orderBy: { createdAt: 'desc' },
+            orderBy: { createdAt: SORT_DESCENDING },
             take: 10,
          }),
          prisma.product.findMany({
             where: {
-               status: 'PUBLISHED',
+               status: PUBLISHED_2,
                isAvailable: true,
                OR: [
                   { discount: { gt: 0 } },
@@ -69,7 +90,7 @@ export default async function Index() {
                ],
             },
             include: { brand: true, categories: true, ...VARIANT_CARD_INCLUDE },
-            orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+            orderBy: [{ createdAt: SORT_DESCENDING }, { id: SORT_ASCENDING }],
             take: 48,
          }),
          getStorefrontCategories(),
@@ -83,15 +104,18 @@ export default async function Index() {
                mobileImage: true,
                categories: { select: { title: true } },
             },
-            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+            orderBy: [
+               { sortOrder: SORT_ASCENDING },
+               { createdAt: SORT_DESCENDING },
+            ],
             take: 7,
          }),
          prisma.brand.findMany({
             where: {
-               products: { some: { status: 'PUBLISHED', isAvailable: true } },
+               products: { some: { status: PUBLISHED_2, isAvailable: true } },
             },
             select: { id: true, title: true, logo: true },
-            orderBy: { title: 'asc' },
+            orderBy: { title: SORT_ASCENDING },
             take: 12,
          }),
          prisma.blog.findMany({
@@ -102,7 +126,7 @@ export default async function Index() {
                   { publishedAt: { lte: new Date() } },
                ],
             },
-            orderBy: { createdAt: 'desc' },
+            orderBy: { createdAt: SORT_DESCENDING },
             take: 4,
             select: {
                slug: true,
@@ -140,26 +164,30 @@ export default async function Index() {
       soldPercent
    )
 
-   const heroBanners: HeroBanner[] = banners.slice(0, 3).map((banner) => ({
-      id: banner.id,
-      label: banner.label,
-      image: banner.image,
-      mobileImage: banner.mobileImage,
-      href: bannerHref(banner.linkUrl, banner.categories[0]?.title),
-   }))
+   const heroBanners: HeroBanner[] = banners
+      .slice(0, TRIPLE_COUNT)
+      .map((banner) => ({
+         id: banner.id,
+         label: banner.label,
+         image: banner.image,
+         mobileImage: banner.mobileImage,
+         href: bannerHref(banner.linkUrl, banner.categories[0]?.title),
+      }))
 
-   const promoBanners: PromoBanner[] = banners.slice(3, 7).map((banner) => ({
-      id: banner.id,
-      label: banner.label,
-      image: banner.image,
-      mobileImage: banner.mobileImage,
-      href: bannerHref(banner.linkUrl, banner.categories[0]?.title),
-   }))
+   const promoBanners: PromoBanner[] = banners
+      .slice(TRIPLE_COUNT, LIMIT_7)
+      .map((banner) => ({
+         id: banner.id,
+         label: banner.label,
+         image: banner.image,
+         mobileImage: banner.mobileImage,
+         href: bannerHref(banner.linkUrl, banner.categories[0]?.title),
+      }))
 
    // Homepage discovery shows roots, not a flat mix of every category level.
    // Counts/artwork come from the same request-scoped read as the header.
    const rootCategories = storefrontCategoryTree(categoryIndex)
-   const categories = rootCategories.slice(0, 12)
+   const categories = rootCategories.slice(0, LIMIT_12)
 
    const contentDocument = await getStorefrontContent()
    const categoryTiles: CategoryTile[] = categories.map((category) => ({
@@ -179,21 +207,34 @@ export default async function Index() {
       iconName: contentDocument.content.categoryIcons[item.id],
    }))
 
-   const brandItems: BrandItem[] = brands.map((brand) => ({
-      id: brand.id,
-      title: brand.title,
-      logo: brand.logo ?? null,
-      href: `/products?brand=${encodeURIComponent(brand.title)}`,
-   }))
+   const brandItems: BrandItem[] = brands.map((brand) => {
+      const formatProductsBrandEncodeUricomponentBrandTitle = () => {
+         const formatted =
+            `/products?brand=${encodeURIComponent(brand.title)}` as const
+         return formatted
+      }
+      return {
+         id: brand.id,
+         title: brand.title,
+         logo: brand.logo ?? null,
+         href: formatProductsBrandEncodeUricomponentBrandTitle(),
+      }
+   })
 
-   const magArticles: MagArticle[] = posts.map((post) => ({
-      slug: post.slug,
-      title: post.title,
-      image: post.image,
-      description: post.description,
-      publishedAt: post.createdAt.toISOString(),
-      href: `/blog/${post.slug}`,
-   }))
+   const magArticles: MagArticle[] = posts.map((post) => {
+      const formatBlogPostSlug = () => {
+         const formatted = `/blog/${post.slug}` as const
+         return formatted
+      }
+      return {
+         slug: post.slug,
+         title: post.title,
+         image: post.image,
+         description: post.description,
+         publishedAt: post.createdAt.toISOString(),
+         href: formatBlogPostSlug(),
+      }
+   })
 
    const featuredProducts = products.map((product) =>
       toProductSummary(product, ratings.get(product.id))
@@ -222,28 +263,28 @@ export default async function Index() {
          <section key="hero" className="space-y-4">
             {heroBanners.length > 0 ? (
                <h1 className="sr-only">
-                  {sectionHeading('hero', t('heroTitle'))}
+                  {sectionHeading(HERO, t('heroTitle'))}
                </h1>
             ) : null}
             <HeroSlider
                banners={heroBanners}
-               ariaLabel={sectionHeading('hero', t('heroSliderLabel'))}
+               ariaLabel={sectionHeading(HERO, t('heroSliderLabel'))}
                previousLabel={t('prevSlide')}
                nextLabel={t('nextSlide')}
             />
             {heroBanners.length === 0 ? (
                <div className="relative isolate overflow-hidden rounded-3xl border border-primary/10 bg-gradient-to-l from-secondary via-background to-muted px-6 py-12 text-center md:py-16">
                   <h1 className="mx-auto max-w-2xl text-2xl font-black leading-relaxed text-foreground md:text-4xl">
-                     {sectionHeading('hero', t('heroTitle'))}
+                     {sectionHeading(HERO, t('heroTitle'))}
                   </h1>
                   <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-muted-foreground">
-                     {sectionDescription('hero', t('heroSubtitle'))}
+                     {sectionDescription(HERO, t('heroSubtitle'))}
                   </p>
                   <Link
-                     href={sectionHref('hero', '/products')}
+                     href={sectionHref(HERO, PRODUCTS)}
                      className="mt-6 inline-flex h-12 items-center rounded-xl bg-digikala px-6 text-sm font-bold text-white transition hover:bg-crimson"
                   >
-                     {sectionLinkLabel('hero', t('browseShop'))}
+                     {sectionLinkLabel(HERO, t('browseShop'))}
                   </Link>
                </div>
             ) : null}
@@ -253,17 +294,17 @@ export default async function Index() {
          <ShortcutIcons
             key="shortcuts"
             items={shortcuts}
-            ariaLabel={sectionHeading('shortcuts', t('shortcutsLabel'))}
+            ariaLabel={sectionHeading(SHORTCUTS, t('shortcutsLabel'))}
          />
       ),
       offers: (
          <AmazingOffersSection
             key="offers"
             offers={offers}
-            title={sectionHeading('offers', t('amazingTitle'))}
+            title={sectionHeading(OFFERS, t('amazingTitle'))}
             endsInLabel={t('amazingEndsIn')}
-            seeAllHref={sectionHref('offers', '#discounted-products')}
-            seeAllLabel={sectionLinkLabel('offers', t('discountSelection'))}
+            seeAllHref={sectionHref(OFFERS, DISCOUNTED_PRODUCTS)}
+            seeAllLabel={sectionLinkLabel(OFFERS, t('discountSelection'))}
             soldLabel={t('amazingSold')}
          />
       ),
@@ -274,10 +315,10 @@ export default async function Index() {
             className="scroll-mt-20"
          >
             <ProductCarouselSection
-               title={sectionHeading('discounted', t('discountedTitle'))}
+               title={sectionHeading(DISCOUNTED, t('discountedTitle'))}
                products={discountedProducts}
-               actionLabel={sectionLinkLabel('discounted', t('browseShop'))}
-               actionHref={sectionHref('discounted', '/products')}
+               actionLabel={sectionLinkLabel(DISCOUNTED, t('browseShop'))}
+               actionHref={sectionHref(DISCOUNTED, PRODUCTS)}
             />
          </div>
       ),
@@ -285,56 +326,59 @@ export default async function Index() {
          <PromoBannerGrid
             key="promos"
             banners={promoBanners}
-            ariaLabel={sectionHeading('promos', t('promoGridLabel'))}
+            ariaLabel={sectionHeading(PROMOS, t('promoGridLabel'))}
          />
       ),
       categories: (
          <CategoryGrid
             key="categories"
             categories={categoryTiles}
-            title={sectionHeading('categories', t('categoriesTitle2'))}
-            actionLabel={sectionLinkLabel('categories', t('discountedSeeAll'))}
-            actionHref={sectionHref('categories', '/products')}
-            countLabel={t.raw('categoryCount') as string}
+            title={sectionHeading(CATEGORIES, t('categoriesTitle2'))}
+            actionLabel={sectionLinkLabel(CATEGORIES, t('discountedSeeAll'))}
+            actionHref={sectionHref(CATEGORIES, PRODUCTS)}
+            countLabel={t.raw(CATEGORY_COUNT) as string}
          />
       ),
       newArrivals: (
          <ProductCarouselSection
             key="newArrivals"
-            title={sectionHeading('newArrivals', t('newArrivalsTitle'))}
+            title={sectionHeading(NEW_ARRIVALS, t('newArrivalsTitle'))}
             products={featuredProducts}
-            actionLabel={sectionLinkLabel(
-               'newArrivals',
-               t('newArrivalsSeeAll')
-            )}
-            actionHref={sectionHref('newArrivals', '/products')}
+            actionLabel={sectionLinkLabel(NEW_ARRIVALS, t('newArrivalsSeeAll'))}
+            actionHref={sectionHref(NEW_ARRIVALS, PRODUCTS)}
          />
       ),
       brands: (
          <BrandStrip
             key="brands"
             brands={brandItems}
-            title={sectionHeading('brands', t('brandsTitle'))}
-            ariaLabel={sectionHeading('brands', t('brandsLabel'))}
+            title={sectionHeading(BRANDS, t('brandsTitle'))}
+            ariaLabel={sectionHeading(BRANDS, t('brandsLabel'))}
          />
       ),
       magazine: (
          <MagSection
             key="magazine"
             articles={magArticles}
-            title={sectionHeading('magazine', t('magTitle'))}
-            seeAllLabel={sectionLinkLabel('magazine', t('magSeeAll'))}
-            seeAllHref={sectionHref('magazine', '/blog')}
-            ariaLabel={sectionHeading('magazine', t('magLabel'))}
+            title={sectionHeading(MAGAZINE, t('magTitle'))}
+            seeAllLabel={sectionLinkLabel(MAGAZINE, t('magSeeAll'))}
+            seeAllHref={sectionHref(MAGAZINE, BLOG)}
+            ariaLabel={sectionHeading(MAGAZINE, t('magLabel'))}
          />
       ),
       seo: (
          <SeoTextBlock
             key="seo"
             content={{
-               title: sectionHeading('seo', t('seoTitle')),
-               body: sectionDescription('seo', t('seoBody')),
-               href: sectionHref('seo', '/products'),
+               title: sectionHeading(
+                  SEO_TITLE_SECTION_HEADING_S,
+                  t('seoTitle')
+               ),
+               body: sectionDescription(
+                  SEO_TITLE_SECTION_HEADING_S,
+                  t('seoBody')
+               ),
+               href: sectionHref(SEO_TITLE_SECTION_HEADING_S, PRODUCTS),
             }}
             expandLabel={t('seoExpand')}
             collapseLabel={t('seoCollapse')}

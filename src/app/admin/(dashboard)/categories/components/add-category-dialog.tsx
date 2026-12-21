@@ -18,10 +18,32 @@ import { toast } from 'react-hot-toast'
 
 import { type ParentOption, ParentPicker } from './parent-picker'
 
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_CATEGORIES = 'adminCategories' as const
+const PAIR_COUNT = 2
+const TITLE_TOO_SHORT_TOAST = 'titleTooShortToast' as const
+const API_ADMIN_CATEGORIES = '/api/admin/categories' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const HTTP_CONFLICT_STATUS = 409
+const DUPLICATE_TOAST = 'duplicateToast' as const
+const POST_FAILED = 'POST failed' as const
+const CHILD_CREATED_TOAST = 'childCreatedToast' as const
+const CREATED_TOAST = 'createdToast' as const
+const SAVE_FAILED_TOAST = 'saveFailedToast' as const
+const ADD_CHILD_TITLE = 'addChildTitle' as const
+const ADD_ROOT_TITLE = 'addRootTitle' as const
+const ADD_CATEGORY_DESC = 'addCategoryDesc' as const
+const TITLE_LABEL = 'titleLabel' as const
+const ENTER = 'Enter' as const
+const CANCEL = 'cancel' as const
+const SAVING = 'saving' as const
+const CREATE = 'create' as const
+
 const categoriesT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminCategories',
+   namespace: ADMIN_CATEGORIES,
 })
 
 interface AddCategoryDialogProps {
@@ -52,37 +74,37 @@ export function AddCategoryDialog({
 
    const onSave = async () => {
       const trimmed = title.trim()
-      if (trimmed.length < 2) {
-         toast.error(categoriesT('titleTooShortToast'))
+      if (trimmed.length < PAIR_COUNT) {
+         toast.error(categoriesT(TITLE_TOO_SHORT_TOAST))
          return
       }
       try {
          setSaving(true)
-         const response = await fetch('/api/admin/categories', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+         const response = await fetch(API_ADMIN_CATEGORIES, {
+            method: HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({
                title: trimmed,
                ...(selectedParent ? { parentId: selectedParent } : {}),
             }),
          })
          if (!response.ok) {
-            if (response.status === 409) {
-               toast.error(categoriesT('duplicateToast'))
+            if (response.status === HTTP_CONFLICT_STATUS) {
+               toast.error(categoriesT(DUPLICATE_TOAST))
                return
             }
-            throw new Error('POST failed')
+            throw new Error(POST_FAILED)
          }
          toast.success(
             selectedParent
-               ? categoriesT('childCreatedToast')
-               : categoriesT('createdToast')
+               ? categoriesT(CHILD_CREATED_TOAST)
+               : categoriesT(CREATED_TOAST)
          )
          reset()
          onOpenChange(false)
          onSaved()
       } catch {
-         toast.error(categoriesT('saveFailedToast'))
+         toast.error(categoriesT(SAVE_FAILED_TOAST))
       } finally {
          setSaving(false)
       }
@@ -101,18 +123,18 @@ export function AddCategoryDialog({
             <DialogHeader>
                <DialogTitle>
                   {parentId
-                     ? categoriesT('addChildTitle', {
+                     ? categoriesT(ADD_CHILD_TITLE, {
                           parent: parentTitle ?? '',
                        })
-                     : categoriesT('addRootTitle')}
+                     : categoriesT(ADD_ROOT_TITLE)}
                </DialogTitle>
                <DialogDescription>
-                  {categoriesT('addCategoryDesc')}
+                  {categoriesT(ADD_CATEGORY_DESC)}
                </DialogDescription>
             </DialogHeader>
             <div className="space-y-1.5">
                <Label htmlFor="new-category-title">
-                  {categoriesT('titleLabel')}
+                  {categoriesT(TITLE_LABEL)}
                </Label>
                <Input
                   id="new-category-title"
@@ -122,7 +144,7 @@ export function AddCategoryDialog({
                      setTitle(event.target.value)
                   }}
                   onKeyDown={(event) => {
-                     if (event.key === 'Enter') {
+                     if (event.key === ENTER) {
                         event.preventDefault()
                         void onSave()
                      }
@@ -144,7 +166,7 @@ export function AddCategoryDialog({
                      onOpenChange(false)
                   }}
                >
-                  {categoriesT('cancel')}
+                  {categoriesT(CANCEL)}
                </Button>
                <Button
                   type="button"
@@ -153,7 +175,7 @@ export function AddCategoryDialog({
                      void onSave()
                   }}
                >
-                  {saving ? categoriesT('saving') : categoriesT('create')}
+                  {saving ? categoriesT(SAVING) : categoriesT(CREATE)}
                </Button>
             </DialogFooter>
          </DialogContent>

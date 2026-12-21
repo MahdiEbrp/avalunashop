@@ -18,6 +18,34 @@ import {
 import { createTranslator } from 'next-intl'
 import Link from 'next/link'
 
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_ORDERS = 'adminOrders' as const
+const STATUS_PAID = 'statusPaid' as const
+const STATUS_PENDING = 'statusPending' as const
+const STATUS_PROCESSING = 'statusProcessing' as const
+const STATUS_SHIPPED = 'statusShipped' as const
+const STATUS_DELIVERED = 'statusDelivered' as const
+const STATUS_RETURN_PROCESSING = 'statusReturnProcessing' as const
+const STATUS_RETURN_COMPLETED = 'statusReturnCompleted' as const
+const STATUS_CANCELLED = 'statusCancelled' as const
+const STATUS_REFUND_PROCESSING = 'statusRefundProcessing' as const
+const STATUS_REFUND_COMPLETED = 'statusRefundCompleted' as const
+const STATUS_DENIED = 'statusDenied' as const
+const VIEW_ACTION = 'viewAction' as const
+const ORDERS_EMPTY_TITLE = 'ordersEmptyTitle' as const
+const ORDERS_FRESH_TITLE = 'ordersFreshTitle' as const
+const ORDERS_EMPTY_DESCRIPTION = 'ordersEmptyDescription' as const
+const ORDERS_FRESH_DESCRIPTION = 'ordersFreshDescription' as const
+const NO_RESULTS = 'no-results' as const
+const NO_DATA = 'no-data' as const
+const ORDERS_EMPTY_CLEAR = 'ordersEmptyClear' as const
+const COL_NUMBER = 'colNumber' as const
+const COL_DATE = 'colDate' as const
+const COL_PAYABLE = 'colPayable' as const
+const COL_PAID = 'colPaid' as const
+const COL_STATUS = 'colStatus' as const
+const COL_ACTIONS = 'colActions' as const
+
 export interface OrderColumn {
    id: string
    isPaid: boolean
@@ -30,9 +58,9 @@ export interface OrderColumn {
 }
 
 const ordersT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminOrders',
+   namespace: ADMIN_ORDERS,
 })
 
 interface OrderTableProps {
@@ -57,12 +85,12 @@ function PaymentCell({ isPaid }: Readonly<{ isPaid: boolean }>) {
          {isPaid ? (
             <>
                <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
-               <span className="text-2xs">{ordersT('statusPaid')}</span>
+               <span className="text-2xs">{ordersT(STATUS_PAID)}</span>
             </>
          ) : (
             <>
                <XIcon className="h-3.5 w-3.5" aria-hidden="true" />
-               <span className="text-2xs">{ordersT('statusPending')}</span>
+               <span className="text-2xs">{ordersT(STATUS_PENDING)}</span>
             </>
          )}
       </span>
@@ -84,19 +112,23 @@ function StatusCell({ status }: Readonly<{ status: string }>) {
 }
 
 const ORDER_STATUS_LABELS: Record<string, string> = {
-   PendingPayment: ordersT('statusPending'),
-   Processing: ordersT('statusProcessing'),
-   Shipped: ordersT('statusShipped'),
-   Delivered: ordersT('statusDelivered'),
-   ReturnProcessing: ordersT('statusReturnProcessing'),
-   ReturnCompleted: ordersT('statusReturnCompleted'),
-   Cancelled: ordersT('statusCancelled'),
-   RefundProcessing: ordersT('statusRefundProcessing'),
-   RefundCompleted: ordersT('statusRefundCompleted'),
-   Denied: ordersT('statusDenied'),
+   PendingPayment: ordersT(STATUS_PENDING),
+   Processing: ordersT(STATUS_PROCESSING),
+   Shipped: ordersT(STATUS_SHIPPED),
+   Delivered: ordersT(STATUS_DELIVERED),
+   ReturnProcessing: ordersT(STATUS_RETURN_PROCESSING),
+   ReturnCompleted: ordersT(STATUS_RETURN_COMPLETED),
+   Cancelled: ordersT(STATUS_CANCELLED),
+   RefundProcessing: ordersT(STATUS_REFUND_PROCESSING),
+   RefundCompleted: ordersT(STATUS_REFUND_COMPLETED),
+   Denied: ordersT(STATUS_DENIED),
 }
 
 function RowActions({ id }: Readonly<{ id: string }>) {
+   const formatAdminOrdersId = () => {
+      const formatted = `/admin/orders/${id}` as const
+      return formatted
+   }
    return (
       <Button
          size="icon"
@@ -105,9 +137,9 @@ function RowActions({ id }: Readonly<{ id: string }>) {
          asChild
       >
          <Link
-            href={`/admin/orders/${id}`}
-            aria-label={ordersT('viewAction')}
-            title={ordersT('viewAction')}
+            href={formatAdminOrdersId()}
+            aria-label={ordersT(VIEW_ACTION)}
+            title={ordersT(VIEW_ACTION)}
          >
             <EyeIcon className="h-4 w-4" aria-hidden="true" />
          </Link>
@@ -123,21 +155,21 @@ function AdminTableEmptyState({
          icon={hasActiveFilters ? SearchXIcon : ShoppingCartIcon}
          title={
             hasActiveFilters
-               ? ordersT('ordersEmptyTitle')
-               : ordersT('ordersFreshTitle')
+               ? ordersT(ORDERS_EMPTY_TITLE)
+               : ordersT(ORDERS_FRESH_TITLE)
          }
          description={
             hasActiveFilters
-               ? ordersT('ordersEmptyDescription')
-               : ordersT('ordersFreshDescription')
+               ? ordersT(ORDERS_EMPTY_DESCRIPTION)
+               : ordersT(ORDERS_FRESH_DESCRIPTION)
          }
-         variant={hasActiveFilters ? 'no-results' : 'no-data'}
+         variant={hasActiveFilters ? NO_RESULTS : NO_DATA}
          action={
             hasActiveFilters ? (
                <Button size="sm" variant="outline" asChild>
                   <Link href="/admin/orders">
                      <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
-                     {ordersT('ordersEmptyClear')}
+                     {ordersT(ORDERS_EMPTY_CLEAR)}
                   </Link>
                </Button>
             ) : undefined
@@ -165,37 +197,37 @@ export function OrderTable({
                         scope="col"
                         className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {ordersT('colNumber')}
+                        {ordersT(COL_NUMBER)}
                      </th>
                      <th
                         scope="col"
                         className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {ordersT('colDate')}
+                        {ordersT(COL_DATE)}
                      </th>
                      <th
                         scope="col"
                         className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {ordersT('colPayable')}
+                        {ordersT(COL_PAYABLE)}
                      </th>
                      <th
                         scope="col"
                         className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {ordersT('colPaid')}
+                        {ordersT(COL_PAID)}
                      </th>
                      <th
                         scope="col"
                         className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {ordersT('colStatus')}
+                        {ordersT(COL_STATUS)}
                      </th>
                      <th
                         scope="col"
                         className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-secondary px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {ordersT('colActions')}
+                        {ordersT(COL_ACTIONS)}
                      </th>
                   </tr>
                </thead>

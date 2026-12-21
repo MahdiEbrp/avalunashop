@@ -29,6 +29,47 @@ import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const LIMIT_120 = 120
+const LIMIT_5000 = 5000
+const LIMIT_20 = 20
+const LIMIT_60 = 60
+const LIMIT_30 = 30
+const LIMIT_1000000 = 1_000_000
+const AT_LEAST_ONE_FIELD_IS_REQUIRED = 'At least one field is required' as const
+const SORT_ASCENDING = 'asc' as const
+const VARIANT_SHAPE_2 = 'VARIANT_SHAPE' as const
+const REQUIRED_ATTRIBUTES_MISSING_2 = 'REQUIRED_ATTRIBUTES_MISSING' as const
+const REQUIRED_ATTRIBUTES_ERROR = 'RequiredAttributesError' as const
+const BRAND_NOT_FOUND_2 = 'BRAND_NOT_FOUND' as const
+const CATEGORY_NOT_FOUND_2 = 'CATEGORY_NOT_FOUND' as const
+const PRODUCTS = 'products' as const
+const READ = 'read' as const
+const PRODUCT_ID_REQUIRED_2 = 'PRODUCT_ID_REQUIRED' as const
+const PRODUCT_NOT_FOUND_2 = 'PRODUCT_NOT_FOUND' as const
+const PRIVATE_NO_STORE = 'private, no-store' as const
+const ADMIN_PRODUCT_GET_2 = '[ADMIN_PRODUCT_GET]' as const
+const PRODUCT_READ_FAILED_2 = 'PRODUCT_READ_FAILED' as const
+const ATTRIBUTE_VALUES = 'attributeValues' as const
+const VARIANTS = 'variants' as const
+const ADMIN = 'admin' as const
+const PRODUCT_UPDATE_2 = 'PRODUCT_UPDATE' as const
+const PRODUCT = 'Product' as const
+const INVALID_PRODUCT_2 = 'INVALID_PRODUCT' as const
+const HTTP_CONFLICT_STATUS = 409
+const HTTP_BAD_REQUEST_STATUS = 400
+const ADMIN_PRODUCT_PATCH_2 = '[ADMIN_PRODUCT_PATCH]' as const
+const PRODUCT_UPDATE_FAILED_2 = 'PRODUCT_UPDATE_FAILED' as const
+const WRITE = 'write' as const
+const INVALID_PACKAGED_WEIGHT_2 = 'INVALID_PACKAGED_WEIGHT' as const
+const PERMANENT = 'permanent' as const
+const PERMANENT_DELETE_QUERY_VALUE = '1' as const
+const PRODUCT_HAS_ORDERS_2 = 'PRODUCT_HAS_ORDERS' as const
+const ARCHIVED_2 = 'ARCHIVED' as const
+const PRODUCT_ARCHIVE_2 = 'PRODUCT_ARCHIVE' as const
+const PRODUCT_DELETE_2 = 'PRODUCT_DELETE' as const
+const ADMIN_PRODUCT_DELETE_2 = '[ADMIN_PRODUCT_DELETE]' as const
+const PRODUCT_DELETE_FAILED_2 = 'PRODUCT_DELETE_FAILED' as const
+
 interface RouteContext {
    params: Promise<{ productId: string }>
 }
@@ -36,15 +77,18 @@ interface RouteContext {
 const productPatchSchema = z
    .object({
       ...productDetailFields,
-      title: z.string().trim().min(1).max(120).optional(),
-      description: z.string().max(5000).nullable().optional(),
-      images: z.array(mediaUrlSchema).max(20).optional(),
-      keywords: z.array(z.string().trim().min(1).max(60)).max(30).optional(),
+      title: z.string().trim().min(1).max(LIMIT_120).optional(),
+      description: z.string().max(LIMIT_5000).nullable().optional(),
+      images: z.array(mediaUrlSchema).max(LIMIT_20).optional(),
+      keywords: z
+         .array(z.string().trim().min(1).max(LIMIT_60))
+         .max(LIMIT_30)
+         .optional(),
       price: z.number().int().positive().max(MAX_TOMAN).optional(),
       discount: z.number().int().min(0).max(MAX_TOMAN).optional(),
-      stock: z.number().int().min(0).max(1_000_000).optional(),
+      stock: z.number().int().min(0).max(LIMIT_1000000).optional(),
       categoryId: z.string().min(1).optional(),
-      categoryIds: z.array(z.string().min(1)).min(1).max(20).optional(),
+      categoryIds: z.array(z.string().min(1)).min(1).max(LIMIT_20).optional(),
       brandId: z.string().min(1).optional(),
       isFeatured: z.boolean().optional(),
       isAvailable: z.boolean().optional(),
@@ -59,7 +103,7 @@ const productPatchSchema = z
       variants: productVariantsSchema.optional(),
    })
    .refine((value) => Object.keys(value).length > 0, {
-      error: 'At least one field is required',
+      error: AT_LEAST_ONE_FIELD_IS_REQUIRED,
    })
 
 type ProductPatchInput = z.infer<typeof productPatchSchema>
@@ -103,18 +147,18 @@ async function loadMissingCatalogHalf(
       where: { id: productId },
       select: {
          options: {
-            orderBy: { sortOrder: 'asc' },
+            orderBy: { sortOrder: SORT_ASCENDING },
             select: {
                id: true,
                title: true,
                values: {
-                  orderBy: { sortOrder: 'asc' },
+                  orderBy: { sortOrder: SORT_ASCENDING },
                   select: { id: true, value: true, colorCode: true },
                },
             },
          },
          variants: {
-            orderBy: { id: 'asc' },
+            orderBy: { id: SORT_ASCENDING },
             select: {
                id: true,
                sku: true,
@@ -132,7 +176,7 @@ async function loadMissingCatalogHalf(
          },
       },
    })
-   if (!stored) throw new CatalogSyncError('VARIANT_SHAPE')
+   if (!stored) throw new CatalogSyncError(VARIANT_SHAPE_2)
 
    /* Values are addressed positionally by the sync function: one string per
       axis, in the order the axes are listed. Rebuilding them from the stored
@@ -171,7 +215,7 @@ async function loadMissingCatalogHalf(
                broken data. Sending it back through the sync would fail with a
                vaguer error, so name the real problem. */
             if (axis === undefined) {
-               throw new CatalogSyncError('VARIANT_SHAPE')
+               throw new CatalogSyncError(VARIANT_SHAPE_2)
             }
             values[axis] = link.optionValue.value
          }
@@ -199,8 +243,8 @@ class RequiredAttributesError extends Error {
    readonly missing: string[]
 
    constructor(missing: string[]) {
-      super('REQUIRED_ATTRIBUTES_MISSING')
-      this.name = 'RequiredAttributesError'
+      super(REQUIRED_ATTRIBUTES_MISSING_2)
+      this.name = REQUIRED_ATTRIBUTES_ERROR
       this.missing = missing
    }
 }
@@ -213,7 +257,7 @@ async function verifyRelationsExist(input: ProductPatchInput) {
       })
       if (!brand) {
          return NextResponse.json(
-            { message: 'BRAND_NOT_FOUND' },
+            { message: BRAND_NOT_FOUND_2 },
             { status: 400 }
          )
       }
@@ -227,7 +271,7 @@ async function verifyRelationsExist(input: ProductPatchInput) {
       })
       if (categories.length !== categoryIds.length) {
          return NextResponse.json(
-            { message: 'CATEGORY_NOT_FOUND' },
+            { message: CATEGORY_NOT_FOUND_2 },
             { status: 400 }
          )
       }
@@ -268,13 +312,13 @@ function buildProductUpdateData(
 }
 
 export async function GET(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'products', 'read'))) return forbidden()
+   if (!(await requirePermission(req, PRODUCTS, READ))) return forbidden()
 
    try {
       const { productId } = await context.params
       if (!productId)
          return NextResponse.json(
-            { message: 'PRODUCT_ID_REQUIRED' },
+            { message: PRODUCT_ID_REQUIRED_2 },
             { status: 400 }
          )
       const product = await prisma.product.findUnique({
@@ -283,17 +327,17 @@ export async function GET(req: Request, context: RouteContext) {
       })
       if (!product)
          return NextResponse.json(
-            { message: 'PRODUCT_NOT_FOUND' },
+            { message: PRODUCT_NOT_FOUND_2 },
             { status: 404 }
          )
 
       return NextResponse.json(product, {
-         headers: { 'Cache-Control': 'private, no-store' },
+         headers: { 'Cache-Control': PRIVATE_NO_STORE },
       })
    } catch (error) {
-      console.error('[ADMIN_PRODUCT_GET]', error)
+      console.error(ADMIN_PRODUCT_GET_2, error)
       return NextResponse.json(
-         { message: 'PRODUCT_READ_FAILED' },
+         { message: PRODUCT_READ_FAILED_2 },
          { status: 500 }
       )
    }
@@ -379,18 +423,20 @@ async function applyProductPatch(
       scanAuditableFields(updated)
    )
    const relationsTouched = [
-      input.attributeValues === undefined ? null : 'attributeValues',
+      input.attributeValues === undefined ? null : ATTRIBUTE_VALUES,
       input.options === undefined && input.variants === undefined
          ? null
-         : 'variants',
-   ].filter((name): name is string => name !== null)
+         : VARIANTS,
+   ].filter(
+      (name): name is typeof ATTRIBUTE_VALUES | typeof VARIANTS => name !== null
+   )
 
    if (changes || relationsTouched.length > 0) {
       await recordAudit(tx, {
          actorId: admin,
-         actorRole: 'admin',
-         action: 'PRODUCT_UPDATE',
-         entityType: 'Product',
+         actorRole: ADMIN,
+         action: PRODUCT_UPDATE_2,
+         entityType: PRODUCT,
          entityId: productId,
          changes,
          metadata: relationsTouched.length > 0 ? { relationsTouched } : null,
@@ -408,7 +454,7 @@ async function applyProductPatch(
  */
 function productPatchErrorResponse(error: unknown) {
    if (error instanceof SyntaxError || error instanceof ZodError) {
-      return NextResponse.json({ message: 'INVALID_PRODUCT' }, { status: 400 })
+      return NextResponse.json({ message: INVALID_PRODUCT_2 }, { status: 400 })
    }
    if (error instanceof RequiredAttributesError) {
       return NextResponse.json(
@@ -419,29 +465,33 @@ function productPatchErrorResponse(error: unknown) {
    if (error instanceof CatalogSyncError) {
       return NextResponse.json(
          { message: error.code },
-         { status: CONFLICT_SYNC_CODES.includes(error.code) ? 409 : 400 }
+         {
+            status: CONFLICT_SYNC_CODES.includes(error.code)
+               ? HTTP_CONFLICT_STATUS
+               : HTTP_BAD_REQUEST_STATUS,
+         }
       )
    }
    /* A SKU taken by another product, or by a concurrent save, only surfaces
       at the unique index. It is a conflict the admin can fix, not a server
       fault, so it answers 409 like every other path does. */
    if (isUniqueConstraintViolation(error)) return skuConflictResponse()
-   console.error('[ADMIN_PRODUCT_PATCH]', error)
+   console.error(ADMIN_PRODUCT_PATCH_2, error)
    return NextResponse.json(
-      { message: 'PRODUCT_UPDATE_FAILED' },
+      { message: PRODUCT_UPDATE_FAILED_2 },
       { status: 500 }
    )
 }
 
 export async function PATCH(req: Request, context: RouteContext) {
-   const admin = await requirePermission(req, 'products', 'write')
+   const admin = await requirePermission(req, PRODUCTS, WRITE)
    if (!admin) return forbidden()
 
    try {
       const { productId } = await context.params
       if (!productId)
          return NextResponse.json(
-            { message: 'PRODUCT_ID_REQUIRED' },
+            { message: PRODUCT_ID_REQUIRED_2 },
             { status: 400 }
          )
       const input = productPatchSchema.parse(await req.json())
@@ -466,7 +516,7 @@ export async function PATCH(req: Request, context: RouteContext) {
       })
       if (!existing)
          return NextResponse.json(
-            { message: 'PRODUCT_NOT_FOUND' },
+            { message: PRODUCT_NOT_FOUND_2 },
             { status: 404 }
          )
 
@@ -483,7 +533,7 @@ export async function PATCH(req: Request, context: RouteContext) {
          })
       )
          return NextResponse.json(
-            { message: 'INVALID_PACKAGED_WEIGHT' },
+            { message: INVALID_PACKAGED_WEIGHT_2 },
             { status: 400 }
          )
 
@@ -528,14 +578,14 @@ export async function PATCH(req: Request, context: RouteContext) {
 }
 
 export async function DELETE(req: Request, context: RouteContext) {
-   const admin = await requirePermission(req, 'products', 'write')
+   const admin = await requirePermission(req, PRODUCTS, WRITE)
    if (!admin) return forbidden()
 
    try {
       const { productId } = await context.params
       if (!productId)
          return NextResponse.json(
-            { message: 'PRODUCT_ID_REQUIRED' },
+            { message: PRODUCT_ID_REQUIRED_2 },
             { status: 400 }
          )
       const existing = await prisma.product.findUnique({
@@ -544,7 +594,7 @@ export async function DELETE(req: Request, context: RouteContext) {
       })
       if (!existing)
          return NextResponse.json(
-            { message: 'PRODUCT_NOT_FOUND' },
+            { message: PRODUCT_NOT_FOUND_2 },
             { status: 404 }
          )
 
@@ -562,10 +612,10 @@ export async function DELETE(req: Request, context: RouteContext) {
          }),
       ])
 
-      const permanent = new URL(req.url).searchParams.get('permanent') === '1'
+      const permanent = new URL(req.url).searchParams.get(PERMANENT) === PERMANENT_DELETE_QUERY_VALUE
       if (permanent && orders > 0) {
          return NextResponse.json(
-            { message: 'PRODUCT_HAS_ORDERS' },
+            { message: PRODUCT_HAS_ORDERS_2 },
             { status: 409 }
          )
       }
@@ -577,7 +627,7 @@ export async function DELETE(req: Request, context: RouteContext) {
                data: {
                   isAvailable: false,
                   stock: 0,
-                  status: 'ARCHIVED',
+                  status: ARCHIVED_2,
                },
                select: {
                   id: true,
@@ -592,11 +642,11 @@ export async function DELETE(req: Request, context: RouteContext) {
                rather than a hard delete. */
             await recordAudit(tx, {
                actorId: admin.id,
-               actorRole: 'admin',
-               action: 'PRODUCT_ARCHIVE',
-               entityType: 'Product',
+               actorRole: ADMIN,
+               action: PRODUCT_ARCHIVE_2,
+               entityType: PRODUCT,
                entityId: productId,
-               changes: { status: { from: existing.status, to: 'ARCHIVED' } },
+               changes: { status: { from: existing.status, to: ARCHIVED_2 } },
                metadata: {
                   ...archiveReason({ orders, reviews }),
                   /* Intent rows are recorded too: they are about to be
@@ -641,9 +691,9 @@ export async function DELETE(req: Request, context: RouteContext) {
          await tx.product.delete({ where: { id: productId } })
          await recordAudit(tx, {
             actorId: admin.id,
-            actorRole: 'admin',
-            action: 'PRODUCT_DELETE',
-            entityType: 'Product',
+            actorRole: ADMIN,
+            action: PRODUCT_DELETE_2,
+            entityType: PRODUCT,
             entityId: productId,
             metadata: {
                title: existing.title,
@@ -655,9 +705,9 @@ export async function DELETE(req: Request, context: RouteContext) {
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json({ deleted: true })
    } catch (error) {
-      console.error('[ADMIN_PRODUCT_DELETE]', error)
+      console.error(ADMIN_PRODUCT_DELETE_2, error)
       return NextResponse.json(
-         { message: 'PRODUCT_DELETE_FAILED' },
+         { message: PRODUCT_DELETE_FAILED_2 },
          { status: 500 }
       )
    }

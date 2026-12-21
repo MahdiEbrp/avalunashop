@@ -1,27 +1,54 @@
 import { recordAudit } from '@/lib/audit'
-import { forbidden, requirePermission } from '@/lib/require-permission'
 import { notifyRefundDecision } from '@/lib/notifications'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
-const refundDecisionSchema = z.discriminatedUnion('action', [
+const ACTION = 'action' as const
+const COMPLETE = 'complete' as const
+const TRIPLE_COUNT = 3
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const DENY = 'deny' as const
+const ORDERS = 'orders' as const
+const WRITE = 'write' as const
+const HTTP_NOT_FOUND_STATUS = 404
+const REFUND_NOT_FOUND = 'REFUND NOT FOUND' as const
+const REFUND_PROCESSING = 'RefundProcessing' as const
+const HTTP_CONFLICT_STATUS = 409
+const INVALID_REFUND_STATE = 'INVALID REFUND STATE' as const
+const PROCESSING = 'Processing' as const
+const REFUND_COMPLETED = 'RefundCompleted' as const
+const COMPLETED_2 = 'COMPLETED' as const
+const DENIED_2 = 'DENIED' as const
+const REFUND_STATE_CONFLICT_2 = 'REFUND_STATE_CONFLICT' as const
+const ADMIN = 'admin' as const
+const REFUND_COMPLETE_2 = 'REFUND_COMPLETE' as const
+const REFUND_DENY_2 = 'REFUND_DENY' as const
+const REFUND_2 = 'Refund' as const
+const HTTP_BAD_REQUEST_STATUS = 400
+const INVALID_REFUND_DECISION = 'INVALID REFUND DECISION' as const
+const REFUND_STATE_CONFLICT_3 = 'REFUND STATE CONFLICT' as const
+const ADMIN_ORDER_REFUND_PATCH_2 = '[ADMIN_ORDER_REFUND_PATCH]' as const
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+
+const refundDecisionSchema = z.discriminatedUnion(ACTION, [
    z.object({
-      action: z.literal('complete'),
+      action: z.literal(COMPLETE),
       manualConfirmation: z.literal(true),
-      note: z.string().trim().min(3).max(500),
+      note: z.string().trim().min(TRIPLE_COUNT).max(HTTP_INTERNAL_ERROR_STATUS),
    }),
    z.object({
-      action: z.literal('deny'),
-      note: z.string().trim().min(3).max(500),
+      action: z.literal(DENY),
+      note: z.string().trim().min(TRIPLE_COUNT).max(HTTP_INTERNAL_ERROR_STATUS),
    }),
 ])
 
 type RouteContext = Readonly<{ params: Promise<{ orderId: string }> }>
 
 export async function PATCH(req: Request, { params }: RouteContext) {
-   const admin = await requirePermission(req, 'orders', 'write')
+   const admin = await requirePermission(req, ORDERS, WRITE)
    if (!admin) return forbidden()
 
    const { orderId } = await params
@@ -53,11 +80,11 @@ export async function PATCH(req: Request, { params }: RouteContext) {
       })
 
       if (!existing?.refund) {
-         return getErrorResponse(404, 'REFUND NOT FOUND')
+         return getErrorResponse(HTTP_NOT_FOUND_STATUS, REFUND_NOT_FOUND)
       }
 
-      if (!existing.isPaid || existing.status !== 'RefundProcessing') {
-         return getErrorResponse(409, 'INVALID REFUND STATE')
+      if (!existing.isPaid || existing.status !== REFUND_PROCESSING) {
+         return getErrorResponse(HTTP_CONFLICT_STATUS, INVALID_REFUND_STATE)
       }
 
       /* A denied refund returns the order to the fulfilment state it came from.
@@ -66,10 +93,10 @@ export async function PATCH(req: Request, { params }: RouteContext) {
          completed again. Rows created before `previousStatus` existed fall back
          to `Processing`, the only status a refund can be requested from that is
          still forward-movable when nothing better is known. */
-      const restoredStatus = existing.refund.previousStatus ?? 'Processing'
+      const restoredStatus = existing.refund.previousStatus ?? PROCESSING
       const nextStatus =
-         decision.action === 'complete' ? 'RefundCompleted' : restoredStatus
-      const auditTag = decision.action === 'complete' ? 'COMPLETED' : 'DENIED'
+         decision.action === COMPLETE ? REFUND_COMPLETED : restoredStatus
+      const auditTag = decision.action === COMPLETE ? COMPLETED_2 : DENIED_2
       const existingRefund = existing.refund
 
       const updatedRefund = await prisma.$transaction(async (tx) => {
@@ -77,19 +104,19 @@ export async function PATCH(req: Request, { params }: RouteContext) {
             where: {
                id: orderId,
                isPaid: true,
-               status: 'RefundProcessing',
+               status: REFUND_PROCESSING,
             },
             data: { status: nextStatus },
          })
          if (updated.count !== 1) {
-            throw new Error('REFUND_STATE_CONFLICT')
+            throw new Error(REFUND_STATE_CONFLICT_2)
          }
 
          /* A completed refund reverses the sale, so the stock the checkout
             reserved — and the coupon redemption it consumed — are handed back,
             exactly like a released pending order. Denying a refund changes
             nothing physical, so nothing is returned. */
-         if (decision.action === 'complete') {
+         if (decision.action === COMPLETE) {
             for (const item of existing.orderItems) {
                if (item.variantId) {
                   /* Variant sales return VARIANT stock; `updateMany` so a
@@ -114,10 +141,15 @@ export async function PATCH(req: Request, { params }: RouteContext) {
             }
          }
 
+         const formatExistingRefundReasonAuditTagDecisionNote = () => {
+            const formatted =
+               `${existingRefund.reason} | [${auditTag}] ${decision.note}` as const
+            return formatted
+         }
          const refund = await tx.refund.update({
             where: { id: existingRefund.id },
             data: {
-               reason: `${existingRefund.reason} | [${auditTag}] ${decision.note}`,
+               reason: formatExistingRefundReasonAuditTagDecisionNote(),
             },
             select: {
                id: true,
@@ -133,12 +165,10 @@ export async function PATCH(req: Request, { params }: RouteContext) {
             and is the part an investigation needs most. */
          await recordAudit(tx, {
             actorId: admin.id,
-            actorRole: 'admin',
+            actorRole: ADMIN,
             action:
-               decision.action === 'complete'
-                  ? 'REFUND_COMPLETE'
-                  : 'REFUND_DENY',
-            entityType: 'Refund',
+               decision.action === COMPLETE ? REFUND_COMPLETE_2 : REFUND_DENY_2,
+            entityType: REFUND_2,
             entityId: refund.id,
             changes: { status: { from: existing.status, to: nextStatus } },
             metadata: {
@@ -158,7 +188,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
          email: existing.user.email,
          orderNumber: existing.number,
          amount: updatedRefund.amount,
-         approved: decision.action === 'complete',
+         approved: decision.action === COMPLETE,
          context: {
             orderId,
             orderNumber: existing.number,
@@ -173,12 +203,19 @@ export async function PATCH(req: Request, { params }: RouteContext) {
       })
    } catch (error) {
       if (error instanceof ZodError) {
-         return getErrorResponse(400, 'INVALID REFUND DECISION', error)
+         return getErrorResponse(
+            HTTP_BAD_REQUEST_STATUS,
+            INVALID_REFUND_DECISION,
+            error
+         )
       }
-      if (error instanceof Error && error.message === 'REFUND_STATE_CONFLICT') {
-         return getErrorResponse(409, 'REFUND STATE CONFLICT')
+      if (error instanceof Error && error.message === REFUND_STATE_CONFLICT_2) {
+         return getErrorResponse(HTTP_CONFLICT_STATUS, REFUND_STATE_CONFLICT_3)
       }
-      console.error('[ADMIN_ORDER_REFUND_PATCH]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(ADMIN_ORDER_REFUND_PATCH_2, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }

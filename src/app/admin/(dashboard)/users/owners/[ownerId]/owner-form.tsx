@@ -1,12 +1,21 @@
 'use client'
 
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
+
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const SAVE_FAILED = 'save failed' as const
+const ADMIN_USERS = '/admin/users' as const
+const GENERIC_ERROR = 'genericError' as const
+const HTTP_POST_METHOD = 'POST' as const
+const SEND_FAILED = 'send failed' as const
+const SAVE_CHANGES = 'saveChanges' as const
 
 export function OwnerForm({
    owner,
@@ -32,21 +41,25 @@ export function OwnerForm({
       event.preventDefault()
       setBusy(true)
       try {
-         const response = await fetch(`/api/admin/owners/${owner.id}`, {
-            method: 'PATCH',
-            headers: { 'content-type': 'application/json' },
+         const formatApiAdminOwnersOwnerId = () => {
+            const formatted = `/api/admin/owners/${owner.id}` as const
+            return formatted
+         }
+         const response = await fetch(formatApiAdminOwnersOwnerId(), {
+            method: HTTP_PATCH_METHOD,
+            headers: { 'content-type': JSON_CONTENT_TYPE },
             body: JSON.stringify({
                name: name.trim() || null,
                email: email.trim(),
                phone: phone.trim() || null,
             }),
          })
-         if (!response.ok) throw new Error('save failed')
+         if (!response.ok) throw new Error(SAVE_FAILED)
          toast.success(t('ownerSaved'))
-         router.push('/admin/users')
+         router.push(ADMIN_USERS)
          router.refresh()
       } catch {
-         toast.error(common('genericError'))
+         toast.error(common(GENERIC_ERROR))
       } finally {
          setBusy(false)
       }
@@ -54,11 +67,16 @@ export function OwnerForm({
    async function send() {
       setBusy(true)
       try {
+         const formatApiAdminOwnersOwnerIdResetPassword = () => {
+            const formatted =
+               `/api/admin/owners/${owner.id}/reset-password` as const
+            return formatted
+         }
          const response = await fetch(
-            `/api/admin/owners/${owner.id}/reset-password`,
-            { method: 'POST' }
+            formatApiAdminOwnersOwnerIdResetPassword(),
+            { method: HTTP_POST_METHOD }
          )
-         if (!response.ok) throw new Error('send failed')
+         if (!response.ok) throw new Error(SEND_FAILED)
          toast.success(t('resetSent'))
       } catch {
          toast.error(t('resetFailed'))
@@ -111,7 +129,7 @@ export function OwnerForm({
             </label>
             <div className="flex gap-2 sm:col-span-2">
                <Button type="submit" disabled={busy}>
-                  {common('saveChanges')}
+                  {common(SAVE_CHANGES)}
                </Button>
                <Button
                   type="button"

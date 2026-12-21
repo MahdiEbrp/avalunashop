@@ -1,3 +1,6 @@
+const TOO_SHORT = 'too_short' as const
+const TOO_LONG = 'too_long' as const
+const MISMATCH = 'mismatch' as const
 /**
  * Password rules shared by the browser and the server.
  *
@@ -26,10 +29,10 @@ export function validateNewPassword(
    password: string,
    confirmation: string
 ): PasswordProblem | null {
-   if (password.length < PASSWORD_MIN_LENGTH) return 'too_short'
-   if (password.length > PASSWORD_MAX_LENGTH) return 'too_long'
+   if (password.length < PASSWORD_MIN_LENGTH) return TOO_SHORT
+   if (password.length > PASSWORD_MAX_LENGTH) return TOO_LONG
    // eslint-disable-next-line security/detect-possible-timing-attacks -- both sides are the operator's own input at a UI boundary, not a secret comparison
-   if (password !== confirmation) return 'mismatch'
+   if (password !== confirmation) return MISMATCH
 
    return null
 }

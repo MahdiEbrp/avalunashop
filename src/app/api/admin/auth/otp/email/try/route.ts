@@ -1,6 +1,6 @@
 import config from '@/config/site'
-import { adminOnly } from '@/lib/admin-scope'
 import Mail from '@/emails/verify'
+import { adminOnly } from '@/lib/admin-scope'
 import { sendMail } from '@/lib/mail'
 import { generateOtp, isOtpCoolingDown, otpFields } from '@/lib/otp'
 import prisma from '@/lib/prisma'
@@ -22,17 +22,40 @@ import { createTranslator } from 'next-intl'
 import { NextRequest, NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
-const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
+const PERSIAN_LOCALE = 'fa' as const
+const API_CONST_API_T_CREATE_TRANS = 'api' as const
+const HTTP_OK_STATUS = 200
+const HTTP_BAD_REQUEST_STATUS = 400
+const INCORRECT_EMAIL = 'Incorrect Email' as const
+const ADMIN_OTP_SEND_IP = 'admin-otp-send-ip' as const
+const EMAIL = 'email' as const
+const ADMIN_OTP_SEND = 'admin-otp-send' as const
+const INSENSITIVE = 'insensitive' as const
+const ADMIN_OTP_DAILY = 'admin-otp-daily' as const
+const GLOBAL = 'global' as const
+const OTP_SUBJECT = 'otpSubject' as const
+const ADMIN_OTP_EMAIL_DELIVERY_2 = '[ADMIN_OTP_EMAIL_DELIVERY]' as const
+const SUCCESS = 'success' as const
+const FAILED_VALIDATIONS = 'failed validations' as const
+const ADMIN_OTP_TRY_2 = '[ADMIN_OTP_TRY]' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+
+const apiT = createTranslator({
+   locale: PERSIAN_LOCALE,
+   messages,
+   namespace: API_CONST_API_T_CREATE_TRANS,
+})
 
 const adminTrySchema = z.object({
-   email: z.string().trim().min(1).max(200),
+   email: z.string().trim().min(1).max(HTTP_OK_STATUS),
 })
 
 export async function POST(req: NextRequest) {
    try {
       const parsed = adminTrySchema.safeParse(await req.json())
       if (!parsed.success || !isEmailValid(parsed.data.email)) {
-         return getErrorResponse(400, 'Incorrect Email')
+         return getErrorResponse(HTTP_BAD_REQUEST_STATUS, INCORRECT_EMAIL)
       }
 
       const address = parsed.data.email.toLowerCase()
@@ -42,11 +65,11 @@ export async function POST(req: NextRequest) {
          the admin address is the most valuable target in the app. */
       const verdict = await consumeAll([
          {
-            key: limitKey('admin-otp-send-ip', ip, 'email'),
+            key: limitKey(ADMIN_OTP_SEND_IP, ip, EMAIL),
             policy: AUTH_IP_POLICY,
          },
          {
-            key: limitKey('admin-otp-send', ip, address),
+            key: limitKey(ADMIN_OTP_SEND, ip, address),
             policy: AUTH_SEND_POLICY,
          },
       ])
@@ -65,7 +88,7 @@ export async function POST(req: NextRequest) {
          uninteresting cases: no such user, and a customer. */
       const owner = await prisma.user.findFirst({
          where: {
-            email: { equals: address, mode: 'insensitive' },
+            email: { equals: address, mode: INSENSITIVE },
             ...adminOnly(),
          },
          select: { id: true, otpExpiresAt: true },
@@ -76,7 +99,7 @@ export async function POST(req: NextRequest) {
             up front it let anyone burn an admin's 15 deliveries for the day with
             fifteen requests that sent no mail at all. */
          const daily = await consume(
-            limitKey('admin-otp-daily', 'global', address),
+            limitKey(ADMIN_OTP_DAILY, GLOBAL, address),
             AUTH_TARGET_DAILY_POLICY
          )
          if (!daily.allowed) return tooManyRequests(daily.retryAfterSeconds)
@@ -92,23 +115,30 @@ export async function POST(req: NextRequest) {
          await sendMail({
             name: config.name,
             to: address,
-            subject: apiT('otpSubject'),
+            subject: apiT(OTP_SUBJECT),
             html: await render(Mail({ code: OTP, name: config.name })),
          }).catch((error: unknown) => {
-            console.error('[ADMIN_OTP_EMAIL_DELIVERY]', error)
+            console.error(ADMIN_OTP_EMAIL_DELIVERY_2, error)
          })
       }
 
       return NextResponse.json(
-         { status: 'success', email: address },
+         { status: SUCCESS, email: address },
          { status: 200 }
       )
    } catch (error) {
       if (error instanceof ZodError) {
-         return getErrorResponse(400, 'failed validations', error)
+         return getErrorResponse(
+            HTTP_BAD_REQUEST_STATUS,
+            FAILED_VALIDATIONS,
+            error
+         )
       }
 
-      console.error('[ADMIN_OTP_TRY]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(ADMIN_OTP_TRY_2, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }

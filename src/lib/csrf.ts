@@ -1,6 +1,23 @@
 import { getErrorResponse } from '@/lib/utils'
 import { NextRequest, NextResponse } from 'next/server'
 
+const CONTENT_TYPE = 'content-type' as const
+const CONTENT_LENGTH = 'content-length' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const ZERO = '0' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const SEC_FETCH_SITE = 'sec-fetch-site' as const
+const CROSS_SITE = 'cross-site' as const
+const HTTP_FORBIDDEN_STATUS = 403
+const CSRF_CROSS_SITE_BLOCKED = 'CSRF CROSS SITE BLOCKED' as const
+const ORIGIN_2 = 'origin' as const
+const REFERER = 'referer' as const
+const CSRF_ORIGIN_MISMATCH = 'CSRF ORIGIN MISMATCH' as const
+const SAME_SITE = 'same-site' as const
+const CSRF_ORIGIN_REQUIRED = 'CSRF ORIGIN REQUIRED' as const
+const LIMIT_415 = 415
+const UNSUPPORTED_MEDIA_TYPE = 'UNSUPPORTED MEDIA TYPE' as const
+
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 function parseOrigin(raw: string | null | undefined): string | null {
@@ -28,22 +45,22 @@ export function allowedOrigins(req: NextRequest): Set<string> {
 }
 
 function hasAcceptableContentType(req: NextRequest): boolean {
-   const contentType = req.headers.get('content-type')
+   const contentType = req.headers.get(CONTENT_TYPE)
 
    /* Empty-body DELETE/POST calls (such as DELETE /api/admin/brands/[id] or
       POST /api/auth/logout) carry no form payload; any non-JSON media type
       like application/x-www-form-urlencoded, multipart/form-data, or
       text/plain is rejected so HTML <form> CSRF cannot reach JSON handlers. */
    if (!contentType) {
-      const contentLength = req.headers.get('content-length')
+      const contentLength = req.headers.get(CONTENT_LENGTH)
       return (
-         req.method === 'DELETE' ||
-         contentLength === '0' ||
+         req.method === HTTP_DELETE_METHOD ||
+         contentLength === ZERO ||
          contentLength === null
       )
    }
 
-   return contentType.toLowerCase().startsWith('application/json')
+   return contentType.toLowerCase().startsWith(JSON_CONTENT_TYPE)
 }
 
 /**
@@ -59,31 +76,31 @@ function hasAcceptableContentType(req: NextRequest): boolean {
 export function verifyCsrf(req: NextRequest): NextResponse | null {
    if (!MUTATING_METHODS.has(req.method.toUpperCase())) return null
 
-   const secFetchSite = req.headers.get('sec-fetch-site')?.toLowerCase()
-   if (secFetchSite === 'cross-site') {
-      return getErrorResponse(403, 'CSRF CROSS SITE BLOCKED')
+   const secFetchSite = req.headers.get(SEC_FETCH_SITE)?.toLowerCase()
+   if (secFetchSite === CROSS_SITE) {
+      return getErrorResponse(HTTP_FORBIDDEN_STATUS, CSRF_CROSS_SITE_BLOCKED)
    }
 
    const allowed = allowedOrigins(req)
-   const originHeader = req.headers.get('origin')
-   const refererHeader = req.headers.get('referer')
+   const originHeader = req.headers.get(ORIGIN_2)
+   const refererHeader = req.headers.get(REFERER)
 
    if (originHeader !== null) {
       const parsedOrigin = parseOrigin(originHeader)
       if (!parsedOrigin || !allowed.has(parsedOrigin)) {
-         return getErrorResponse(403, 'CSRF ORIGIN MISMATCH')
+         return getErrorResponse(HTTP_FORBIDDEN_STATUS, CSRF_ORIGIN_MISMATCH)
       }
    } else if (refererHeader !== null) {
       const parsedReferer = parseOrigin(refererHeader)
       if (!parsedReferer || !allowed.has(parsedReferer)) {
-         return getErrorResponse(403, 'CSRF ORIGIN MISMATCH')
+         return getErrorResponse(HTTP_FORBIDDEN_STATUS, CSRF_ORIGIN_MISMATCH)
       }
-   } else if (secFetchSite === 'same-site') {
-      return getErrorResponse(403, 'CSRF ORIGIN REQUIRED')
+   } else if (secFetchSite === SAME_SITE) {
+      return getErrorResponse(HTTP_FORBIDDEN_STATUS, CSRF_ORIGIN_REQUIRED)
    }
 
    if (!hasAcceptableContentType(req)) {
-      return getErrorResponse(415, 'UNSUPPORTED MEDIA TYPE')
+      return getErrorResponse(LIMIT_415, UNSUPPORTED_MEDIA_TYPE)
    }
 
    return null

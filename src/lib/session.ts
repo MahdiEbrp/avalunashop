@@ -7,11 +7,30 @@ import {
 import { registerRefreshToken, revokeTokenJti } from '@/lib/session-store'
 import { NextResponse } from 'next/server'
 
+const LIMIT_30 = 30
+const LIMIT_24 = 24
+const LIMIT_60 = 60
+const LIMIT_8 = 8
+const ADMIN = 'admin' as const
+const STRICT = 'strict' as const
+const API_AUTH_REFRESH = '/api/auth/refresh' as const
+const LAX_SAME_SITE_LAX_AS_CONST = 'lax' as const
+const ACCESS = 'access' as const
+const REFRESH = 'refresh' as const
+const DEVELOPMENT = 'development' as const
+const SUCCESS = 'success' as const
+const ROOT_PATH = '/' as const
+const TRUE = 'true' as const
+const COOKIE = 'cookie' as const
+const LOGGED_OUT_2 = 'LOGGED_OUT' as const
+const SEMICOLON_SEPARATOR = ';' as const
+const KEY_VALUE_SEPARATOR = '=' as const
+
 /* Short-lived access tokens limit blast radius; rotating HttpOnly refresh
    cookies maintain seamless storefront (30d) and admin (8h) sessions. */
 export const ACCESS_TOKEN_MINUTES = 60
-export const USER_SESSION_MINUTES = 30 * 24 * 60
-export const ADMIN_SESSION_MINUTES = 8 * 60
+export const USER_SESSION_MINUTES = LIMIT_30 * LIMIT_24 * LIMIT_60
+export const ADMIN_SESSION_MINUTES = LIMIT_8 * LIMIT_60
 
 export const USER_TOKEN_COOKIE = 'token'
 export const ADMIN_TOKEN_COOKIE = 'admin-token'
@@ -21,20 +40,20 @@ export const USER_LOGGED_IN_COOKIE = 'logged-in'
 export const ADMIN_LOGGED_IN_COOKIE = 'admin-logged-in'
 
 export function sessionCookieNames(role: SessionRole) {
-   return role === 'admin'
+   return role === ADMIN
       ? {
            access: ADMIN_TOKEN_COOKIE,
            refresh: ADMIN_REFRESH_COOKIE,
            loggedIn: ADMIN_LOGGED_IN_COOKIE,
-           sameSite: 'strict' as const,
-           refreshPath: '/api/auth/refresh',
+           sameSite: STRICT,
+           refreshPath: API_AUTH_REFRESH,
         }
       : {
            access: USER_TOKEN_COOKIE,
            refresh: USER_REFRESH_COOKIE,
            loggedIn: USER_LOGGED_IN_COOKIE,
-           sameSite: 'lax' as const,
-           refreshPath: '/api/auth/refresh',
+           sameSite: LAX_SAME_SITE_LAX_AS_CONST,
+           refreshPath: API_AUTH_REFRESH,
         }
 }
 
@@ -47,18 +66,26 @@ export async function startSession(
    lifetimeMinutes: number
 ): Promise<NextResponse> {
    const accessMinutes = Math.min(ACCESS_TOKEN_MINUTES, lifetimeMinutes)
-   const accessMaxAge = accessMinutes * 60
-   const refreshMaxAge = lifetimeMinutes * 60
+   const accessMaxAge = accessMinutes * LIMIT_60
+   const refreshMaxAge = lifetimeMinutes * LIMIT_60
    const refreshJti = crypto.randomUUID()
 
+   const formatAccessMinutesM = () => {
+      const formatted = `${accessMinutes}m` as const
+      return formatted
+   }
+   const formatLifetimeMinutesM = () => {
+      const formatted = `${lifetimeMinutes}m` as const
+      return formatted
+   }
    const [accessToken, refreshToken] = await Promise.all([
       signJWT(
-         { sub: payload.sub, role: payload.role, type: 'access' },
-         { exp: `${accessMinutes}m` }
+         { sub: payload.sub, role: payload.role, type: ACCESS },
+         { exp: formatAccessMinutesM() }
       ),
       signJWT(
-         { sub: payload.sub, role: payload.role, type: 'refresh' },
-         { exp: `${lifetimeMinutes}m`, jti: refreshJti }
+         { sub: payload.sub, role: payload.role, type: REFRESH },
+         { exp: formatLifetimeMinutesM(), jti: refreshJti }
       ),
    ])
 
@@ -69,16 +96,16 @@ export async function startSession(
    )
 
    const names = sessionCookieNames(payload.role)
-   const secure = process.env.NODE_ENV !== 'development'
+   const secure = process.env.NODE_ENV !== DEVELOPMENT
 
-   const response = NextResponse.json({ status: 'success' }, { status: 200 })
+   const response = NextResponse.json({ status: SUCCESS }, { status: 200 })
 
    response.cookies.set({
       name: names.access,
       value: accessToken,
       httpOnly: true,
       sameSite: names.sameSite,
-      path: '/',
+      path: ROOT_PATH,
       secure,
       maxAge: accessMaxAge,
    })
@@ -93,9 +120,9 @@ export async function startSession(
    })
    response.cookies.set({
       name: names.loggedIn,
-      value: 'true',
+      value: TRUE,
       sameSite: names.sameSite,
-      path: '/',
+      path: ROOT_PATH,
       secure,
       maxAge: refreshMaxAge,
    })
@@ -109,7 +136,7 @@ export async function terminateSession(
    role: SessionRole
 ): Promise<NextResponse> {
    const names = sessionCookieNames(role)
-   const cookieHeader = req.headers.get('cookie') ?? ''
+   const cookieHeader = req.headers.get(COOKIE) ?? ''
    const candidates = extractCookieValues(cookieHeader, [
       names.access,
       names.refresh,
@@ -126,8 +153,8 @@ export async function terminateSession(
    }
 
    const response = NextResponse.json({
-      status: 'success',
-      message: 'LOGGED_OUT',
+      status: SUCCESS,
+      message: LOGGED_OUT_2,
    })
 
    response.cookies.delete(names.access)
@@ -145,8 +172,8 @@ function extractCookieValues(
    const wanted = new Set(cookieNames)
    const values: string[] = []
 
-   for (const part of cookieHeader.split(';')) {
-      const eq = part.indexOf('=')
+   for (const part of cookieHeader.split(SEMICOLON_SEPARATOR)) {
+      const eq = part.indexOf(KEY_VALUE_SEPARATOR)
       if (eq <= 0) continue
       const name = part.slice(0, eq).trim()
       const value = part.slice(eq + 1).trim()

@@ -1,6 +1,5 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
@@ -15,6 +14,11 @@ import { ControlInput } from '@/components/ui/control-input'
 import { attributeErrorKey, readErrorCode } from '@/lib/admin/attribute-errors'
 import { hasOptions } from '@/lib/admin/attributes'
 import { ATTRIBUTE_TYPES } from '@/lib/attributes'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { Loader2Icon, SaveIcon, Trash2Icon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
@@ -26,6 +30,18 @@ import {
    OptionEditor,
    deriveOptionValue,
 } from './option-editor'
+
+const TEXT_TYPE_TEXT = 'TEXT' as const
+const NUMBER_2 = 'NUMBER' as const
+const API_ADMIN_ATTRIBUTES = '/api/admin/attributes' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const HTTP_PUT_METHOD = 'PUT' as const
+const ADMIN_ATTRIBUTES = '/admin/attributes' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const SCREEN_SIZE = 'screen_size' as const
+const NONE = '__none__' as const
 
 const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
@@ -116,7 +132,7 @@ export function AttributeForm({
          id: null,
          name: '',
          key: '',
-         type: 'TEXT',
+         type: TEXT_TYPE_TEXT,
          unit: '',
          groupId: null,
          isFilterable: false,
@@ -133,7 +149,7 @@ export function AttributeForm({
    const isEdit = form.id !== null
    const typeLocked = form.usage > 0
    const showOptions = hasOptions(form.type)
-   const showUnit = form.type === 'NUMBER'
+   const showUnit = form.type === NUMBER_2
 
    const patch = (values: Partial<AttributeFormValue>) => {
       setForm((current) => ({ ...current, ...values }))
@@ -152,13 +168,18 @@ export function AttributeForm({
             showOnProductPage: form.showOnProductPage,
          }
 
+         const formatApiAdminAttributesStringFormId = () => {
+            const formatted =
+               `/api/admin/attributes/${String(form.id)}` as const
+            return formatted
+         }
          const response = await fetch(
             isEdit
-               ? `/api/admin/attributes/${String(form.id)}`
-               : '/api/admin/attributes',
+               ? formatApiAdminAttributesStringFormId()
+               : API_ADMIN_ATTRIBUTES,
             {
-               method: isEdit ? 'PATCH' : 'POST',
-               headers: { 'Content-Type': 'application/json' },
+               method: isEdit ? HTTP_PATCH_METHOD : HTTP_POST_METHOD,
+               headers: { 'Content-Type': JSON_CONTENT_TYPE },
                body: JSON.stringify(payload),
                cache: FETCH_CACHE_NO_STORE,
             }
@@ -177,11 +198,16 @@ export function AttributeForm({
             them, but sending them here as well would make this one save two
             writes that can disagree. One list, one transaction. */
          if (showOptions) {
+            const formatApiAdminAttributesSavedIdOptions = () => {
+               const formatted =
+                  `/api/admin/attributes/${saved.id}/options` as const
+               return formatted
+            }
             const optionsResponse = await fetch(
-               `/api/admin/attributes/${saved.id}/options`,
+               formatApiAdminAttributesSavedIdOptions(),
                {
-                  method: 'PUT',
-                  headers: { 'Content-Type': 'application/json' },
+                  method: HTTP_PUT_METHOD,
+                  headers: { 'Content-Type': JSON_CONTENT_TYPE },
                   body: JSON.stringify({
                      options: form.options
                         .filter(
@@ -209,7 +235,7 @@ export function AttributeForm({
 
          toast.success(isEdit ? t('updatedToast') : t('createdToast'))
          router.refresh()
-         router.push('/admin/attributes')
+         router.push(ADMIN_ATTRIBUTES)
       } catch {
          toast.error(t('errGeneric'))
       } finally {
@@ -220,13 +246,12 @@ export function AttributeForm({
    const remove = async () => {
       setSaving(true)
       try {
-         const response = await fetch(
-            `/api/admin/attributes/${String(form.id)}`,
-            {
-               method: 'DELETE',
-               cache: FETCH_CACHE_NO_STORE,
-            }
-         )
+         const formatApiAdminAttributesStringFormId =
+            `/api/admin/attributes/${String(form.id)}` as const
+         const response = await fetch(formatApiAdminAttributesStringFormId, {
+            method: HTTP_DELETE_METHOD,
+            cache: FETCH_CACHE_NO_STORE,
+         })
 
          if (!response.ok) {
             const code = await readErrorCode(response)
@@ -243,7 +268,7 @@ export function AttributeForm({
             reading the body. */
          toast.success(body.archived ? t('archivedToast') : t('deletedToast'))
          router.refresh()
-         router.push('/admin/attributes')
+         router.push(ADMIN_ATTRIBUTES)
       } catch {
          toast.error(t('errGeneric'))
       } finally {
@@ -281,7 +306,7 @@ export function AttributeForm({
                      value={form.key}
                      maxLength={60}
                      disabled={isEdit}
-                     placeholder={deriveOptionValue(form.name) || 'screen_size'}
+                     placeholder={deriveOptionValue(form.name) || SCREEN_SIZE}
                      onChange={(event) => {
                         patch({ key: event.target.value })
                      }}
@@ -325,9 +350,9 @@ export function AttributeForm({
                      {t('groupLabel')}
                   </span>
                   <Select
-                     value={form.groupId ?? '__none__'}
+                     value={form.groupId ?? NONE}
                      onValueChange={(value) => {
-                        patch({ groupId: value === '__none__' ? null : value })
+                        patch({ groupId: value === NONE ? null : value })
                      }}
                   >
                      <SelectTrigger>
@@ -430,7 +455,7 @@ export function AttributeForm({
                   type="button"
                   variant="outline"
                   onClick={() => {
-                     router.push('/admin/attributes')
+                     router.push(ADMIN_ATTRIBUTES)
                   }}
                >
                   {t('backToAttributes')}

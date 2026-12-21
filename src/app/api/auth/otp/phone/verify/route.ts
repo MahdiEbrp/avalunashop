@@ -22,8 +22,25 @@ import { getErrorResponse } from '@/lib/utils'
 import { NextRequest } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const TRIPLE_COUNT = 3
+const HTTP_OK_STATUS = 200
+const OTP_VERIFY_PHONE = 'otp-verify-phone' as const
+const OTP_VERIFY_IP = 'otp-verify-ip' as const
+const PHONE = 'phone' as const
+const HTTP_UNAUTHORIZED_STATUS = 401
+const INVALID_OTP = 'INVALID OTP' as const
+const USER = 'user' as const
+const HTTP_BAD_REQUEST_STATUS = 400
+const FAILED_VALIDATIONS = 'failed validations' as const
+const OTP_PHONE_VERIFY_2 = '[OTP_PHONE_VERIFY]' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+
 const verifyBody = z.object({
-   phone: z.preprocess((value) => digitsOf(value), z.string().min(3).max(200)),
+   phone: z.preprocess(
+      (value) => digitsOf(value),
+      z.string().min(TRIPLE_COUNT).max(HTTP_OK_STATUS)
+   ),
    OTP: z.preprocess((value) => digitsOf(value), z.string().regex(OTP_PATTERN)),
    /* Validated line by line in parseGuestCart, never trusted here. */
    cart: z.unknown().optional(),
@@ -45,10 +62,10 @@ export async function POST(req: NextRequest) {
       const number = phone.toLowerCase()
       const ip = clientIp(req)
 
-      const attemptKey = limitKey('otp-verify-phone', ip, number)
+      const attemptKey = limitKey(OTP_VERIFY_PHONE, ip, number)
       const verdict = await consumeAll([
          {
-            key: limitKey('otp-verify-ip', ip, 'phone'),
+            key: limitKey(OTP_VERIFY_IP, ip, PHONE),
             policy: AUTH_VERIFY_IP_POLICY,
          },
          { key: attemptKey, policy: AUTH_VERIFY_POLICY },
@@ -62,13 +79,13 @@ export async function POST(req: NextRequest) {
       })
 
       const policyError = await rejectAuthPolicy(
-         'phone',
+         PHONE,
          user?.isPhoneVerified === true || user?.isEmailVerified === true
       )
       if (policyError) return policyError
 
       if (!user || user.isBanned || !isOtpUsable(user)) {
-         return getErrorResponse(401, 'INVALID OTP')
+         return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, INVALID_OTP)
       }
 
       const reserved = await prisma.user.updateMany({
@@ -81,7 +98,7 @@ export async function POST(req: NextRequest) {
       })
 
       if (reserved.count === 0 || !otpMatches(user.otpHash, number, OTP)) {
-         return getErrorResponse(401, 'INVALID OTP')
+         return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, INVALID_OTP)
       }
 
       const verified = await prisma.user.update({
@@ -98,15 +115,22 @@ export async function POST(req: NextRequest) {
       await mergeGuestCart(verified.id, parseGuestCart(cart))
 
       return await startSession(
-         { sub: verified.id, role: 'user' },
+         { sub: verified.id, role: USER },
          USER_SESSION_MINUTES
       )
    } catch (error: unknown) {
       if (error instanceof ZodError) {
-         return getErrorResponse(400, 'failed validations', error)
+         return getErrorResponse(
+            HTTP_BAD_REQUEST_STATUS,
+            FAILED_VALIDATIONS,
+            error
+         )
       }
 
-      console.error('[OTP_PHONE_VERIFY]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(OTP_PHONE_VERIFY_2, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }

@@ -1,6 +1,5 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { ButtonBase } from '@/components/ui/button-base'
@@ -10,16 +9,25 @@ import {
    PopoverTrigger,
 } from '@/components/ui/popover'
 import { attributeErrorKey, readErrorCode } from '@/lib/admin/attribute-errors'
+import {
+   FETCH_CACHE_NO_STORE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import { CheckIcon, ChevronsUpDownIcon, SaveIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import { useMemo, useState } from 'react'
 import { toast } from 'react-hot-toast'
 
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_ATTRIBUTES = 'adminAttributes' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+
 const t = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminAttributes',
+   namespace: ADMIN_ATTRIBUTES,
 })
 
 const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
@@ -81,9 +89,13 @@ export function AttributeCategoriesPicker({
    const save = async () => {
       setSaving(true)
       try {
-         const response = await fetch(`/api/admin/attributes/${attributeId}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+         const formatApiAdminAttributesAttributeId = () => {
+            const formatted = `/api/admin/attributes/${attributeId}` as const
+            return formatted
+         }
+         const response = await fetch(formatApiAdminAttributesAttributeId(), {
+            method: HTTP_PATCH_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({ categoryIds: [...selected] }),
             cache: FETCH_CACHE_NO_STORE,
          })

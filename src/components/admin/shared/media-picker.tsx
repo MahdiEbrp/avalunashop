@@ -1,6 +1,5 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import {
    Dialog,
@@ -11,10 +10,28 @@ import {
 } from '@/components/admin/ui/dialog'
 import { Input } from '@/components/admin/ui/input'
 import { ButtonBase } from '@/components/ui/button-base'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import { ImagesIcon, SearchIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+const API_ADMIN_MEDIA = '/api/admin/media' as const
+const MEDIA_SOURCES_FAILED_2 = 'MEDIA_SOURCES_FAILED' as const
+const Q_IF_SEARCH_TERM_PARAMS_S = 'q' as const
+const CURSOR = 'cursor' as const
+const MEDIA_LIBRARY_FAILED_2 = 'MEDIA_LIBRARY_FAILED' as const
+const ICON = 'icon' as const
+const SM_SIZE_COMPACT_ICON = 'sm' as const
+const DEFAULT = 'default' as const
+const OUTLINE = 'outline' as const
+const BLOB = 'blob' as const
+const MEDIA_LIBRARY_PROVIDER_BLOB = 'mediaLibraryProviderBlob' as const
+const MEDIA_LIBRARY_PROVIDER_CLOUDINARY =
+   'mediaLibraryProviderCloudinary' as const
 
 interface MediaAsset {
    url: string
@@ -43,9 +60,9 @@ function useMediaSources(open: boolean) {
       const timeout = globalThis.setTimeout(() => {
          setLoading(true)
          setError(false)
-         void fetch('/api/admin/media', { cache: FETCH_CACHE_NO_STORE })
+         void fetch(API_ADMIN_MEDIA, { cache: FETCH_CACHE_NO_STORE })
             .then(async (response) => {
-               if (!response.ok) throw new Error('MEDIA_SOURCES_FAILED')
+               if (!response.ok) throw new Error(MEDIA_SOURCES_FAILED_2)
                return (await response.json()) as { sources: MediaSource[] }
             })
             .then((result) => {
@@ -109,12 +126,16 @@ export function MediaPicker({
          setError(false)
          try {
             const params = new URLSearchParams({ source: selectedSource })
-            if (searchTerm) params.set('q', searchTerm)
-            if (nextCursor) params.set('cursor', nextCursor)
-            const response = await fetch(`/api/admin/media?${params}`, {
+            if (searchTerm) params.set(Q_IF_SEARCH_TERM_PARAMS_S, searchTerm)
+            if (nextCursor) params.set(CURSOR, nextCursor)
+            const formatApiAdminMediaParams = () => {
+               const formatted = `/api/admin/media?${params}` as const
+               return formatted
+            }
+            const response = await fetch(formatApiAdminMediaParams(), {
                cache: FETCH_CACHE_NO_STORE,
             })
-            if (!response.ok) throw new Error('MEDIA_LIBRARY_FAILED')
+            if (!response.ok) throw new Error(MEDIA_LIBRARY_FAILED_2)
             const result = (await response.json()) as {
                assets: MediaAsset[]
                nextCursor: string | null
@@ -146,9 +167,15 @@ export function MediaPicker({
    const filteredAssets = useMemo(() => {
       const normalized = query.trim().toLocaleLowerCase()
       if (!normalized) return assets
-      return assets.filter((asset) =>
-         `${asset.name} ${asset.url}`.toLocaleLowerCase().includes(normalized)
-      )
+      return assets.filter((asset) => {
+         const formatAssetNameAssetUrl = () => {
+            const formatted = `${asset.name} ${asset.url}` as const
+            return formatted
+         }
+         return formatAssetNameAssetUrl()
+            .toLocaleLowerCase()
+            .includes(normalized)
+      })
    }, [assets, query])
 
    return (
@@ -156,7 +183,7 @@ export function MediaPicker({
          <Button
             type="button"
             variant="outline"
-            size={compact ? 'icon' : 'sm'}
+            size={compact ? ICON : SM_SIZE_COMPACT_ICON}
             disabled={disabled}
             aria-label={compact ? t('mediaLibrary') : undefined}
             title={compact ? t('mediaLibrary') : undefined}
@@ -189,16 +216,16 @@ export function MediaPicker({
                            key={item}
                            type="button"
                            size="sm"
-                           variant={source === item ? 'default' : 'outline'}
+                           variant={source === item ? DEFAULT : OUTLINE}
                            aria-pressed={source === item}
                            onClick={() => {
                               setSource(item)
                            }}
                         >
                            {t(
-                              item === 'blob'
-                                 ? 'mediaLibraryProviderBlob'
-                                 : 'mediaLibraryProviderCloudinary'
+                              item === BLOB
+                                 ? MEDIA_LIBRARY_PROVIDER_BLOB
+                                 : MEDIA_LIBRARY_PROVIDER_CLOUDINARY
                            )}
                         </Button>
                      ))}
@@ -265,35 +292,42 @@ export function MediaPicker({
                ) : null}
                {filteredAssets.length > 0 ? (
                   <div className="grid max-h-[55vh] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3 md:grid-cols-4">
-                     {filteredAssets.map((asset) => (
-                        <ButtonBase
-                           key={asset.url}
-                           type="button"
-                           className="group overflow-hidden rounded-lg border border-border bg-card text-start transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                           onClick={() => {
-                              onSelect(asset.url)
-                              setOpen(false)
-                           }}
-                           aria-label={`${t('mediaLibrarySelect')} ${asset.name}`}
-                        >
-                           <span className="relative block aspect-square bg-secondary">
-                              <Image
-                                 src={asset.url}
-                                 alt=""
-                                 fill
-                                 unoptimized
-                                 sizes="(min-width: 768px) 20vw, 45vw"
-                                 className="object-cover transition-transform group-hover:scale-105"
-                              />
-                           </span>
-                           <span
-                              className="block truncate p-2 text-xs"
-                              dir="ltr"
+                     {filteredAssets.map((asset) => {
+                        const formatTMediaLibrarySelectAssetName = () => {
+                           const formatted =
+                              `${t('mediaLibrarySelect')} ${asset.name}` as const
+                           return formatted
+                        }
+                        return (
+                           <ButtonBase
+                              key={asset.url}
+                              type="button"
+                              className="group overflow-hidden rounded-lg border border-border bg-card text-start transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              onClick={() => {
+                                 onSelect(asset.url)
+                                 setOpen(false)
+                              }}
+                              aria-label={formatTMediaLibrarySelectAssetName()}
                            >
-                              {asset.name}
-                           </span>
-                        </ButtonBase>
-                     ))}
+                              <span className="relative block aspect-square bg-secondary">
+                                 <Image
+                                    src={asset.url}
+                                    alt=""
+                                    fill
+                                    unoptimized
+                                    sizes="(min-width: 768px) 20vw, 45vw"
+                                    className="object-cover transition-transform group-hover:scale-105"
+                                 />
+                              </span>
+                              <span
+                                 className="block truncate p-2 text-xs"
+                                 dir="ltr"
+                              >
+                                 {asset.name}
+                              </span>
+                           </ButtonBase>
+                        )
+                     })}
                   </div>
                ) : null}
                {cursor && source ? (

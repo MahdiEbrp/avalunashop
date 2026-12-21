@@ -4,10 +4,22 @@ import {
    releasePendingOrder,
 } from '@/lib/payments/order-lifecycle'
 import { sendPaidOrderNotification } from '@/lib/payments/paid-notification'
-import { resolvePaymentAdapter } from '@/lib/providers/payment'
 import prisma from '@/lib/prisma'
+import { resolvePaymentAdapter } from '@/lib/providers/payment'
 import { resolveSiteUrl } from '@/lib/site-url'
 import { NextResponse } from 'next/server'
+
+const ORDER_ID = 'orderId' as const
+const TOKEN = 'token' as const
+const OUTCOME = 'outcome' as const
+const LIMIT_128 = 128
+const FAILED = 'failed' as const
+const FAKE = 'fake' as const
+const PAID = 'Paid' as const
+const SUCCESS = 'success' as const
+const PROCESSING = 'Processing' as const
+const PENDING = 'pending' as const
+const FAKE_CALLBACK_2 = '[FAKE_CALLBACK]' as const
 
 /**
  * The fake gateway's callback, mirroring TabaPay's.
@@ -26,18 +38,22 @@ function checkoutRedirect(
    result: 'success' | 'failed' | 'pending',
    orderId?: string
 ) {
-   const redirectUrl = new URL(`/checkout?payment=${result}`, resolveSiteUrl())
-   if (orderId) redirectUrl.searchParams.set('orderId', orderId)
+   const formatCheckoutPaymentResult = () => {
+      const formatted = `/checkout?payment=${result}` as const
+      return formatted
+   }
+   const redirectUrl = new URL(formatCheckoutPaymentResult(), resolveSiteUrl())
+   if (orderId) redirectUrl.searchParams.set(ORDER_ID, orderId)
 
    return NextResponse.redirect(redirectUrl, { status: 303 })
 }
 
 export async function GET(request: Request) {
    const url = new URL(request.url)
-   const token = url.searchParams.get('token')
-   const outcome = url.searchParams.get('outcome')
+   const token = url.searchParams.get(TOKEN)
+   const outcome = url.searchParams.get(OUTCOME)
 
-   if (!token || token.length > 128) return checkoutRedirect('failed')
+   if (!token || token.length > LIMIT_128) return checkoutRedirect(FAILED)
 
    let pendingOrderId: string | undefined
 
@@ -46,25 +62,25 @@ export async function GET(request: Request) {
          after an operator switched to the live gateway must not be able to
          settle an order. */
       const resolved = await resolvePaymentAdapter()
-      if (resolved?.adapter.code !== 'fake') return checkoutRedirect('failed')
+      if (resolved?.adapter.code !== FAKE) return checkoutRedirect(FAILED)
 
       const payment = await prisma.payment.findUnique({
          where: { refId: token },
          include: { order: true },
       })
 
-      if (!payment) return checkoutRedirect('failed')
+      if (!payment) return checkoutRedirect(FAILED)
       pendingOrderId = payment.orderId
 
-      if (payment.status === 'Paid' && payment.isSuccessful) {
-         return checkoutRedirect('success', payment.orderId)
+      if (payment.status === PAID && payment.isSuccessful) {
+         return checkoutRedirect(SUCCESS, payment.orderId)
       }
-      if (payment.status !== 'Processing') {
-         return checkoutRedirect('failed', payment.orderId)
+      if (payment.status !== PROCESSING) {
+         return checkoutRedirect(FAILED, payment.orderId)
       }
 
       if (!isTomanAmount(payment.payable)) {
-         return checkoutRedirect('pending', payment.orderId)
+         return checkoutRedirect(PENDING, payment.orderId)
       }
 
       const verified = await resolved.adapter.verify({
@@ -72,10 +88,10 @@ export async function GET(request: Request) {
          amountRial: tomanToRial(payment.payable),
       })
 
-      if (!verified || outcome !== 'success') {
+      if (!verified || outcome !== SUCCESS) {
          await releasePendingOrder(payment.orderId, payment.id)
 
-         return checkoutRedirect('failed', payment.orderId)
+         return checkoutRedirect(FAILED, payment.orderId)
       }
 
       const settled = await completePendingOrder(payment.orderId, payment.id)
@@ -87,11 +103,11 @@ export async function GET(request: Request) {
          await sendPaidOrderNotification(payment.orderId)
       }
 
-      return checkoutRedirect('success', payment.orderId)
+      return checkoutRedirect(SUCCESS, payment.orderId)
    } catch (error) {
-      console.error('[FAKE_CALLBACK]', error)
+      console.error(FAKE_CALLBACK_2, error)
       /* An unknown outcome is never treated as failure: releasing on a transient
          error would give away stock the customer may have paid for. */
-      return checkoutRedirect('pending', pendingOrderId)
+      return checkoutRedirect(PENDING, pendingOrderId)
    }
 }

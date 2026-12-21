@@ -21,6 +21,41 @@ import { rejectBannedUser } from '@/lib/user-guard'
 import { isProductSellable, variantTitleOf } from '@/lib/variants'
 import { NextResponse } from 'next/server'
 
+const ONE_OR_MORE_PRODUCTS_NO_LONGER_HAVE_ENOUGH_STOCK =
+   'One or more products no longer have enough stock' as const
+const DISCOUNT_CODE_IS_INVALID_OR_EXPIRED =
+   'Discount code is invalid or expired' as const
+const DISCOUNT_CODE_ALREADY_USED_2 = 'DISCOUNT_CODE_ALREADY_USED' as const
+const DISCOUNT_MIN_ORDER_NOT_MET_2 = 'DISCOUNT_MIN_ORDER_NOT_MET' as const
+const SHIPPING_METHOD_REQUIRED_2 = 'SHIPPING_METHOD_REQUIRED' as const
+const SHIPPING_METHOD_UNAVAILABLE_2 = 'SHIPPING_METHOD_UNAVAILABLE' as const
+const SHIPPING_NOT_AVAILABLE_FOR_CITY_2 =
+   'SHIPPING_NOT_AVAILABLE_FOR_CITY' as const
+const X_USER_ID = 'X-USER-ID' as const
+const UNAUTHORIZED = 'Unauthorized' as const
+const SORT_DESCENDING = 'desc' as const
+const PRIVATE_NO_STORE = 'private, no-store' as const
+const ORDERS_GET_2 = '[ORDERS_GET]' as const
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+const INVALID_ORDER_REQUEST_2 = 'INVALID_ORDER_REQUEST' as const
+const INVALID_DISCOUNT_CODE_2 = 'INVALID_DISCOUNT_CODE' as const
+const INSUFFICIENT_STOCK_2 = 'INSUFFICIENT_STOCK' as const
+const CARRIER_CALCULATED = 'CarrierCalculated' as const
+const LIVE = 'Live' as const
+const DEFAULT = 'default' as const
+const LIMIT_0_09 = 0.09
+const PENDING_PAYMENT = 'PendingPayment' as const
+const A_VALID_SHIPPING_ADDRESS_IS_REQUIRED =
+   'A valid shipping address is required' as const
+const SHIPPING_ADDRESS_NOT_FOUND = 'Shipping address not found' as const
+const YOUR_CART_IS_EMPTY = 'Your cart is empty' as const
+const ONE_OR_MORE_PRODUCTS_ARE_UNAVAILABLE_OR_HAVE_INSUFFICIENT_ =
+   'One or more products are unavailable or have insufficient stock' as const
+const CODE = 'code' as const
+const P2002_2 = 'P2002' as const
+const ORDERS_POST_2 = '[ORDERS_POST]' as const
+const ORDERS_POST_3 = 'orders-post' as const
+
 type Tx = Prisma.TransactionClient
 
 interface OrderBody {
@@ -112,14 +147,14 @@ const orderErrorResponses = new Map<string, () => NextResponse>([
    [
       'INSUFFICIENT_STOCK',
       () =>
-         new NextResponse('One or more products no longer have enough stock', {
+         new NextResponse(ONE_OR_MORE_PRODUCTS_NO_LONGER_HAVE_ENOUGH_STOCK, {
             status: 409,
          }),
    ],
    [
       'INVALID_DISCOUNT_CODE',
       () =>
-         new NextResponse('Discount code is invalid or expired', {
+         new NextResponse(DISCOUNT_CODE_IS_INVALID_OR_EXPIRED, {
             status: 400,
          }),
    ],
@@ -127,7 +162,7 @@ const orderErrorResponses = new Map<string, () => NextResponse>([
       'DISCOUNT_CODE_ALREADY_USED',
       () =>
          NextResponse.json(
-            { message: 'DISCOUNT_CODE_ALREADY_USED' },
+            { message: DISCOUNT_CODE_ALREADY_USED_2 },
             { status: 409 }
          ),
    ],
@@ -135,7 +170,7 @@ const orderErrorResponses = new Map<string, () => NextResponse>([
       'DISCOUNT_MIN_ORDER_NOT_MET',
       () =>
          NextResponse.json(
-            { message: 'DISCOUNT_MIN_ORDER_NOT_MET' },
+            { message: DISCOUNT_MIN_ORDER_NOT_MET_2 },
             { status: 400 }
          ),
    ],
@@ -143,7 +178,7 @@ const orderErrorResponses = new Map<string, () => NextResponse>([
       'SHIPPING_METHOD_REQUIRED',
       () =>
          NextResponse.json(
-            { message: 'SHIPPING_METHOD_REQUIRED' },
+            { message: SHIPPING_METHOD_REQUIRED_2 },
             { status: 400 }
          ),
    ],
@@ -151,7 +186,7 @@ const orderErrorResponses = new Map<string, () => NextResponse>([
       'SHIPPING_METHOD_UNAVAILABLE',
       () =>
          NextResponse.json(
-            { message: 'SHIPPING_METHOD_UNAVAILABLE' },
+            { message: SHIPPING_METHOD_UNAVAILABLE_2 },
             { status: 409 }
          ),
    ],
@@ -159,7 +194,7 @@ const orderErrorResponses = new Map<string, () => NextResponse>([
       'SHIPPING_NOT_AVAILABLE_FOR_CITY',
       () =>
          NextResponse.json(
-            { message: 'SHIPPING_NOT_AVAILABLE_FOR_CITY' },
+            { message: SHIPPING_NOT_AVAILABLE_FOR_CITY_2 },
             { status: 409 }
          ),
    ],
@@ -167,8 +202,8 @@ const orderErrorResponses = new Map<string, () => NextResponse>([
 
 export async function GET(req: Request) {
    try {
-      const userId = req.headers.get('X-USER-ID')
-      if (!userId) return new NextResponse('Unauthorized', { status: 401 })
+      const userId = req.headers.get(X_USER_ID)
+      if (!userId) return new NextResponse(UNAUTHORIZED, { status: 401 })
 
       const orders = await prisma.order.findMany({
          where: { userId },
@@ -179,21 +214,21 @@ export async function GET(req: Request) {
             payable: true,
             isPaid: true,
          },
-         orderBy: { createdAt: 'desc' },
+         orderBy: { createdAt: SORT_DESCENDING },
       })
 
       return NextResponse.json(orders, {
-         headers: { 'Cache-Control': 'private, no-store' },
+         headers: { 'Cache-Control': PRIVATE_NO_STORE },
       })
    } catch (error) {
-      console.error('[ORDERS_GET]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      console.error(ORDERS_GET_2, error)
+      return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
    }
 }
 
 function invalidOrderRequest() {
    return NextResponse.json(
-      { message: 'INVALID_ORDER_REQUEST' },
+      { message: INVALID_ORDER_REQUEST_2 },
       { status: 400 }
    )
 }
@@ -308,14 +343,14 @@ async function reserveCoupon(
          maxUsesPerUser: true,
       },
    })
-   if (!coupon) throw new Error('INVALID_DISCOUNT_CODE')
+   if (!coupon) throw new Error(INVALID_DISCOUNT_CODE_2)
 
    /* A coupon with no floor could be redeemed against a near-empty cart, and
       one with no per-customer cap could be replayed until `stock` ran out. Both
       guards run inside the checkout transaction. The stock reservation must
       precede the per-user count so concurrent checkouts cannot both pass it. */
    if (input.subtotalAfterProductDiscount < coupon.minOrderAmount) {
-      throw new Error('DISCOUNT_MIN_ORDER_NOT_MET')
+      throw new Error(DISCOUNT_MIN_ORDER_NOT_MET_2)
    }
 
    // Acquire the coupon row lock BEFORE counting uses. Under READ COMMITTED,
@@ -330,7 +365,7 @@ async function reserveCoupon(
       },
       data: { stock: { decrement: 1 } },
    })
-   if (reservedCoupon.count !== 1) throw new Error('INVALID_DISCOUNT_CODE')
+   if (reservedCoupon.count !== 1) throw new Error(INVALID_DISCOUNT_CODE_2)
 
    if (coupon.maxUsesPerUser > 0) {
       const used = await tx.order.count({
@@ -341,7 +376,7 @@ async function reserveCoupon(
          },
       })
       if (used >= coupon.maxUsesPerUser) {
-         throw new Error('DISCOUNT_CODE_ALREADY_USED')
+         throw new Error(DISCOUNT_CODE_ALREADY_USED_2)
       }
    }
 
@@ -363,7 +398,7 @@ async function reserveInventory(tx: Tx, items: CartLine[]) {
             },
             data: { stock: { decrement: item.count } },
          })
-         if (updated.count !== 1) throw new Error('INSUFFICIENT_STOCK')
+         if (updated.count !== 1) throw new Error(INSUFFICIENT_STOCK_2)
          continue
       }
       const updated = await tx.product.updateMany({
@@ -374,7 +409,7 @@ async function reserveInventory(tx: Tx, items: CartLine[]) {
          },
          data: { stock: { decrement: item.count } },
       })
-      if (updated.count !== 1) throw new Error('INSUFFICIENT_STOCK')
+      if (updated.count !== 1) throw new Error(INSUFFICIENT_STOCK_2)
    }
 }
 
@@ -393,7 +428,7 @@ async function shippingSelectionError(
       `SHIPPING_NOT_AVAILABLE_FOR_CITY`; the checkout already shows the real
       reason from `/api/shipping-methods`, which does call the adapters. */
    const candidates = await tx.shippingMethod.findMany({
-      where: { isActive: true, type: { not: 'CarrierCalculated' } },
+      where: { isActive: true, type: { not: CARRIER_CALCULATED } },
       select: {
          type: true,
          amount: true,
@@ -409,8 +444,8 @@ async function shippingSelectionError(
    )
    return new Error(
       deliverable
-         ? 'SHIPPING_METHOD_REQUIRED'
-         : 'SHIPPING_NOT_AVAILABLE_FOR_CITY'
+         ? SHIPPING_METHOD_REQUIRED_2
+         : SHIPPING_NOT_AVAILABLE_FOR_CITY_2
    )
 }
 
@@ -448,7 +483,7 @@ async function resolveShipping(
          },
       },
    })
-   if (!shippingMethod) throw new Error('SHIPPING_METHOD_UNAVAILABLE')
+   if (!shippingMethod) throw new Error(SHIPPING_METHOD_UNAVAILABLE_2)
 
    const discountedSubtotal = calculateDiscountedSubtotal(
       input.items,
@@ -464,7 +499,7 @@ async function resolveShipping(
          carrierCityCode:
             shippingMethod.carrier &&
             input.cityId &&
-            shippingMethod.carrier.mode === 'Live'
+            shippingMethod.carrier.mode === LIVE
                ? await carrierCityCode(
                     shippingMethod.carrier.code,
                     input.cityId
@@ -486,7 +521,7 @@ async function resolveShipping(
       input.city,
       discountedSubtotal.subtotalAfterDiscount
    )
-   if (!quote.available) throw new Error('SHIPPING_METHOD_UNAVAILABLE')
+   if (!quote.available) throw new Error(SHIPPING_METHOD_UNAVAILABLE_2)
 
    return { shippingMethod, shippingAmount: quote.amount }
 }
@@ -507,13 +542,13 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
    const deliveryAddress = await tx.address.findFirst({
       where: { id: input.addressId, userId: input.userId },
    })
-   if (!deliveryAddress) throw new Error('SHIPPING_METHOD_UNAVAILABLE')
+   if (!deliveryAddress) throw new Error(SHIPPING_METHOD_UNAVAILABLE_2)
    const location = resolveLocation({
       city: deliveryAddress.city,
       cityId: deliveryAddress.cityId ?? undefined,
       provinceId: deliveryAddress.provinceId ?? undefined,
    })
-   if (!location) throw new Error('SHIPPING_METHOD_UNAVAILABLE')
+   if (!location) throw new Error(SHIPPING_METHOD_UNAVAILABLE_2)
    const { address, postalCode, phone, country } = deliveryAddress
    const shippingAddressSnapshot = {
       ...location,
@@ -537,7 +572,7 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
    await reserveInventory(tx, input.items)
 
    const activeMethodCount = await tx.shippingMethod.count({
-      where: { isActive: true, type: { not: 'CarrierCalculated' } },
+      where: { isActive: true, type: { not: CARRIER_CALCULATED } },
    })
    const { shippingMethod, shippingAmount } = await resolveShipping(tx, {
       activeMethodCount,
@@ -550,13 +585,16 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
    })
 
    const store = await tx.storeSetting.findUnique({
-      where: { id: 'default' },
+      where: { id: DEFAULT },
       select: { taxEnabled: true, taxRate: true },
    })
    const costs = calculateOrderTotals(
       input.items,
       coupon,
-      { enabled: store?.taxEnabled ?? true, rate: store?.taxRate ?? 0.09 },
+      {
+         enabled: store?.taxEnabled ?? true,
+         rate: store?.taxRate ?? LIMIT_0_09,
+      },
       shippingAmount
    )
 
@@ -564,7 +602,7 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
       data: {
          userId: input.userId,
          idempotencyKey: input.idempotencyKey ?? undefined,
-         status: 'PendingPayment',
+         status: PENDING_PAYMENT,
          total: costs.total,
          tax: costs.tax,
          taxRateSnapshot: costs.taxRateSnapshot,
@@ -609,7 +647,7 @@ async function loadCheckoutRequest(
 ): Promise<CheckoutRequest | NextResponse> {
    const addressId = typeof body.addressId === 'string' ? body.addressId : null
    if (!addressId) {
-      return new NextResponse('A valid shipping address is required', {
+      return new NextResponse(A_VALID_SHIPPING_ADDRESS_IS_REQUIRED, {
          status: 400,
       })
    }
@@ -619,7 +657,7 @@ async function loadCheckoutRequest(
       select: { id: true, city: true },
    })
    if (!address)
-      return new NextResponse('Shipping address not found', { status: 404 })
+      return new NextResponse(SHIPPING_ADDRESS_NOT_FOUND, { status: 404 })
 
    const cart = await prisma.cart.findUnique({
       where: { userId },
@@ -648,7 +686,7 @@ async function loadCheckoutRequest(
       },
    })
    if (!cart?.items?.length) {
-      return new NextResponse('Your cart is empty', { status: 400 })
+      return new NextResponse(YOUR_CART_IS_EMPTY, { status: 400 })
    }
 
    /* Variant rows that cannot be sold (forged variant, deleted variant, a
@@ -661,13 +699,13 @@ async function loadCheckoutRequest(
    }
    if (items.length === 0) {
       return new NextResponse(
-         'One or more products are unavailable or have insufficient stock',
+         ONE_OR_MORE_PRODUCTS_ARE_UNAVAILABLE_OR_HAVE_INSUFFICIENT_,
          { status: 409 }
       )
    }
    if (items.some((item) => isUnavailableCartLine(item))) {
       return new NextResponse(
-         'One or more products are unavailable or have insufficient stock',
+         ONE_OR_MORE_PRODUCTS_ARE_UNAVAILABLE_OR_HAVE_INSUFFICIENT_,
          {
             status: 409,
          }
@@ -691,8 +729,8 @@ function isUniqueViolation(error: unknown) {
    return (
       typeof error === 'object' &&
       error !== null &&
-      'code' in error &&
-      error.code === 'P2002'
+      CODE in error &&
+      error.code === P2002_2
    )
 }
 
@@ -701,8 +739,8 @@ function orderErrorResponse(error: unknown): NextResponse {
       const respond = orderErrorResponses.get(error.message)
       if (respond) return respond()
    }
-   console.error('[ORDERS_POST]', error)
-   return new NextResponse('Internal error', { status: 500 })
+   console.error(ORDERS_POST_2, error)
+   return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
 }
 
 function parseIdempotencyKey(body: {
@@ -720,12 +758,12 @@ export async function POST(req: Request) {
    let requestUserId: string | null = null
    let requestKey: string | null = null
    try {
-      const userId = req.headers.get('X-USER-ID')
+      const userId = req.headers.get(X_USER_ID)
       requestUserId = userId
-      if (!userId) return new NextResponse('Unauthorized', { status: 401 })
+      if (!userId) return new NextResponse(UNAUTHORIZED, { status: 401 })
 
       const verdict = await consume(
-         limitKey('orders-post', clientIp(req), userId),
+         limitKey(ORDERS_POST_3, clientIp(req), userId),
          CHECKOUT_POLICY
       )
       if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)

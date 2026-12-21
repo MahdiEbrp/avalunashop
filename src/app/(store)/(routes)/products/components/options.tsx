@@ -1,6 +1,5 @@
 'use client'
 
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import {
    Command,
@@ -24,11 +23,20 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { useSyncedState } from '@/hooks/use-synced-state'
 import { categoryNavigationParams } from '@/lib/category-navigation'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import React from 'react'
+
+const FEATURED = 'featured' as const
+const SORT = 'sort' as const
+const PAGE = 'page' as const
+const CATEGORY = 'category' as const
+const BRAND = 'brand' as const
+const TRUE = 'true' as const
+const IS_AVAILABLE = 'isAvailable' as const
 
 interface CategoryOption {
    id: string
@@ -48,7 +56,7 @@ export function SortBy({
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
-   const [value, setValue] = useSyncedState<string>(initialData || 'featured')
+   const [value, setValue] = useSyncedState<string>(initialData || FEATURED)
 
    return (
       <Select
@@ -56,10 +64,14 @@ export function SortBy({
          value={value}
          onValueChange={(nextValue) => {
             const current = new URLSearchParams(searchParams.toString())
-            current.set('sort', nextValue)
-            current.delete('page')
+            current.set(SORT, nextValue)
+            current.delete(PAGE)
             setValue(nextValue)
-            router.replace(`${pathname}?${current.toString()}`, {
+            const formatPathnameCurrentToString = () => {
+               const formatted = `${pathname}?${current.toString()}` as const
+               return formatted
+            }
+            router.replace(formatPathnameCurrentToString(), {
                scroll: false,
             })
          }}
@@ -137,16 +149,20 @@ export function CategoriesCombobox({
                               new URLSearchParams(searchParams.toString())
                            )
                            if (category.id === selectedCategory?.id) {
-                              current.delete('category')
+                              current.delete(CATEGORY)
                               setValue('')
                            } else {
-                              current.set('category', selected)
+                              current.set(CATEGORY, selected)
                               setValue(selected)
                            }
-                           current.delete('page')
+                           current.delete(PAGE)
                            const query = current.toString()
+                           const formatPathnameQuery = () => {
+                              const formatted = `${pathname}?${query}` as const
+                              return formatted
+                           }
                            router.replace(
-                              query ? `${pathname}?${query}` : pathname,
+                              query ? formatPathnameQuery() : pathname,
                               { scroll: false }
                            )
                            setOpen(false)
@@ -223,16 +239,20 @@ export function BrandsCombobox({
                               searchParams.toString()
                            )
                            if (brand.id === selectedBrand?.id) {
-                              current.delete('brand')
+                              current.delete(BRAND)
                               setValue('')
                            } else {
-                              current.set('brand', selected)
+                              current.set(BRAND, selected)
                               setValue(selected)
                            }
-                           current.delete('page')
+                           current.delete(PAGE)
                            const query = current.toString()
+                           const formatPathnameQuery = () => {
+                              const formatted = `${pathname}?${query}` as const
+                              return formatted
+                           }
                            router.replace(
-                              query ? `${pathname}?${query}` : pathname,
+                              query ? formatPathnameQuery() : pathname,
                               { scroll: false }
                            )
                            setOpen(false)
@@ -263,7 +283,7 @@ export function AvailableToggle({
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
-   const [value, setValue] = useSyncedState<boolean>(initialData === 'true')
+   const [value, setValue] = useSyncedState<boolean>(initialData === TRUE)
 
    return (
       <div
@@ -275,10 +295,14 @@ export function AvailableToggle({
             checked={value}
             onCheckedChange={(checked: boolean) => {
                const current = new URLSearchParams(searchParams.toString())
-               current.set('isAvailable', String(checked))
-               current.delete('page')
+               current.set(IS_AVAILABLE, String(checked))
+               current.delete(PAGE)
                setValue(checked)
-               router.replace(`${pathname}?${current.toString()}`, {
+               const formatPathnameCurrentToString = () => {
+                  const formatted = `${pathname}?${current.toString()}` as const
+                  return formatted
+               }
+               router.replace(formatPathnameCurrentToString(), {
                   scroll: false,
                })
             }}

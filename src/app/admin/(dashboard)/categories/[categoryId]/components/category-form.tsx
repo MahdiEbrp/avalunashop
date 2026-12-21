@@ -1,6 +1,5 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AlertModal } from '@/components/admin/modals/alert-modal'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
@@ -27,6 +26,10 @@ import type { Category } from '@/generated/prisma/client'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import type { CategoryNode } from '@/lib/category-tree'
 import { mediaUrlSchema } from '@/lib/media-url'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -36,14 +39,36 @@ import { type Resolver, useForm } from 'react-hook-form'
 import { toast } from 'react-hot-toast'
 import * as z from 'zod'
 
+const PAIR_COUNT = 2
+const PERCENT_SCALE = 100
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const LIMIT_100000 = 100_000
+const SAVE_CHANGES = 'saveChanges' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const API_ADMIN_CATEGORIES = `/api/admin/categories` as const
+const HTTP_POST_METHOD = 'POST' as const
+const CATEGORY_CYCLE_2 = 'CATEGORY_CYCLE' as const
+const CATEGORY_SAVE_FAILED = 'Category save failed' as const
+const ADMIN_CATEGORIES = '/admin/categories' as const
+const GENERIC_ERROR = 'genericError' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const CATEGORY_DELETE_FAILED = 'Category delete failed' as const
+const DELETE_2 = 'delete' as const
+const DASH_SEPARATOR = '— ' as const
+
 const NO_PARENT = '__root__'
 
 const formSchema = z.object({
-   title: z.string().trim().min(2).max(100),
-   description: z.string().max(500).nullable().optional(),
+   title: z.string().trim().min(PAIR_COUNT).max(PERCENT_SCALE),
+   description: z
+      .string()
+      .max(HTTP_INTERNAL_ERROR_STATUS)
+      .nullable()
+      .optional(),
    image: mediaUrlSchema.nullable().optional(),
    parentId: z.string().nullable().optional(),
-   sortOrder: z.coerce.number().int().min(0).max(100_000).default(0),
+   sortOrder: z.coerce.number().int().min(0).max(LIMIT_100000).default(0),
    isActive: z.boolean().default(true),
 })
 
@@ -100,7 +125,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
    const title = initialData ? t('editTitle') : t('createTitle')
    const description = initialData ? t('editDesc') : t('createDesc')
    const toastMessage = initialData ? t('updatedToast') : t('createdToast')
-   const action = initialData ? commonT('saveChanges') : t('createTitle')
+   const action = initialData ? commonT(SAVE_CHANGES) : t('createTitle')
 
    const form = useForm<CategoryFormValues>({
       resolver: zodResolver(
@@ -140,16 +165,21 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
             ...data,
             parentId: data.parentId ?? null,
          }
+         const formatApiAdminCategoriesStringParamsCategoryId = () => {
+            const formatted =
+               `/api/admin/categories/${String(params.categoryId)}` as const
+            return formatted
+         }
          const response = await (initialData
-            ? fetch(`/api/admin/categories/${String(params.categoryId)}`, {
-                 method: 'PATCH',
-                 headers: { 'Content-Type': 'application/json' },
+            ? fetch(formatApiAdminCategoriesStringParamsCategoryId(), {
+                 method: HTTP_PATCH_METHOD,
+                 headers: { 'Content-Type': JSON_CONTENT_TYPE },
                  body: JSON.stringify(payload),
                  cache: FETCH_CACHE_NO_STORE,
               })
-            : fetch(`/api/admin/categories`, {
-                 method: 'POST',
-                 headers: { 'Content-Type': 'application/json' },
+            : fetch(API_ADMIN_CATEGORIES, {
+                 method: HTTP_POST_METHOD,
+                 headers: { 'Content-Type': JSON_CONTENT_TYPE },
                  body: JSON.stringify(payload),
                  cache: FETCH_CACHE_NO_STORE,
               }))
@@ -157,17 +187,17 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
             const result = (await response.json().catch(() => null)) as {
                message?: string
             } | null
-            if (result?.message === 'CATEGORY_CYCLE') {
+            if (result?.message === CATEGORY_CYCLE_2) {
                toast.error(t('cycleToast'))
                return
             }
-            throw new Error('Category save failed')
+            throw new Error(CATEGORY_SAVE_FAILED)
          }
          router.refresh()
-         router.push('/admin/categories')
+         router.push(ADMIN_CATEGORIES)
          toast.success(toastMessage)
       } catch {
-         toast.error(commonT('genericError'))
+         toast.error(commonT(GENERIC_ERROR))
       } finally {
          setLoading(false)
       }
@@ -177,17 +207,19 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
       try {
          setLoading(true)
 
+         const formatApiAdminCategoriesStringParamsCategoryId =
+            `/api/admin/categories/${String(params.categoryId)}` as const
          const response = await fetch(
-            `/api/admin/categories/${String(params.categoryId)}`,
+            formatApiAdminCategoriesStringParamsCategoryId,
             {
-               method: 'DELETE',
+               method: HTTP_DELETE_METHOD,
                cache: FETCH_CACHE_NO_STORE,
             }
          )
-         if (!response.ok) throw new Error('Category delete failed')
+         if (!response.ok) throw new Error(CATEGORY_DELETE_FAILED)
 
          router.refresh()
-         router.push('/admin/categories')
+         router.push(ADMIN_CATEGORIES)
          toast.success(t('deletedToast'))
       } catch {
          toast.error(t('deleteBlockedToast'))
@@ -220,7 +252,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                      disabled={loading}
                      variant="destructive"
                      size="sm"
-                     aria-label={commonT('delete')}
+                     aria-label={commonT(DELETE_2)}
                      onClick={() => {
                         setOpen(true)
                      }}
@@ -304,7 +336,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                                  </SelectItem>
                                  {parentOptions.map(({ node, depth }) => (
                                     <SelectItem key={node.id} value={node.id}>
-                                       {`${'— '.repeat(depth)}${node.title}`}
+                                       {`${DASH_SEPARATOR.repeat(depth)}${node.title}`}
                                     </SelectItem>
                                  ))}
                               </SelectContent>

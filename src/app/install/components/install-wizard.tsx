@@ -1,17 +1,38 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { Label } from '@/components/admin/ui/label'
 import { ControlInput } from '@/components/ui/control-input'
 import { PASSWORD_MIN_LENGTH } from '@/lib/password-policy'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import { isEmailValid } from '@/lib/validators'
 import messages from '@/message/fa.json'
 import { Check, Loader } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import * as React from 'react'
+
+const SYSTEM = 'system' as const
+const LIMIT_429 = 429
+const TOO_MANY_REQUESTS = 'TOO MANY REQUESTS' as const
+const API_INSTALL_TEST_EMAIL = '/api/install/test-email' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const MAIL_TEST_FAILED_2 = 'MAIL_TEST_FAILED' as const
+const API_INSTALL_COMPLETE = '/api/install/complete' as const
+const ADMIN_LOGIN = '/admin/login' as const
+const INSTALL_FAILED_2 = 'INSTALL_FAILED' as const
+const SCHEMA_NOT_APPLIED = 'schema_not_applied' as const
+const PAIR_COUNT = 2
+const LIMIT_128 = 128
+const STEP = 'step' as const
+const MAIL = 'mail' as const
+const ADMIN = 'admin' as const
+const SUMMARY = 'summary' as const
 
 /**
  * The first-run wizard.
@@ -103,7 +124,7 @@ export function InstallWizard({
    mailPasswordStored,
 }: Readonly<InstallWizardProps>) {
    const t = useTranslations(MESSAGE_NAMESPACE.install)
-   const [step, setStep] = React.useState<WizardStep>('system')
+   const [step, setStep] = React.useState<WizardStep>(SYSTEM)
    const [mail, setMail] = React.useState<MailForm>(EMPTY_MAIL)
    const [admin, setAdmin] = React.useState<AdminForm>(EMPTY_ADMIN)
    const [mailVerified, setMailVerified] = React.useState(false)
@@ -124,7 +145,7 @@ export function InstallWizard({
       looked up; anything else is whatever the server said, or the generic
       failure message when it said nothing usable. */
    function failureMessage(status: number, data: Record<string, unknown>) {
-      if (status === 429) return messageForCode('TOO MANY REQUESTS')
+      if (status === LIMIT_429) return messageForCode(TOO_MANY_REQUESTS)
 
       return messageForCode(
          typeof data.message === 'string' ? data.message : null
@@ -158,9 +179,9 @@ export function InstallWizard({
       setTesting(true)
 
       try {
-         const response = await fetch('/api/install/test-email', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+         const response = await fetch(API_INSTALL_TEST_EMAIL, {
+            method: HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({
                to: mail.recipient.trim(),
                mail: mailPayload,
@@ -179,7 +200,7 @@ export function InstallWizard({
          setError(failureMessage(response.status, data))
       } catch {
          setMailVerified(false)
-         setError(messageForCode('MAIL_TEST_FAILED'))
+         setError(messageForCode(MAIL_TEST_FAILED_2))
       } finally {
          setTesting(false)
       }
@@ -190,9 +211,9 @@ export function InstallWizard({
       setSubmitting(true)
 
       try {
-         const response = await fetch('/api/install/complete', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+         const response = await fetch(API_INSTALL_COMPLETE, {
+            method: HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({
                admin: {
                   name: admin.name.trim(),
@@ -209,14 +230,14 @@ export function InstallWizard({
 
          if (response.ok) {
             globalThis.location.assign(
-               new URL('/admin/login', globalThis.location.origin).toString()
+               new URL(ADMIN_LOGIN, globalThis.location.origin).toString()
             )
             return
          }
 
          setError(failureMessage(response.status, data))
       } catch {
-         setError(messageForCode('INSTALL_FAILED'))
+         setError(messageForCode(INSTALL_FAILED_2))
       } finally {
          setSubmitting(false)
       }
@@ -231,7 +252,7 @@ export function InstallWizard({
                {t('unavailableTitle')}
             </h1>
             <p className="mt-4 text-sm text-muted-foreground">
-               {unavailable === 'schema_not_applied'
+               {unavailable === SCHEMA_NOT_APPLIED
                   ? t('unavailableSchema')
                   : t('unavailableDatabase')}
             </p>
@@ -243,10 +264,10 @@ export function InstallWizard({
    }
 
    const adminReady =
-      admin.name.trim().length >= 2 &&
+      admin.name.trim().length >= PAIR_COUNT &&
       isEmailValid(admin.email.trim()) &&
       admin.password.length >= PASSWORD_MIN_LENGTH &&
-      admin.password.length <= 128 &&
+      admin.password.length <= LIMIT_128 &&
       admin.password === admin.confirmPassword
 
    const mailReady =
@@ -273,7 +294,7 @@ export function InstallWizard({
                return (
                   <li
                      key={candidate}
-                     aria-current={current ? 'step' : undefined}
+                     aria-current={current ? STEP : undefined}
                      className={cn(
                         'flex items-center gap-1 rounded-full border px-3 py-1.5',
                         current && 'border-primary text-primary',
@@ -296,7 +317,7 @@ export function InstallWizard({
             {t('stepLabel', { current: stepIndex + 1, total: STEPS.length })}
          </p>
 
-         {step === 'system' && (
+         {step === SYSTEM && (
             <section aria-label={t('step1')} className="space-y-4">
                <h2 className="text-lg font-medium">{t('dbTitle')}</h2>
                <p className="text-sm text-success">{t('dbReady')}</p>
@@ -306,7 +327,7 @@ export function InstallWizard({
                <Button
                   type="button"
                   onClick={() => {
-                     setStep('mail')
+                     setStep(MAIL)
                   }}
                >
                   {t('next')}
@@ -314,7 +335,7 @@ export function InstallWizard({
             </section>
          )}
 
-         {step === 'mail' && (
+         {step === MAIL && (
             <section aria-label={t('step2')} className="space-y-4">
                <h2 className="text-lg font-medium">{t('mailTitle')}</h2>
                <p className="text-sm text-muted-foreground">{t('mailHint')}</p>
@@ -426,7 +447,7 @@ export function InstallWizard({
                      type="button"
                      disabled={!mailReady}
                      onClick={() => {
-                        setStep('admin')
+                        setStep(ADMIN)
                      }}
                   >
                      {t('next')}
@@ -435,7 +456,7 @@ export function InstallWizard({
                      type="button"
                      variant="ghost"
                      onClick={() => {
-                        setStep('system')
+                        setStep(SYSTEM)
                      }}
                   >
                      {t('previous')}
@@ -444,7 +465,7 @@ export function InstallWizard({
             </section>
          )}
 
-         {step === 'admin' && (
+         {step === ADMIN && (
             <section aria-label={t('step3')} className="space-y-4">
                <h2 className="text-lg font-medium">{t('adminTitle')}</h2>
 
@@ -521,7 +542,7 @@ export function InstallWizard({
                      type="button"
                      disabled={!adminReady}
                      onClick={() => {
-                        setStep('summary')
+                        setStep(SUMMARY)
                      }}
                   >
                      {t('next')}
@@ -530,7 +551,7 @@ export function InstallWizard({
                      type="button"
                      variant="ghost"
                      onClick={() => {
-                        setStep('mail')
+                        setStep(MAIL)
                      }}
                   >
                      {t('previous')}
@@ -539,7 +560,7 @@ export function InstallWizard({
             </section>
          )}
 
-         {step === 'summary' && (
+         {step === SUMMARY && (
             <section aria-label={t('step4')} className="space-y-4">
                <h2 className="text-lg font-medium">{t('summaryTitle')}</h2>
 
@@ -591,7 +612,7 @@ export function InstallWizard({
                      variant="ghost"
                      disabled={submitting}
                      onClick={() => {
-                        setStep('admin')
+                        setStep(ADMIN)
                      }}
                   >
                      {t('previous')}

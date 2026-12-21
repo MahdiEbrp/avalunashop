@@ -1,6 +1,14 @@
 import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
 
+const X_USER_ID = 'X-USER-ID' as const
+const UNAUTHORIZED = 'Unauthorized' as const
+const ORDER_ID_IS_REQUIRED = 'orderId is required' as const
+const ORDER_NOT_FOUND = 'Order not found' as const
+const PRIVATE_NO_STORE = 'private, no-store' as const
+const ORDER_GET_2 = '[ORDER_GET]' as const
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+
 export async function GET(
    req: Request,
    { params }: { params: Promise<{ orderId: string }> }
@@ -8,14 +16,14 @@ export async function GET(
    const { orderId } = await params
 
    try {
-      const userId = req.headers.get('X-USER-ID')
+      const userId = req.headers.get(X_USER_ID)
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return new NextResponse(UNAUTHORIZED, { status: 401 })
       }
 
       if (!orderId) {
-         return new NextResponse('orderId is required', { status: 400 })
+         return new NextResponse(ORDER_ID_IS_REQUIRED, { status: 400 })
       }
 
       // Explicit customer-safe selection: never serialize User, Payment or
@@ -55,14 +63,14 @@ export async function GET(
       })
 
       if (!order) {
-         return new NextResponse('Order not found', { status: 404 })
+         return new NextResponse(ORDER_NOT_FOUND, { status: 404 })
       }
 
       return NextResponse.json(order, {
-         headers: { 'Cache-Control': 'private, no-store' },
+         headers: { 'Cache-Control': PRIVATE_NO_STORE },
       })
    } catch (error) {
-      console.error('[ORDER_GET]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      console.error(ORDER_GET_2, error)
+      return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
    }
 }

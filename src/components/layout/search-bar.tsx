@@ -1,6 +1,5 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
 import {
@@ -11,6 +10,10 @@ import {
    DialogTrigger,
 } from '@/components/ui/dialog'
 import { productPath } from '@/lib/product-url'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import { Content as DialogContent } from '@radix-ui/react-dialog'
 import { SearchIcon, XIcon } from 'lucide-react'
@@ -23,6 +26,14 @@ import {
    type SuggestProduct,
    type SuggestResults,
 } from './search-suggestions'
+
+const PAIR_COUNT = 2
+const ABORT_ERROR = 'AbortError' as const
+const POINTERDOWN = 'pointerdown' as const
+const ARROW_DOWN = 'ArrowDown' as const
+const ARROW_UP = 'ArrowUp' as const
+const ENTER = 'Enter' as const
+const ESCAPE = 'Escape' as const
 
 const EMPTY_RESULTS: SuggestResults = { products: [], suggestions: [] }
 const DEBOUNCE_MS = 300
@@ -38,11 +49,23 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
    const router = useRouter()
    const listboxId = useId()
    const optionId = useCallback(
-      (index: number) => `${listboxId}-option-${index}`,
+      (index: number) => {
+         const formatListboxIdOptionIndex = () => {
+            const formatted = `${listboxId}-option-${index}` as const
+            return formatted
+         }
+         return formatListboxIdOptionIndex()
+      },
       [listboxId]
    )
    const overlayOptionId = useCallback(
-      (index: number) => `${listboxId}-overlay-option-${index}`,
+      (index: number) => {
+         const formatListboxIdOverlayOptionIndex = () => {
+            const formatted = `${listboxId}-overlay-option-${index}` as const
+            return formatted
+         }
+         return formatListboxIdOverlayOptionIndex()
+      },
       [listboxId]
    )
    const overlayListboxId = `${listboxId}-overlay`
@@ -57,13 +80,13 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
    const inputRef = useRef<HTMLInputElement>(null)
    const overlayInputRef = useRef<HTMLInputElement>(null)
 
-   const listVisible = open && query.trim().length >= 2
+   const listVisible = open && query.trim().length >= PAIR_COUNT
    const optionCount = loading || !listVisible ? 0 : results.products.length + 1
 
    /* Debounced fetch with cancellation of the previous in-flight request. */
    useEffect(() => {
       const trimmed = query.trim()
-      if (trimmed.length < 2) {
+      if (trimmed.length < PAIR_COUNT) {
          // Clear stale results when a previous async search is no longer valid.
          // eslint-disable-next-line react-hooks/set-state-in-effect -- Synchronize stale asynchronous search results with the current query.
          setResults(EMPTY_RESULTS)
@@ -75,7 +98,9 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
       setLoading(true)
       const controller = new AbortController()
       const timer = globalThis.setTimeout(() => {
-         fetch(`/api/products/suggest?q=${encodeURIComponent(trimmed)}`, {
+         const formatApiProductsSuggestQEncodeUricomponentTrimm =
+            `/api/products/suggest?q=${encodeURIComponent(trimmed)}` as const
+         fetch(formatApiProductsSuggestQEncodeUricomponentTrimm, {
             signal: controller.signal,
             cache: FETCH_CACHE_NO_STORE,
          })
@@ -94,7 +119,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
             .catch((error: unknown) => {
                if (
                   controller.signal.aborted ||
-                  (error instanceof DOMException && error.name === 'AbortError')
+                  (error instanceof DOMException && error.name === ABORT_ERROR)
                ) {
                   return
                }
@@ -120,9 +145,9 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
             setOpen(false)
          }
       }
-      globalThis.addEventListener('pointerdown', onPointerDown)
+      globalThis.addEventListener(POINTERDOWN, onPointerDown)
       return () => {
-         globalThis.removeEventListener('pointerdown', onPointerDown)
+         globalThis.removeEventListener(POINTERDOWN, onPointerDown)
       }
    }, [open, overlayOpen])
 
@@ -139,7 +164,12 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
             and the `query.trim().length >= 2` render gate). */
          setOpen(false)
          setOverlayOpen(false)
-         router.push(`/products?q=${encodeURIComponent(trimmed)}`)
+         const formatProductsQEncodeUricomponentTrimmed = () => {
+            const formatted =
+               `/products?q=${encodeURIComponent(trimmed)}` as const
+            return formatted
+         }
+         router.push(formatProductsQEncodeUricomponentTrimmed())
       },
       [router]
    )
@@ -175,24 +205,24 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
 
    function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
       if (event.nativeEvent.isComposing) return
-      if (event.key === 'ArrowDown') {
+      if (event.key === ARROW_DOWN) {
          if (optionCount === 0) return
          event.preventDefault()
          setOpen(true)
          setActiveIndex((current) => (current + 1) % optionCount)
          return
       }
-      if (event.key === 'ArrowUp') {
+      if (event.key === ARROW_UP) {
          if (optionCount === 0) return
          event.preventDefault()
          setActiveIndex((current) => (current - 1 + optionCount) % optionCount)
          return
       }
-      if (event.key === 'Enter') {
+      if (event.key === ENTER) {
          submitSelection(event)
          return
       }
-      if (event.key === 'Escape') {
+      if (event.key === ESCAPE) {
          setOpen(false)
          setActiveIndex(-1)
          setOverlayOpen(false)

@@ -19,10 +19,13 @@ import type { UseFormReturn } from 'react-hook-form'
 import type { ProductFormValues } from '../wizard-schema'
 import { ProductVideoField } from './product-video-field'
 
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_PRODUCTS = 'adminProducts' as const
+
 const t = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminProducts',
+   namespace: ADMIN_PRODUCTS,
 })
 
 interface StepMediaProps {
@@ -69,82 +72,89 @@ export function StepMedia({ form, disabled }: Readonly<StepMediaProps>) {
                   </FormControl>
                   {field.value.length > 0 ? (
                      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                        {field.value.map((src, index) => (
-                           <li
-                              key={`${src}-${index}`}
-                              className="relative rounded-lg border border-border bg-secondary p-1"
-                           >
-                              <div className="relative aspect-square w-full overflow-hidden rounded-md">
-                                 <Image
-                                    src={src}
-                                    alt=""
-                                    fill
-                                    sizes="160px"
-                                    className="object-contain"
-                                 />
-                              </div>
-                              {index === 0 ? (
-                                 <Badge
-                                    tone="success"
-                                    className="absolute start-2 top-2"
-                                 >
-                                    {t('imageMainBadge')}
-                                 </Badge>
-                              ) : null}
-                              <div className="mt-1 flex items-center justify-between gap-1">
-                                 <Button
-                                    type="button"
-                                    size="icon"
-                                    variant="ghost"
-                                    disabled={disabled || index === 0}
-                                    aria-label={t('imageMoveUp')}
-                                    title={t('imageMoveUp')}
-                                    onClick={() => {
-                                       field.onChange(
-                                          move(field.value, index, index - 1)
-                                       )
-                                    }}
-                                 >
-                                    <ArrowUpIcon className="h-4 w-4" />
-                                 </Button>
-                                 <Button
-                                    type="button"
-                                    size="icon"
-                                    variant="ghost"
-                                    disabled={
-                                       disabled ||
-                                       index === field.value.length - 1
-                                    }
-                                    aria-label={t('imageMoveDown')}
-                                    title={t('imageMoveDown')}
-                                    onClick={() => {
-                                       field.onChange(
-                                          move(field.value, index, index + 1)
-                                       )
-                                    }}
-                                 >
-                                    <ArrowDownIcon className="h-4 w-4" />
-                                 </Button>
-                                 <Button
-                                    type="button"
-                                    size="icon"
-                                    variant="destructive"
-                                    disabled={disabled}
-                                    aria-label={t('imageRemove')}
-                                    title={t('imageRemove')}
-                                    onClick={() => {
-                                       field.onChange(
-                                          field.value.filter(
-                                             (_, current) => current !== index
+                        {field.value.map((src, index) => {
+                           const formatSrcIndex = () => {
+                              const formatted = `${src}-${index}` as const
+                              return formatted
+                           }
+                           return (
+                              <li
+                                 key={formatSrcIndex()}
+                                 className="relative rounded-lg border border-border bg-secondary p-1"
+                              >
+                                 <div className="relative aspect-square w-full overflow-hidden rounded-md">
+                                    <Image
+                                       src={src}
+                                       alt=""
+                                       fill
+                                       sizes="160px"
+                                       className="object-contain"
+                                    />
+                                 </div>
+                                 {index === 0 ? (
+                                    <Badge
+                                       tone="success"
+                                       className="absolute start-2 top-2"
+                                    >
+                                       {t('imageMainBadge')}
+                                    </Badge>
+                                 ) : null}
+                                 <div className="mt-1 flex items-center justify-between gap-1">
+                                    <Button
+                                       type="button"
+                                       size="icon"
+                                       variant="ghost"
+                                       disabled={disabled || index === 0}
+                                       aria-label={t('imageMoveUp')}
+                                       title={t('imageMoveUp')}
+                                       onClick={() => {
+                                          field.onChange(
+                                             move(field.value, index, index - 1)
                                           )
-                                       )
-                                    }}
-                                 >
-                                    <Trash className="h-4 w-4" />
-                                 </Button>
-                              </div>
-                           </li>
-                        ))}
+                                       }}
+                                    >
+                                       <ArrowUpIcon className="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                       type="button"
+                                       size="icon"
+                                       variant="ghost"
+                                       disabled={
+                                          disabled ||
+                                          index === field.value.length - 1
+                                       }
+                                       aria-label={t('imageMoveDown')}
+                                       title={t('imageMoveDown')}
+                                       onClick={() => {
+                                          field.onChange(
+                                             move(field.value, index, index + 1)
+                                          )
+                                       }}
+                                    >
+                                       <ArrowDownIcon className="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                       type="button"
+                                       size="icon"
+                                       variant="destructive"
+                                       disabled={disabled}
+                                       aria-label={t('imageRemove')}
+                                       title={t('imageRemove')}
+                                       onClick={() => {
+                                          field.onChange(
+                                             field.value.filter(
+                                                (_, current) =>
+                                                   current !== index
+                                             )
+                                          )
+                                       }}
+                                    >
+                                       <Trash className="h-4 w-4" />
+                                    </Button>
+                                 </div>
+                              </li>
+                           )
+                        })}
                      </ol>
                   ) : null}
                   <FormMessage />

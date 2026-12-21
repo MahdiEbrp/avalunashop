@@ -1,4 +1,3 @@
-import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import {
    type MediaProviderId,
    configuredMediaProviders,
@@ -13,33 +12,67 @@ import {
    tooManyRequests,
 } from '@/lib/rate-limit'
 import { forbidden, requirePermission } from '@/lib/require-permission'
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
+const BLOB = 'blob' as const
+const CLOUDINARY = 'cloudinary' as const
+const HTTP_OK_STATUS = 200
+const PRODUCT = 'product' as const
+const BRAND = 'brand' as const
+const CATEGORY = 'category' as const
+const BANNER = 'banner' as const
+const BLOG = 'blog' as const
+const CONTENT = 'content' as const
+const OTHER = 'other' as const
+const ZERO = '0' as const
+const ENABLED_QUERY_VALUE = '1' as const
+const LIMIT_100000000 = 100_000_000
+const NEWEST = 'newest' as const
+const OLDEST = 'oldest' as const
+const LARGEST = 'largest' as const
+const SMALLEST = 'smallest' as const
+const NAME = 'name' as const
+const LIMIT_128 = 128
+const BLOB_2 = 'Blob' as const
+const CLOUDINARY_2 = 'Cloudinary' as const
+const SORT_ASCENDING = 'asc' as const
+const SORT_DESCENDING = 'desc' as const
+const SOURCE = 'source' as const
+const PROVIDER = 'provider' as const
+const Q_Q_PARAMS_GET_Q_UN = 'q' as const
+const FOLDER = 'folder' as const
+const UNUSED = 'unused' as const
+const FROM = 'from' as const
+const TO_TO_PARAMS_GET_TO = 'to' as const
+const MIN_BYTES = 'minBytes' as const
+const INCLUDE_VIDEOS = 'includeVideos' as const
+const SORT = 'sort' as const
+const CURSOR = 'cursor' as const
+const IMAGE = 'image/' as const
+const INSENSITIVE = 'insensitive' as const
+const MEDIA = 'media' as const
+const READ = 'read' as const
+const ADMIN_MEDIA_LIBRARY = 'admin-media-library' as const
+const INVALID_MEDIA_QUERY_2 = 'INVALID_MEDIA_QUERY' as const
+const ADMIN_MEDIA_GET_2 = '[ADMIN_MEDIA_GET]' as const
+const MEDIA_LIBRARY_UNAVAILABLE_2 = 'MEDIA_LIBRARY_UNAVAILABLE' as const
+
 const PAGE_SIZE = 48
 const querySchema = z.object({
-   source: z.enum(['blob', 'cloudinary']).optional(),
-   q: z.string().trim().max(200).optional(),
+   source: z.enum([BLOB, CLOUDINARY]).optional(),
+   q: z.string().trim().max(HTTP_OK_STATUS).optional(),
    folder: z
-      .enum([
-         'product',
-         'brand',
-         'category',
-         'banner',
-         'blog',
-         'content',
-         'other',
-      ])
+      .enum([PRODUCT, BRAND, CATEGORY, BANNER, BLOG, CONTENT, OTHER])
       .optional(),
-   unused: z.enum(['0', '1']).optional(),
+   unused: z.enum([ZERO, ENABLED_QUERY_VALUE]).optional(),
    from: z.iso.datetime().optional(),
    to: z.iso.datetime().optional(),
-   minBytes: z.coerce.number().int().min(0).max(100_000_000).optional(),
-   includeVideos: z.enum(['0', '1']).optional(),
-   sort: z
-      .enum(['newest', 'oldest', 'largest', 'smallest', 'name'])
-      .default('newest'),
-   cursor: z.string().min(1).max(128).optional(),
+   minBytes: z.coerce.number().int().min(0).max(LIMIT_100000000).optional(),
+   includeVideos: z.enum([ZERO, ENABLED_QUERY_VALUE]).optional(),
+   sort: z.enum([NEWEST, OLDEST, LARGEST, SMALLEST, NAME]).default(NEWEST),
+   cursor: z.string().min(1).max(LIMIT_128).optional(),
 })
 
 type MediaFilters = z.infer<typeof querySchema>
@@ -48,25 +81,25 @@ type SelectedMediaFilters = Omit<MediaFilters, 'source'> & {
 }
 
 function providerId(source: SelectedMediaFilters['source']): MediaProviderId {
-   return source === 'blob' ? 'Blob' : 'Cloudinary'
+   return source === BLOB ? BLOB_2 : CLOUDINARY_2
 }
 
 function orderBy(sort: MediaFilters['sort']) {
    switch (sort) {
-      case 'oldest': {
-         return [{ createdAt: 'asc' as const }, { id: 'asc' as const }]
+      case OLDEST: {
+         return [{ createdAt: SORT_ASCENDING }, { id: SORT_ASCENDING }]
       }
-      case 'largest': {
-         return [{ bytes: 'desc' as const }, { id: 'asc' as const }]
+      case LARGEST: {
+         return [{ bytes: SORT_DESCENDING }, { id: SORT_ASCENDING }]
       }
-      case 'smallest': {
-         return [{ bytes: 'asc' as const }, { id: 'asc' as const }]
+      case SMALLEST: {
+         return [{ bytes: SORT_ASCENDING }, { id: SORT_ASCENDING }]
       }
-      case 'name': {
-         return [{ name: 'asc' as const }, { id: 'asc' as const }]
+      case NAME: {
+         return [{ name: SORT_ASCENDING }, { id: SORT_ASCENDING }]
       }
       default: {
-         return [{ createdAt: 'desc' as const }, { id: 'desc' as const }]
+         return [{ createdAt: SORT_DESCENDING }, { id: SORT_DESCENDING }]
       }
    }
 }
@@ -74,16 +107,16 @@ function orderBy(sort: MediaFilters['sort']) {
 function parseFilters(request: Request) {
    const params = new URL(request.url).searchParams
    return querySchema.safeParse({
-      source: params.get('source') ?? params.get('provider') ?? undefined,
-      q: params.get('q') ?? undefined,
-      folder: params.get('folder') ?? undefined,
-      unused: params.get('unused') ?? undefined,
-      from: params.get('from') ?? undefined,
-      to: params.get('to') ?? undefined,
-      minBytes: params.get('minBytes') ?? undefined,
-      includeVideos: params.get('includeVideos') ?? undefined,
-      sort: params.get('sort') ?? undefined,
-      cursor: params.get('cursor') ?? undefined,
+      source: params.get(SOURCE) ?? params.get(PROVIDER) ?? undefined,
+      q: params.get(Q_Q_PARAMS_GET_Q_UN) ?? undefined,
+      folder: params.get(FOLDER) ?? undefined,
+      unused: params.get(UNUSED) ?? undefined,
+      from: params.get(FROM) ?? undefined,
+      to: params.get(TO_TO_PARAMS_GET_TO) ?? undefined,
+      minBytes: params.get(MIN_BYTES) ?? undefined,
+      includeVideos: params.get(INCLUDE_VIDEOS) ?? undefined,
+      sort: params.get(SORT) ?? undefined,
+      cursor: params.get(CURSOR) ?? undefined,
    })
 }
 
@@ -91,18 +124,18 @@ function whereFor(filters: SelectedMediaFilters) {
    return {
       deletedAt: null,
       provider: providerId(filters.source),
-      ...(filters.includeVideos === '1'
+      ...(filters.includeVideos === ENABLED_QUERY_VALUE
          ? {}
-         : { mime: { startsWith: 'image/' } }),
+         : { mime: { startsWith: IMAGE } }),
       ...(filters.folder ? { folder: filters.folder } : {}),
       ...(filters.q
          ? {
               OR: [
                  {
-                    name: { contains: filters.q, mode: 'insensitive' as const },
+                    name: { contains: filters.q, mode: INSENSITIVE },
                  },
-                 { alt: { contains: filters.q, mode: 'insensitive' as const } },
-                 { url: { contains: filters.q, mode: 'insensitive' as const } },
+                 { alt: { contains: filters.q, mode: INSENSITIVE } },
+                 { url: { contains: filters.q, mode: INSENSITIVE } },
               ],
            }
          : {}),
@@ -131,7 +164,7 @@ async function listAssets(filters: SelectedMediaFilters) {
    const page = rows.slice(0, PAGE_SIZE)
    const usageById = await findMediaUsageForAssets(page)
    const visible =
-      filters.unused === '1'
+      filters.unused === ENABLED_QUERY_VALUE
          ? page.filter((asset) => (usageById.get(asset.id)?.length ?? 0) === 0)
          : page
 
@@ -158,11 +191,11 @@ async function listAssets(filters: SelectedMediaFilters) {
 
 /** Browse the indexed media library; provider credentials never reach callers. */
 export async function GET(request: Request) {
-   const actor = await requirePermission(request, 'media', 'read')
+   const actor = await requirePermission(request, MEDIA, READ)
    if (!actor) return forbidden()
 
    const verdict = await consume(
-      limitKey('admin-media-library', clientIp(request), actor.id),
+      limitKey(ADMIN_MEDIA_LIBRARY, clientIp(request), actor.id),
       ADMIN_WRITE_POLICY
    )
    if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
@@ -170,7 +203,7 @@ export async function GET(request: Request) {
    const parsed = parseFilters(request)
    if (!parsed.success) {
       return NextResponse.json(
-         { message: 'INVALID_MEDIA_QUERY' },
+         { message: INVALID_MEDIA_QUERY_2 },
          { status: 400 }
       )
    }
@@ -187,7 +220,7 @@ export async function GET(request: Request) {
       const source = parsed.data.source
       if (!source) {
          return NextResponse.json(
-            { message: 'INVALID_MEDIA_QUERY' },
+            { message: INVALID_MEDIA_QUERY_2 },
             { status: 400 }
          )
       }
@@ -195,9 +228,9 @@ export async function GET(request: Request) {
          headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch (error) {
-      console.error('[ADMIN_MEDIA_GET]', error)
+      console.error(ADMIN_MEDIA_GET_2, error)
       return NextResponse.json(
-         { message: 'MEDIA_LIBRARY_UNAVAILABLE' },
+         { message: MEDIA_LIBRARY_UNAVAILABLE_2 },
          { status: 500 }
       )
    }

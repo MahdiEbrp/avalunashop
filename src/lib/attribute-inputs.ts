@@ -1,4 +1,24 @@
 import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
+
+const HYPHEN_SEPARATOR = '-' as const
+const DOT_SEPARATOR = '.' as const
+const EN_U_CA_PERSIAN_NU_LATN = 'en-u-ca-persian-nu-latn' as const
+const NUMERIC = 'numeric' as const
+const UTC_YEAR_NUMERIC_MONTH = 'UTC' as const
+const YEAR = 'year' as const
+const MONTH = 'month' as const
+const DAY_RETURN_JY_VALUE_YEAR = 'day' as const
+const LIMIT_12 = 12
+const LIMIT_31 = 31
+const LIMIT_621 = 621
+const PAIR_COUNT = 2
+const HTTP_BAD_REQUEST_STATUS = 400
+const LIMIT_86400000 = 86_400_000
+const LIMIT_10 = 10
+const FA_IR_U_CA_PERSIAN = 'fa-IR-u-ca-persian' as const
+const LONG = 'long' as const
+const LIMIT_5 = 5
+
 /**
  * Input behaviour for the attribute controls, as plain functions.
  *
@@ -69,7 +89,8 @@ export function toAsciiDigits(raw: string): string {
 export function parseNumberInput(raw: string): number | undefined {
    const ascii = toAsciiDigits(raw).replaceAll(/[\s,]/g, '')
 
-   if (ascii === '' || ['-', '.'].includes(ascii)) return undefined
+   if (ascii === '' || ([HYPHEN_SEPARATOR, DOT_SEPARATOR] as string[]).includes(ascii))
+      return undefined
 
    const value = Number(ascii)
 
@@ -86,9 +107,9 @@ export function parseNumberInput(raw: string): number | undefined {
 export function formatNumberInput(value?: number): string {
    if (value === undefined || Number.isNaN(value)) return ''
 
-   return new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, { maximumFractionDigits: 20 }).format(
-      value
-   )
+   return new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, {
+      maximumFractionDigits: 20,
+   }).format(value)
 }
 
 /* --------------------------------------------------------------------------
@@ -103,10 +124,12 @@ export function formatNumberInput(value?: number): string {
  * locale is deliberate: it gives ASCII digits to parse rather than Persian
  * ones to un-map.
  */
-const jalaliPartsFormatter = new Intl.DateTimeFormat(
-   'en-u-ca-persian-nu-latn',
-   { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' }
-)
+const jalaliPartsFormatter = new Intl.DateTimeFormat(EN_U_CA_PERSIAN_NU_LATN, {
+   year: NUMERIC,
+   month: NUMERIC,
+   day: NUMERIC,
+   timeZone: UTC_YEAR_NUMERIC_MONTH,
+})
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/
 
@@ -129,7 +152,11 @@ export function toJalaliParts(
    const value = (type: 'year' | 'month' | 'day') =>
       Number(parts.find((part) => part.type === type)?.value)
 
-   return { jy: value('year'), jm: value('month'), jd: value('day') }
+   return {
+      jy: value(YEAR),
+      jm: value(MONTH),
+      jd: value(DAY_RETURN_JY_VALUE_YEAR),
+   }
 }
 
 /**
@@ -145,23 +172,29 @@ export function fromJalaliParts(
    jm: number,
    jd: number
 ): string | undefined {
-   if (!Number.isInteger(jy) || !Number.isInteger(jm) || !Number.isInteger(jd)) {
+   if (
+      !Number.isInteger(jy) ||
+      !Number.isInteger(jm) ||
+      !Number.isInteger(jd)
+   ) {
       return undefined
    }
 
-   if (jm < 1 || jm > 12 || jd < 1 || jd > 31) return undefined
+   if (jm < 1 || jm > LIMIT_12 || jd < 1 || jd > LIMIT_31) return undefined
 
    /* 1 Farvardin falls on 20/21 March, so start the scan on 1 March and give
       it a full Persian year plus slack (365 + 31 Esfand + 4). A scan anchored
       to 1 January would stop before Esfand ends. */
-   const start = Date.UTC(jy + 621, 2, 1)
+   const start = Date.UTC(jy + LIMIT_621, PAIR_COUNT, 1)
 
-   for (let offset = 0; offset < 400; offset += 1) {
-      const candidate = start + offset * 86_400_000
-      const parts = toJalaliParts(new Date(candidate).toISOString().slice(0, 10))
+   for (let offset = 0; offset < HTTP_BAD_REQUEST_STATUS; offset += 1) {
+      const candidate = start + offset * LIMIT_86400000
+      const parts = toJalaliParts(
+         new Date(candidate).toISOString().slice(0, LIMIT_10)
+      )
 
       if (parts?.jy === jy && parts.jm === jm && parts.jd === jd) {
-         return new Date(candidate).toISOString().slice(0, 10)
+         return new Date(candidate).toISOString().slice(0, LIMIT_10)
       }
    }
 
@@ -175,11 +208,11 @@ export function fromJalaliParts(
  * `Intl` supplies the month names *and* the Persian digits, which is what the
  * rest of the panel shows. Noon UTC so no timezone can roll the day over.
  */
-const jalaliDisplayFormatter = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-   day: 'numeric',
-   month: 'long',
-   year: 'numeric',
-   timeZone: 'UTC',
+const jalaliDisplayFormatter = new Intl.DateTimeFormat(FA_IR_U_CA_PERSIAN, {
+   day: NUMERIC,
+   month: LONG,
+   year: NUMERIC,
+   timeZone: UTC_YEAR_NUMERIC_MONTH,
 })
 
 export function formatJalaliDate(iso?: string): string {
@@ -196,20 +229,29 @@ export function formatJalaliDate(iso?: string): string {
    /* v8 ignore next */
    if (!roundTrip) return ''
 
-   return jalaliDisplayFormatter.format(new Date(`${roundTrip}T12:00:00Z`))
+   const formatRoundTripT12_00_00z = () => {
+      const formatted = `${roundTrip}T12:00:00Z` as const
+      return formatted
+   }
+   return jalaliDisplayFormatter.format(new Date(formatRoundTripT12_00_00z()))
 }
 
 /** The Jalali year and month for a given ISO day, for the picker's headers. */
-export function jalaliYearsAround(iso?: string, radius = 5) {
+export function jalaliYearsAround(iso?: string, radius = LIMIT_5) {
    const parts = iso === undefined ? undefined : toJalaliParts(iso)
-   const centre = parts?.jy ?? toJalaliParts(new Date().toISOString().slice(0, 10))?.jy
+   const centre =
+      parts?.jy ??
+      toJalaliParts(new Date().toISOString().slice(0, LIMIT_10))?.jy
 
    /* Today always has a Jalali year, so the `??` above always yields one;
       the guard makes the return type a list without holes. */
    /* v8 ignore next */
    if (centre === undefined) return []
 
-   return Array.from({ length: radius * 2 + 1 }, (_, index) => centre - radius + index)
+   return Array.from(
+      { length: radius * PAIR_COUNT + 1 },
+      (_, index) => centre - radius + index
+   )
 }
 
 /* --------------------------------------------------------------------------

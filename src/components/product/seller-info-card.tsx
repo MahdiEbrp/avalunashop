@@ -1,4 +1,7 @@
-import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import {
    CircleHelpIcon,
@@ -6,6 +9,7 @@ import {
    RotateCcwIcon,
    TruckIcon,
 } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 
 /**
@@ -25,7 +29,10 @@ export function SellerInfoCard({
    sellerLabel: string
    className?: string
 }>) {
-   const faDigits = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, { useGrouping: false })
+   const t = useTranslations(MESSAGE_NAMESPACE.sellerInfo)
+   const faDigits = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, {
+      useGrouping: false,
+   })
    const icons = [FileTextIcon, RotateCcwIcon, TruckIcon, CircleHelpIcon]
 
    return (
@@ -41,11 +48,11 @@ export function SellerInfoCard({
                aria-hidden="true"
                className="flex h-11 w-11 items-center justify-center rounded-xl bg-digikala-soft text-lg font-black text-digikala"
             >
-               {sellerName.trim().slice(0, 1) || 'س'}
+               {sellerName.trim().slice(0, 1) || t('initial')}
             </span>
             <span className="min-w-0">
                <span className="block text-2xs text-muted-foreground">
-                  فروشنده
+                  {t('seller')}
                </span>
                <span className="block truncate text-sm font-bold text-foreground">
                   {sellerName}
@@ -53,7 +60,7 @@ export function SellerInfoCard({
             </span>
             {yearsActive && yearsActive > 0 ? (
                <span className="ms-auto rounded-md bg-secondary px-2 py-1 text-xs font-medium text-muted-foreground">
-                  {faDigits.format(yearsActive)} سال سابقه
+                  {t('yearsActive', { years: faDigits.format(yearsActive) })}
                </span>
             ) : null}
          </div>

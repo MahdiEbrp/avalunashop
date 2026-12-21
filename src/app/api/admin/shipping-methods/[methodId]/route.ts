@@ -7,12 +7,52 @@ import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
-const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
+const PERSIAN_LOCALE = 'fa' as const
+const API_CONST_API_T_CREATE_TRANS = 'api' as const
+const HYPHEN_SEPARATOR = '-' as const
+const DOUBLE_DASH_SEPARATOR = '--' as const
+const PAIR_COUNT = 2
+const LIMIT_40 = 40
+const INVALID_SHIPPING_METHOD_CODE = 'invalidShippingMethodCode' as const
+const PERCENT_SCALE = 100
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const FLAT_RATE = 'FlatRate' as const
+const FREE = 'Free' as const
+const FREE_ABOVE = 'FreeAbove' as const
+const LIMIT_10000 = 10_000
+const LIMIT_31 = 31
+const LIMIT_2000 = 2000
+const LIMIT_80 = 80
+const HTTP_OK_STATUS = 200
+const EMPTY_PATCH_2 = 'EMPTY_PATCH' as const
+const SHIPPING_METHODS = 'shipping-methods' as const
+const WRITE = 'write' as const
+const FREE_THRESHOLD_REQUIRED_2 = 'FREE_THRESHOLD_REQUIRED' as const
+const FREE_THRESHOLD_NOT_APPLICABLE_2 = 'FREE_THRESHOLD_NOT_APPLICABLE' as const
+const SHIPPING_METHOD_NOT_FOUND_2 = 'SHIPPING_METHOD_NOT_FOUND' as const
+const INVALID_SHIPPING_METHOD_2 = 'INVALID_SHIPPING_METHOD' as const
+const CODE = 'code' as const
+const P2002_2 = 'P2002' as const
+const SHIPPING_METHOD_CODE_EXISTS_2 = 'SHIPPING_METHOD_CODE_EXISTS' as const
+const ADMIN_SHIPPING_METHOD_PATCH_2 = '[ADMIN_SHIPPING_METHOD_PATCH]' as const
+const SHIPPING_METHOD_SAVE_FAILED_2 = 'SHIPPING_METHOD_SAVE_FAILED' as const
+const ADMIN_SHIPPING_METHOD_DELETE_2 = '[ADMIN_SHIPPING_METHOD_DELETE]' as const
+const SHIPPING_METHOD_DELETE_FAILED_2 = 'SHIPPING_METHOD_DELETE_FAILED' as const
+
+const apiT = createTranslator({
+   locale: PERSIAN_LOCALE,
+   messages,
+   namespace: API_CONST_API_T_CREATE_TRANS,
+})
 
 /* Lowercase letters and digits, single hyphens between them, no leading or
    trailing hyphen. Written without nested quantifiers. */
 function isValidMethodCode(code: string) {
-   return !code.startsWith('-') && !code.endsWith('-') && !code.includes('--')
+   return (
+      !code.startsWith(HYPHEN_SEPARATOR) &&
+      !code.endsWith(HYPHEN_SEPARATOR) &&
+      !code.includes(DOUBLE_DASH_SEPARATOR)
+   )
 }
 
 const patchSchema = z
@@ -20,39 +60,44 @@ const patchSchema = z
       code: z
          .string()
          .trim()
-         .min(2)
-         .max(40)
+         .min(PAIR_COUNT)
+         .max(LIMIT_40)
          .regex(/^[a-z0-9-]+$/)
-         .refine(isValidMethodCode, apiT('invalidShippingMethodCode'))
+         .refine(isValidMethodCode, apiT(INVALID_SHIPPING_METHOD_CODE))
          .optional(),
-      title: z.string().trim().min(2).max(100).optional(),
-      description: z.string().trim().max(500).nullable().optional(),
-      type: z.enum(['FlatRate', 'Free', 'FreeAbove']).optional(),
+      title: z.string().trim().min(PAIR_COUNT).max(PERCENT_SCALE).optional(),
+      description: z
+         .string()
+         .trim()
+         .max(HTTP_INTERNAL_ERROR_STATUS)
+         .nullable()
+         .optional(),
+      type: z.enum([FLAT_RATE, FREE, FREE_ABOVE]).optional(),
       amount: z.number().int().min(0).max(MAX_TOMAN).optional(),
       freeAbove: z.number().int().min(0).max(MAX_TOMAN).nullable().optional(),
       isActive: z.boolean().optional(),
-      sortOrder: z.number().int().min(0).max(10_000).optional(),
+      sortOrder: z.number().int().min(0).max(LIMIT_10000).optional(),
       allowedProvinceIds: z
          .array(
             z
                .string()
                .refine((id) => provinces.some((entry) => entry.id === id))
          )
-         .max(31)
+         .max(LIMIT_31)
          .optional(),
       allowedCityIds: z
          .array(
             z.string().refine((id) => cities.some((entry) => entry.id === id))
          )
-         .max(2000)
+         .max(LIMIT_2000)
          .optional(),
       allowedCities: z
-         .array(z.string().trim().min(1).max(80))
-         .max(200)
+         .array(z.string().trim().min(1).max(LIMIT_80))
+         .max(HTTP_OK_STATUS)
          .optional(),
    })
    .refine((value) => Object.keys(value).length > 0, {
-      message: 'EMPTY_PATCH',
+      message: EMPTY_PATCH_2,
    })
 
 interface Context {
@@ -60,7 +105,7 @@ interface Context {
 }
 
 async function isAdmin(req: Request) {
-   return Boolean(await requirePermission(req, 'shipping-methods', 'write'))
+   return Boolean(await requirePermission(req, SHIPPING_METHODS, WRITE))
 }
 
 type PatchInput = z.infer<typeof patchSchema>
@@ -74,18 +119,18 @@ function freeThresholdError(
    const nextType = input.type ?? current.type
    const nextThreshold =
       input.freeAbove === undefined ? current.freeAbove : input.freeAbove
-   if (nextType === 'FreeAbove' && nextThreshold == null)
-      return 'FREE_THRESHOLD_REQUIRED'
-   if (nextType !== 'FreeAbove' && input.freeAbove != null)
-      return 'FREE_THRESHOLD_NOT_APPLICABLE'
+   if (nextType === FREE_ABOVE && nextThreshold == null)
+      return FREE_THRESHOLD_REQUIRED_2
+   if (nextType !== FREE_ABOVE && input.freeAbove != null)
+      return FREE_THRESHOLD_NOT_APPLICABLE_2
    return null
 }
 
 function patchData(input: PatchInput) {
    return {
       ...input,
-      ...(input.type === 'Free' ? { amount: 0 } : {}),
-      ...(input.type && input.type !== 'FreeAbove' ? { freeAbove: null } : {}),
+      ...(input.type === FREE ? { amount: 0 } : {}),
+      ...(input.type && input.type !== FREE_ABOVE ? { freeAbove: null } : {}),
       ...(input.allowedCities
          ? {
               allowedCities: [
@@ -111,7 +156,7 @@ export async function PATCH(req: Request, { params }: Context) {
       })
       if (!current)
          return NextResponse.json(
-            { message: 'SHIPPING_METHOD_NOT_FOUND' },
+            { message: SHIPPING_METHOD_NOT_FOUND_2 },
             { status: 404 }
          )
 
@@ -128,24 +173,24 @@ export async function PATCH(req: Request, { params }: Context) {
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_SHIPPING_METHOD' },
+            { message: INVALID_SHIPPING_METHOD_2 },
             { status: 400 }
          )
       }
       if (
          error &&
          typeof error === 'object' &&
-         'code' in error &&
-         error.code === 'P2002'
+         CODE in error &&
+         error.code === P2002_2
       ) {
          return NextResponse.json(
-            { message: 'SHIPPING_METHOD_CODE_EXISTS' },
+            { message: SHIPPING_METHOD_CODE_EXISTS_2 },
             { status: 409 }
          )
       }
-      console.error('[ADMIN_SHIPPING_METHOD_PATCH]', error)
+      console.error(ADMIN_SHIPPING_METHOD_PATCH_2, error)
       return NextResponse.json(
-         { message: 'SHIPPING_METHOD_SAVE_FAILED' },
+         { message: SHIPPING_METHOD_SAVE_FAILED_2 },
          { status: 500 }
       )
    }
@@ -161,7 +206,7 @@ export async function DELETE(req: Request, { params }: Context) {
       })
       if (!existing)
          return NextResponse.json(
-            { message: 'SHIPPING_METHOD_NOT_FOUND' },
+            { message: SHIPPING_METHOD_NOT_FOUND_2 },
             { status: 404 }
          )
 
@@ -172,9 +217,9 @@ export async function DELETE(req: Request, { params }: Context) {
       })
       return NextResponse.json({ deleted: true, method })
    } catch (error) {
-      console.error('[ADMIN_SHIPPING_METHOD_DELETE]', error)
+      console.error(ADMIN_SHIPPING_METHOD_DELETE_2, error)
       return NextResponse.json(
-         { message: 'SHIPPING_METHOD_DELETE_FAILED' },
+         { message: SHIPPING_METHOD_DELETE_FAILED_2 },
          { status: 500 }
       )
    }

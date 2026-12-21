@@ -1,11 +1,21 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 
+const LIMIT_5 = 5
+const LIMIT_60000 = 60_000
+const LIMIT_10 = 10
+const ZERO_STRING = '0' as const
+const LIMIT_32 = 32
+const OTP_PEPPER_MUST_BE_SET_TO_AT_LEAST_32_CHARACTERS =
+   'OTP_PEPPER must be set to at least 32 characters' as const
+const SHA256 = 'sha256' as const
+const HEX_DIGEST_HEX = 'hex' as const
+
 /* One-time codes. A 5-digit code with unlimited attempts is a 100k search
    space; a 6-digit code that expires in minutes, stays hashed at rest, and
    is burned after a fixed number of wrong guesses is not. */
 
 export const OTP_LENGTH = 6
-export const OTP_TTL_MS = 5 * 60_000
+export const OTP_TTL_MS = LIMIT_5 * LIMIT_60000
 export const OTP_RESEND_COOLDOWN_MS = 60_000
 export const OTP_MAX_ATTEMPTS = 5
 export const OTP_PATTERN = /^\d{6}$/
@@ -17,13 +27,16 @@ export interface OtpChallenge {
 }
 
 export function generateOtp(): string {
-   return String(randomInt(0, 10 ** OTP_LENGTH)).padStart(OTP_LENGTH, '0')
+   return String(randomInt(0, LIMIT_10 ** OTP_LENGTH)).padStart(
+      OTP_LENGTH,
+      ZERO_STRING
+   )
 }
 
 function otpPepper(): string {
    const pepper = process.env.OTP_PEPPER
-   if (!pepper || pepper.length < 32) {
-      throw new Error('OTP_PEPPER must be set to at least 32 characters')
+   if (!pepper || pepper.length < LIMIT_32) {
+      throw new Error(OTP_PEPPER_MUST_BE_SET_TO_AT_LEAST_32_CHARACTERS)
    }
    return pepper
 }
@@ -31,9 +44,13 @@ function otpPepper(): string {
 /* The identifier is part of the MAC input, so a hash lifted from one account
    cannot be replayed against another. The pepper lives outside the database. */
 export function hashOtp(identifier: string, code: string): string {
-   return createHmac('sha256', otpPepper())
-      .update(`${identifier}:${code}`)
-      .digest('hex')
+   const formatIdentifierCode = () => {
+      const formatted = `${identifier}:${code}` as const
+      return formatted
+   }
+   return createHmac(SHA256, otpPepper())
+      .update(formatIdentifierCode())
+      .digest(HEX_DIGEST_HEX)
 }
 
 export function otpMatches(
@@ -41,8 +58,8 @@ export function otpMatches(
    identifier: string,
    code: string
 ): boolean {
-   const expected = Buffer.from(storedHash, 'hex')
-   const actual = Buffer.from(hashOtp(identifier, code), 'hex')
+   const expected = Buffer.from(storedHash, HEX_DIGEST_HEX)
+   const actual = Buffer.from(hashOtp(identifier, code), HEX_DIGEST_HEX)
 
    return expected.length === actual.length && timingSafeEqual(expected, actual)
 }

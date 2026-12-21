@@ -14,23 +14,53 @@ import messages from '@/message/fa.json'
 import { CheckIcon, XIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useState, type ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
+
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_CATEGORIES = 'adminCategories' as const
+const DEFAULT = 'default' as const
+const ACTIVE = 'active' as const
+const INACTIVE = 'inactive' as const
+const WITH = 'with' as const
+const WITHOUT = 'without' as const
+const Q_CONST_QUERY_SET_QUERY = 'q' as const
+const STATUS = 'status' as const
+const PRODUCTS = 'products' as const
+const SORT = 'sort' as const
+const ADMIN_CATEGORIES_2 = '/admin/categories' as const
+const FILTERS_TITLE = 'filtersTitle' as const
+const FILTER_SEARCH_LABEL = 'filterSearchLabel' as const
+const FILTER_SEARCH_PLACEHOLDER = 'filterSearchPlaceholder' as const
+const FILTER_STATUS = 'filterStatus' as const
+const FILTER_STATUS_ALL = 'filterStatusAll' as const
+const STATUS_ACTIVE = 'statusActive' as const
+const STATUS_INACTIVE = 'statusInactive' as const
+const FILTER_PRODUCTS = 'filterProducts' as const
+const FILTER_PRODUCTS_ALL = 'filterProductsAll' as const
+const FILTER_PRODUCTS_WITH = 'filterProductsWith' as const
+const FILTER_PRODUCTS_WITHOUT = 'filterProductsWithout' as const
+const FILTER_SORT = 'filterSort' as const
+const SORT_DEFAULT = 'sortDefault' as const
+const SORT_TITLE = 'sortTitle' as const
+const SORT_PRODUCTS = 'sortProducts' as const
+const FILTER_CLEAR = 'filterClear' as const
+const FILTER_APPLY = 'filterApply' as const
 
 const categoriesT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminCategories',
+   namespace: ADMIN_CATEGORIES,
 })
 
 const ALL = '__all__'
 const SORTS = new Set(['default', 'title', 'products'])
 
 const normalizeSort = (raw: string | null): string =>
-   raw && SORTS.has(raw) ? raw : 'default'
+   raw && SORTS.has(raw) ? raw : DEFAULT
 const normalizeStatus = (raw: string | null): string =>
-   raw === 'active' || raw === 'inactive' ? raw : ALL
+   raw === ACTIVE || raw === INACTIVE ? raw : ALL
 const normalizeProducts = (raw: string | null): string =>
-   raw === 'with' || raw === 'without' ? raw : ALL
+   raw === WITH || raw === WITHOUT ? raw : ALL
 
 /** Label-over-control field — the label is part of the hit target. */
 function Field({
@@ -55,16 +85,18 @@ function Field({
 export function CategoryFilters() {
    const router = useRouter()
    const searchParams = useSearchParams()
-   const [query, setQuery] = useState(searchParams.get('q') ?? '')
+   const [query, setQuery] = useState(
+      searchParams.get(Q_CONST_QUERY_SET_QUERY) ?? ''
+   )
 
-   const status = normalizeStatus(searchParams.get('status'))
-   const products = normalizeProducts(searchParams.get('products'))
-   const sort = normalizeSort(searchParams.get('sort'))
+   const status = normalizeStatus(searchParams.get(STATUS))
+   const products = normalizeProducts(searchParams.get(PRODUCTS))
+   const sort = normalizeSort(searchParams.get(SORT))
    const activeCount =
-      (searchParams.get('q') ? 1 : 0) +
+      (searchParams.get(Q_CONST_QUERY_SET_QUERY) ? 1 : 0) +
       (status === ALL ? 0 : 1) +
       (products === ALL ? 0 : 1) +
-      (sort === 'default' ? 0 : 1)
+      (sort === DEFAULT ? 0 : 1)
 
    function push(next: Record<string, string | undefined>) {
       const params = new URLSearchParams()
@@ -72,14 +104,18 @@ export function CategoryFilters() {
          q: query.trim() || undefined,
          status: status === ALL ? undefined : status,
          products: products === ALL ? undefined : products,
-         sort: sort === 'default' ? undefined : sort,
+         sort: sort === DEFAULT ? undefined : sort,
          ...next,
       }
       for (const [key, value] of Object.entries(merged)) {
          if (value) params.set(key, value)
       }
       const qs = params.toString()
-      router.push(qs ? `/admin/categories?${qs}` : '/admin/categories')
+      const formatAdminCategoriesQs = () => {
+         const formatted = `/admin/categories?${qs}` as const
+         return formatted
+      }
+      router.push(qs ? formatAdminCategoriesQs() : ADMIN_CATEGORIES_2)
    }
 
    function onSubmit(event: React.SubmitEvent<HTMLFormElement>) {
@@ -90,24 +126,24 @@ export function CategoryFilters() {
    return (
       <form onSubmit={onSubmit}>
          <FiltersCard
-            title={categoriesT('filtersTitle')}
+            title={categoriesT(FILTERS_TITLE)}
             activeCount={activeCount}
          >
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-               <Field label={categoriesT('filterSearchLabel')}>
+               <Field label={categoriesT(FILTER_SEARCH_LABEL)}>
                   <Input
                      value={query}
                      onChange={(event) => {
                         setQuery(event.target.value)
                      }}
-                     placeholder={categoriesT('filterSearchPlaceholder')}
-                     aria-label={categoriesT('filterSearchLabel')}
+                     placeholder={categoriesT(FILTER_SEARCH_PLACEHOLDER)}
+                     aria-label={categoriesT(FILTER_SEARCH_LABEL)}
                      autoComplete="off"
                      className="h-10"
                   />
                </Field>
 
-               <Field label={categoriesT('filterStatus')}>
+               <Field label={categoriesT(FILTER_STATUS)}>
                   <Select
                      value={status}
                      onValueChange={(value) => {
@@ -116,25 +152,25 @@ export function CategoryFilters() {
                   >
                      <SelectTrigger
                         className="w-full"
-                        aria-label={categoriesT('filterStatus')}
+                        aria-label={categoriesT(FILTER_STATUS)}
                      >
-                        <SelectValue placeholder={categoriesT('filterStatus')} />
+                        <SelectValue placeholder={categoriesT(FILTER_STATUS)} />
                      </SelectTrigger>
                      <SelectContent>
                         <SelectItem value={ALL}>
-                           {categoriesT('filterStatusAll')}
+                           {categoriesT(FILTER_STATUS_ALL)}
                         </SelectItem>
                         <SelectItem value="active">
-                           {categoriesT('statusActive')}
+                           {categoriesT(STATUS_ACTIVE)}
                         </SelectItem>
                         <SelectItem value="inactive">
-                           {categoriesT('statusInactive')}
+                           {categoriesT(STATUS_INACTIVE)}
                         </SelectItem>
                      </SelectContent>
                   </Select>
                </Field>
 
-               <Field label={categoriesT('filterProducts')}>
+               <Field label={categoriesT(FILTER_PRODUCTS)}>
                   <Select
                      value={products}
                      onValueChange={(value) => {
@@ -143,46 +179,48 @@ export function CategoryFilters() {
                   >
                      <SelectTrigger
                         className="w-full"
-                        aria-label={categoriesT('filterProducts')}
+                        aria-label={categoriesT(FILTER_PRODUCTS)}
                      >
-                        <SelectValue placeholder={categoriesT('filterProducts')} />
+                        <SelectValue
+                           placeholder={categoriesT(FILTER_PRODUCTS)}
+                        />
                      </SelectTrigger>
                      <SelectContent>
                         <SelectItem value={ALL}>
-                           {categoriesT('filterProductsAll')}
+                           {categoriesT(FILTER_PRODUCTS_ALL)}
                         </SelectItem>
                         <SelectItem value="with">
-                           {categoriesT('filterProductsWith')}
+                           {categoriesT(FILTER_PRODUCTS_WITH)}
                         </SelectItem>
                         <SelectItem value="without">
-                           {categoriesT('filterProductsWithout')}
+                           {categoriesT(FILTER_PRODUCTS_WITHOUT)}
                         </SelectItem>
                      </SelectContent>
                   </Select>
                </Field>
 
-               <Field label={categoriesT('filterSort')}>
+               <Field label={categoriesT(FILTER_SORT)}>
                   <Select
                      value={sort}
                      onValueChange={(value) => {
-                        push({ sort: value === 'default' ? undefined : value })
+                        push({ sort: value === DEFAULT ? undefined : value })
                      }}
                   >
                      <SelectTrigger
                         className="w-full"
-                        aria-label={categoriesT('filterSort')}
+                        aria-label={categoriesT(FILTER_SORT)}
                      >
-                        <SelectValue placeholder={categoriesT('filterSort')} />
+                        <SelectValue placeholder={categoriesT(FILTER_SORT)} />
                      </SelectTrigger>
                      <SelectContent>
                         <SelectItem value="default">
-                           {categoriesT('sortDefault')}
+                           {categoriesT(SORT_DEFAULT)}
                         </SelectItem>
                         <SelectItem value="title">
-                           {categoriesT('sortTitle')}
+                           {categoriesT(SORT_TITLE)}
                         </SelectItem>
                         <SelectItem value="products">
-                           {categoriesT('sortProducts')}
+                           {categoriesT(SORT_PRODUCTS)}
                         </SelectItem>
                      </SelectContent>
                   </Select>
@@ -197,15 +235,15 @@ export function CategoryFilters() {
                   variant="ghost"
                   onClick={() => {
                      setQuery('')
-                     router.push('/admin/categories')
+                     router.push(ADMIN_CATEGORIES_2)
                   }}
                >
                   <XIcon className="me-1 h-4 w-4" aria-hidden="true" />
-                  {categoriesT('filterClear')}
+                  {categoriesT(FILTER_CLEAR)}
                </Button>
                <Button type="submit" size="sm">
                   <CheckIcon className="me-1 h-4 w-4" aria-hidden="true" />
-                  {categoriesT('filterApply')}
+                  {categoriesT(FILTER_APPLY)}
                </Button>
             </div>
          </FiltersCard>

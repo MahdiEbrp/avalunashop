@@ -1,10 +1,13 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader } from '@/components/ui/loader'
 import { useAuthenticated } from '@/hooks/useAuthentication'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import { PlusIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
@@ -15,6 +18,8 @@ import { UserCombobox } from '../components/switcher'
 import type { AddressColumn } from './components/table'
 import { AddressTable } from './components/table'
 
+const ADDRESSES_API_PATH = '/api/addresses'
+
 export default function AddressesPage() {
    const t = useTranslations(MESSAGE_NAMESPACE.profile)
    const { authenticated } = useAuthenticated()
@@ -24,7 +29,7 @@ export default function AddressesPage() {
    useEffect(() => {
       async function getOrder() {
          try {
-            const response = await fetch(`/api/addresses`, {
+            const response = await fetch(ADDRESSES_API_PATH, {
                cache: FETCH_CACHE_NO_STORE,
             })
 

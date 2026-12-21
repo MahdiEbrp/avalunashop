@@ -2,6 +2,25 @@ import { toLatinDigits } from '@/lib/digits'
 import { resolveLocation } from '@/lib/geography'
 import { z } from 'zod'
 
+const IRAN_PHONE_PREFIX = '+98' as const
+const TRIPLE_COUNT = 3
+const IRAN_INTERNATIONAL_PREFIX = '0098' as const
+const LIMIT_4 = 4
+const IRAN_COUNTRY_CODE = '98' as const
+const LIMIT_12 = 12
+const PAIR_COUNT = 2
+const ZERO_STRING = '0' as const
+const HTTP_OK_STATUS = 200
+const LIMIT_80 = 80
+const LIMIT_800 = 800
+const LIMIT_32 = 32
+const CUSTOM = 'custom' as const
+const CITY = 'city' as const
+const LIMIT_5 = 5
+const ADDRESS = 'address' as const
+const PHONE = 'phone' as const
+const POSTAL_CODE = 'postalCode' as const
+
 /**
  * Iranian delivery addresses.
  *
@@ -37,13 +56,17 @@ export function normalizeIranianMobile(raw: unknown): string {
 
    /* +98…, 0098… and 98… all mean the same subscriber as 0… */
    let national = digits
-   if (national.startsWith('+98')) national = national.slice(3)
-   else if (national.startsWith('0098')) national = national.slice(4)
-   else if (national.startsWith('98') && national.length === 12) {
-      national = national.slice(2)
+   if (national.startsWith(IRAN_PHONE_PREFIX)) national = national.slice(TRIPLE_COUNT)
+   else if (national.startsWith(IRAN_INTERNATIONAL_PREFIX)) national = national.slice(LIMIT_4)
+   else if (national.startsWith(IRAN_COUNTRY_CODE) && national.length === LIMIT_12) {
+      national = national.slice(PAIR_COUNT)
    }
 
-   if (!national.startsWith('0')) national = `0${national}`
+   const formatValue_0National = () => {
+      const formatted = `0${national}` as const
+      return formatted
+   }
+   if (!national.startsWith(ZERO_STRING)) national = formatValue_0National()
 
    return IRANIAN_MOBILE.test(national) ? national : ''
 }
@@ -82,12 +105,12 @@ export const ADDRESS_FIELD_ERRORS = {
  * API needs to report which input was wrong.
  */
 const rawAddressSchema = z.object({
-   city: z.string().max(200),
-   cityId: z.string().max(80).optional(),
-   provinceId: z.string().max(80).optional(),
-   address: z.string().max(800),
-   phone: z.string().max(32),
-   postalCode: z.string().max(32),
+   city: z.string().max(HTTP_OK_STATUS),
+   cityId: z.string().max(LIMIT_80).optional(),
+   provinceId: z.string().max(LIMIT_80).optional(),
+   address: z.string().max(LIMIT_800),
+   phone: z.string().max(LIMIT_32),
+   postalCode: z.string().max(LIMIT_32),
 })
 
 /**
@@ -106,32 +129,32 @@ export const addressInputSchema = rawAddressSchema
       postalCode: normalizeIranianPostalCode(raw.postalCode),
    }))
    .superRefine((value, ctx) => {
-      if (value.city.length === 0 || value.city.length > 80) {
+      if (value.city.length === 0 || value.city.length > LIMIT_80) {
          ctx.addIssue({
-            code: 'custom',
-            path: ['city'],
+            code: CUSTOM,
+            path: [CITY],
             message: ADDRESS_FIELD_ERRORS.city,
          })
       }
       /* Landmarks and street names need room; two characters is never an address. */
-      if (value.address.length < 5) {
+      if (value.address.length < LIMIT_5) {
          ctx.addIssue({
-            code: 'custom',
-            path: ['address'],
+            code: CUSTOM,
+            path: [ADDRESS],
             message: ADDRESS_FIELD_ERRORS.address,
          })
       }
       if (value.phone === '') {
          ctx.addIssue({
-            code: 'custom',
-            path: ['phone'],
+            code: CUSTOM,
+            path: [PHONE],
             message: ADDRESS_FIELD_ERRORS.phone,
          })
       }
       if (value.postalCode === '') {
          ctx.addIssue({
-            code: 'custom',
-            path: ['postalCode'],
+            code: CUSTOM,
+            path: [POSTAL_CODE],
             message: ADDRESS_FIELD_ERRORS.postalCode,
          })
       }

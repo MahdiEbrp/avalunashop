@@ -2,12 +2,17 @@ import prisma from '@/lib/prisma'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
 
+const X_USER_ID = 'X-USER-ID' as const
+const UNAUTHORIZED = 'Unauthorized' as const
+const SUBSCRIPTION_2 = '[SUBSCRIPTION]' as const
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+
 export async function POST(req: Request) {
    try {
-      const userId = req.headers.get('X-USER-ID')
+      const userId = req.headers.get(X_USER_ID)
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return new NextResponse(UNAUTHORIZED, { status: 401 })
       }
 
       const banned = await rejectBannedUser(userId)
@@ -31,17 +36,17 @@ export async function POST(req: Request) {
          isPhoneSubscribed: user.isPhoneSubscribed,
       })
    } catch (error) {
-      console.error('[SUBSCRIPTION]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      console.error(SUBSCRIPTION_2, error)
+      return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
    }
 }
 
 export async function DELETE(req: Request) {
    try {
-      const userId = req.headers.get('X-USER-ID')
+      const userId = req.headers.get(X_USER_ID)
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return new NextResponse(UNAUTHORIZED, { status: 401 })
       }
 
       const banned = await rejectBannedUser(userId)
@@ -65,7 +70,7 @@ export async function DELETE(req: Request) {
          isPhoneSubscribed: user.isPhoneSubscribed,
       })
    } catch (error) {
-      console.error('[SUBSCRIPTION]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      console.error(SUBSCRIPTION_2, error)
+      return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
    }
 }
