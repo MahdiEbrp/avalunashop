@@ -1,6 +1,7 @@
 'use client'
 
 import { ButtonBase } from '@/components/ui/button-base'
+import { STOREFRONT_MESSAGE_NAMESPACE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { useMobileMenu } from '@/state/MobileMenu'
 import { MenuIcon } from 'lucide-react'
@@ -26,7 +27,7 @@ export default function Header({
    categories: MegaMenuCategory[]
    className?: string
 }>) {
-   const t = useTranslations('storeNav')
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.storeNav)
    const { toggle, isOpen } = useMobileMenu()
 
    return (

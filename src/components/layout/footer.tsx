@@ -5,6 +5,7 @@ import { ContentIcon } from '@/components/content/content-icon'
 import { useStorefrontContent } from '@/components/content/content-provider'
 import config from '@/config/site'
 import { groupFooterLinks } from '@/lib/footer-groups'
+import { STOREFRONT_MESSAGE_NAMESPACE } from '@/lib/storefront-constants'
 import { getYear } from 'date-fns-jalali'
 import { useTranslations } from 'next-intl'
 import Image from 'next/image'
@@ -19,7 +20,7 @@ import { NewsletterForm } from './newsletter-form'
  * client components.
  */
 export default function Footer() {
-   const t = useTranslations('footer')
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.footer)
    const { content } = useStorefrontContent()
    const groups: FooterLinkGroup[] = groupFooterLinks(content).map(
       (column) => ({

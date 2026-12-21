@@ -1,9 +1,15 @@
 import { CategoryArtwork } from '@/components/home/category-artwork'
 import { SectionHeader } from '@/components/ui/section-header'
+import {
+   COUNT_PLACEHOLDER,
+   STOREFRONT_MESSAGE_NAMESPACE,
+   STORE_LOCALE,
+} from '@/lib/storefront-constants'
 import type { CategoryTile } from '@/types/home'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 
-const faCount = new Intl.NumberFormat('fa-IR')
+const faCount = new Intl.NumberFormat(STORE_LOCALE)
 
 /** Category discovery with real admin artwork and honest visible-product counts. */
 export function CategoryGrid({
@@ -22,6 +28,7 @@ export function CategoryGrid({
    countLabel: string
    className?: string
 }>) {
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.storefrontAssets)
    if (categories.length === 0) return null
 
    return (
@@ -36,7 +43,13 @@ export function CategoryGrid({
                <Link
                   key={category.id}
                   href={category.href}
-                  aria-label={`${category.title}، ${countLabel.replace('{count}', faCount.format(category.productCount))}`}
+                  aria-label={t('categoryCountAria', {
+                     title: category.title,
+                     count: countLabel.replace(
+                        COUNT_PLACEHOLDER,
+                        faCount.format(category.productCount)
+                     ),
+                  })}
                   className="group flex flex-col items-center gap-2 rounded-2xl border border-border bg-card min-w-0 p-2 text-center transition sm:p-3 motion-safe:hover:-translate-y-0.5 hover:border-digikala/40 hover:shadow-md"
                >
                   <span
@@ -55,7 +68,7 @@ export function CategoryGrid({
                   </span>
                   <span className="text-xs tabular-nums text-muted-foreground">
                      {countLabel.replace(
-                        '{count}',
+                        COUNT_PLACEHOLDER,
                         faCount.format(category.productCount)
                      )}
                   </span>

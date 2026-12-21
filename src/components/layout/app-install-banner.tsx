@@ -1,6 +1,10 @@
 'use client'
 
 import { ButtonBase } from '@/components/ui/button-base'
+import {
+   DISMISSED_SESSION_VALUE,
+   STOREFRONT_MESSAGE_NAMESPACE,
+} from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { SmartphoneIcon, XIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -20,7 +24,10 @@ const subscribeNoop = () => unsubscribeNoop
 
 function getSnapshot(): boolean {
    try {
-      return globalThis.sessionStorage?.getItem(STORAGE_KEY) === '1'
+      return (
+         globalThis.sessionStorage?.getItem(STORAGE_KEY) ===
+         DISMISSED_SESSION_VALUE
+      )
    } catch {
       /* Storage blocked — keep showing the bar. */
       return false
@@ -34,7 +41,7 @@ function getServerSnapshot(): boolean {
 /** Persisted dismissal; local state covers browsers where storage is blocked. */
 function dismiss() {
    try {
-      globalThis.sessionStorage?.setItem(STORAGE_KEY, '1')
+      globalThis.sessionStorage?.setItem(STORAGE_KEY, DISMISSED_SESSION_VALUE)
    } catch {
       /* Storage blocked — the bar just reappears next mount. */
    }
@@ -47,7 +54,7 @@ function dismiss() {
 export function AppInstallBanner({
    className,
 }: Readonly<{ className?: string }>) {
-   const t = useTranslations('appInstall')
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.appInstall)
    const [dismissedLocally, setDismissedLocally] = useState(false)
    const dismissedThisSession = useSyncExternalStore(
       subscribeNoop,

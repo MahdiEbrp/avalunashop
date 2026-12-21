@@ -8,7 +8,15 @@ import {
    AccordionTrigger,
 } from '@/components/ui/accordion'
 import type { ContentIconName } from '@/lib/content-schema'
+import {
+   EMPTY_CONTENT_ICON,
+   FOOTER_SINGLE_COLUMN_CLASS,
+   FOOTER_TWO_COLUMN_CLASS,
+   FOOTER_WIDE_COLUMN_THRESHOLD,
+   STOREFRONT_MESSAGE_NAMESPACE,
+} from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 
 export interface FooterLinkGroup {
@@ -28,15 +36,18 @@ export function FooterLinkGroups({
    groups: FooterLinkGroup[]
    className?: string
 }>) {
-   const columns = groups.length === 1 ? 'sm:grid-cols-1' : 'sm:grid-cols-2'
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.storefrontAssets)
+   const columns =
+      groups.length === 1 ? FOOTER_SINGLE_COLUMN_CLASS : FOOTER_TWO_COLUMN_CLASS
    return (
-      <nav aria-label="پیوندهای فروشگاه">
+      <nav aria-label={t('footerLinks')}>
          {/* md and up: static columns */}
          <div
             className={cn(
                'hidden gap-7 text-right sm:grid',
                columns,
-               groups.length >= 3 && 'lg:grid-cols-3',
+               groups.length >= FOOTER_WIDE_COLUMN_THRESHOLD &&
+                  'lg:grid-cols-3',
                className
             )}
          >
@@ -53,7 +64,9 @@ export function FooterLinkGroups({
                               className="text-2xs text-muted-foreground transition-colors hover:text-digikala"
                            >
                               <span className="inline-flex items-center gap-2">
-                                 <ContentIcon name={link.icon ?? 'none'} />
+                                 <ContentIcon
+                                    name={link.icon ?? EMPTY_CONTENT_ICON}
+                                 />
                                  {link.title}
                               </span>
                            </Link>
@@ -83,7 +96,9 @@ export function FooterLinkGroups({
                                  className="text-xs text-muted-foreground transition-colors hover:text-digikala"
                               >
                                  <span className="inline-flex items-center gap-2">
-                                    <ContentIcon name={link.icon ?? 'none'} />
+                                    <ContentIcon
+                                       name={link.icon ?? EMPTY_CONTENT_ICON}
+                                    />
                                     {link.title}
                                  </span>
                               </Link>

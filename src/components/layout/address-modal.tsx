@@ -3,6 +3,7 @@
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
 import { Modal } from '@/components/ui/modal'
+import { STOREFRONT_MESSAGE_NAMESPACE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { IRANIAN_CITIES, useCity } from '@/state/City'
 import { CheckIcon, MapPinIcon, SearchIcon } from 'lucide-react'
@@ -23,7 +24,7 @@ export function AddressModal({
    onClose: () => void
    className?: string
 }>) {
-   const t = useTranslations('cityModal')
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.cityModal)
    const { city, setCity } = useCity()
    const [query, setQuery] = useState('')
    const [prevIsOpen, setPrevIsOpen] = useState(isOpen)
