@@ -14,6 +14,15 @@ import {
 import prisma from '@/lib/prisma'
 import nodemailer from 'nodemailer'
 
+const DEFAULT_VARIANT = 'default' as const
+const CONTRACT_SMTP = 'smtp' as const
+const CODE_MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED =
+   'MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED' as const
+const CONTRACT_FAKE = 'fake' as const
+const CONTRACT_EMAIL = 'email' as const
+const DEFAULT_LIMIT_50 = 50
+const SORT_DESCENDING = 'desc' as const
+
 export interface OutboundMail {
    name: string
    to: string
@@ -69,7 +78,7 @@ export function transportFor(configuration: MailConfiguration) {
 /** Reads the stored SMTP row; the resolver keeps the environment fallback. */
 export async function readStoredMailSetting() {
    return await prisma.mailSetting.findUnique({
-      where: { id: 'default' },
+      where: { id: DEFAULT_VARIANT },
       select: {
          mode: true,
          service: true,
@@ -88,13 +97,13 @@ export async function resolveMailConfig(): Promise<MailConfiguration | null> {
 
 /** The live adapter: Nodemailer, unchanged from before the seam. */
 export class LiveEmailProvider implements EmailProvider {
-   readonly name = 'smtp' as const
+   readonly name = CONTRACT_SMTP
 
    async send({ name, to, subject, html }: OutboundMail) {
       const configuration = await resolveMailConfig()
 
       if (!configuration) {
-         throw new Error('MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED')
+         throw new Error(CODE_MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED)
       }
 
       return await transportFor(configuration).sendMail({
@@ -116,12 +125,12 @@ export class LiveEmailProvider implements EmailProvider {
  * message from the one that was sent.
  */
 export class FakeEmailProvider implements EmailProvider {
-   readonly name = 'fake' as const
+   readonly name = CONTRACT_FAKE
 
    async send({ to, subject, html }: OutboundMail) {
       await prisma.capturedMessage.create({
          data: {
-            channel: 'email',
+            channel: CONTRACT_EMAIL,
             recipient: to,
             subject,
             body: html,
@@ -134,10 +143,12 @@ export class FakeEmailProvider implements EmailProvider {
 }
 
 /** Newest captured email, for the admin screen and for tests. */
-export async function readCapturedEmail(limit = 50): Promise<EmailMessage[]> {
+export async function readCapturedEmail(
+   limit = DEFAULT_LIMIT_50
+): Promise<EmailMessage[]> {
    return await prisma.capturedMessage.findMany({
-      where: { channel: 'email' },
-      orderBy: { createdAt: 'desc' },
+      where: { channel: CONTRACT_EMAIL },
+      orderBy: { createdAt: SORT_DESCENDING },
       take: limit,
       select: {
          id: true,

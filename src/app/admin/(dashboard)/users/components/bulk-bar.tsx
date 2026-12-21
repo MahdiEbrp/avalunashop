@@ -1,12 +1,24 @@
 'use client'
 
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
 import { toast } from 'react-hot-toast'
+
+const API_ADMIN_USERS_BULK_PATH = '/api/admin/users/bulk' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const CONTRACT_BAN = 'ban' as const
+const CONTRACT_UNBAN = 'unban' as const
+const CONTRACT_VERIFY = 'verify' as const
+const CONTRACT_OUTLINE = 'outline' as const
+const CONTRACT_SECONDARY = 'secondary' as const
 
 /**
  * The bar that appears once rows are selected.
@@ -48,9 +60,9 @@ export function BulkBar({ selectedIds, onClear }: Readonly<BulkBarProps>) {
    const run = async (action: BulkAction) => {
       setPending(action)
       try {
-         const response = await fetch('/api/admin/users/bulk', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
+         const response = await fetch(API_ADMIN_USERS_BULK_PATH, {
+            method: HTTP_POST_METHOD,
+            headers: { 'content-type': JSON_CONTENT_TYPE },
             body: JSON.stringify({ ids: selectedIds, action }),
          })
 
@@ -67,8 +79,12 @@ export function BulkBar({ selectedIds, onClear }: Readonly<BulkBarProps>) {
             different fact from «۴۳ انجام شد» and the operator needs the first.*/
          toast.success(
             t('bulkDone', {
-               changed: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(result.changed),
-               skipped: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(result.skipped),
+               changed: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+                  result.changed
+               ),
+               skipped: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+                  result.skipped
+               ),
             })
          )
          onClear()
@@ -88,24 +104,32 @@ export function BulkBar({ selectedIds, onClear }: Readonly<BulkBarProps>) {
       >
          <span className="text-sm font-medium">
             {t('bulkSelected', {
-               count: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(selectedIds.length),
+               count: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+                  selectedIds.length
+               ),
             })}
          </span>
-         {(['ban', 'unban', 'verify'] as const).map((action) => (
-            <Button
-               key={action}
-               type="button"
-               size="sm"
-               variant={action === 'ban' ? 'outline' : 'secondary'}
-               disabled={pending !== null}
-               onClick={() => {
-                  if (action === 'ban') setConfirmBan(true)
-                  else void run(action)
-               }}
-            >
-               {t(ACTION_KEYS[action])}
-            </Button>
-         ))}
+         {([CONTRACT_BAN, CONTRACT_UNBAN, CONTRACT_VERIFY] as const).map(
+            (action) => (
+               <Button
+                  key={action}
+                  type="button"
+                  size="sm"
+                  variant={
+                     action === CONTRACT_BAN
+                        ? CONTRACT_OUTLINE
+                        : CONTRACT_SECONDARY
+                  }
+                  disabled={pending !== null}
+                  onClick={() => {
+                     if (action === CONTRACT_BAN) setConfirmBan(true)
+                     else void run(action)
+                  }}
+               >
+                  {t(ACTION_KEYS[action])}
+               </Button>
+            )
+         )}
          <Button type="button" size="sm" variant="ghost" onClick={onClear}>
             {t('bulkClear')}
          </Button>
@@ -114,12 +138,14 @@ export function BulkBar({ selectedIds, onClear }: Readonly<BulkBarProps>) {
             onOpenChange={setConfirmBan}
             title={t('bulkBan')}
             description={t('bulkBanConfirm', {
-               count: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(selectedIds.length),
+               count: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+                  selectedIds.length
+               ),
             })}
             confirmLabel={t('bulkBan')}
             onConfirm={() => {
                setConfirmBan(false)
-               void run('ban')
+               void run(CONTRACT_BAN)
             }}
          />
       </div>

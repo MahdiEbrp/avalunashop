@@ -1,5 +1,11 @@
 import { Skeleton } from '@/components/ui/skeleton'
 
+const CONTRACT_A = 'a' as const
+const CONTRACT_B = 'b' as const
+const CONTRACT_C = 'c' as const
+const CONTRACT_D = 'd' as const
+const CONTRACT_E = 'e' as const
+
 const CardShell = () => (
    <div className="h-36 rounded-md border border-border bg-card p-4">
       <div className="flex items-center justify-between">
@@ -56,15 +62,19 @@ export const ListsSkeleton = () => (
    <div aria-busy className="grid grid-cols-1 gap-4 lg:grid-cols-5">
       <div className="rounded-md border border-border bg-card p-4 lg:col-span-3">
          <Skeleton className="mb-3 h-5 w-32" />
-         {['a', 'b', 'c', 'd', 'e'].map((key) => (
-            <Skeleton key={key} className="mt-2 h-11 w-full" />
-         ))}
+         {[CONTRACT_A, CONTRACT_B, CONTRACT_C, CONTRACT_D, CONTRACT_E].map(
+            (key) => (
+               <Skeleton key={key} className="mt-2 h-11 w-full" />
+            )
+         )}
       </div>
       <div className="rounded-md border border-border bg-card p-4 lg:col-span-2">
          <Skeleton className="mb-3 h-5 w-40" />
-         {['a', 'b', 'c', 'd', 'e'].map((key) => (
-            <Skeleton key={key} className="mt-2 h-12 w-full" />
-         ))}
+         {[CONTRACT_A, CONTRACT_B, CONTRACT_C, CONTRACT_D, CONTRACT_E].map(
+            (key) => (
+               <Skeleton key={key} className="mt-2 h-12 w-full" />
+            )
+         )}
       </div>
    </div>
 )

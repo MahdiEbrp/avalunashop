@@ -1,3 +1,5 @@
+const CONTRACT_NODEJS = 'nodejs' as const
+
 /**
  * Runs once when the Node.js server starts. Missing or invalid cryptographic,
  * rate-limit or session-store configuration fails the boot instead of failing
@@ -9,7 +11,7 @@
  * error instead of a support ticket.
  */
 export async function register() {
-   if (process.env.NEXT_RUNTIME !== 'nodejs') return
+   if (process.env.NEXT_RUNTIME !== CONTRACT_NODEJS) return
 
    const [
       { jwtVerificationSecrets },
@@ -49,7 +51,7 @@ export async function onRequestError(
       revalidateReason?: string
    }>
 ) {
-   if (process.env.NEXT_RUNTIME !== 'nodejs') return
+   if (process.env.NEXT_RUNTIME !== CONTRACT_NODEJS) return
 
    /* Imported lazily: the instrumentation module is loaded for every runtime
       (including edge), and this module pulls in a Node-only code path. */

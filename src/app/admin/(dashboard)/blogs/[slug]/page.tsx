@@ -1,10 +1,12 @@
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import prisma from '@/lib/prisma'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 
 import { BlogEditor } from '../blog-editor'
+
+const SORT_ASCENDING = 'asc' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +21,7 @@ export default async function EditBlogPage({
       prisma.blog.findUnique({ where: { slug } }),
       prisma.author.findMany({
          select: { id: true, name: true, email: true },
-         orderBy: [{ name: 'asc' }, { email: 'asc' }],
+         orderBy: [{ name: SORT_ASCENDING }, { email: SORT_ASCENDING }],
       }),
    ])
    if (!post) notFound()

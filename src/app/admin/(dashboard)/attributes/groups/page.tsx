@@ -1,9 +1,11 @@
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import prisma from '@/lib/prisma'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { getTranslations } from 'next-intl/server'
 
 import { GroupManager } from './components/group-manager'
+
+const SORT_ASCENDING = 'asc' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +18,7 @@ export default async function AttributeGroupsPage() {
          sortOrder: true,
          _count: { select: { definitions: true } },
       },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      orderBy: [{ sortOrder: SORT_ASCENDING }, { name: SORT_ASCENDING }],
    })
 
    return (

@@ -1,12 +1,15 @@
 'use client'
 
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ContentIcon } from '@/components/content/content-icon'
 import { useStorefrontContent } from '@/components/content/content-provider'
 import { ButtonBase } from '@/components/ui/button-base'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { visibleMenu } from '@/lib/content-schema'
 import { buildMiniCart } from '@/lib/mini-cart'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import { CartContextProvider, useCartContext } from '@/state/Cart'
 import { useMobileMenu } from '@/state/MobileMenu'
@@ -15,6 +18,13 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
 import { GuestAuthButton } from './auth-drawer'
+
+const CONTRACT_BOTTOM = 'bottom' as const
+const CONTRACT_ACCOUNT = 'account' as const
+const ROUTE_PROFILE_PATH = '/profile' as const
+const CONTRACT_CATEGORIES = 'categories' as const
+const CONTRACT_CART = 'cart' as const
+const CURRENT_PAGE_ARIA = 'page' as const
 
 const faCount = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 const itemClass = (active: boolean) =>
@@ -55,13 +65,13 @@ function MobileBottomNavInner() {
          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
          <div className="mx-auto grid h-14 max-w-lg grid-flow-col auto-cols-fr">
-            {visibleMenu(content, 'bottom').map((item) => {
+            {visibleMenu(content, CONTRACT_BOTTOM).map((item) => {
                const active =
                   pathname === item.href ||
-                  (item.action === 'account' &&
-                     pathname?.startsWith('/profile'))
+                  (item.action === CONTRACT_ACCOUNT &&
+                     pathname?.startsWith(ROUTE_PROFILE_PATH))
                const cls = itemClass(active)
-               if (item.action === 'categories')
+               if (item.action === CONTRACT_CATEGORIES)
                   return (
                      <ButtonBase
                         key={item.id}
@@ -77,13 +87,13 @@ function MobileBottomNavInner() {
                         {item.label}
                      </ButtonBase>
                   )
-               if (item.action === 'cart')
+               if (item.action === CONTRACT_CART)
                   return (
                      <Link
                         key={item.id}
                         href="/cart"
                         className={cn(cls, 'relative')}
-                        aria-current={active ? 'page' : undefined}
+                        aria-current={active ? CURRENT_PAGE_ARIA : undefined}
                      >
                         <span className="relative">
                            <ContentIcon name={item.icon} />
@@ -96,7 +106,7 @@ function MobileBottomNavInner() {
                         {item.label}
                      </Link>
                   )
-               if (item.action === 'account' && !authenticated)
+               if (item.action === CONTRACT_ACCOUNT && !authenticated)
                   return (
                      <GuestAuthButton
                         key={item.id}
@@ -104,13 +114,16 @@ function MobileBottomNavInner() {
                         className={cls}
                      />
                   )
-               const href = item.action === 'account' ? '/profile' : item.href
+               const href =
+                  item.action === CONTRACT_ACCOUNT
+                     ? ROUTE_PROFILE_PATH
+                     : item.href
                return (
                   <Link
                      key={item.id}
                      href={href}
                      className={cls}
-                     aria-current={active ? 'page' : undefined}
+                     aria-current={active ? CURRENT_PAGE_ARIA : undefined}
                   >
                      <ContentIcon name={item.icon} />
                      {item.label}

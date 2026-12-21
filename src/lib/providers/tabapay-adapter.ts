@@ -18,9 +18,11 @@ import type {
    PaymentAdapter,
 } from '@/lib/providers/payment'
 
+const CONTRACT_TABAPAY = 'tabapay' as const
+
 export class TabapayPaymentAdapter implements PaymentAdapter {
-   readonly code = 'tabapay' as const
-   readonly name = 'tabapay' as const
+   readonly code = CONTRACT_TABAPAY
+   readonly name = CONTRACT_TABAPAY
 
    async create(input: CreatePaymentInput): Promise<CreatedPayment> {
       /* The gateway's own bounds are checked inside `createTabapayPayment`; this

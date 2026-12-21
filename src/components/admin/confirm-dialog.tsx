@@ -1,6 +1,6 @@
 'use client'
 
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { Button } from '@/components/admin/ui/button'
 import {
    Dialog,
    DialogContent,
@@ -9,9 +9,13 @@ import {
    DialogHeader,
    DialogTitle,
 } from '@/components/admin/ui/dialog'
-import { Button } from '@/components/admin/ui/button'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import * as React from 'react'
+
+const CONTRACT_DANGER = 'danger' as const
+const CONTRACT_DESTRUCTIVE = 'destructive' as const
+const DEFAULT_VARIANT = 'default' as const
 
 interface ConfirmDialogProps {
    open: boolean
@@ -48,7 +52,7 @@ export function ConfirmDialog({
    cancelLabel,
    onConfirm,
    loading = false,
-   tone = 'danger',
+   tone = CONTRACT_DANGER,
 }: Readonly<ConfirmDialogProps>) {
    const t = useTranslations(MESSAGE_NAMESPACE.common)
 
@@ -72,7 +76,11 @@ export function ConfirmDialog({
                </Button>
                <Button
                   type="button"
-                  variant={tone === 'danger' ? 'destructive' : 'default'}
+                  variant={
+                     tone === CONTRACT_DANGER
+                        ? CONTRACT_DESTRUCTIVE
+                        : DEFAULT_VARIANT
+                  }
                   onClick={onConfirm}
                   loading={loading}
                   loadingLabel={confirmLabel}

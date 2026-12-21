@@ -1,11 +1,14 @@
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type { SetupStatus } from '@/actions/get-admin-dashboard-overview'
 import { SectionError } from '@/components/admin/dashboard/section-error'
-import { cn } from '@/lib/utils'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type { Settled } from '@/lib/settle'
+import { cn } from '@/lib/utils'
 import { ArrowLeft, CheckCircle2, Circle, Rocket } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
+
+const CONTRACT_SECTION = 'section' as const
+const RETRY_TRANSLATION_KEY = 'retry' as const
 
 /**
  * «فروشگاه تازه» state: instead of zeros everywhere, a friendly three-step
@@ -21,8 +24,8 @@ export const SetupChecklist = ({
       return (
          <div className="rounded-md border border-border bg-card p-6">
             <SectionError
-               title={tErrors('section')}
-               retryLabel={tErrors('retry')}
+               title={tErrors(CONTRACT_SECTION)}
+               retryLabel={tErrors(RETRY_TRANSLATION_KEY)}
             />
          </div>
       )

@@ -1,5 +1,8 @@
 import type { AmazingOffer } from '@/types/home'
 
+const DEFAULT_LIMIT_6 = 6
+const PERCENT_SCALE = 100
+
 /**
  * Build the «پیشنهاد شگفت‌انگیز» list.
  *
@@ -43,7 +46,7 @@ export function buildAmazingOffers<TProduct extends OfferSource>(
    candidates: readonly OfferCandidate<TProduct>[],
    soldCounts: ReadonlyMap<string, number>,
    soldPercent: (sold: number, stock: number) => number,
-   limit = 6
+   limit = DEFAULT_LIMIT_6
 ): AmazingOffer[] {
    return candidates
       .filter((row) => row.sale.isAvailable && row.sale.discount > 0)
@@ -52,8 +55,10 @@ export function buildAmazingOffers<TProduct extends OfferSource>(
          percent:
             row.sale.price > 0
                ? Math.min(
-                    100,
-                    Math.round((row.sale.discount / row.sale.price) * 100)
+                    PERCENT_SCALE,
+                    Math.round(
+                       (row.sale.discount / row.sale.price) * PERCENT_SCALE
+                    )
                  )
                : 0,
       }))

@@ -1,6 +1,11 @@
 import prisma from '@/lib/prisma'
 import type { RatingSummary } from '@/types/product'
 
+const MAX_STAR_RATING = 5
+const ROUNDING_SCALE_10 = 10
+const CONTRACT_PRODUCTID = 'productId' as const
+const CONTRACT_RATING = 'rating' as const
+
 /**
  * Rating aggregation from `ProductReview`.
  *
@@ -32,8 +37,10 @@ export function summarizeRatings(rows: RawRatingCount[]): RatingSummary {
 
    for (const row of rows) {
       const star = Math.trunc(row.rating)
-      const count = Number.isFinite(row.count) ? Math.max(0, Math.trunc(row.count)) : 0
-      if (star < 1 || star > 5 || count === 0) continue
+      const count = Number.isFinite(row.count)
+         ? Math.max(0, Math.trunc(row.count))
+         : 0
+      if (star < 1 || star > MAX_STAR_RATING || count === 0) continue
       distribution[star - 1] += count
       total += count
       weighted += star * count
@@ -42,7 +49,8 @@ export function summarizeRatings(rows: RawRatingCount[]): RatingSummary {
    if (total === 0) return emptyRatingSummary()
 
    return {
-      average: Math.round((weighted / total) * 10) / 10,
+      average:
+         Math.round((weighted / total) * ROUNDING_SCALE_10) / ROUNDING_SCALE_10,
       count: total,
       distribution,
    }
@@ -59,7 +67,7 @@ export async function getRatingSummaries(
    if (ids.length === 0) return new Map()
 
    const grouped = await prisma.productReview.groupBy({
-      by: ['productId', 'rating'],
+      by: [CONTRACT_PRODUCTID, CONTRACT_RATING],
       where: { productId: { in: ids } },
       _count: { _all: true },
    })

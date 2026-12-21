@@ -1,10 +1,22 @@
 import { CATALOG_TAG } from '@/lib/catalog'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import { mediaUrlSchema } from '@/lib/media-url'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
+
+const MIN_TITLE_2 = 2
+const MAX_TITLE_100 = 100
+const MAX_DESCRIPTION_500 = 500
+const CONTRACT_BRANDS = 'brands' as const
+const WRITE_ACCESS = 'write' as const
+const CASE_INSENSITIVE = 'insensitive' as const
+const CODE_INVALID_BRAND = 'INVALID_BRAND' as const
+const CONTRACT_CODE = 'code' as const
+const CONTRACT_P2002 = 'P2002' as const
+const CODE_ADMIN_BRANDS_QUICK_CREATE = '[ADMIN_BRANDS_QUICK_CREATE]' as const
+const CODE_BRAND_CREATE_FAILED = 'BRAND_CREATE_FAILED' as const
 
 /**
  * `POST /api/admin/brands/quick-create`
@@ -18,13 +30,19 @@ import { ZodError, z } from 'zod'
  */
 
 const quickCreateSchema = z.object({
-   title: z.string().trim().min(2).max(100),
-   description: z.string().trim().max(500).optional().nullable(),
+   title: z.string().trim().min(MIN_TITLE_2).max(MAX_TITLE_100),
+   description: z
+      .string()
+      .trim()
+      .max(MAX_DESCRIPTION_500)
+      .optional()
+      .nullable(),
    logo: mediaUrlSchema.optional().nullable(),
 })
 
 export async function POST(req: Request) {
-   if (!(await requirePermission(req, 'brands', 'write'))) return forbidden()
+   if (!(await requirePermission(req, CONTRACT_BRANDS, WRITE_ACCESS)))
+      return forbidden()
 
    /* Declared outside the try so the P2002 race handler can re-read by the
       same title the request asked for. */
@@ -35,7 +53,7 @@ export async function POST(req: Request) {
       title = input.title
 
       const existing = await prisma.brand.findFirst({
-         where: { title: { equals: title, mode: 'insensitive' } },
+         where: { title: { equals: title, mode: CASE_INSENSITIVE } },
       })
       if (existing) {
          return NextResponse.json({ ...existing, created: false })
@@ -52,26 +70,29 @@ export async function POST(req: Request) {
       return NextResponse.json({ ...brand, created: true }, { status: 201 })
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
-         return NextResponse.json({ message: 'INVALID_BRAND' }, { status: 400 })
+         return NextResponse.json(
+            { message: CODE_INVALID_BRAND },
+            { status: 400 }
+         )
       }
       if (
          title &&
          typeof error === 'object' &&
          error !== null &&
-         'code' in error &&
-         error.code === 'P2002'
+         CONTRACT_CODE in error &&
+         error.code === CONTRACT_P2002
       ) {
          /* Lost a race with a parallel submit: return the winner. */
          const existing = await prisma.brand.findFirst({
-            where: { title: { equals: title, mode: 'insensitive' } },
+            where: { title: { equals: title, mode: CASE_INSENSITIVE } },
          })
          if (existing) {
             return NextResponse.json({ ...existing, created: false })
          }
       }
-      console.error('[ADMIN_BRANDS_QUICK_CREATE]', error)
+      console.error(CODE_ADMIN_BRANDS_QUICK_CREATE, error)
       return NextResponse.json(
-         { message: 'BRAND_CREATE_FAILED' },
+         { message: CODE_BRAND_CREATE_FAILED },
          { status: 500 }
       )
    }

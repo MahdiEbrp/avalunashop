@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation'
 
 import { ProductForm } from './components/product-form'
 
+const SORT_ASCENDING = 'asc' as const
+
 export const dynamic = 'force-dynamic'
 
 export default async function ProductPage({
@@ -25,8 +27,8 @@ export default async function ProductPage({
    if (!product) notFound()
 
    const [categories, brands] = await Promise.all([
-      prisma.category.findMany({ orderBy: { title: 'asc' } }),
-      prisma.brand.findMany({ orderBy: { title: 'asc' } }),
+      prisma.category.findMany({ orderBy: { title: SORT_ASCENDING } }),
+      prisma.brand.findMany({ orderBy: { title: SORT_ASCENDING } }),
    ])
 
    return (

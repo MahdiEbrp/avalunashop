@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation'
 
 import { BannerForm } from '../components/banner-form'
 
+const SORT_ASCENDING = 'asc' as const
+
 export const dynamic = 'force-dynamic'
 
 const Page = async ({ params }: { params: Promise<{ bannerId: string }> }) => {
@@ -16,7 +18,7 @@ const Page = async ({ params }: { params: Promise<{ bannerId: string }> }) => {
       }),
       prisma.category.findMany({
          select: { id: true, title: true, parentId: true },
-         orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
+         orderBy: [{ sortOrder: SORT_ASCENDING }, { title: SORT_ASCENDING }],
       }),
    ])
 

@@ -1,3 +1,5 @@
+const API_ADMIN_UPLOADS_BLOB_PATH = '/api/admin/uploads/blob' as const
+
 /**
  * The address Vercel calls back on once a browser upload finishes.
  *
@@ -10,5 +12,5 @@ export function callbackUrl(req: Request): string {
    const configured = process.env.NEXT_PUBLIC_URL?.trim()
    const base = configured || new URL(req.url).origin
 
-   return new URL('/api/admin/uploads/blob', base).toString()
+   return new URL(API_ADMIN_UPLOADS_BLOB_PATH, base).toString()
 }

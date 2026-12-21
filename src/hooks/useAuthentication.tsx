@@ -2,6 +2,9 @@
 
 import { useSyncExternalStore } from 'react'
 
+const COOKIE_SEPARATOR = ';' as const
+const CONTRACT_LOGGED_IN_TRUE = 'logged-in=true' as const
+
 const unsubscribe = () => {
    /* nothing to release: the cookie is read on demand */
 }
@@ -11,8 +14,8 @@ const subscribe = () => unsubscribe
 function isLoggedInCookie() {
    try {
       return document.cookie
-         .split(';')
-         .some((cookie) => cookie.trim() === 'logged-in=true')
+         .split(COOKIE_SEPARATOR)
+         .some((cookie) => cookie.trim() === CONTRACT_LOGGED_IN_TRUE)
    } catch (error) {
       console.error({ error })
       return false

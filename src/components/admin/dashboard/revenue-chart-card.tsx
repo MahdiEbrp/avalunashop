@@ -1,14 +1,21 @@
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type { RevenueOverview } from '@/actions/get-admin-dashboard-overview'
 import { DashboardCard } from '@/components/admin/dashboard/dashboard-card'
-import { SectionError } from '@/components/admin/dashboard/section-error'
 import {
    RevenueChart,
    type RevenueChartPoint,
 } from '@/components/admin/dashboard/revenue-chart'
+import { SectionError } from '@/components/admin/dashboard/section-error'
 import type { DashboardRange } from '@/lib/dashboard-range'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type { Settled } from '@/lib/settle'
 import { useTranslations } from 'next-intl'
+
+const CONTRACT_HOUR = 'hour' as const
+const MEDIUM_CHART_TICK_INTERVAL = 3
+const DENSE_CHART_BUCKET_THRESHOLD = 14
+const DENSE_CHART_TICK_INTERVAL = 4
+const CONTRACT_SECTION = 'section' as const
+const RETRY_TRANSLATION_KEY = 'retry' as const
 
 /** «روند درآمد» card: the selected window plus a faint previous-period line. */
 export const RevenueChartCard = ({
@@ -25,10 +32,10 @@ export const RevenueChartCard = ({
 
    const points: RevenueChartPoint[] = result.ok ? result.data.points : []
    let xAxisInterval = 0
-   if (bucketKind === 'hour') {
-      xAxisInterval = 3
-   } else if (bucketCount > 14) {
-      xAxisInterval = 4
+   if (bucketKind === CONTRACT_HOUR) {
+      xAxisInterval = MEDIUM_CHART_TICK_INTERVAL
+   } else if (bucketCount > DENSE_CHART_BUCKET_THRESHOLD) {
+      xAxisInterval = DENSE_CHART_TICK_INTERVAL
    }
 
    return (
@@ -44,8 +51,8 @@ export const RevenueChartCard = ({
             />
          ) : (
             <SectionError
-               title={tErrors('section')}
-               retryLabel={tErrors('retry')}
+               title={tErrors(CONTRACT_SECTION)}
+               retryLabel={tErrors(RETRY_TRANSLATION_KEY)}
             />
          )}
       </DashboardCard>

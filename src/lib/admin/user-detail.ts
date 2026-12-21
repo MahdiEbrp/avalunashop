@@ -9,6 +9,20 @@ import type { Prisma } from '@/generated/prisma/client'
    checked instead of cast. */
 import prisma from '@/lib/prisma'
 
+const CONTRACT_VALUE_1 = '1' as const
+const CONTRACT_USER = 'User' as const
+const SORT_DESCENDING = 'desc' as const
+const CONTRACT_ADDRESSES = 'addresses' as const
+const CONTRACT_PAYMENTS = 'payments' as const
+const CONTRACT_REVIEWS = 'reviews' as const
+const CONTRACT_OWNER = 'owner' as const
+const CONTRACT_EDIT = 'edit' as const
+const CONTRACT_BANNED = 'banned' as const
+const CONTRACT_UNBAN = 'unban' as const
+const CONTRACT_BAN = 'ban' as const
+const CONTRACT_RESEND = 'resend' as const
+const CONTRACT_ERASE = 'erase' as const
+
 /**
  * Everything the user detail page shows, in one read.
  *
@@ -104,15 +118,15 @@ export const AUDIT_PAGE_SIZE = 20
 
 /** A page number from a URL, clamped to something a query can accept. */
 export function activityPageFrom(raw: string | undefined): number {
-   const parsed = Number.parseInt(raw ?? '1', 10)
+   const parsed = Number.parseInt(raw ?? CONTRACT_VALUE_1, 10)
    return Number.isFinite(parsed) && parsed > 0 ? parsed : 1
 }
 
 export function activityFor(userId: string, page = 1) {
    const take = AUDIT_PAGE_SIZE
    return {
-      where: { entityType: 'User' as const, entityId: userId },
-      orderBy: [{ createdAt: 'desc' as const }, { id: 'desc' as const }],
+      where: { entityType: CONTRACT_USER, entityId: userId },
+      orderBy: [{ createdAt: SORT_DESCENDING }, { id: SORT_DESCENDING }],
       skip: (page - 1) * take,
       take,
       select: {
@@ -150,10 +164,13 @@ export async function loadRelation(
    | { kind: 'payments'; rows: PaymentRow[] }
    | { kind: 'reviews'; rows: ReviewRow[] }
 > {
-   const newest = { orderBy: { createdAt: 'desc' as const }, take: RELATION_PAGE_SIZE }
+   const newest = {
+      orderBy: { createdAt: 'desc' as const },
+      take: RELATION_PAGE_SIZE,
+   }
 
    switch (tab) {
-      case 'addresses': {
+      case CONTRACT_ADDRESSES: {
          const rows = await client.address.findMany({
             where: { userId },
             ...newest,
@@ -166,9 +183,9 @@ export async function loadRelation(
                createdAt: true,
             },
          })
-         return { kind: 'addresses', rows }
+         return { kind: CONTRACT_ADDRESSES, rows }
       }
-      case 'payments': {
+      case CONTRACT_PAYMENTS: {
          const rows = await client.payment.findMany({
             where: { userId },
             ...newest,
@@ -182,9 +199,9 @@ export async function loadRelation(
                createdAt: true,
             },
          })
-         return { kind: 'payments', rows }
+         return { kind: CONTRACT_PAYMENTS, rows }
       }
-      case 'reviews': {
+      case CONTRACT_REVIEWS: {
          const rows = await client.productReview.findMany({
             where: { userId },
             ...newest,
@@ -196,7 +213,7 @@ export async function loadRelation(
                product: { select: { title: true } },
             },
          })
-         return { kind: 'reviews', rows }
+         return { kind: CONTRACT_REVIEWS, rows }
       }
    }
 }
@@ -229,12 +246,15 @@ export function rowActionsFor(
    const actions: RowAction[] = ['view']
    if (!options.canWrite) return actions
 
-   if (user.type === 'owner') {
-      if (user.id === options.viewerId) actions.push('edit')
+   if (user.type === CONTRACT_OWNER) {
+      if (user.id === options.viewerId) actions.push(CONTRACT_EDIT)
       return actions
    }
 
-   actions.push(user.status === 'banned' ? 'unban' : 'ban', 'resend')
-   if (options.canErase) actions.push('erase')
+   actions.push(
+      user.status === CONTRACT_BANNED ? CONTRACT_UNBAN : CONTRACT_BAN,
+      CONTRACT_RESEND
+   )
+   if (options.canErase) actions.push(CONTRACT_ERASE)
    return actions
 }

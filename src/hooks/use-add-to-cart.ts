@@ -1,6 +1,6 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE } from '@/lib/runtime-contracts'
+import { useAuthenticated } from '@/hooks/useAuthentication'
 import {
    type LocalCartProduct,
    type LocalCartVariant,
@@ -9,9 +9,13 @@ import {
    getCountInCart,
    getLocalCart,
 } from '@/lib/cart'
-import { useAuthenticated } from '@/hooks/useAuthentication'
+import { FETCH_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { useCartContext } from '@/state/Cart'
 import { useState } from 'react'
+
+const API_CART_PATH = '/api/cart' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
 
 /**
  * Shared guest/member add-to-cart mutation used by the PDP buy box and the
@@ -42,15 +46,15 @@ export function useAddToCart(
          const nextCount = Math.max(0, count + delta)
 
          if (authenticated) {
-            const response = await fetch('/api/cart', {
-               method: 'POST',
+            const response = await fetch(API_CART_PATH, {
+               method: HTTP_POST_METHOD,
                body: JSON.stringify({
                   productId: product.id,
                   count: nextCount,
                   variantId,
                }),
                cache: FETCH_CACHE_NO_STORE,
-               headers: { 'Content-Type': 'application/json' },
+               headers: { 'Content-Type': JSON_CONTENT_TYPE },
             })
             dispatchCart(await response.json())
             return
@@ -77,7 +81,11 @@ export function useAddToCart(
                })
             }
          } else {
-            const index = findLocalCartIndexById(localCart, product.id, variantId)
+            const index = findLocalCartIndexById(
+               localCart,
+               product.id,
+               variantId
+            )
             if (count > 1) {
                adjustLocalCartCount(localCart, product.id, -1, variantId)
             } else if (index >= 0) {

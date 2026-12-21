@@ -4,17 +4,31 @@ import { adminActor, forbidden } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const CONTRACT_IRT = 'IRT' as const
+const MAX_AUTH_BLOCKED_MESSAGE_500 = 500
+const DEFAULT_VARIANT = 'default' as const
+const CODE_ADMIN_SETTINGS_GET = '[ADMIN_SETTINGS_GET]' as const
+const CODE_SETTINGS_READ_FAILED = 'SETTINGS_READ_FAILED' as const
+const CODE_INVALID_SETTINGS = 'INVALID_SETTINGS' as const
+const CODE_ADMIN_SETTINGS_PUT = '[ADMIN_SETTINGS_PUT]' as const
+const CODE_SETTINGS_SAVE_FAILED = 'SETTINGS_SAVE_FAILED' as const
+
 /* Tax lives in `/admin/tax` and the gateway in `/admin/gateways`. What is
    left here is the store-level identity: the currency every amount is
    written in. Keeping one field in one place is the whole point of the
    split — a second editor for `taxRate` was how the two drifted. */
 const updateSchema = z.object({
-   currency: z.literal('IRT').optional(),
+   currency: z.literal(CONTRACT_IRT).optional(),
    loginEnabled: z.boolean().optional(),
    signupEnabled: z.boolean().optional(),
    emailLoginEnabled: z.boolean().optional(),
    phoneLoginEnabled: z.boolean().optional(),
-   authBlockedMessage: z.string().trim().min(1).max(500).optional(),
+   authBlockedMessage: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_AUTH_BLOCKED_MESSAGE_500)
+      .optional(),
 })
 
 /**
@@ -38,8 +52,8 @@ export async function GET(req: Request) {
    try {
       const [store, money, providerCount] = await Promise.all([
          prisma.storeSetting.upsert({
-            where: { id: 'default' },
-            create: { id: 'default' },
+            where: { id: DEFAULT_VARIANT },
+            create: { id: DEFAULT_VARIANT },
             update: {},
          }),
          prisma.$transaction([
@@ -63,9 +77,9 @@ export async function GET(req: Request) {
          gatewayCount: providerCount,
       })
    } catch (error) {
-      console.error('[ADMIN_SETTINGS_GET]', error)
+      console.error(CODE_ADMIN_SETTINGS_GET, error)
       return NextResponse.json(
-         { message: 'SETTINGS_READ_FAILED' },
+         { message: CODE_SETTINGS_READ_FAILED },
          { status: 500 }
       )
    }
@@ -80,8 +94,8 @@ export async function PUT(req: Request) {
       const input = updateSchema.parse(await req.json())
 
       await prisma.storeSetting.upsert({
-         where: { id: 'default' },
-         create: { id: 'default', ...input },
+         where: { id: DEFAULT_VARIANT },
+         create: { id: DEFAULT_VARIANT, ...input },
          update: input,
       })
 
@@ -90,19 +104,19 @@ export async function PUT(req: Request) {
       /* A malformed body is a client error, not a server fault. */
       if (error instanceof SyntaxError) {
          return NextResponse.json(
-            { message: 'INVALID_SETTINGS' },
+            { message: CODE_INVALID_SETTINGS },
             { status: 400 }
          )
       }
       if (error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_SETTINGS', issues: error.issues },
+            { message: CODE_INVALID_SETTINGS, issues: error.issues },
             { status: 400 }
          )
       }
-      console.error('[ADMIN_SETTINGS_PUT]', error)
+      console.error(CODE_ADMIN_SETTINGS_PUT, error)
       return NextResponse.json(
-         { message: 'SETTINGS_SAVE_FAILED' },
+         { message: CODE_SETTINGS_SAVE_FAILED },
          { status: 500 }
       )
    }

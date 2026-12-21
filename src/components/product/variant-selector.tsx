@@ -6,6 +6,10 @@ import type { VariantOption, VariantSelection } from '@/types/product'
 import { CheckIcon } from 'lucide-react'
 import type { CSSProperties } from 'react'
 
+const CONTRACT_RADIOGROUP = 'radiogroup' as const
+const CONTRACT_ARROWLEFT = 'ArrowLeft' as const
+const CONTRACT_ARROWRIGHT = 'ArrowRight' as const
+
 /**
  * Controlled variant picker (رنگ/سایز/…). Rendered only when a product
  * actually carries variants — this shop has none today, so nothing renders.
@@ -37,7 +41,7 @@ export function VariantSelector({
             return (
                <fieldset
                   key={option.id}
-                  role={isColor ? undefined : 'radiogroup'}
+                  role={isColor ? undefined : CONTRACT_RADIOGROUP}
                   aria-label={option.label}
                   className="flex flex-col gap-2"
                >
@@ -62,11 +66,11 @@ export function VariantSelector({
                            (entry) => entry.id === selected
                         )
                         let nextIndex: number | null = null
-                        if (event.key === 'ArrowLeft') {
+                        if (event.key === CONTRACT_ARROWLEFT) {
                            nextIndex =
                               (currentIndex - 1 + available.length) %
                               available.length
-                        } else if (event.key === 'ArrowRight') {
+                        } else if (event.key === CONTRACT_ARROWRIGHT) {
                            nextIndex = (currentIndex + 1) % available.length
                         }
                         if (nextIndex === null) return

@@ -1,4 +1,3 @@
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
@@ -12,6 +11,10 @@ import {
    parseOrdersQuery,
 } from '@/lib/admin/orders'
 import prisma from '@/lib/prisma'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { format } from 'date-fns-jalali'
 import {
    CheckCircle2Icon,
@@ -25,6 +28,21 @@ import Link from 'next/link'
 import { OrderFilters } from './components/filters'
 import type { OrderColumn } from './components/table'
 import { OrderTable } from './components/table'
+
+const DATE_P_FORMAT = 'P' as const
+const CONTRACT_TOMAN = 'toman' as const
+const CONTRACT_EXPORTCOUNT = 'exportCount' as const
+const CONTRACT_XLSX = 'xlsx' as const
+const CONTRACT_CSV_SEMICOLON = 'csv-semicolon' as const
+const CONTRACT_CSV = 'csv' as const
+const CONTRACT_TOTAL = 'total' as const
+const CONTRACT_PAID = 'paid' as const
+const STATUS_SUCCESS = 'success' as const
+const CONTRACT_PENDING = 'pending' as const
+const STATUS_WARNING = 'warning' as const
+const CONTRACT_REVENUE = 'revenue' as const
+const PREVIOUS_TRANSLATION_KEY = 'previous' as const
+const NEXT_TRANSLATION_KEY = 'next' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -78,12 +96,12 @@ export default async function OrdersPage({
    /* Unit doubles default aggregate() to null — treat it as "no revenue yet". */
    const paidRevenue = revenueAggregate?._sum?.payable ?? 0
    const formattedOrders: OrderColumn[] = orders.map((order) => {
-      const formattedDate = format(order.createdAt, 'P')
+      const formattedDate = format(order.createdAt, DATE_P_FORMAT)
       return {
          id: order.id,
          number: t('orderNumberItem', { number: nf.format(order.number) }),
          date: formattedDate,
-         payable: commonT('toman', {
+         payable: commonT(CONTRACT_TOMAN, {
             amount: nf.format(Math.round(order.payable)),
          }),
          isPaid: order.isPaid,
@@ -102,10 +120,14 @@ export default async function OrdersPage({
                   count={filteredCount}
                   endpoint="/api/admin/orders/export"
                   filename="orders.csv"
-                  label={commonT('exportCount', {
+                  label={commonT(CONTRACT_EXPORTCOUNT, {
                      count: nf.format(filteredCount),
                   })}
-                  formats={['xlsx', 'csv-semicolon', 'csv']}
+                  formats={[
+                     CONTRACT_XLSX,
+                     CONTRACT_CSV_SEMICOLON,
+                     CONTRACT_CSV,
+                  ]}
                   params={params}
                />
             }
@@ -114,27 +136,27 @@ export default async function OrdersPage({
          <AdminStats
             items={[
                {
-                  id: 'total',
+                  id: CONTRACT_TOTAL,
                   label: t('statsTotal'),
                   value: nf.format(totalOrders),
                   icon: ShoppingCartIcon,
                },
                {
-                  id: 'paid',
+                  id: CONTRACT_PAID,
                   label: t('statsPaid'),
                   value: nf.format(totalPaid),
-                  tone: 'success',
+                  tone: STATUS_SUCCESS,
                   icon: CheckCircle2Icon,
                },
                {
-                  id: 'pending',
+                  id: CONTRACT_PENDING,
                   label: t('statsPending'),
                   value: nf.format(totalPending),
-                  tone: 'warning',
+                  tone: STATUS_WARNING,
                   icon: TriangleAlertIcon,
                },
                {
-                  id: 'revenue',
+                  id: CONTRACT_REVENUE,
                   label: t('statsRevenue'),
                   value: nf.format(Math.round(paidRevenue)),
                   icon: WalletIcon,
@@ -162,14 +184,14 @@ export default async function OrdersPage({
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={buildOrdersPageUrl(params, query.page - 1)}
                   >
-                     {commonT('previous')}
+                     {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </Link>
                ) : (
                   <span
                      aria-disabled="true"
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
-                     {commonT('previous')}
+                     {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </span>
                )}
                {query.page < totalPages ? (
@@ -177,14 +199,14 @@ export default async function OrdersPage({
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={buildOrdersPageUrl(params, query.page + 1)}
                   >
-                     {commonT('next')}
+                     {commonT(NEXT_TRANSLATION_KEY)}
                   </Link>
                ) : (
                   <span
                      aria-disabled="true"
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
-                     {commonT('next')}
+                     {commonT(NEXT_TRANSLATION_KEY)}
                   </span>
                )}
             </div>

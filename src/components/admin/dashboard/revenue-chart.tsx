@@ -1,5 +1,7 @@
 'use client'
 
+import { ChartTooltip } from '@/components/admin/dashboard/chart-tooltip'
+import { formatter } from '@/lib/utils'
 import { ShoppingBag } from 'lucide-react'
 import {
    Area,
@@ -11,8 +13,10 @@ import {
    YAxis,
 } from 'recharts'
 
-import { ChartTooltip } from '@/components/admin/dashboard/chart-tooltip'
-import { formatter } from '@/lib/utils'
+const CONTRACT_HSL_VAR_MUTED_FOREGROUND =
+   'hsl(var(--muted-foreground))' as const
+const CONTRACT_AUTO = 'auto' as const
+const CONTRACT_HSL_VAR_BORDER = 'hsl(var(--border))' as const
 
 /**
  * A Y-axis tick: ۲٬۵۰۰٬۰۰۰ becomes «۲٫۵ میلیون».
@@ -107,7 +111,7 @@ export const RevenueChart = ({
                      axisLine={false}
                      tick={{
                         fontSize: 12,
-                        fill: 'hsl(var(--muted-foreground))',
+                        fill: CONTRACT_HSL_VAR_MUTED_FOREGROUND,
                      }}
                      interval={xAxisInterval}
                      minTickGap={24}
@@ -118,19 +122,19 @@ export const RevenueChart = ({
                       the line said «up» and nothing else. Ticks are compact
                       («۲٫۵ میلیون») so they fit the 64px gutter. */}
                   <YAxis
-                     domain={[0, 'auto']}
+                     domain={[0, CONTRACT_AUTO]}
                      width={64}
                      tickLine={false}
                      axisLine={false}
                      tick={{
                         fontSize: 12,
-                        fill: 'hsl(var(--muted-foreground))',
+                        fill: CONTRACT_HSL_VAR_MUTED_FOREGROUND,
                      }}
                      tickFormatter={compactTick}
                   />
                   <Tooltip
                      content={<ChartTooltip />}
-                     cursor={{ stroke: 'hsl(var(--border))' }}
+                     cursor={{ stroke: CONTRACT_HSL_VAR_BORDER }}
                   />
                   <Area
                      type="monotone"

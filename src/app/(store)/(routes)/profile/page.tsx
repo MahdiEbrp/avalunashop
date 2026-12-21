@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation'
 
+const ROUTE_PROFILE_EDIT_PATH = '/profile/edit' as const
+
 export default function ProfilePage() {
-   redirect('/profile/edit')
+   redirect(ROUTE_PROFILE_EDIT_PATH)
 }

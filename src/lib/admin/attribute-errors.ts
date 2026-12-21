@@ -1,3 +1,6 @@
+const CONTRACT_ERRGENERIC = 'errGeneric' as const
+const CONTRACT_MESSAGE = 'message' as const
+
 /**
  * Maps the API's error codes to translation keys under `adminAttributes`.
  *
@@ -48,9 +51,9 @@ const CODE_KEYS: Record<string, AttributeErrorKey> = {
  * throwing inside an error handler.
  */
 export function attributeErrorKey(code: unknown): AttributeErrorKey {
-   if (typeof code !== 'string') return 'errGeneric'
+   if (typeof code !== 'string') return CONTRACT_ERRGENERIC
 
-   return CODE_KEYS[code] ?? 'errGeneric'
+   return CODE_KEYS[code] ?? CONTRACT_ERRGENERIC
 }
 
 /** Read `{ message }` from a failed response without failing on a non-JSON body. */
@@ -58,7 +61,11 @@ export async function readErrorCode(response: Response): Promise<string> {
    try {
       const body: unknown = await response.json()
 
-      if (body !== null && typeof body === 'object' && 'message' in body) {
+      if (
+         body !== null &&
+         typeof body === 'object' &&
+         CONTRACT_MESSAGE in body
+      ) {
          const { message } = body
 
          return typeof message === 'string' ? message : ''

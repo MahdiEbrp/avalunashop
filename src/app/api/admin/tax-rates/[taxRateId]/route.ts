@@ -1,18 +1,31 @@
 import prisma from '@/lib/prisma'
-import { requirePermission, forbidden } from '@/lib/require-permission'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const MIN_TITLE_2 = 2
+const MAX_TITLE_80 = 80
+const MAX_PRIORITY_10000 = 10_000
+const CODE_EMPTY_PATCH = 'EMPTY_PATCH' as const
+const CONTRACT_TAX_RATES = 'tax-rates' as const
+const WRITE_ACCESS = 'write' as const
+const CODE_TAX_RATE_NOT_FOUND = 'TAX_RATE_NOT_FOUND' as const
+const CODE_INVALID_TAX_RATE = 'INVALID_TAX_RATE' as const
+const CODE_ADMIN_TAX_RATE_PATCH = '[ADMIN_TAX_RATE_PATCH]' as const
+const CODE_TAX_RATE_SAVE_FAILED = 'TAX_RATE_SAVE_FAILED' as const
+const CODE_ADMIN_TAX_RATE_DELETE = '[ADMIN_TAX_RATE_DELETE]' as const
+const CODE_TAX_RATE_DELETE_FAILED = 'TAX_RATE_DELETE_FAILED' as const
+
 const patchSchema = z
    .object({
-      title: z.string().trim().min(2).max(80).optional(),
+      title: z.string().trim().min(MIN_TITLE_2).max(MAX_TITLE_80).optional(),
       rate: z.number().min(0).max(1).optional(),
       appliesToShipping: z.boolean().optional(),
       isActive: z.boolean().optional(),
-      priority: z.number().int().min(0).max(10_000).optional(),
+      priority: z.number().int().min(0).max(MAX_PRIORITY_10000).optional(),
    })
    .refine((value) => Object.keys(value).length > 0, {
-      message: 'EMPTY_PATCH',
+      message: CODE_EMPTY_PATCH,
    })
 
 interface Context {
@@ -20,12 +33,13 @@ interface Context {
 }
 
 async function isAdmin(req: Request) {
-   return Boolean(await requirePermission(req, 'tax-rates', 'write'))
+   return Boolean(
+      await requirePermission(req, CONTRACT_TAX_RATES, WRITE_ACCESS)
+   )
 }
 
 export async function PATCH(req: Request, { params }: Context) {
-   if (!(await isAdmin(req)))
-      return forbidden()
+   if (!(await isAdmin(req))) return forbidden()
    const { taxRateId } = await params
 
    try {
@@ -35,7 +49,7 @@ export async function PATCH(req: Request, { params }: Context) {
       })
       if (!current)
          return NextResponse.json(
-            { message: 'TAX_RATE_NOT_FOUND' },
+            { message: CODE_TAX_RATE_NOT_FOUND },
             { status: 404 }
          )
 
@@ -47,21 +61,20 @@ export async function PATCH(req: Request, { params }: Context) {
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_TAX_RATE' },
+            { message: CODE_INVALID_TAX_RATE },
             { status: 400 }
          )
       }
-      console.error('[ADMIN_TAX_RATE_PATCH]', error)
+      console.error(CODE_ADMIN_TAX_RATE_PATCH, error)
       return NextResponse.json(
-         { message: 'TAX_RATE_SAVE_FAILED' },
+         { message: CODE_TAX_RATE_SAVE_FAILED },
          { status: 500 }
       )
    }
 }
 
 export async function DELETE(req: Request, { params }: Context) {
-   if (!(await isAdmin(req)))
-      return forbidden()
+   if (!(await isAdmin(req))) return forbidden()
    const { taxRateId } = await params
 
    try {
@@ -70,7 +83,7 @@ export async function DELETE(req: Request, { params }: Context) {
       })
       if (!existing)
          return NextResponse.json(
-            { message: 'TAX_RATE_NOT_FOUND' },
+            { message: CODE_TAX_RATE_NOT_FOUND },
             { status: 404 }
          )
 
@@ -82,9 +95,9 @@ export async function DELETE(req: Request, { params }: Context) {
       })
       return NextResponse.json({ deleted: true, rate })
    } catch (error) {
-      console.error('[ADMIN_TAX_RATE_DELETE]', error)
+      console.error(CODE_ADMIN_TAX_RATE_DELETE, error)
       return NextResponse.json(
-         { message: 'TAX_RATE_DELETE_FAILED' },
+         { message: CODE_TAX_RATE_DELETE_FAILED },
          { status: 500 }
       )
    }

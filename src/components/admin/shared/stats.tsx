@@ -1,6 +1,8 @@
 import { cn } from '@/lib/utils'
 import type { LucideIcon } from 'lucide-react'
 
+const DEFAULT_VARIANT = 'default' as const
+
 export interface AdminStatItem {
    id: string
    label: string
@@ -40,7 +42,7 @@ export function AdminStats({ items }: Readonly<{ items: AdminStatItem[] }>) {
    return (
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
          {items.map((item) => {
-            const tone = item.tone ?? 'default'
+            const tone = item.tone ?? DEFAULT_VARIANT
             const Icon = item.icon
 
             return (

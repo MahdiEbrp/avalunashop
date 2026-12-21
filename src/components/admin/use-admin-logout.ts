@@ -3,6 +3,12 @@
 import { FETCH_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import * as React from 'react'
 
+const API_ADMIN_AUTH_LOGOUT_PATH = '/api/admin/auth/logout' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const EMPTY_JSON_BODY = '{}' as const
+const HTTP_STATUS_200 = 200
+
 /**
  * Signing out of the admin panel.
  *
@@ -19,13 +25,13 @@ export function useAdminLogout() {
    const logOut = React.useCallback(async () => {
       setPending(true)
       try {
-         const response = await fetch('/api/admin/auth/logout', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: '{}',
+         const response = await fetch(API_ADMIN_AUTH_LOGOUT_PATH, {
+            method: HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
+            body: EMPTY_JSON_BODY,
             cache: FETCH_CACHE_NO_STORE,
          })
-         if (response.status === 200) globalThis.location.reload()
+         if (response.status === HTTP_STATUS_200) globalThis.location.reload()
       } catch {
          /* A dead network must not leave the confirm button spinning, and it
             must not surface as an unhandled rejection either: the session is

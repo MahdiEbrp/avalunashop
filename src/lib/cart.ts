@@ -1,3 +1,7 @@
+const CONTRACT_CART = 'Cart' as const
+const CONTRACT_LOCALSTORAGE = 'localStorage' as const
+const OPTION_VALUE_SEPARATOR = ' / ' as const
+
 /* The product snapshot a guest line carries so the cart can render offline. */
 export interface LocalCartProduct {
    id: string
@@ -33,14 +37,14 @@ export interface LocalCart {
 }
 
 export function writeLocalCart(items: LocalCart) {
-   globalThis.localStorage.setItem('Cart', JSON.stringify(items))
+   globalThis.localStorage.setItem(CONTRACT_CART, JSON.stringify(items))
 }
 
 export function getLocalCart(): LocalCart {
    /* v8 ignore next -- only Node (no `localStorage`) takes the else branch */
-   if ('localStorage' in globalThis) {
+   if (CONTRACT_LOCALSTORAGE in globalThis) {
       try {
-         const stored = globalThis.localStorage.getItem('Cart')
+         const stored = globalThis.localStorage.getItem(CONTRACT_CART)
          return stored === null
             ? { items: [] }
             : (JSON.parse(stored) as LocalCart)
@@ -134,9 +138,11 @@ export function shapeCartForClient<
       items?:
          | readonly {
               variant?: {
-                 optionValues?: readonly {
-                    optionValue?: { value?: string | null } | null
-                 }[] | null
+                 optionValues?:
+                    | readonly {
+                         optionValue?: { value?: string | null } | null
+                      }[]
+                    | null
               } | null
            }[]
          | null
@@ -156,7 +162,7 @@ export function shapeCartForClient<
                        item.variant.optionValues
                           ?.map((link) => link.optionValue?.value ?? '')
                           .filter((value) => value.length > 0)
-                          .join(' / ') || null,
+                          .join(OPTION_VALUE_SEPARATOR) || null,
                  },
               }
             : item

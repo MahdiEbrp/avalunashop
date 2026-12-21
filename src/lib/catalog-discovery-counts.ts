@@ -3,6 +3,13 @@ import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
 import { unstable_cache } from 'next/cache'
 
+const SORT_ASCENDING = 'asc' as const
+const CATEGORY_BATCH_SIZE = 500
+const CONTRACT_BRANDID = 'brandId' as const
+const CONTRACT_DISCOVERY_CATEGORY_COUNTS_V1 =
+   'discovery-category-counts-v1' as const
+const CONTRACT_DISCOVERY_BRAND_COUNTS_V1 = 'discovery-brand-counts-v1' as const
+
 /** Counts exclude their own filter but include all other validated predicates.
  * Category membership is streamed in bounded pages, not an unbounded client
  * payload or a per-category query loop. Each product counts once per ancestor. */
@@ -19,7 +26,7 @@ async function categoryCounts(
       const rows = await prisma.product.findMany({
          where,
          select: { id: true, categories: { select: { id: true } } },
-         orderBy: { id: 'asc' },
+         orderBy: { id: SORT_ASCENDING },
          take: 500,
          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       })
@@ -34,7 +41,7 @@ async function categoryCounts(
             }
          }
       }
-      if (rows.length < 500) break
+      if (rows.length < CATEGORY_BATCH_SIZE) break
       cursor = rows.at(-1)?.id
    }
    return counts
@@ -42,7 +49,7 @@ async function categoryCounts(
 
 async function brandCounts(where: Prisma.ProductWhereInput) {
    const rows = await prisma.product.groupBy({
-      by: ['brandId'],
+      by: [CONTRACT_BRANDID],
       where,
       _count: { _all: true },
    })
@@ -53,11 +60,11 @@ async function brandCounts(where: Prisma.ProductWhereInput) {
 
 export const getDiscoveryCategoryCounts = unstable_cache(
    categoryCounts,
-   ['discovery-category-counts-v1'],
+   [CONTRACT_DISCOVERY_CATEGORY_COUNTS_V1],
    { revalidate: 30, tags: [CATALOG_TAG] }
 )
 export const getDiscoveryBrandCounts = unstable_cache(
    brandCounts,
-   ['discovery-brand-counts-v1'],
+   [CONTRACT_DISCOVERY_BRAND_COUNTS_V1],
    { revalidate: 30, tags: [CATALOG_TAG] }
 )

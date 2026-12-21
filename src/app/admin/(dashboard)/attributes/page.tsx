@@ -1,4 +1,3 @@
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
@@ -15,6 +14,10 @@ import {
 import { ATTRIBUTE_TYPES } from '@/lib/attributes'
 import prisma from '@/lib/prisma'
 import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import {
    ListOrderedIcon,
    PlusIcon,
    ShapesIcon,
@@ -25,6 +28,19 @@ import Link from 'next/link'
 
 import { AttributeFilters } from './components/filters'
 import { type AttributeColumn, AttributeTable } from './components/table'
+
+const SORT_ASCENDING = 'asc' as const
+const CONTRACT_EXPORTCOUNT = 'exportCount' as const
+const CONTRACT_XLSX = 'xlsx' as const
+const CONTRACT_CSV_SEMICOLON = 'csv-semicolon' as const
+const CONTRACT_CSV = 'csv' as const
+const CONTRACT_TOTAL = 'total' as const
+const CONTRACT_ACTIVE = 'active' as const
+const STATUS_SUCCESS = 'success' as const
+const CONTRACT_REQUIRED = 'required' as const
+const CONTRACT_ARCHIVED = 'archived' as const
+const STATUS_WARNING = 'warning' as const
+const DEFAULT_VARIANT = 'default' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -75,7 +91,7 @@ export default async function AttributesPage({
       /* The filter needs every group, not just the ones on this page. */
       prisma.attributeGroup.findMany({
          select: { id: true, name: true },
-         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+         orderBy: [{ sortOrder: SORT_ASCENDING }, { name: SORT_ASCENDING }],
       }),
    ])
 
@@ -109,10 +125,14 @@ export default async function AttributesPage({
                      count={filteredCount}
                      endpoint="/api/admin/attributes/export"
                      filename="attributes.csv"
-                     label={commonT('exportCount', {
+                     label={commonT(CONTRACT_EXPORTCOUNT, {
                         count: nf.format(filteredCount),
                      })}
-                     formats={['xlsx', 'csv-semicolon', 'csv']}
+                     formats={[
+                        CONTRACT_XLSX,
+                        CONTRACT_CSV_SEMICOLON,
+                        CONTRACT_CSV,
+                     ]}
                      params={params}
                   />
                   <Button type="button" variant="outline" asChild>
@@ -137,29 +157,30 @@ export default async function AttributesPage({
          <AdminStats
             items={[
                {
-                  id: 'total',
+                  id: CONTRACT_TOTAL,
                   label: t('statsTotal'),
                   value: nf.format(totalAttributes),
                   icon: SlidersHorizontalIcon,
                },
                {
-                  id: 'active',
+                  id: CONTRACT_ACTIVE,
                   label: t('statsActive'),
                   value: nf.format(activeAttributes),
-                  tone: 'success',
+                  tone: STATUS_SUCCESS,
                   icon: ListOrderedIcon,
                },
                {
-                  id: 'required',
+                  id: CONTRACT_REQUIRED,
                   label: t('statsRequired'),
                   value: nf.format(requiredAttributes),
                   icon: ShapesIcon,
                },
                {
-                  id: 'archived',
+                  id: CONTRACT_ARCHIVED,
                   label: t('statsArchived'),
                   value: nf.format(archivedAttributes),
-                  tone: archivedAttributes > 0 ? 'warning' : 'default',
+                  tone:
+                     archivedAttributes > 0 ? STATUS_WARNING : DEFAULT_VARIANT,
                   icon: SlidersHorizontalIcon,
                },
             ]}

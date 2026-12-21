@@ -1,6 +1,10 @@
 import prisma from '@/lib/prisma'
 import { z } from 'zod'
 
+const MAX_PRODUCT_ID_64 = 64
+const MAX_ITEMS_500 = 500
+const CART_MERGE_SCAN_MULTIPLIER = 4
+
 /**
  * Guest carts live in `localStorage` and are handed to the server exactly once,
  * on the OTP verify call that turns the guest into a signed-in user. That
@@ -17,9 +21,9 @@ export const MAX_LINES = 50
 export const MAX_COUNT = 99
 
 const guestLine = z.object({
-   productId: z.string().min(1).max(64),
+   productId: z.string().min(1).max(MAX_PRODUCT_ID_64),
    count: z.coerce.number().int().min(1).max(MAX_COUNT),
-   variantId: z.string().min(1).max(64).nullish(),
+   variantId: z.string().min(1).max(MAX_PRODUCT_ID_64).nullish(),
 })
 
 export interface CartLine {
@@ -36,14 +40,14 @@ export interface CartLine {
  */
 export function parseGuestCart(raw: unknown): CartLine[] {
    const items = z
-      .object({ items: z.array(z.unknown()).max(500).default([]) })
+      .object({ items: z.array(z.unknown()).max(MAX_ITEMS_500).default([]) })
       .safeParse(raw)
 
    if (!items.success) return []
 
    const merged = new Map<string, CartLine>()
 
-   for (const item of items.data.items.slice(0, MAX_LINES * 4)) {
+   for (const item of items.data.items.slice(0, MAX_LINES * CART_MERGE_SCAN_MULTIPLIER)) {
       const line = guestLine.safeParse(item)
 
       if (!line.success) continue
@@ -120,7 +124,7 @@ export async function mergeGuestCart(
       (line) =>
          buyable.has(line.productId) &&
          (!line.variantId ||
-       variantOwner.get(line.variantId) === line.productId)
+            variantOwner.get(line.variantId) === line.productId)
    )
 
    if (writable.length === 0) return 0

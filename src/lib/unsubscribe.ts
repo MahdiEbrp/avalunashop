@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto'
 
+const BASE64URL_ENCODING = 'base64url' as const
+
 /**
  * Unsubscribe links are the one credential the app hands out in an email, so
  * they are generated from the CSPRNG, not derived from the user row.
@@ -14,5 +16,5 @@ export const UNSUBSCRIBE_TOKEN_BYTES = 32
 export const UNSUBSCRIBE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/
 
 export function generateUnsubscribeToken(): string {
-   return randomBytes(UNSUBSCRIBE_TOKEN_BYTES).toString('base64url')
+   return randomBytes(UNSUBSCRIBE_TOKEN_BYTES).toString(BASE64URL_ENCODING)
 }

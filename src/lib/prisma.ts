@@ -3,6 +3,9 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '../generated/prisma/client'
 import { normalizeDatabaseUrl } from './database-url'
 
+const MAX_DATABASE_POOL_SIZE = 100
+const CONTRACT_PRODUCTION = 'production' as const
+
 /* Sensitive authentication hashes and encrypted gateway credentials are omitted
    globally by default so accidental `include` queries never serialize them.
    Internal modules that genuinely verify an OTP or decrypt a gateway secret
@@ -32,7 +35,7 @@ const DEFAULT_POOL_MAX = 10
 function poolMax(): number {
    const raw = Number.parseInt(process.env.DATABASE_POOL_MAX ?? '', 10)
 
-   return Number.isInteger(raw) && raw >= 1 && raw <= 100
+   return Number.isInteger(raw) && raw >= 1 && raw <= MAX_DATABASE_POOL_SIZE
       ? raw
       : DEFAULT_POOL_MAX
 }
@@ -56,6 +59,7 @@ const globalForPrisma = globalThis as unknown as {
 
 const prisma = globalForPrisma.prisma ?? createPrismaClient()
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma
+if (process.env.NODE_ENV !== CONTRACT_PRODUCTION)
+   globalForPrisma.prisma = prisma
 
 export default prisma

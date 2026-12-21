@@ -1,4 +1,3 @@
-import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { saveMediaAsset } from '@/lib/media-assets'
 import { listProviderMedia } from '@/lib/media-provider'
 import {
@@ -9,21 +8,35 @@ import {
    tooManyRequests,
 } from '@/lib/rate-limit'
 import { forbidden, requirePermission } from '@/lib/require-permission'
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
+const CONTRACT_BLOB = 'Blob' as const
+const CONTRACT_CLOUDINARY = 'Cloudinary' as const
+const MAX_CURSOR_2048 = 2048
+const CONTRACT_MEDIA = 'media' as const
+const WRITE_ACCESS = 'write' as const
+const CONTRACT_ADMIN_MEDIA_SYNC = 'admin-media-sync' as const
+const CODE_INVALID_MEDIA_SYNC_REQUEST = 'INVALID_MEDIA_SYNC_REQUEST' as const
+const CODE_MEDIA_SOURCE_NOT_CONFIGURED = 'MEDIA_SOURCE_NOT_CONFIGURED' as const
+const HTTP_STATUS_503 = 503
+const STATUS_THRESHOLD_502 = 502
+const CODE_ADMIN_MEDIA_SYNC = '[ADMIN_MEDIA_SYNC]' as const
+const CODE_MEDIA_SYNC_UNAVAILABLE = 'MEDIA_SYNC_UNAVAILABLE' as const
+
 const bodySchema = z.object({
-   provider: z.enum(['Blob', 'Cloudinary']),
-   cursor: z.string().min(1).max(2048).optional(),
+   provider: z.enum([CONTRACT_BLOB, CONTRACT_CLOUDINARY]),
+   cursor: z.string().min(1).max(MAX_CURSOR_2048).optional(),
 })
 
 /** Import one bounded provider page. Repeating the same cursor is idempotent. */
 export async function POST(request: Request) {
-   const actor = await requirePermission(request, 'media', 'write')
+   const actor = await requirePermission(request, CONTRACT_MEDIA, WRITE_ACCESS)
    if (!actor) return forbidden()
 
    const verdict = await consume(
-      limitKey('admin-media-sync', clientIp(request), actor.id),
+      limitKey(CONTRACT_ADMIN_MEDIA_SYNC, clientIp(request), actor.id),
       ADMIN_WRITE_POLICY
    )
    if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
@@ -31,7 +44,7 @@ export async function POST(request: Request) {
    const parsed = bodySchema.safeParse(await request.json().catch(() => null))
    if (!parsed.success) {
       return NextResponse.json(
-         { message: 'INVALID_MEDIA_SYNC_REQUEST' },
+         { message: CODE_INVALID_MEDIA_SYNC_REQUEST },
          { status: 400 }
       )
    }
@@ -50,10 +63,16 @@ export async function POST(request: Request) {
       )
    } catch (error) {
       const code = error instanceof Error ? error.message : ''
-      const status = code === 'MEDIA_SOURCE_NOT_CONFIGURED' ? 503 : 502
-      console.error('[ADMIN_MEDIA_SYNC]', error)
+      const status =
+         code === CODE_MEDIA_SOURCE_NOT_CONFIGURED
+            ? HTTP_STATUS_503
+            : STATUS_THRESHOLD_502
+      console.error(CODE_ADMIN_MEDIA_SYNC, error)
       return NextResponse.json(
-         { message: status === 503 ? code : 'MEDIA_SYNC_UNAVAILABLE' },
+         {
+            message:
+               status === HTTP_STATUS_503 ? code : CODE_MEDIA_SYNC_UNAVAILABLE,
+         },
          { status }
       )
    }

@@ -1,5 +1,7 @@
 import type { Prisma } from '@/generated/prisma/client'
 
+const SORT_DESCENDING = 'desc' as const
+
 type Tx = Prisma.TransactionClient
 
 /**
@@ -91,7 +93,7 @@ export type AuditEntityType =
 const SECRET_FIELD_PATTERN =
    /pass(word)?|hash|token|secret|salt|otp|api[-_]?key|private[-_]?key|credential/i
 
-const REDACTED = '[redacted]'
+const REDACTED = '[redacted]' as const
 
 /**
  * Deep-copy `value`, replacing every secret-looking field's value.
@@ -198,7 +200,7 @@ export async function recordAudit(tx: Tx, entry: AuditEntry): Promise<void> {
 export function auditTrailFor(entityType: AuditEntityType, entityId: string) {
    return {
       where: { entityType, entityId },
-      orderBy: { createdAt: 'desc' as const },
+      orderBy: { createdAt: SORT_DESCENDING },
       take: 100,
    }
 }

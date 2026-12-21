@@ -1,13 +1,35 @@
-import { CATALOG_TAG } from '@/lib/catalog'
-import { requirePermission, forbidden } from '@/lib/require-permission'
-import { attributeDefinitionCreateSchema } from '@/lib/catalog-schemas'
-import { normalizeAttributeKey } from '@/lib/attributes'
-import { resolveEffectiveAttributes } from '@/lib/effective-attributes'
 import { verifyGroupExists } from '@/lib/attribute-groups'
+import { normalizeAttributeKey } from '@/lib/attributes'
+import { CATALOG_TAG } from '@/lib/catalog'
+import { attributeDefinitionCreateSchema } from '@/lib/catalog-schemas'
+import { resolveEffectiveAttributes } from '@/lib/effective-attributes'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
+
+const MAX_CATEGORY_IDS_2000 = 2000
+const CONTRACT_ATTRIBUTES = 'attributes' as const
+const READ_ACCESS = 'read' as const
+const CATEGORYIDS_HEADER = 'categoryIds' as const
+const FILTERABLE_HEADER = 'filterable' as const
+const ATTRIBUTE_VALUE_SEPARATOR = ',' as const
+const TRUE_ARIA_VALUE = 'true' as const
+const SORT_ASCENDING = 'asc' as const
+const PRIVATE_NO_STORE_HEADER = 'private, no-store' as const
+const CODE_INVALID_QUERY = 'INVALID_QUERY' as const
+const CODE_ADMIN_ATTRIBUTES_GET = '[ADMIN_ATTRIBUTES_GET]' as const
+const CODE_ATTRIBUTES_READ_FAILED = 'ATTRIBUTES_READ_FAILED' as const
+const WRITE_ACCESS = 'write' as const
+const CODE_CATEGORY_NOT_FOUND = 'CATEGORY_NOT_FOUND' as const
+const CONTRACT_NUMBER = 'NUMBER' as const
+const CODE_INVALID_ATTRIBUTE = 'INVALID_ATTRIBUTE' as const
+const CONTRACT_CODE = 'code' as const
+const CONTRACT_P2002 = 'P2002' as const
+const CODE_ATTRIBUTE_KEY_EXISTS = 'ATTRIBUTE_KEY_EXISTS' as const
+const CODE_ADMIN_ATTRIBUTES_POST = '[ADMIN_ATTRIBUTES_POST]' as const
+const CODE_ATTRIBUTE_CREATE_FAILED = 'ATTRIBUTE_CREATE_FAILED' as const
 
 /**
  * `/api/admin/attributes`
@@ -79,21 +101,22 @@ async function resolveIdsForCategories(
 }
 
 const querySchema = z.object({
-   categoryIds: z.string().max(2000).optional(),
+   categoryIds: z.string().max(MAX_CATEGORY_IDS_2000).optional(),
    filterable: z.string().optional(),
 })
 
 export async function GET(req: Request) {
-   if (!(await requirePermission(req, 'attributes', 'read'))) return forbidden()
+   if (!(await requirePermission(req, CONTRACT_ATTRIBUTES, READ_ACCESS)))
+      return forbidden()
 
    try {
       const { searchParams } = new URL(req.url)
       const query = querySchema.parse({
-         categoryIds: searchParams.get('categoryIds') ?? undefined,
-         filterable: searchParams.get('filterable') ?? undefined,
+         categoryIds: searchParams.get(CATEGORYIDS_HEADER) ?? undefined,
+         filterable: searchParams.get(FILTERABLE_HEADER) ?? undefined,
       })
       const categoryIds = (query.categoryIds ?? '')
-         .split(',')
+         .split(ATTRIBUTE_VALUE_SEPARATOR)
          .map((part) => part.trim())
          .filter(Boolean)
 
@@ -110,11 +133,18 @@ export async function GET(req: Request) {
       const attributes = await prisma.attributeDefinition.findMany({
          where: {
             isActive: true,
-            ...(query.filterable === 'true' ? { isFilterable: true } : {}),
+            ...(query.filterable === TRUE_ARIA_VALUE
+               ? { isFilterable: true }
+               : {}),
             ...(effectiveIds ? { id: { in: effectiveIds } } : {}),
          },
          include: {
-            options: { orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }] },
+            options: {
+               orderBy: [
+                  { sortOrder: SORT_ASCENDING },
+                  { label: SORT_ASCENDING },
+               ],
+            },
             categories: {
                select: {
                   categoryId: true,
@@ -126,7 +156,7 @@ export async function GET(req: Request) {
             },
             group: { select: { id: true, name: true, sortOrder: true } },
          },
-         orderBy: [{ name: 'asc' }],
+         orderBy: [{ name: SORT_ASCENDING }],
       })
 
       /* Flatten the category title onto the link so the client does not have
@@ -140,28 +170,30 @@ export async function GET(req: Request) {
       }))
 
       return NextResponse.json(shaped, {
-         headers: { 'Cache-Control': 'private, no-store' },
+         headers: { 'Cache-Control': PRIVATE_NO_STORE_HEADER },
       })
    } catch (error) {
       if (error instanceof ZodError) {
-         return NextResponse.json({ message: 'INVALID_QUERY' }, { status: 400 })
+         return NextResponse.json(
+            { message: CODE_INVALID_QUERY },
+            { status: 400 }
+         )
       }
-      console.error('[ADMIN_ATTRIBUTES_GET]', error)
+      console.error(CODE_ADMIN_ATTRIBUTES_GET, error)
       return NextResponse.json(
-         { message: 'ATTRIBUTES_READ_FAILED' },
+         { message: CODE_ATTRIBUTES_READ_FAILED },
          { status: 500 }
       )
    }
 }
 
 export async function POST(req: Request) {
-   if (!(await requirePermission(req, 'attributes', 'write'))) return forbidden()
+   if (!(await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)))
+      return forbidden()
 
    try {
       const input = attributeDefinitionCreateSchema.parse(await req.json())
-      const categoryIds = [
-         ...new Set(input.categoryIds),
-      ]
+      const categoryIds = [...new Set(input.categoryIds)]
 
       if (categoryIds.length > 0) {
          const categories = await prisma.category.findMany({
@@ -170,7 +202,7 @@ export async function POST(req: Request) {
          })
          if (categories.length !== categoryIds.length) {
             return NextResponse.json(
-               { message: 'CATEGORY_NOT_FOUND' },
+               { message: CODE_CATEGORY_NOT_FOUND },
                { status: 400 }
             )
          }
@@ -183,14 +215,18 @@ export async function POST(req: Request) {
          select: { key: true },
       })
       const key =
-         input.key ?? normalizeAttributeKey(input.name, taken.map((row) => row.key))
+         input.key ??
+         normalizeAttributeKey(
+            input.name,
+            taken.map((row) => row.key)
+         )
 
       const attribute = await prisma.attributeDefinition.create({
          data: {
             name: input.name,
             key,
             type: input.type,
-            unit: input.type === 'NUMBER' ? (input.unit ?? null) : null,
+            unit: input.type === CONTRACT_NUMBER ? (input.unit ?? null) : null,
             isFilterable: input.isFilterable ?? false,
             isRequired: input.isRequired ?? false,
             showOnProductPage: input.showOnProductPage ?? true,
@@ -211,13 +247,20 @@ export async function POST(req: Request) {
             ...(categoryIds.length > 0
                ? {
                     categories: {
-                       create: categoryIds.map((categoryId) => ({ categoryId })),
+                       create: categoryIds.map((categoryId) => ({
+                          categoryId,
+                       })),
                     },
                  }
                : {}),
          },
          include: {
-            options: { orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }] },
+            options: {
+               orderBy: [
+                  { sortOrder: SORT_ASCENDING },
+                  { label: SORT_ASCENDING },
+               ],
+            },
             categories: { select: { categoryId: true, isRequired: true } },
             group: { select: { id: true, name: true, sortOrder: true } },
          },
@@ -228,24 +271,24 @@ export async function POST(req: Request) {
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_ATTRIBUTE' },
+            { message: CODE_INVALID_ATTRIBUTE },
             { status: 400 }
          )
       }
       if (
          typeof error === 'object' &&
          error !== null &&
-         'code' in error &&
-         error.code === 'P2002'
+         CONTRACT_CODE in error &&
+         error.code === CONTRACT_P2002
       ) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_KEY_EXISTS' },
+            { message: CODE_ATTRIBUTE_KEY_EXISTS },
             { status: 409 }
          )
       }
-      console.error('[ADMIN_ATTRIBUTES_POST]', error)
+      console.error(CODE_ADMIN_ATTRIBUTES_POST, error)
       return NextResponse.json(
-         { message: 'ATTRIBUTE_CREATE_FAILED' },
+         { message: CODE_ATTRIBUTE_CREATE_FAILED },
          { status: 500 }
       )
    }

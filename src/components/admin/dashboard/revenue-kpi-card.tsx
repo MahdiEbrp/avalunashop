@@ -1,14 +1,17 @@
 'use client'
 
 import { DeltaBadge } from '@/components/admin/kpi-delta-badge'
-import { CreditCard, Receipt, UserPlus, Wallet, type LucideIcon } from 'lucide-react'
-import Link from 'next/link'
 import {
-   Area,
-   AreaChart,
-   ResponsiveContainer,
-   YAxis,
-} from 'recharts'
+   CreditCard,
+   type LucideIcon,
+   Receipt,
+   UserPlus,
+   Wallet,
+} from 'lucide-react'
+import Link from 'next/link'
+import { Area, AreaChart, ResponsiveContainer, YAxis } from 'recharts'
+
+const CONTRACT_AUTO = 'auto' as const
 
 export interface SparklinePoint {
    label: string
@@ -87,27 +90,24 @@ export const RevenueKpiCard = ({
                </span>
             </span>
             {sparkline && sparkline.length > 0 ? (
-               <span
-                  aria-hidden
-                  className="h-16 w-24 shrink-0 sm:w-36"
-               >
+               <span aria-hidden className="h-16 w-24 shrink-0 sm:w-36">
                   <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart
-                     data={sparkline}
-                     margin={{ top: 4, right: 0, left: 0, bottom: 0 }}
-                  >
-                     <YAxis hide domain={[0, 'auto']} />
-                     <Area
-                        type="monotone"
-                        dataKey="current"
-                        stroke="hsl(var(--primary))"
-                        strokeWidth={2}
-                        fill="hsl(var(--primary))"
-                        fillOpacity={0.15}
-                        dot={false}
-                        isAnimationActive={false}
-                     />
-                  </AreaChart>
+                     <AreaChart
+                        data={sparkline}
+                        margin={{ top: 4, right: 0, left: 0, bottom: 0 }}
+                     >
+                        <YAxis hide domain={[0, CONTRACT_AUTO]} />
+                        <Area
+                           type="monotone"
+                           dataKey="current"
+                           stroke="hsl(var(--primary))"
+                           strokeWidth={2}
+                           fill="hsl(var(--primary))"
+                           fillOpacity={0.15}
+                           dot={false}
+                           isAnimationActive={false}
+                        />
+                     </AreaChart>
                   </ResponsiveContainer>
                </span>
             ) : null}

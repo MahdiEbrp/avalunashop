@@ -1,5 +1,5 @@
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import config from '@/config/site'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import { Metadata } from 'next'
 import { createTranslator, useTranslations } from 'next-intl'
@@ -7,15 +7,20 @@ import Link from 'next/link'
 
 import { UserAuthForm } from './components/user-auth-form'
 
+const PERSIAN_LANGUAGE = 'fa' as const
+const MESSAGE_NAMESPACE_AUTH = 'auth' as const
+const CONTRACT_METATITLE = 'metaTitle' as const
+const CONTRACT_METADESCRIPTION = 'metaDescription' as const
+
 const authMetaT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LANGUAGE,
    messages,
-   namespace: 'auth',
+   namespace: MESSAGE_NAMESPACE_AUTH,
 })
 
 export const metadata: Metadata = {
-   title: authMetaT('metaTitle'),
-   description: authMetaT('metaDescription'),
+   title: authMetaT(CONTRACT_METATITLE),
+   description: authMetaT(CONTRACT_METADESCRIPTION),
 }
 
 export default function AuthenticationPage() {

@@ -1,16 +1,21 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
-import { ProductCard } from '@/components/product/product-card'
-import { toProductSummary } from '@/lib/product-mapper'
 import { Heading } from '@/components/native/heading'
+import { ProductCard } from '@/components/product/product-card'
 import { Button } from '@/components/ui/button'
 import { useAuthenticated } from '@/hooks/useAuthentication'
+import { toProductSummary } from '@/lib/product-mapper'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import type { ProductWithIncludes } from '@/types/prisma'
 import { HeartIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
+
+const API_WISHLIST_PATH = '/api/wishlist' as const
 
 export default function WishlistPage() {
    const t = useTranslations(MESSAGE_NAMESPACE.wishlist)
@@ -22,7 +27,7 @@ export default function WishlistPage() {
       async function getWishlist() {
          try {
             setLoading(true)
-            const response = await fetch('/api/wishlist', {
+            const response = await fetch(API_WISHLIST_PATH, {
                cache: FETCH_CACHE_NO_STORE,
             })
             const result: unknown = await response.json()

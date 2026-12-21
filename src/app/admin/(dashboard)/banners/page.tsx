@@ -1,4 +1,3 @@
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
@@ -12,6 +11,10 @@ import {
 } from '@/lib/admin/banners'
 import prisma from '@/lib/prisma'
 import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import {
    CheckCircle2Icon,
    ImageIcon,
    LayersIcon,
@@ -23,6 +26,18 @@ import Link from 'next/link'
 
 import { BannerFilters } from './components/filters'
 import { BannersTable } from './components/table'
+
+const SORT_ASCENDING = 'asc' as const
+const CONTRACT_XLSX = 'xlsx' as const
+const CONTRACT_CSV_SEMICOLON = 'csv-semicolon' as const
+const CONTRACT_CSV = 'csv' as const
+const CONTRACT_TOTAL = 'total' as const
+const CONTRACT_ACTIVE = 'active' as const
+const STATUS_SUCCESS = 'success' as const
+const CONTRACT_INACTIVE = 'inactive' as const
+const CONTRACT_LINKED = 'linked' as const
+const PREVIOUS_TRANSLATION_KEY = 'previous' as const
+const NEXT_TRANSLATION_KEY = 'next' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -46,9 +61,9 @@ export default async function BannersPage({
             where,
             include: { categories: true },
             orderBy: [
-               { sortOrder: 'asc' },
-               { createdAt: 'asc' },
-               { id: 'asc' },
+               { sortOrder: SORT_ASCENDING },
+               { createdAt: SORT_ASCENDING },
+               { id: SORT_ASCENDING },
             ],
             skip: (query.page - 1) * BANNERS_PAGE_SIZE,
             take: BANNERS_PAGE_SIZE,
@@ -56,14 +71,14 @@ export default async function BannersPage({
          prisma.banner.findMany({
             select: { id: true, sortOrder: true },
             orderBy: [
-               { sortOrder: 'asc' },
-               { createdAt: 'asc' },
-               { id: 'asc' },
+               { sortOrder: SORT_ASCENDING },
+               { createdAt: SORT_ASCENDING },
+               { id: SORT_ASCENDING },
             ],
          }),
          prisma.category.findMany({
             select: { id: true, title: true },
-            orderBy: { title: 'asc' },
+            orderBy: { title: SORT_ASCENDING },
          }),
       ])
    const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
@@ -81,7 +96,11 @@ export default async function BannersPage({
                      endpoint="/api/admin/banners/export"
                      filename="banners.csv"
                      label={t('exportCsvCount', { count: nf.format(filtered) })}
-                     formats={['xlsx', 'csv-semicolon', 'csv']}
+                     formats={[
+                        CONTRACT_XLSX,
+                        CONTRACT_CSV_SEMICOLON,
+                        CONTRACT_CSV,
+                     ]}
                      params={{
                         q: query.q,
                         status: query.status,
@@ -100,26 +119,26 @@ export default async function BannersPage({
          <AdminStats
             items={[
                {
-                  id: 'total',
+                  id: CONTRACT_TOTAL,
                   label: t('statsTotal'),
                   value: nf.format(total),
                   icon: ImageIcon,
                },
                {
-                  id: 'active',
+                  id: CONTRACT_ACTIVE,
                   label: t('statsActive'),
                   value: nf.format(active),
-                  tone: 'success',
+                  tone: STATUS_SUCCESS,
                   icon: CheckCircle2Icon,
                },
                {
-                  id: 'inactive',
+                  id: CONTRACT_INACTIVE,
                   label: t('statsInactive'),
                   value: nf.format(total - active),
                   icon: XCircleIcon,
                },
                {
-                  id: 'linked',
+                  id: CONTRACT_LINKED,
                   label: t('statsLinked'),
                   value: nf.format(linked),
                   icon: LayersIcon,
@@ -145,14 +164,14 @@ export default async function BannersPage({
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={bannersPageUrl(params, query.page - 1)}
                   >
-                     {commonT('previous')}
+                     {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </Link>
                ) : (
                   <span
                      aria-disabled="true"
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
-                     {commonT('previous')}
+                     {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </span>
                )}
                {query.page < pages ? (
@@ -160,14 +179,14 @@ export default async function BannersPage({
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={bannersPageUrl(params, query.page + 1)}
                   >
-                     {commonT('next')}
+                     {commonT(NEXT_TRANSLATION_KEY)}
                   </Link>
                ) : (
                   <span
                      aria-disabled="true"
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
-                     {commonT('next')}
+                     {commonT(NEXT_TRANSLATION_KEY)}
                   </span>
                )}
             </div>

@@ -1,5 +1,7 @@
 import prisma from '@/lib/prisma'
 
+const CONTRACT_PRODUCTID = 'productId' as const
+
 /**
  * Units sold per product across orders excluding unpaid, cancelled, denied or
  * refunding/refunded orders. Used by the Amazing Offers sell-through bar — a real number,
@@ -21,7 +23,7 @@ export async function getSoldCounts(
    if (ids.length === 0) return new Map()
 
    const grouped = await prisma.orderItem.groupBy({
-      by: ['productId'],
+      by: [CONTRACT_PRODUCTID],
       where: {
          productId: { in: ids },
          order: { status: { notIn: [...EXCLUDED_STATUSES] } },

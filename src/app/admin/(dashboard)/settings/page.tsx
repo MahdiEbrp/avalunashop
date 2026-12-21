@@ -1,12 +1,14 @@
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { rolesOf } from '@/lib/admin-scope'
 import { visibleSettingsNav } from '@/lib/admin/settings-nav'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Settings2 } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import { headers } from 'next/headers'
 import Link from 'next/link'
+
+const USER_ID_HEADER = 'x-user-id' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -15,7 +17,7 @@ export default async function SettingsPage() {
       getTranslations(MESSAGE_NAMESPACE.adminSettings),
       headers(),
    ])
-   const currentAdmin = requestHeaders.get('x-user-id')
+   const currentAdmin = requestHeaders.get(USER_ID_HEADER)
    const roles = currentAdmin ? await rolesOf(currentAdmin) : []
    const groups = visibleSettingsNav(roles)
    return (

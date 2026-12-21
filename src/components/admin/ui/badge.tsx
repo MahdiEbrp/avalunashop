@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils'
 import { type VariantProps, cva } from 'class-variance-authority'
 import * as React from 'react'
 
+const NEUTRAL_TONE = 'neutral' as const
+
 /**
  * A static badge. It is not a control: no hover, no focus, no pointer. Making
  * a badge look pressable when nothing happens is worse than leaving it flat.
@@ -90,7 +92,7 @@ export function Badge({
    children,
    ...props
 }: Readonly<BadgeProps>) {
-   const resolved = tone ?? variant ?? 'neutral'
+   const resolved = tone ?? variant ?? NEUTRAL_TONE
    const classes = cn(badgeVariants({ tone: resolved }), className)
 
    /* Only a badge that actually does something is a button. A static one stays

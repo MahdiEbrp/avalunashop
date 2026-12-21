@@ -1,16 +1,25 @@
 'use client'
 
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Separator } from '@/components/native/separator'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { type LocalCartItem } from '@/lib/cart'
 import { buildCartTotals } from '@/lib/mini-cart'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { isVariableValid } from '@/lib/utils'
 import { useCartContext } from '@/state/Cart'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
+
+const DATE_TOMAN_FORMAT = 'toman' as const
+const STATUS_LOADING = 'loading' as const
+const DEFAULT_VARIANT = 'default' as const
+const ROUTE_CHECKOUT_PATH = '/checkout' as const
+const ROUTE_LOGIN_NEXT_2FCHECKOUT_PATH = '/login?next=%2Fcheckout' as const
 
 const toman = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
@@ -23,7 +32,7 @@ export function Receipt() {
       isVariableValid(cart) && isVariableValid(cart.items) ? cart.items : []
 
    const formatPrice = (value: number) =>
-      commonT('toman', { amount: toman.format(Math.round(value)) })
+      commonT(DATE_TOMAN_FORMAT, { amount: toman.format(Math.round(value)) })
 
    /* Variant-aware: a variant's price/discount override inherits the product
       values when null — the same math the mini cart and checkout use. */
@@ -34,7 +43,7 @@ export function Receipt() {
    const hasItems = items.length > 0
 
    return (
-      <Card variant={loading ? 'loading' : 'default'} dir="rtl">
+      <Card variant={loading ? STATUS_LOADING : DEFAULT_VARIANT} dir="rtl">
          <CardHeader className="p-4 pb-0">
             <h2 className="font-bold tracking-normal">{t('summaryTitle')}</h2>
          </CardHeader>
@@ -88,7 +97,9 @@ export function Receipt() {
                <Button className="w-full" asChild>
                   <Link /* Return the shopper straight to checkout after signing in. */
                      href={
-                        authenticated ? '/checkout' : '/login?next=%2Fcheckout'
+                        authenticated
+                           ? ROUTE_CHECKOUT_PATH
+                           : ROUTE_LOGIN_NEXT_2FCHECKOUT_PATH
                      }
                      className="w-full"
                   >

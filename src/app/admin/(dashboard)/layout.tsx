@@ -9,6 +9,13 @@ import { redirect } from 'next/navigation'
 
 import { AdminShell } from './shell'
 
+const USER_ID_HEADER = 'x-user-id' as const
+const USER_ROLE_HEADER = 'x-user-role' as const
+const ADMIN_ROLE = 'admin' as const
+const CONTRACT_REFRESH = 'refresh' as const
+const ROUTE_ADMIN_LOGIN_PATH = '/admin/login' as const
+const CONTRACT_PENDINGPAYMENT = 'PendingPayment' as const
+
 async function verifyAdminLayoutAccess(): Promise<{
    ok: boolean
    sub?: string
@@ -17,8 +24,8 @@ async function verifyAdminLayoutAccess(): Promise<{
 
    /* The proxy always forwards both headers, so a role without an id means the
       request did not come through it and must fall through to the token path. */
-   const proxiedSub = headerStore.get('x-user-id')
-   if (headerStore.get('x-user-role') === 'admin' && proxiedSub) {
+   const proxiedSub = headerStore.get(USER_ID_HEADER)
+   if (headerStore.get(USER_ROLE_HEADER) === ADMIN_ROLE && proxiedSub) {
       return { ok: true, sub: proxiedSub }
    }
 
@@ -29,13 +36,17 @@ async function verifyAdminLayoutAccess(): Promise<{
 
    try {
       const claims = await verifyJWT(token)
-      if (!claims.sub || claims.role !== 'admin' || claims.type === 'refresh') {
+      if (
+         !claims.sub ||
+         claims.role !== ADMIN_ROLE ||
+         claims.type === CONTRACT_REFRESH
+      ) {
          return { ok: false }
       }
       if (
          await isSessionRevoked({
             sub: claims.sub,
-            role: 'admin',
+            role: ADMIN_ROLE,
             jti: claims.jti,
             iat: claims.iat,
          })
@@ -56,7 +67,7 @@ export default async function DashboardLayout({
    const access = await verifyAdminLayoutAccess()
 
    if (!access.ok) {
-      redirect('/admin/login')
+      redirect(ROUTE_ADMIN_LOGIN_PATH)
    }
 
    /* A profile failure must not blank the panel: the name is decoration and
@@ -69,7 +80,7 @@ export default async function DashboardLayout({
          that already runs on every admin page, rather than in each screen.
          A failure is not worth failing the shell over: the pill is a hint. */
       prisma.order
-         .count({ where: { status: 'PendingPayment' } })
+         .count({ where: { status: CONTRACT_PENDINGPAYMENT } })
          .catch(() => 0),
    ])
 
