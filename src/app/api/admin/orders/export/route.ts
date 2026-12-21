@@ -6,6 +6,23 @@ import {
    parseOrdersQuery,
 } from '@/lib/admin/orders'
 import prisma from '@/lib/prisma'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
+
+const ORDERS = 'orders' as const
+const ORDERS_EXPORT = 'orders-export' as const
+const TEXT = 'text' as const
+const NUMBER = 'number' as const
+const DATE = 'date' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_api_admin_orders_export_route' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 export const runtime = 'nodejs'
 interface Row {
@@ -26,10 +43,10 @@ interface Row {
 }
 const address = (row: Row) => readAddressSnapshot(row.shippingAddressSnapshot)
 export const GET = createExportRoute<ReturnType<typeof parseOrdersQuery>, Row>({
-   section: 'orders',
-   rateKey: 'orders-export',
-   filenameBase: 'orders',
-   sheetName: 'سفارش‌ها',
+   section: ORDERS,
+   rateKey: ORDERS_EXPORT,
+   filenameBase: ORDERS,
+   sheetName: runtimeT('sheetNameLine32'),
    sensitive: true,
    parse: parseOrdersQuery,
    count: (query) => prisma.order.count({ where: buildOrderWhere(query) }),
@@ -58,35 +75,53 @@ export const GET = createExportRoute<ReturnType<typeof parseOrdersQuery>, Row>({
          take,
       }),
    columns: [
-      { header: 'شناسه', value: (row) => row.id, kind: 'text' },
-      { header: 'شماره سفارش', value: (row) => row.number, kind: 'number' },
-      { header: 'مشتری', value: (row) => row.user.name },
-      { header: 'تلفن مشتری', value: (row) => row.user.phone, kind: 'text' },
-      { header: 'وضعیت', value: (row) => row.status },
-      { header: 'مبلغ (تومان)', value: (row) => row.payable, kind: 'number' },
-      { header: 'پرداخت‌شده', value: (row) => (row.isPaid ? 'بله' : 'خیر') },
+      { header: runtimeT('headerLine61'), value: (row) => row.id, kind: TEXT },
       {
-         header: 'شهر ارسال',
+         header: runtimeT('headerLine62'),
+         value: (row) => row.number,
+         kind: NUMBER,
+      },
+      { header: runtimeT('headerLine63'), value: (row) => row.user.name },
+      {
+         header: runtimeT('headerLine64'),
+         value: (row) => row.user.phone,
+         kind: TEXT,
+      },
+      { header: runtimeT('headerLine65'), value: (row) => row.status },
+      {
+         header: runtimeT('headerLine66'),
+         value: (row) => row.payable,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine67'),
+         value: (row) =>
+            row.isPaid
+               ? runtimeT('messageLine67')
+               : runtimeT('messageLine67_2'),
+      },
+      {
+         header: runtimeT('headerLine69'),
          value: (row) => address(row)?.city ?? row.address?.city,
       },
       {
-         header: 'آدرس کامل ارسال',
+         header: runtimeT('headerLine73'),
          value: (row) => address(row)?.address ?? row.address?.address,
       },
       {
-         header: 'کد پستی',
+         header: runtimeT('headerLine77'),
          value: (row) => address(row)?.postalCode ?? row.address?.postalCode,
-         kind: 'text',
+         kind: TEXT,
       },
       {
-         header: 'تلفن تحویل‌گیرنده',
+         header: runtimeT('headerLine82'),
          value: (row) => address(row)?.phone ?? row.address?.phone,
-         kind: 'text',
+         kind: TEXT,
       },
       {
-         header: 'تاریخ ثبت (شمسی)',
+         header: runtimeT('headerLine87'),
          value: (row) => row.createdAt,
-         kind: 'date',
+         kind: DATE,
       },
    ],
 })

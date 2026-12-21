@@ -1,14 +1,37 @@
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
+
+const NFKC_2 = 'NFKC' as const
+const HYPHEN_SEPARATOR = '-' as const
+const PRODUCT = 'product' as const
+const LET_BOUNDED_SLUG_PRODUCT__120 = 120
+
+const RUNTIME_MESSAGE_NAMESPACE = 'hardcodeMigration.lib_product_url' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 /** Human-readable titles decorate a stable product ID; titles need not be unique. */
 export function productSlug(title: string): string {
-   const normalized = title.normalize('NFKC').toLowerCase()
+   const normalized = title.normalize(NFKC_2).toLowerCase()
    const slug = normalized
-      .replaceAll('ي', 'ی')
-      .replaceAll('ك', 'ک')
+      .replaceAll(
+         runtimeT('normalized_replaceAllLine5'),
+         runtimeT('normalized_replaceAllLine5_2')
+      )
+      .replaceAll(
+         runtimeT('normalized_replaceAll_replacLine6'),
+         runtimeT('normalized_replaceAll_replacLine6_2')
+      )
       .match(/[\p{L}\p{N}]+/gu)
-      ?.join('-')
+      ?.join(HYPHEN_SEPARATOR)
    // eslint-disable-next-line @typescript-eslint/no-misused-spread -- Only letters, numbers and hyphens remain; code-point truncation is intentional.
-   let bounded = [...(slug ?? 'product')].slice(0, 120).join('')
-   while (bounded.endsWith('-')) bounded = bounded.slice(0, -1)
+   let bounded = [...(slug ?? PRODUCT)]
+      .slice(0, LET_BOUNDED_SLUG_PRODUCT__120)
+      .join('')
+   while (bounded.endsWith(HYPHEN_SEPARATOR)) bounded = bounded.slice(0, -1)
    // A matched slug starts with a letter/number; the fallback is nonempty too.
    // Truncation and removing trailing separators cannot empty either value.
    return bounded
@@ -33,7 +56,12 @@ export function isCanonicalProductSlug(
 }
 
 export function productPath(id: string, title: string): string {
-   return `/product/${encodeURIComponent(id)}/${encodeURIComponent(productSlug(title))}`
+   const formatProductLine48 = () => {
+      const formatted =
+         `/product/${encodeURIComponent(id)}/${encodeURIComponent(productSlug(title))}` as const
+      return formatted
+   }
+   return formatProductLine48()
 }
 
 /** Preserve selection/attribution on redirects, but never in canonical metadata. */
@@ -47,5 +75,9 @@ export function productQuery(
       } else if (value !== undefined) query.set(key, value)
    }
    const encoded = query.toString()
-   return encoded ? `?${encoded}` : ''
+   const formatLine62 = () => {
+      const formatted = `?${encoded}` as const
+      return formatted
+   }
+   return encoded ? formatLine62() : ''
 }

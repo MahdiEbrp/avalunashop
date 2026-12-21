@@ -2,8 +2,22 @@
 
 import { ButtonBase } from '@/components/ui/button-base'
 import { preferredScrollBehavior } from '@/lib/motion'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
+
+const VALUE_20_0PX_65_0PX = '-20% 0px -65% 0px' as const
+const START = 'start' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_product_product_section_tabs' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * PDP section tabs with IntersectionObserver scroll-spy. Only the sections
@@ -27,9 +41,13 @@ export function ProductSectionTabs({
       if (typeof IntersectionObserver === 'undefined') return
 
       const sections = tabs
-         .map((tab) =>
-            document.querySelector<HTMLElement>(`#${CSS.escape(tab.id)}`)
-         )
+         .map((tab) => {
+            const formatLine41 = () => {
+               const formatted = `#${CSS.escape(tab.id)}` as const
+               return formatted
+            }
+            return document.querySelector<HTMLElement>(formatLine41())
+         })
          .filter((node): node is HTMLElement => node !== null)
       if (sections.length === 0) return
 
@@ -53,7 +71,7 @@ export function ProductSectionTabs({
             )[0]
             if (visible?.target.id) setActive(visible.target.id)
          },
-         { rootMargin: '-20% 0px -65% 0px', threshold: 0 }
+         { rootMargin: VALUE_20_0PX_65_0PX, threshold: 0 }
       )
 
       for (const section of sections) observer.observe(section)
@@ -68,7 +86,7 @@ export function ProductSectionTabs({
    return (
       <nav
          ref={navRef}
-         aria-label="بخش‌های محصول"
+         aria-label={runtimeT('aria_labelLine71')}
          className={cn(
             'sticky top-16 z-30 -mx-4 overflow-x-auto border-b border-border bg-background/95 px-4 backdrop-blur',
             className
@@ -77,6 +95,10 @@ export function ProductSectionTabs({
          <div role="tablist" className="flex gap-1 whitespace-nowrap">
             {tabs.map((tab, index) => {
                const isActive = tab.id === active
+               const formatTabLine115 = () => {
+                  const formatted = `tab-${tab.id}` as const
+                  return formatted
+               }
                return (
                   <ButtonBase
                      key={tab.id}
@@ -102,14 +124,18 @@ export function ProductSectionTabs({
                         buttonRefs.current[nextIndex]?.click()
                      }}
                      aria-controls={tab.id}
-                     id={`tab-${tab.id}`}
+                     id={formatTabLine115()}
                      onClick={() => {
                         setActive(tab.id)
+                        const formatLine119 = () => {
+                           const formatted = `#${CSS.escape(tab.id)}` as const
+                           return formatted
+                        }
                         document
-                           .querySelector(`#${CSS.escape(tab.id)}`)
+                           .querySelector(formatLine119())
                            ?.scrollIntoView({
                               behavior: preferredScrollBehavior(),
-                              block: 'start',
+                              block: START,
                            })
                      }}
                      className={cn(

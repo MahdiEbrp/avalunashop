@@ -124,12 +124,11 @@ describe('storefront shell', () => {
       prismaMock.product.findMany.mockResolvedValue([])
       await StoreLayout({ children: <p>child</p> })
       expect(prismaMock.$queryRaw).toHaveBeenCalled()
-      const query = prismaMock.$queryRaw.mock
-         .calls[1][0] as TemplateStringsArray
-      expect(query.join('')).toContain(
+      const query = prismaMock.$queryRaw.mock.calls[1][0] as { sql: string }
+      expect(query.sql).toContain(
          `p."status" = 'PUBLISHED' AND p."isAvailable" = true`
       )
-      expect(query.join('')).toContain('LIMIT 4')
+      expect(query.sql).toContain('LIMIT 4')
       expect(prismaMock.product.findMany).not.toHaveBeenCalled()
    })
 

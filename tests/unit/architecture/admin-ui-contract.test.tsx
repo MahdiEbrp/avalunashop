@@ -119,9 +119,10 @@ describe('admin UI architecture contract', () => {
       expect(library).toContain('endpoint="/api/admin/media/export"')
       expect(library).toContain('filename="media-library.csv"')
       expect(library).toContain('params={exportParams}')
-      expect(library).toContain("unused: unused ? '1' : undefined")
+      expect(library).toContain('unused: unused ? VALUE_1 : undefined')
+      expect(library).toContain("const VALUE_1 = '1'")
       expect(library).toContain(
-         'minBytes: large ? String(1024 * 1024) : undefined'
+         'String(BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE)'
       )
    })
 })

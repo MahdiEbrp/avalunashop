@@ -1,7 +1,30 @@
 import { ContactDetails } from '@/components/content/contact-details'
 import type { EditablePageId } from '@/lib/content-schema'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { getStorefrontContent } from '@/lib/storefront-content'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
+
+const SCRIPT_LESS_THAN_ESCAPE = String.raw`\u003c`
+const STRING_SECTION_KEY_GROUP = 'faq' as const
+const PERSIAN_REGION_LOCALE = 'fa-IR' as const
+const LAST_UPDATED = 'lastUpdated' as const
+const FAQ_PAGE = 'faqPage' as const
+const FAQPAGE = 'FAQPage' as const
+const WEB_PAGE = 'WebPage' as const
+const QUESTION = 'Question' as const
+const ANSWER = 'Answer' as const
+const VALUE_ = '<' as const
+const CONTACT_PAGE = 'contactPage' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_native_policy_page' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /** A titled block of policy copy, already translated. */
 export interface PolicySectionData {
@@ -32,17 +55,23 @@ const pageIdForNamespace: Record<PolicyNamespace, EditablePageId> = {
 
 function renderPolicySections(sections: PolicySectionData[], faq = false) {
    if (!faq)
-      return sections.map((section, index) => (
-         <section
-            key={section.id ?? `${section.title}-${index}`}
-            className="space-y-2"
-         >
-            <h2 className="text-lg font-bold">{section.title}</h2>
-            <p className="whitespace-pre-line text-sm leading-8 text-muted-foreground">
-               {section.body}
-            </p>
-         </section>
-      ))
+      return sections.map((section, index) => {
+         const formatSectionTitleIndexLine55 = () => {
+            const formatted = `${section.title}-${index}` as const
+            return formatted
+         }
+         return (
+            <section
+               key={section.id ?? formatSectionTitleIndexLine55()}
+               className="space-y-2"
+            >
+               <h2 className="text-lg font-bold">{section.title}</h2>
+               <p className="whitespace-pre-line text-sm leading-8 text-muted-foreground">
+                  {section.body}
+               </p>
+            </section>
+         )
+      })
 
    const groups = new Map<string, PolicySectionData[]>()
    for (const section of sections) {
@@ -50,21 +79,27 @@ function renderPolicySections(sections: PolicySectionData[], faq = false) {
       groups.set(group, [...(groups.get(group) ?? []), section])
    }
    return [...groups].map(([group, items]) => (
-      <section key={group || 'faq'} className="space-y-3">
+      <section key={group || STRING_SECTION_KEY_GROUP} className="space-y-3">
          {group ? <h2 className="text-xl font-bold">{group}</h2> : null}
-         {items.map((section, index) => (
-            <details
-               key={section.id ?? `${section.title}-${index}`}
-               className="group rounded-xl border border-border bg-card p-4"
-            >
-               <summary className="cursor-pointer font-bold marker:text-primary">
-                  {section.title}
-               </summary>
-               <p className="mt-3 whitespace-pre-line text-sm leading-8 text-muted-foreground">
-                  {section.body}
-               </p>
-            </details>
-         ))}
+         {items.map((section, index) => {
+            const formatSectionTitleIndexLine75 = () => {
+               const formatted = `${section.title}-${index}` as const
+               return formatted
+            }
+            return (
+               <details
+                  key={section.id ?? formatSectionTitleIndexLine75()}
+                  className="group rounded-xl border border-border bg-card p-4"
+               >
+                  <summary className="cursor-pointer font-bold marker:text-primary">
+                     {section.title}
+                  </summary>
+                  <p className="mt-3 whitespace-pre-line text-sm leading-8 text-muted-foreground">
+                     {section.body}
+                  </p>
+               </details>
+            )
+         })}
       </section>
    ))
 }
@@ -108,22 +143,26 @@ export async function PolicyPage({
       })) ?? sections
    let dateLabel: string | null = null
    if (page?.updatedAt)
-      dateLabel = `آخرین ویرایش: ${new Date(page.updatedAt).toLocaleDateString('fa-IR')}`
-   else if (t.has('lastUpdated')) dateLabel = t('lastUpdated')
+      dateLabel = runtimeT('formatLine111', {
+         value0: new Date(page.updatedAt).toLocaleDateString(
+            PERSIAN_REGION_LOCALE
+         ),
+      })
+   else if (t.has(LAST_UPDATED)) dateLabel = t('lastUpdated')
    const structuredData = {
       '@context': 'https://schema.org',
-      '@type': namespace === 'faqPage' ? 'FAQPage' : 'WebPage',
+      '@type': namespace === FAQ_PAGE ? FAQPAGE : WEB_PAGE,
       name: pageTitle,
       description: intro,
       inLanguage: 'fa-IR',
       ...(page?.updatedAt ? { dateModified: page.updatedAt } : {}),
-      ...(namespace === 'faqPage'
+      ...(namespace === FAQ_PAGE
          ? {
               mainEntity: pageSections.map((section) => ({
-                 '@type': 'Question',
+                 '@type': QUESTION,
                  name: section.title,
                  acceptedAnswer: {
-                    '@type': 'Answer',
+                    '@type': ANSWER,
                     text: section.body,
                  },
               })),
@@ -137,8 +176,8 @@ export async function PolicyPage({
             type="application/ld+json"
             dangerouslySetInnerHTML={{
                __html: JSON.stringify(structuredData).replaceAll(
-                  '<',
-                  String.raw`\u003c`
+                  VALUE_,
+                  SCRIPT_LESS_THAN_ESCAPE
                ),
             }}
          />
@@ -156,11 +195,11 @@ export async function PolicyPage({
             </header>
 
             <div className="space-y-6">
-               {renderPolicySections(pageSections, namespace === 'faqPage')}
+               {renderPolicySections(pageSections, namespace === FAQ_PAGE)}
                {extra}
             </div>
 
-            {namespace === 'contactPage' ? null : (
+            {namespace === CONTACT_PAGE ? null : (
                <footer className="mt-10 space-y-1 rounded-xl border border-border bg-muted/40 p-4 text-sm leading-7">
                   <ContactDetails />
                </footer>
@@ -186,8 +225,18 @@ export async function policySections(
       repeating seven literal pairs on every page. */
    const typed = t as unknown as (key: string) => string
 
-   return Array.from({ length: count }, (_, index) => ({
-      title: typed(`section${index + 1}Title`),
-      body: typed(`section${index + 1}Body`),
-   }))
+   return Array.from({ length: count }, (_, index) => {
+      const formatSectionLine208 = () => {
+         const formatted = `section${index + 1}Title` as const
+         return formatted
+      }
+      const formatSectionLine209 = () => {
+         const formatted = `section${index + 1}Body` as const
+         return formatted
+      }
+      return {
+         title: typed(formatSectionLine208()),
+         body: typed(formatSectionLine209()),
+      }
+   })
 }

@@ -1,5 +1,27 @@
 import { createExportRoute } from '@/lib/admin/export'
 import prisma from '@/lib/prisma'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
+
+const PERCENT_SCALE = 100
+const ACTIVE = 'active' as const
+const INACTIVE = 'inactive' as const
+const INSENSITIVE = 'insensitive' as const
+const SHIPPING_METHODS = 'shipping-methods' as const
+const SHIPPING_METHODS_EXPORT = 'shipping-methods-export' as const
+const SORT_ASCENDING = 'asc' as const
+const TEXT = 'text' as const
+const NUMBER = 'number' as const
+const DATE = 'date' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_api_admin_shipping_methods_export_route' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 export const runtime = 'nodejs'
 const shippingTypes = {
@@ -21,9 +43,9 @@ interface ShippingRow {
    createdAt: Date
 }
 const parse = (params: Record<string, string>) => ({
-   q: params.q?.trim().slice(0, 100),
+   q: params.q?.trim().slice(0, PERCENT_SCALE),
    status:
-      params.status === 'active' || params.status === 'inactive'
+      params.status === ACTIVE || params.status === INACTIVE
          ? params.status
          : undefined,
    type: shippingTypes[params.type as keyof typeof shippingTypes],
@@ -32,19 +54,19 @@ const where = (query: ReturnType<typeof parse>) => ({
    ...(query.q
       ? {
            OR: [
-              { title: { contains: query.q, mode: 'insensitive' as const } },
-              { code: { contains: query.q, mode: 'insensitive' as const } },
+              { title: { contains: query.q, mode: INSENSITIVE } },
+              { code: { contains: query.q, mode: INSENSITIVE } },
            ],
         }
       : {}),
-   ...(query.status ? { isActive: query.status === 'active' } : {}),
+   ...(query.status ? { isActive: query.status === ACTIVE } : {}),
    ...(query.type ? { type: query.type } : {}),
 })
 export const GET = createExportRoute<ReturnType<typeof parse>, ShippingRow>({
-   section: 'shipping-methods',
-   rateKey: 'shipping-methods-export',
-   filenameBase: 'shipping-methods',
-   sheetName: 'ارسال',
+   section: SHIPPING_METHODS,
+   rateKey: SHIPPING_METHODS_EXPORT,
+   filenameBase: SHIPPING_METHODS,
+   sheetName: runtimeT('sheetNameLine47'),
    parse,
    count: (query) => prisma.shippingMethod.count({ where: where(query) }),
    fetch: (query, take) =>
@@ -62,29 +84,56 @@ export const GET = createExportRoute<ReturnType<typeof parse>, ShippingRow>({
             allowedCityIds: true,
             createdAt: true,
          },
-         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+         orderBy: [
+            { sortOrder: SORT_ASCENDING },
+            { createdAt: SORT_ASCENDING },
+         ],
          take,
       }),
    columns: [
-      { header: 'شناسه', value: (row) => row.id, kind: 'text' },
-      { header: 'نام', value: (row) => row.title, kind: 'text' },
-      { header: 'کد', value: (row) => row.code, kind: 'text' },
-      { header: 'نوع', value: (row) => row.type, kind: 'text' },
-      { header: 'مبلغ (تومان)', value: (row) => row.amount, kind: 'number' },
-      { header: 'وضعیت', value: (row) => (row.isActive ? 'فعال' : 'غیرفعال') },
+      { header: runtimeT('headerLine69'), value: (row) => row.id, kind: TEXT },
       {
-         header: 'استان‌های مجاز',
-         value: (row) => row.allowedProvinceIds.join('، '),
+         header: runtimeT('headerLine70'),
+         value: (row) => row.title,
+         kind: TEXT,
       },
       {
-         header: 'شهرهای مجاز',
+         header: runtimeT('headerLine71'),
+         value: (row) => row.code,
+         kind: TEXT,
+      },
+      {
+         header: runtimeT('headerLine72'),
+         value: (row) => row.type,
+         kind: TEXT,
+      },
+      {
+         header: runtimeT('headerLine73'),
+         value: (row) => row.amount,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine74'),
          value: (row) =>
-            [...row.allowedCityIds, ...row.allowedCities].join('، '),
+            row.isActive
+               ? runtimeT('messageLine74')
+               : runtimeT('messageLine74_2'),
       },
       {
-         header: 'تاریخ ایجاد (شمسی)',
+         header: runtimeT('headerLine76'),
+         value: (row) => row.allowedProvinceIds.join(runtimeT('joinLine77')),
+      },
+      {
+         header: runtimeT('headerLine80'),
+         value: (row) =>
+            [...row.allowedCityIds, ...row.allowedCities].join(
+               runtimeT('joinLine77')
+            ),
+      },
+      {
+         header: runtimeT('headerLine85'),
          value: (row) => row.createdAt,
-         kind: 'date',
+         kind: DATE,
       },
    ],
 })

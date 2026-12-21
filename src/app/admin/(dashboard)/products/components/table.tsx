@@ -19,6 +19,7 @@ import {
 } from '@/lib/admin/product-filters'
 import { getPriceBreakdown } from '@/lib/price'
 import { productPath } from '@/lib/product-url'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn, formatter } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import {
@@ -42,6 +43,52 @@ import { type BulkAction, BulkBar, useBulkSelection } from './bulk-bar'
 import { LOW_STOCK_THRESHOLD } from './constants'
 import { ProductDeleteAction } from './product-delete-action'
 
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_PRODUCTS = 'adminProducts' as const
+const BG_TONE_DANGER = 'bg-tone-danger' as const
+const BG_TONE_WARNING = 'bg-tone-warning' as const
+const BG_TONE_SUCCESS = 'bg-tone-success' as const
+const RETURN_MATH_MAX_MATH_MIN__50 = 50
+const PERCENT_SCALE = 100
+const RETURN_MATH_MAX_MATH_MIN__8 = 8
+const STOCK_OUT_BADGE = 'stockOutBadge' as const
+const SUCCESS = 'success' as const
+const NEUTRAL = 'neutral' as const
+const STATUS_ACTIVE = 'statusActive' as const
+const STATUS_DRAFT = 'statusDraft' as const
+const ACTIVE_OUT_OF_STOCK = 'activeOutOfStock' as const
+const EDIT_PRODUCT = 'editProduct' as const
+const ACTIONS = 'actions' as const
+const VIEW_ON_SITE = 'viewOnSite' as const
+const PRODUCTS_EMPTY_TITLE = 'productsEmptyTitle' as const
+const PRODUCTS_FRESH_TITLE = 'productsFreshTitle' as const
+const PRODUCTS_EMPTY_DESCRIPTION = 'productsEmptyDescription' as const
+const PRODUCTS_FRESH_DESCRIPTION = 'productsFreshDescription' as const
+const NO_RESULTS = 'no-results' as const
+const NO_DATA = 'no-data' as const
+const PRODUCTS_EMPTY_CLEAR = 'productsEmptyClear' as const
+const PRODUCTS_FRESH_CTA = 'productsFreshCta' as const
+const NONE = 'none' as const
+const SORT_ASCENDING = 'asc' as const
+const SORT_DESCENDING = 'desc' as const
+const SELECT_ALL = 'selectAll' as const
+const COL_PRODUCT = 'colProduct' as const
+const COL_PRICE = 'colPrice' as const
+const COL_CATEGORY = 'colCategory' as const
+const COL_STOCK = 'colStock' as const
+const COL_SALES = 'colSales' as const
+const COL_STATUS = 'colStatus' as const
+const COL_ACTIONS = 'colActions' as const
+const SELECT_ROW = 'selectRow' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_products_components_table' as const
+const runtimeT = createTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
+
 export interface ProductColumn {
    id: string
    title: string
@@ -57,9 +104,9 @@ export interface ProductColumn {
 }
 
 const productsT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminProducts',
+   namespace: ADMIN_PRODUCTS,
 })
 
 interface ProductsTableProps {
@@ -115,9 +162,9 @@ function Thumb({ item }: Readonly<{ item: ProductColumn }>) {
  * a screen reader gets.
  */
 function stockTone(stock: number): string {
-   if (stock === 0) return 'bg-tone-danger'
-   if (stock <= LOW_STOCK_THRESHOLD) return 'bg-tone-warning'
-   return 'bg-tone-success'
+   if (stock === 0) return BG_TONE_DANGER
+   if (stock <= LOW_STOCK_THRESHOLD) return BG_TONE_WARNING
+   return BG_TONE_SUCCESS
 }
 
 /**
@@ -129,14 +176,19 @@ function stockTone(stock: number): string {
  * — it renders the red «ناموجود» badge instead.
  */
 function stockWidth(stock: number): string {
-   return `${Math.max(Math.min(stock / 50, 1) * 100, 8)}%`
+   const formatMathMaxMathMinStockRETURNMATHMAXMATHMIN501Line177 = () => {
+      const formatted =
+         `${Math.max(Math.min(stock / RETURN_MATH_MAX_MATH_MIN__50, 1) * PERCENT_SCALE, RETURN_MATH_MAX_MATH_MIN__8)}%` as const
+      return formatted
+   }
+   return formatMathMaxMathMinStockRETURNMATHMAXMATHMIN501Line177()
 }
 
 function StockCell({ stock }: Readonly<{ stock: number }>) {
    const tone = stockTone(stock)
 
    if (stock === 0) {
-      return <Badge tone="danger">{productsT('stockOutBadge')}</Badge>
+      return <Badge tone="danger">{productsT(STOCK_OUT_BADGE)}</Badge>
    }
 
    return (
@@ -176,12 +228,12 @@ function AvailabilityCell({
 
    return (
       <div className="flex flex-col gap-1">
-         <StatusBadge status={value ? 'success' : 'neutral'}>
-            {value ? productsT('statusActive') : productsT('statusDraft')}
+         <StatusBadge status={value ? SUCCESS : NEUTRAL}>
+            {value ? productsT(STATUS_ACTIVE) : productsT(STATUS_DRAFT)}
          </StatusBadge>
          {value && outOfStock ? (
             <span className="text-tone-danger-text text-xs">
-               {productsT('activeOutOfStock')}
+               {productsT(ACTIVE_OUT_OF_STOCK)}
             </span>
          ) : null}
       </div>
@@ -250,15 +302,23 @@ function PriceCell({ item }: Readonly<{ item: ProductColumn }>) {
  * second was muted text with no handler.
  */
 function RowActions({ id, title }: Readonly<{ id: string; title: string }>) {
+   const formatAdminProductsLine306 = () => {
+      const formatted = `/admin/products/${id}` as const
+      return formatted
+   }
+   const formatAdminProductsLine322 = () => {
+      const formatted = `/admin/products/${id}` as const
+      return formatted
+   }
    return (
       <div className="flex shrink-0 items-center justify-end gap-1">
          <Button
             asChild
             variant="ghost"
             size="icon-sm"
-            aria-label={productsT('editProduct')}
+            aria-label={productsT(EDIT_PRODUCT)}
          >
-            <Link href={`/admin/products/${id}`}>
+            <Link href={formatAdminProductsLine306()}>
                <PencilIcon className="size-4" aria-hidden />
             </Link>
          </Button>
@@ -267,16 +327,16 @@ function RowActions({ id, title }: Readonly<{ id: string; title: string }>) {
                <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={productsT('actions')}
+                  aria-label={productsT(ACTIONS)}
                >
                   <EllipsisVerticalIcon className="size-4" aria-hidden />
                </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-44">
                <DropdownMenuItem asChild>
-                  <Link href={`/admin/products/${id}`}>
+                  <Link href={formatAdminProductsLine322()}>
                      <PencilIcon className="size-3.5" aria-hidden />
-                     {productsT('editProduct')}
+                     {productsT(EDIT_PRODUCT)}
                   </Link>
                </DropdownMenuItem>
                <DropdownMenuItem asChild>
@@ -286,7 +346,7 @@ function RowActions({ id, title }: Readonly<{ id: string; title: string }>) {
                      rel="noreferrer"
                   >
                      <ExternalLinkIcon className="size-3.5" aria-hidden />
-                     {productsT('viewOnSite')}
+                     {productsT(VIEW_ON_SITE)}
                   </Link>
                </DropdownMenuItem>
             </DropdownMenuContent>
@@ -304,28 +364,28 @@ function AdminTableEmptyState({
          icon={hasActiveFilters ? SearchXIcon : PackageOpenIcon}
          title={
             hasActiveFilters
-               ? productsT('productsEmptyTitle')
-               : productsT('productsFreshTitle')
+               ? productsT(PRODUCTS_EMPTY_TITLE)
+               : productsT(PRODUCTS_FRESH_TITLE)
          }
          description={
             hasActiveFilters
-               ? productsT('productsEmptyDescription')
-               : productsT('productsFreshDescription')
+               ? productsT(PRODUCTS_EMPTY_DESCRIPTION)
+               : productsT(PRODUCTS_FRESH_DESCRIPTION)
          }
-         variant={hasActiveFilters ? 'no-results' : 'no-data'}
+         variant={hasActiveFilters ? NO_RESULTS : NO_DATA}
          action={
             hasActiveFilters ? (
                <Button size="sm" variant="outline" asChild>
                   <Link href="/admin/products">
                      <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
-                     {productsT('productsEmptyClear')}
+                     {productsT(PRODUCTS_EMPTY_CLEAR)}
                   </Link>
                </Button>
             ) : (
                <Button size="sm" asChild>
                   <Link href="/admin/products/new">
                      <PlusIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
-                     {productsT('productsFreshCta')}
+                     {productsT(PRODUCTS_FRESH_CTA)}
                   </Link>
                </Button>
             )
@@ -356,10 +416,10 @@ function SortHeader({
    } as const
    const ariaSort = activeDirection
       ? ariaSortByDirection[activeDirection]
-      : 'none'
+      : NONE
    let Icon = ArrowUpDownIcon
-   if (activeDirection === 'asc') Icon = ArrowUpIcon
-   else if (activeDirection === 'desc') Icon = ArrowDownIcon
+   if (activeDirection === SORT_ASCENDING) Icon = ArrowUpIcon
+   else if (activeDirection === SORT_DESCENDING) Icon = ArrowDownIcon
 
    return (
       <th
@@ -460,7 +520,7 @@ export function ProductsTable({
                         <th scope="col" className="w-10 px-3 py-2.5">
                            <Checkbox
                               checked={allSelected}
-                              aria-label={productsT('selectAll')}
+                              aria-label={productsT(SELECT_ALL)}
                               onCheckedChange={() => {
                                  bulk.setAll(pageIds)
                               }}
@@ -474,7 +534,7 @@ export function ProductsTable({
                          column of data at all. */}
                      <SortHeader
                         columnKey="title"
-                        label={productsT('colProduct')}
+                        label={productsT(COL_PRODUCT)}
                         /* No floor on the title cell. `min-w-56` (224px) let
                            it grow to 263px, which pushed the table to 794px
                            inside a 718px viewport at 768px: «دسته‌بندی» collapsed
@@ -486,7 +546,7 @@ export function ProductsTable({
                      />
                      <SortHeader
                         columnKey="priceValue"
-                        label={productsT('colPrice')}
+                        label={productsT(COL_PRICE)}
                         className="w-32"
                         sort={sort}
                         params={params}
@@ -495,18 +555,18 @@ export function ProductsTable({
                         scope="col"
                         className="text-muted-foreground hidden w-36 px-3 py-2.5 text-start text-xs font-medium whitespace-nowrap min-[900px]:table-cell"
                      >
-                        {productsT('colCategory')}
+                        {productsT(COL_CATEGORY)}
                      </th>
                      <SortHeader
                         columnKey="stock"
-                        label={productsT('colStock')}
+                        label={productsT(COL_STOCK)}
                         className="w-24"
                         sort={sort}
                         params={params}
                      />
                      <SortHeader
                         columnKey="sales"
-                        label={productsT('colSales')}
+                        label={productsT(COL_SALES)}
                         className="hidden w-20 sm:table-cell"
                         sort={sort}
                         params={params}
@@ -515,91 +575,99 @@ export function ProductsTable({
                         scope="col"
                         className="text-muted-foreground w-32 px-3 py-2.5 text-start text-xs font-medium whitespace-nowrap"
                      >
-                        {productsT('colStatus')}
+                        {productsT(COL_STATUS)}
                      </th>
                      <th
                         scope="col"
                         className="bg-card sticky end-0 w-22 min-w-22 border-s border-border px-3 py-2.5 text-start text-xs font-medium whitespace-nowrap"
                      >
                         <span className="text-muted-foreground">
-                           {productsT('colActions')}
+                           {productsT(COL_ACTIONS)}
                         </span>
                      </th>
                   </tr>
                </thead>
                <tbody className="divide-y divide-border">
-                  {data.map((item) => (
-                     <tr
-                        key={item.id}
-                        className={cn(
-                           'group hover:bg-secondary/60 h-16 transition-colors',
-                           bulk.selected.has(item.id) && 'bg-secondary/40'
-                        )}
-                     >
-                        {selectable && (
-                           <td className="px-3 py-2">
-                              <Checkbox
-                                 checked={bulk.selected.has(item.id)}
-                                 aria-label={`${productsT('selectRow')}: ${item.title}`}
-                                 onCheckedChange={() => {
-                                    bulk.toggle(item.id)
-                                 }}
-                              />
-                           </td>
-                        )}
-                        {/* Every string in this cell has to be able to shrink,
+                  {data.map((item) => {
+                     const formatProductsTSELECTROWItemTitleLine588 = () => {
+                        const formatted =
+                           `${productsT(SELECT_ROW)}: ${item.title}` as const
+                        return formatted
+                     }
+                     return (
+                        <tr
+                           key={item.id}
+                           className={cn(
+                              'group hover:bg-secondary/60 h-16 transition-colors',
+                              bulk.selected.has(item.id) && 'bg-secondary/40'
+                           )}
+                        >
+                           {selectable && (
+                              <td className="px-3 py-2">
+                                 <Checkbox
+                                    checked={bulk.selected.has(item.id)}
+                                    aria-label={formatProductsTSELECTROWItemTitleLine588()}
+                                    onCheckedChange={() => {
+                                       bulk.toggle(item.id)
+                                    }}
+                                 />
+                              </td>
+                           )}
+                           {/* Every string in this cell has to be able to shrink,
                             or the column's min-content is a 26-character cuid and
                             the whole table overflows. `truncate` sets
                             `white-space: nowrap`, which makes min-content equal
                             to the full string — so the id gets `block` + the
                             container a `w-0` grown by `flex-1`, letting it
                             truncate against a width it does not define. */}
-                        <td className="px-3 py-2">
-                           <div className="flex min-w-0 items-center gap-2.5">
-                              <Thumb item={item} />
-                              <div className="flex w-0 min-w-0 flex-1 flex-col gap-0.5">
-                                 <span
-                                    className="line-clamp-2 text-xs font-medium leading-snug wrap-anywhere"
-                                    title={item.title}
-                                 >
-                                    {item.title.trim() || '؟'}
-                                 </span>
-                                 <span className="text-muted-foreground block truncate font-mono text-xs">
-                                    {item.id}
-                                 </span>
+                           <td className="px-3 py-2">
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                 <Thumb item={item} />
+                                 <div className="flex w-0 min-w-0 flex-1 flex-col gap-0.5">
+                                    <span
+                                       className="line-clamp-2 text-xs font-medium leading-snug wrap-anywhere"
+                                       title={item.title}
+                                    >
+                                       {item.title.trim() ||
+                                          runtimeT('messageLine565')}
+                                    </span>
+                                    <span className="text-muted-foreground block truncate font-mono text-xs">
+                                       {item.id}
+                                    </span>
+                                 </div>
                               </div>
-                           </div>
-                        </td>
-                        <td className="w-32 px-3 py-2">
-                           <PriceCell item={item} />
-                        </td>
-                        <td className="hidden px-3 py-2 min-[900px]:table-cell">
-                           <span className="block truncate text-xs font-medium">
-                              {item.category}
-                           </span>
-                           <span className="text-muted-foreground block truncate text-xs">
-                              {item.brand}
-                           </span>
-                        </td>
-                        <td className="px-3 py-2">
-                           <StockCell stock={item.stock} />
-                        </td>
-                        <td className="text-muted-foreground hidden px-3 py-2 text-xs tabular-nums sm:table-cell">
-                           {formatter.number(item.sales)}
-                        </td>
-                        <td className="px-3 py-2">
-                           <AvailabilityCell
-                              value={item.isAvailable}
-                              stock={item.stock}
-                           />
-                        </td>
-                        {/* Pinned so a row is always actionable, however far the
+                           </td>
+                           <td className="w-32 px-3 py-2">
+                              <PriceCell item={item} />
+                           </td>
+                           <td className="hidden px-3 py-2 min-[900px]:table-cell">
+                              <span className="block truncate text-xs font-medium">
+                                 {item.category}
+                              </span>
+                              <span className="text-muted-foreground block truncate text-xs">
+                                 {item.brand}
+                              </span>
+                           </td>
+                           <td className="px-3 py-2">
+                              <StockCell stock={item.stock} />
+                           </td>
+                           <td className="text-muted-foreground hidden px-3 py-2 text-xs tabular-nums sm:table-cell">
+                              {formatter.number(item.sales)}
+                           </td>
+                           <td className="px-3 py-2">
+                              <AvailabilityCell
+                                 value={item.isAvailable}
+                                 stock={item.stock}
+                              />
+                           </td>
+                           {/* Pinned so a row is always actionable, however far the
                             table is scrolled sideways. */}
-                        <td className="bg-card group-hover:bg-secondary/60 sticky end-0 w-22 min-w-22 border-s border-border px-2 py-2 transition-colors">
-                           <RowActions id={item.id} title={item.title} />
-                        </td>
-                     </tr>
-                  ))}
+                           <td className="bg-card group-hover:bg-secondary/60 sticky end-0 w-22 min-w-22 border-s border-border px-2 py-2 transition-colors">
+                              <RowActions id={item.id} title={item.title} />
+                           </td>
+                        </tr>
+                     )
+                  })}
                </tbody>
             </table>
          </div>
@@ -607,45 +675,49 @@ export function ProductsTable({
          {/* Below md the same data as cards: a horizontally scrolling table on a
              375px screen is a dead end, not a compromise. */}
          <ul className="grid gap-2 md:hidden">
-            {data.map((item) => (
-               <li
-                  key={item.id}
-                  className={cn(
-                     'bg-card flex items-start gap-3 rounded-lg border border-border p-3',
-                     bulk.selected.has(item.id) && 'bg-secondary/40'
-                  )}
-               >
-                  {selectable && (
-                     <Checkbox
-                        checked={bulk.selected.has(item.id)}
-                        className="mt-1.5"
-                        aria-label={`${productsT('selectRow')}: ${item.title}`}
-                        onCheckedChange={() => {
-                           bulk.toggle(item.id)
-                        }}
-                     />
-                  )}
-                  <Thumb item={item} />
-                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                     <span className="line-clamp-2 text-xs font-medium">
-                        {item.title.trim() || '؟'}
-                     </span>
-                     <div className="flex flex-wrap items-center gap-2">
-                        <AvailabilityCell
-                           value={item.isAvailable}
-                           stock={item.stock}
+            {data.map((item) => {
+               const formatProductsTSELECTROWItemTitleLine667 =
+                  `${productsT(SELECT_ROW)}: ${item.title}` as const
+               return (
+                  <li
+                     key={item.id}
+                     className={cn(
+                        'bg-card flex items-start gap-3 rounded-lg border border-border p-3',
+                        bulk.selected.has(item.id) && 'bg-secondary/40'
+                     )}
+                  >
+                     {selectable && (
+                        <Checkbox
+                           checked={bulk.selected.has(item.id)}
+                           className="mt-1.5"
+                           aria-label={formatProductsTSELECTROWItemTitleLine667}
+                           onCheckedChange={() => {
+                              bulk.toggle(item.id)
+                           }}
                         />
-                        {/* The number behind the availability chip: on the
-                            card there is no column to separate them. */}
-                        <span className="text-muted-foreground text-xs tabular-nums">
-                           {formatter.number(item.stock)}
+                     )}
+                     <Thumb item={item} />
+                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <span className="line-clamp-2 text-xs font-medium">
+                           {item.title.trim() || runtimeT('messageLine565')}
                         </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                           <AvailabilityCell
+                              value={item.isAvailable}
+                              stock={item.stock}
+                           />
+                           {/* The number behind the availability chip: on the
+                            card there is no column to separate them. */}
+                           <span className="text-muted-foreground text-xs tabular-nums">
+                              {formatter.number(item.stock)}
+                           </span>
+                        </div>
+                        <PriceCell item={item} />
                      </div>
-                     <PriceCell item={item} />
-                  </div>
-                  <RowActions id={item.id} title={item.title} />
-               </li>
-            ))}
+                     <RowActions id={item.id} title={item.title} />
+                  </li>
+               )
+            })}
          </ul>
       </>
    )

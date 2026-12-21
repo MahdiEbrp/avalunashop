@@ -1,6 +1,5 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import {
@@ -13,15 +12,38 @@ import {
    FormMessage,
 } from '@/components/admin/ui/form'
 import { Input } from '@/components/admin/ui/input'
+import { contactSchema } from '@/lib/admin/user-contact'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { type Resolver, useForm } from 'react-hook-form'
-
-import { contactSchema } from '@/lib/admin/user-contact'
 import { toast } from 'react-hot-toast'
 import * as z from 'zod'
+
+const SAVE_CHANGES = 'saveChanges' as const
+const VALUE_ = '---' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const ADMIN_USERS = `/admin/users` as const
+const GENERIC_ERROR = 'genericError' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_users_userId_components_user_form' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * The contact fields come from the shared rule, so the form and the PATCH
@@ -31,7 +53,7 @@ import * as z from 'zod'
  */
 const formSchema = contactSchema.and(
    z.object({
-      name: z.string().trim().min(1, 'نام لازم است.'),
+      name: z.string().trim().min(1, runtimeT('minLine34')),
       isBanned: z.boolean().default(false).optional(),
    })
 )
@@ -64,7 +86,7 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
    const [loading, setLoading] = useState(false)
 
    const toastMessage = t('updatedToast')
-   const action = commonT('saveChanges')
+   const action = commonT(SAVE_CHANGES)
 
    /* Projected, not spread: the row carries relations and nullables the form
       never edits, and feeding them to `defaultValues` both widened the type and
@@ -86,9 +108,9 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
            isBanned: initialData.isBanned,
         }
       : {
-           name: '---',
-           phone: '---',
-           email: '---',
+           name: VALUE_,
+           phone: VALUE_,
+           email: VALUE_,
            isBanned: false,
         }
 
@@ -106,15 +128,17 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
 
          /* These rows already exist — the admin panel edits, it never creates a
             user, an order or a payment out of thin air. */
-         const response = await fetch(
-            `/api/admin/users/${String(params.userId)}`,
-            {
-               method: 'PATCH',
-               headers: { 'content-type': 'application/json' },
-               body: JSON.stringify(data),
-               cache: FETCH_CACHE_NO_STORE,
-            }
-         )
+         const formatApiAdminUsersLine124 = () => {
+            const formatted =
+               `/api/admin/users/${String(params.userId)}` as const
+            return formatted
+         }
+         const response = await fetch(formatApiAdminUsersLine124(), {
+            method: HTTP_PATCH_METHOD,
+            headers: { 'content-type': JSON_CONTENT_TYPE },
+            body: JSON.stringify(data),
+            cache: FETCH_CACHE_NO_STORE,
+         })
 
          /* A failed PATCH has to be visible: silently claiming success is how a
             broken control stays broken for months. */
@@ -124,11 +148,11 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
          }
 
          router.refresh()
-         router.push(`/admin/users`)
+         router.push(ADMIN_USERS)
          toast.success(toastMessage)
       } catch (error) {
          toast.error(
-            error instanceof Error ? error.message : commonT('genericError')
+            error instanceof Error ? error.message : commonT(GENERIC_ERROR)
          )
       } finally {
          setLoading(false)

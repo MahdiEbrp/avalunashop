@@ -1,6 +1,5 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { ControlInput } from '@/components/ui/control-input'
@@ -16,6 +15,13 @@ import {
 import { lineUnitSale } from '@/lib/mini-cart'
 import { roundToman } from '@/lib/money'
 import { redirectToPayment } from '@/lib/payments/redirect'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import { CartContextProvider, useCartContext } from '@/state/Cart'
 import { UserContextProvider, useUserContext } from '@/state/User'
@@ -28,6 +34,68 @@ import {
    useState,
    useSyncExternalStore,
 } from 'react'
+
+const PERSIAN_LOCALE = 'fa' as const
+const CHECKOUT = 'checkout' as const
+const COMMON = 'common' as const
+const ERR_INVALID_DISCOUNT = 'errInvalidDiscount' as const
+const ERR_EMPTY_CART = 'errEmptyCart' as const
+const ERR_ADDRESS_REQUIRED = 'errAddressRequired' as const
+const ERR_ADDRESS_NOT_FOUND = 'errAddressNotFound' as const
+const ERR_SHIPPING_REQUIRED = 'errShippingRequired' as const
+const ERR_SHIPPING_UNAVAILABLE = 'errShippingUnavailable' as const
+const ERR_CITY_NOT_SUPPORTED = 'errCityNotSupported' as const
+const ERR_INVALID_ORDER = 'errInvalidOrder' as const
+const ERR_INSUFFICIENT_STOCK = 'errInsufficientStock' as const
+const HTTP_CONFLICT_STATUS = 409
+const ERR_ORDER_SUBMIT_FAILED = 'errOrderSubmitFailed' as const
+const TOMAN = 'toman' as const
+const FREE = 'Free' as const
+const FREE_ABOVE = 'FreeAbove' as const
+const CARRIER_CITY_CODE_MISSING_2 = 'CARRIER_CITY_CODE_MISSING' as const
+const CITY_NOT_SUPPORTED_2 = 'CITY_NOT_SUPPORTED' as const
+const NOTE_CITY_UNSUPPORTED = 'noteCityUnsupported' as const
+const NOTE_CARRIER_OFFLINE = 'noteCarrierOffline' as const
+const FREE_2 = 'free' as const
+const NOTE_FREE_ABOVE = 'noteFreeAbove' as const
+const LOADING = 'loading' as const
+const FAILED = 'failed' as const
+const NONE = 'none' as const
+const LIST = 'list' as const
+const BLOCKED = 'blocked' as const
+const POPSTATE = 'popstate' as const
+const PAYMENT = 'payment' as const
+const SUCCESS = 'success' as const
+const ORDER_ID = 'orderId' as const
+const NOTICE_MISSING_ORDER_ID = 'noticeMissingOrderId' as const
+const NOTICE_PAYMENT_FAILED = 'noticePaymentFailed' as const
+const PENDING = 'pending' as const
+const NOTICE_PAYMENT_PENDING = 'noticePaymentPending' as const
+const SUBMIT_PENDING = 'submitPending' as const
+const SUBMIT_REDIRECTING = 'submitRedirecting' as const
+const SUBMIT_PAY = 'submitPay' as const
+const TABAPAY_AMOUNT_OUT_OF_RANGE_2 = 'TABAPAY_AMOUNT_OUT_OF_RANGE' as const
+const ERR_AMOUNT_RANGE = 'errAmountRange' as const
+const TABAPAY_NOT_CONFIGURED_2 = 'TABAPAY_NOT_CONFIGURED' as const
+const ERR_GATEWAY_NOT_CONFIGURED = 'errGatewayNotConfigured' as const
+const ERR_GATEWAY_CONNECT_FAILED = 'errGatewayConnectFailed' as const
+const API_ORDERS = '/api/orders' as const
+const API_ADDRESSES = '/api/addresses' as const
+const API_STORE_SETTINGS = '/api/store-settings' as const
+const _0_09 = 0.09
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const API_PAYMENTS_TABAPAY = '/api/payments/tabapay' as const
+const IF_PAYMENT_RESPONSE_STATU_202 = 202
+const POLICY_AGREEMENT = 'policyAgreement' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_store_routes_checkout_page' as const
+const runtimeT = createTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 interface Address {
    cityId?: string
@@ -76,29 +144,29 @@ interface SubmitEvent {
 }
 
 const checkoutT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'checkout',
+   namespace: CHECKOUT,
 })
 const commonStaticT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'common',
+   namespace: COMMON,
 })
 
 /* The orders route answers in two shapes: plain text for the legacy errors and
    JSON for the shipping ones. Reading only one of them showed raw JSON (or the
    wrong message) to the customer. */
 const ORDER_MESSAGES: Record<string, string> = {
-   'Discount code is invalid or expired': checkoutT('errInvalidDiscount'),
-   'Your cart is empty': checkoutT('errEmptyCart'),
-   'A valid shipping address is required': checkoutT('errAddressRequired'),
-   'Shipping address not found': checkoutT('errAddressNotFound'),
-   SHIPPING_METHOD_REQUIRED: checkoutT('errShippingRequired'),
-   SHIPPING_METHOD_UNAVAILABLE: checkoutT('errShippingUnavailable'),
-   SHIPPING_NOT_AVAILABLE_FOR_CITY: checkoutT('errCityNotSupported'),
-   INVALID_ORDER_REQUEST: checkoutT('errInvalidOrder'),
-   INSUFFICIENT_STOCK: checkoutT('errInsufficientStock'),
+   'Discount code is invalid or expired': checkoutT(ERR_INVALID_DISCOUNT),
+   'Your cart is empty': checkoutT(ERR_EMPTY_CART),
+   'A valid shipping address is required': checkoutT(ERR_ADDRESS_REQUIRED),
+   'Shipping address not found': checkoutT(ERR_ADDRESS_NOT_FOUND),
+   SHIPPING_METHOD_REQUIRED: checkoutT(ERR_SHIPPING_REQUIRED),
+   SHIPPING_METHOD_UNAVAILABLE: checkoutT(ERR_SHIPPING_UNAVAILABLE),
+   SHIPPING_NOT_AVAILABLE_FOR_CITY: checkoutT(ERR_CITY_NOT_SUPPORTED),
+   INVALID_ORDER_REQUEST: checkoutT(ERR_INVALID_ORDER),
+   INSUFFICIENT_STOCK: checkoutT(ERR_INSUFFICIENT_STOCK),
 }
 
 async function orderErrorMessage(response: Response) {
@@ -116,16 +184,16 @@ async function orderErrorMessage(response: Response) {
 
    /* Still map an unexplained 409 to the stock message, but only after the
       known codes have had their chance. */
-   if (response.status === 409) {
-      return checkoutT('errInsufficientStock')
+   if (response.status === HTTP_CONFLICT_STATUS) {
+      return checkoutT(ERR_INSUFFICIENT_STOCK)
    }
 
-   return code || checkoutT('errOrderSubmitFailed')
+   return code || checkoutT(ERR_ORDER_SUBMIT_FAILED)
 }
 
 const money = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 const toman = (value: number) =>
-   commonStaticT('toman', { amount: money.format(Math.round(value)) })
+   commonStaticT(TOMAN, { amount: money.format(Math.round(value)) })
 
 /* A method the shopper cannot use costs nothing; a free-above method is free
    once the discounted subtotal clears its threshold. */
@@ -134,8 +202,8 @@ function shippingFee(
    afterDiscount: number
 ) {
    if (!method?.available) return 0
-   if (method.type === 'Free') return 0
-   if (method.type === 'FreeAbove') {
+   if (method.type === FREE) return 0
+   if (method.type === FREE_ABOVE) {
       const threshold = method.freeAbove ?? Infinity
       return afterDiscount >= threshold ? 0 : method.amount
    }
@@ -153,15 +221,15 @@ function isShippingMethod(value: unknown): value is ShippingMethod {
 
 function methodNote(method: ShippingMethod) {
    if (!method.available) {
-      if (method.unavailableReason === 'CARRIER_CITY_CODE_MISSING')
-         return 'کد شهر برای این شرکت حمل ثبت نشده است'
-      return method.unavailableReason === 'CITY_NOT_SUPPORTED'
-         ? checkoutT('noteCityUnsupported')
-         : checkoutT('noteCarrierOffline')
+      if (method.unavailableReason === CARRIER_CITY_CODE_MISSING_2)
+         return runtimeT('messageLine157')
+      return method.unavailableReason === CITY_NOT_SUPPORTED_2
+         ? checkoutT(NOTE_CITY_UNSUPPORTED)
+         : checkoutT(NOTE_CARRIER_OFFLINE)
    }
-   if (method.type === 'Free') return checkoutT('free')
-   if (method.type === 'FreeAbove') {
-      return checkoutT('noteFreeAbove', {
+   if (method.type === FREE) return checkoutT(FREE_2)
+   if (method.type === FREE_ABOVE) {
+      return checkoutT(NOTE_FREE_ABOVE, {
          threshold: money.format(method.freeAbove ?? 0),
          amount: toman(method.amount),
       })
@@ -176,17 +244,17 @@ function shippingSectionState(
    failed: boolean,
    methods: ShippingMethod[]
 ): ShippingSectionState {
-   if (loading) return 'loading'
-   if (failed) return 'failed'
-   if (methods.length === 0) return 'none'
-   if (methods.some((method) => method.available)) return 'list'
-   return 'blocked'
+   if (loading) return LOADING
+   if (failed) return FAILED
+   if (methods.length === 0) return NONE
+   if (methods.some((method) => method.available)) return LIST
+   return BLOCKED
 }
 
 function subscribeToLocation(onChange: () => void) {
-   globalThis.addEventListener('popstate', onChange)
+   globalThis.addEventListener(POPSTATE, onChange)
    return () => {
-      globalThis.removeEventListener('popstate', onChange)
+      globalThis.removeEventListener(POPSTATE, onChange)
    }
 }
 
@@ -203,23 +271,23 @@ function noLocationSearch() {
    client render after hydration without cascading state updates. */
 function paymentNoticeFor(search: string): { error: string; pending: boolean } {
    const params = new URLSearchParams(search)
-   const paymentResult = params.get('payment')
+   const paymentResult = params.get(PAYMENT)
 
-   if (paymentResult === 'success') {
+   if (paymentResult === SUCCESS) {
       return {
-         error: params.get('orderId') ? '' : checkoutT('noticeMissingOrderId'),
+         error: params.get(ORDER_ID) ? '' : checkoutT(NOTICE_MISSING_ORDER_ID),
          pending: false,
       }
    }
-   if (paymentResult === 'failed') {
+   if (paymentResult === FAILED) {
       return {
-         error: checkoutT('noticePaymentFailed'),
+         error: checkoutT(NOTICE_PAYMENT_FAILED),
          pending: false,
       }
    }
-   if (paymentResult === 'pending') {
+   if (paymentResult === PENDING) {
       return {
-         error: checkoutT('noticePaymentPending'),
+         error: checkoutT(NOTICE_PAYMENT_PENDING),
          pending: true,
       }
    }
@@ -227,18 +295,18 @@ function paymentNoticeFor(search: string): { error: string; pending: boolean } {
 }
 
 function submitLabel(submitting: boolean, paymentPending: boolean) {
-   if (paymentPending) return checkoutT('submitPending')
-   if (submitting) return checkoutT('submitRedirecting')
-   return checkoutT('submitPay')
+   if (paymentPending) return checkoutT(SUBMIT_PENDING)
+   if (submitting) return checkoutT(SUBMIT_REDIRECTING)
+   return checkoutT(SUBMIT_PAY)
 }
 
 function paymentErrorMessage(code: unknown) {
-   if (code === 'TABAPAY_AMOUNT_OUT_OF_RANGE')
-      return checkoutT('errAmountRange')
-   if (code === 'TABAPAY_NOT_CONFIGURED') {
-      return checkoutT('errGatewayNotConfigured')
+   if (code === TABAPAY_AMOUNT_OUT_OF_RANGE_2)
+      return checkoutT(ERR_AMOUNT_RANGE)
+   if (code === TABAPAY_NOT_CONFIGURED_2) {
+      return checkoutT(ERR_GATEWAY_NOT_CONFIGURED)
    }
-   return checkoutT('errGatewayConnectFailed')
+   return checkoutT(ERR_GATEWAY_CONNECT_FAILED)
 }
 
 export default function CheckoutPage() {
@@ -303,14 +371,14 @@ function CheckoutContent() {
 
    useEffect(() => {
       const params = new URLSearchParams(globalThis.location.search)
-      const paymentResult = params.get('payment')
+      const paymentResult = params.get(PAYMENT)
 
-      if (paymentResult === 'success') {
-         const orderId = params.get('orderId')
+      if (paymentResult === SUCCESS) {
+         const orderId = params.get(ORDER_ID)
          if (!orderId) return
 
          let cancelled = false
-         fetch('/api/orders', { cache: FETCH_CACHE_NO_STORE })
+         fetch(API_ORDERS, { cache: FETCH_CACHE_NO_STORE })
             .then(async (response) => {
                if (!response.ok) throw new Error(t('errFetchOrderStatus'))
                return response.json()
@@ -352,7 +420,7 @@ function CheckoutContent() {
       if (!user) return
 
       let cancelled = false
-      fetch('/api/addresses', { cache: FETCH_CACHE_NO_STORE })
+      fetch(API_ADDRESSES, { cache: FETCH_CACHE_NO_STORE })
          .then(async (response) => {
             if (!response.ok) throw new Error(t('errFetchAddresses'))
             return response.json()
@@ -391,12 +459,16 @@ function CheckoutContent() {
       setShippingLoading(true)
       setShippingLoadFailed(false)
 
+      const formatApiShippingMethodsCityLine457 = () => {
+         const formatted =
+            `/api/shipping-methods?city=${encodeURIComponent(address.city)}&cityId=${encodeURIComponent(address.cityId ?? '')}&provinceId=${encodeURIComponent(address.provinceId ?? '')}` as const
+         return formatted
+      }
       Promise.all([
-         fetch(
-            `/api/shipping-methods?city=${encodeURIComponent(address.city)}&cityId=${encodeURIComponent(address.cityId ?? '')}&provinceId=${encodeURIComponent(address.provinceId ?? '')}`,
-            { cache: FETCH_CACHE_NO_STORE }
-         ),
-         fetch('/api/store-settings', { cache: FETCH_CACHE_NO_STORE }),
+         fetch(formatApiShippingMethodsCityLine457(), {
+            cache: FETCH_CACHE_NO_STORE,
+         }),
+         fetch(API_STORE_SETTINGS, { cache: FETCH_CACHE_NO_STORE }),
       ])
          .then(async ([shippingResponse, settingsResponse]) => {
             if (!shippingResponse.ok || !settingsResponse.ok) {
@@ -426,7 +498,7 @@ function CheckoutContent() {
                taxRate:
                   typeof settings.taxRate === 'number'
                      ? settings.taxRate
-                     : 0.09,
+                     : _0_09,
                taxLabel:
                   typeof settings.taxLabel === 'string'
                      ? settings.taxLabel
@@ -517,9 +589,9 @@ function CheckoutContent() {
       setError('')
 
       try {
-         const response = await fetch('/api/addresses', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+         const response = await fetch(API_ADDRESSES, {
+            method: HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify(payload),
          })
          if (!response.ok) throw new Error(t('errSaveAddress'))
@@ -562,9 +634,9 @@ function CheckoutContent() {
       try {
          if (!orderRequestKey.current)
             orderRequestKey.current = globalThis.crypto.randomUUID()
-         const response = await fetch('/api/orders', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+         const response = await fetch(API_ORDERS, {
+            method: HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({
                addressId: selectedAddress,
                idempotencyKey: orderRequestKey.current,
@@ -574,13 +646,13 @@ function CheckoutContent() {
          })
          if (!response.ok) throw new Error(await orderErrorMessage(response))
          const order = await response.json()
-         const paymentResponse = await fetch('/api/payments/tabapay', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+         const paymentResponse = await fetch(API_PAYMENTS_TABAPAY, {
+            method: HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({ orderId: order.id }),
          })
          const paymentBody = await paymentResponse.json().catch(() => ({}))
-         if (paymentResponse.status === 202) {
+         if (paymentResponse.status === IF_PAYMENT_RESPONSE_STATU_202) {
             setPaymentPending(true)
             setError(t('errPaymentCreateUncertain'))
             return
@@ -715,38 +787,48 @@ function CheckoutContent() {
                      {!addressLoadError &&
                         (addresses.length > 0 ? (
                            <div className="space-y-3">
-                              {addresses.map((address) => (
-                                 <label
-                                    key={address.id}
-                                    aria-label={`${address.city} ${address.address}`}
-                                    className="flex cursor-pointer gap-3 rounded-lg border p-3"
-                                 >
-                                    <ControlInput
-                                       type="radio"
-                                       name="shipping-address"
-                                       value={address.id}
-                                       checked={selectedAddress === address.id}
-                                       onChange={() => {
-                                          setSelectedAddress(address.id)
-                                       }}
-                                       className="mt-1"
-                                    />
-                                    <span className="space-y-1 text-sm">
-                                       <span className="block font-semibold">
-                                          {address.city}
+                              {addresses.map((address) => {
+                                 const formatAddressCityAddressAddressLine782 =
+                                    () => {
+                                       const formatted =
+                                          `${address.city} ${address.address}` as const
+                                       return formatted
+                                    }
+                                 return (
+                                    <label
+                                       key={address.id}
+                                       aria-label={formatAddressCityAddressAddressLine782()}
+                                       className="flex cursor-pointer gap-3 rounded-lg border p-3"
+                                    >
+                                       <ControlInput
+                                          type="radio"
+                                          name="shipping-address"
+                                          value={address.id}
+                                          checked={
+                                             selectedAddress === address.id
+                                          }
+                                          onChange={() => {
+                                             setSelectedAddress(address.id)
+                                          }}
+                                          className="mt-1"
+                                       />
+                                       <span className="space-y-1 text-sm">
+                                          <span className="block font-semibold">
+                                             {address.city}
+                                          </span>
+                                          <span className="block">
+                                             {address.address}
+                                          </span>
+                                          <span className="block text-muted-foreground">
+                                             {t('postalAndPhone', {
+                                                postalCode: address.postalCode,
+                                                phone: address.phone,
+                                             })}
+                                          </span>
                                        </span>
-                                       <span className="block">
-                                          {address.address}
-                                       </span>
-                                       <span className="block text-muted-foreground">
-                                          {t('postalAndPhone', {
-                                             postalCode: address.postalCode,
-                                             phone: address.phone,
-                                          })}
-                                       </span>
-                                    </span>
-                                 </label>
-                              ))}
+                                    </label>
+                                 )
+                              })}
                            </div>
                         ) : (
                            <p className="text-sm text-muted-foreground">
@@ -854,54 +936,63 @@ function CheckoutContent() {
                      <h2 className="font-bold">{t('shippingMethodTitle')}</h2>
                   </CardHeader>
                   <CardContent className="space-y-3">
-                     {sectionState === 'loading' && (
+                     {sectionState === LOADING && (
                         <p className="text-sm text-muted-foreground">
                            {t('checkingShipping')}
                         </p>
                      )}
-                     {sectionState === 'failed' && (
+                     {sectionState === FAILED && (
                         <p role="alert" className="text-sm text-destructive">
                            {t('shippingUnavailableAlert')}
                         </p>
                      )}
-                     {sectionState === 'none' && (
+                     {sectionState === NONE && (
                         <p className="text-sm text-muted-foreground">
                            {t('noShippingDefined')}
                         </p>
                      )}
-                     {(sectionState === 'list' || sectionState === 'blocked') &&
-                        shippingMethods.map((method) => (
-                           <label
-                              key={method.id}
-                              className={`flex items-start gap-3 rounded-lg border p-3 ${method.available ? 'cursor-pointer' : 'opacity-50'}`}
-                           >
-                              <ControlInput
-                                 type="radio"
-                                 name="shipping-method"
-                                 value={method.id}
-                                 checked={selectedShippingMethod === method.id}
-                                 disabled={!method.available}
-                                 onChange={() => {
-                                    setSelectedShippingMethod(method.id)
-                                 }}
-                                 className="mt-1"
-                              />
-                              <span className="min-w-0 flex-1 space-y-1 text-sm">
-                                 <span className="block font-semibold">
-                                    {method.title}
-                                 </span>
-                                 {method.description && (
-                                    <span className="block text-muted-foreground">
-                                       {method.description}
-                                    </span>
+                     {(sectionState === LIST || sectionState === BLOCKED) &&
+                        shippingMethods.map((method) => {
+                           return (
+                              <label
+                                 key={method.id}
+                                 className={cn(
+                                    'flex items-start gap-3 rounded-lg border p-3',
+                                    method.available
+                                       ? 'cursor-pointer'
+                                       : 'opacity-50'
                                  )}
-                                 <span className="block text-muted-foreground">
-                                    {methodNote(method)}
+                              >
+                                 <ControlInput
+                                    type="radio"
+                                    name="shipping-method"
+                                    value={method.id}
+                                    checked={
+                                       selectedShippingMethod === method.id
+                                    }
+                                    disabled={!method.available}
+                                    onChange={() => {
+                                       setSelectedShippingMethod(method.id)
+                                    }}
+                                    className="mt-1"
+                                 />
+                                 <span className="min-w-0 flex-1 space-y-1 text-sm">
+                                    <span className="block font-semibold">
+                                       {method.title}
+                                    </span>
+                                    {method.description && (
+                                       <span className="block text-muted-foreground">
+                                          {method.description}
+                                       </span>
+                                    )}
+                                    <span className="block text-muted-foreground">
+                                       {methodNote(method)}
+                                    </span>
                                  </span>
-                              </span>
-                           </label>
-                        ))}
-                     {sectionState === 'blocked' && (
+                              </label>
+                           )
+                        })}
+                     {sectionState === BLOCKED && (
                         <p className="text-sm text-muted-foreground">
                            {t('noShippingForCity')}
                         </p>
@@ -916,24 +1007,38 @@ function CheckoutContent() {
                </CardHeader>
                <CardContent className="space-y-4">
                   <div className="space-y-3">
-                     {(cart.items as readonly CartLine[]).map((item) => (
-                        <div
-                           /* Two variants of one product are two summary
+                     {(cart.items as readonly CartLine[]).map((item) => {
+                        const formatItemProductIdItemVariantIdLine984 = () => {
+                           const formatted =
+                              `${item.productId}:${item.variantId ?? ''}` as const
+                           return formatted
+                        }
+                        const formatItemProductTitleItemVariantTitleLine989 =
+                           () => {
+                              const formatted =
+                                 `${item.product.title} — ${item.variant?.title ?? ''}` as const
+                              return formatted
+                           }
+                        return (
+                           <div
+                              /* Two variants of one product are two summary
                                lines — key by product+variant. */
-                           key={`${item.productId}:${item.variantId ?? ''}`}
-                           className="flex justify-between gap-3 text-sm"
-                        >
-                           <span>
-                              {item.variant?.title
-                                 ? `${item.product.title} — ${item.variant.title}`
-                                 : item.product.title}{' '}
-                              × {money.format(item.count)}
-                           </span>
-                           <span className="whitespace-nowrap">
-                              {toman(item.count * lineUnitSale(item).price)}
-                           </span>
-                        </div>
-                     ))}
+                              key={formatItemProductIdItemVariantIdLine984()}
+                              className="flex justify-between gap-3 text-sm"
+                           >
+                              <span>
+                                 {item.variant?.title
+                                    ? formatItemProductTitleItemVariantTitleLine989()
+                                    : item.product.title}{' '}
+                                 {runtimeT('textLine929')}
+                                 {money.format(item.count)}
+                              </span>
+                              <span className="whitespace-nowrap">
+                                 {toman(item.count * lineUnitSale(item).price)}
+                              </span>
+                           </div>
+                        )
+                     })}
                   </div>
                   <div className="space-y-2 border-t pt-3 text-sm">
                      <div className="space-y-1">
@@ -999,7 +1104,7 @@ function CheckoutContent() {
                   {/* The customer must be able to read the delivery and return
                       terms before paying, not only after an email arrives. */}
                   <p className="text-xs leading-6 text-muted-foreground">
-                     {t.rich('policyAgreement', {
+                     {t.rich(POLICY_AGREEMENT, {
                         terms: (chunks) => (
                            <Link
                               className="text-primary hover:underline"

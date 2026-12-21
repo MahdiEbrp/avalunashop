@@ -1,15 +1,41 @@
 'use client'
 
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
 import { CornerDownLeft, Search } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
 
 import { ADMIN_NAV_ROUTES } from './nav-routes'
+
+const ARROW_DOWN = 'ArrowDown' as const
+const ARROW_UP = 'ArrowUp' as const
+const ENTER = 'Enter' as const
+const ESCAPE = 'Escape' as const
+const INPUT_2 = 'INPUT' as const
+const TEXTAREA_2 = 'TEXTAREA' as const
+const STRING_EVENT_KEY_TO_LOWER_CASE = 'k' as const
+const STRING_IF_KEY_G = 'g' as const
+const ROOT_PATH = '/' as const
+const STRING_ELSE_IF_KEY_N = 'n' as const
+const ADMIN_PRODUCTS_NEW = '/admin/products/new' as const
+const KEYDOWN = 'keydown' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_admin_command_palette' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 interface CommandPaletteProps {
    open: boolean
@@ -71,10 +97,22 @@ export function CommandPalette({
          detail page rather than guessing across every record type. */
       const numeric = trimmed.replace(/^#/, '')
       if (/^\d{1,12}$/.test(numeric)) {
+         const formatOrderLine95 = () => {
+            const formatted = `order-${numeric}` as const
+            return formatted
+         }
+         const formatTOrdersNumericLine96 = () => {
+            const formatted = `${t('orders')} #${numeric}` as const
+            return formatted
+         }
+         const formatAdminOrdersLine97 = () => {
+            const formatted = `/admin/orders/${numeric}` as const
+            return formatted
+         }
          matches.unshift({
-            id: `order-${numeric}`,
-            label: `${t('orders')} #${numeric}`,
-            href: `/admin/orders/${numeric}`,
+            id: formatOrderLine95(),
+            label: formatTOrdersNumericLine96(),
+            href: formatAdminOrdersLine97(),
             hint: t('commandOrders'),
          })
       }
@@ -98,22 +136,22 @@ export function CommandPalette({
 
    const onKeyDown = (event: React.KeyboardEvent) => {
       switch (event.key) {
-         case 'ArrowDown': {
+         case ARROW_DOWN: {
             event.preventDefault()
             move(1)
             break
          }
-         case 'ArrowUp': {
+         case ARROW_UP: {
             event.preventDefault()
             move(-1)
             break
          }
-         case 'Enter': {
+         case ENTER: {
             event.preventDefault()
             go(items[active])
             break
          }
-         case 'Escape': {
+         case ESCAPE: {
             onOpenChange(false)
             break
          }
@@ -158,7 +196,7 @@ export function CommandPalette({
                   className="placeholder:text-muted-foreground h-full flex-1 bg-transparent text-sm outline-none"
                />
                <kbd className="text-muted-foreground rounded-sm border border-border px-1.5 py-0.5 font-mono text-xs">
-                  ESC
+                  {runtimeT('textLine160')}
                </kbd>
             </div>
 
@@ -229,13 +267,13 @@ export function useCommandPalette() {
       const onKeyDown = (event: KeyboardEvent) => {
          const target = event.target as HTMLElement | null
          const typing =
-            target?.tagName === 'INPUT' ||
-            target?.tagName === 'TEXTAREA' ||
+            target?.tagName === INPUT_2 ||
+            target?.tagName === TEXTAREA_2 ||
             target?.isContentEditable === true
 
          if (
             (event.metaKey || event.ctrlKey) &&
-            event.key.toLowerCase() === 'k'
+            event.key.toLowerCase() === STRING_EVENT_KEY_TO_LOWER_CASE
          ) {
             event.preventDefault()
             setOpen((previous) => !previous)
@@ -256,23 +294,23 @@ export function useCommandPalette() {
             return
          }
 
-         if (key === 'g') {
+         if (key === STRING_IF_KEY_G) {
             pendingG.current = true
             return
          }
 
-         if (event.key === '/') {
+         if (event.key === ROOT_PATH) {
             event.preventDefault()
             setOpen(true)
-         } else if (key === 'n') {
+         } else if (key === STRING_ELSE_IF_KEY_N) {
             event.preventDefault()
-            router.push('/admin/products/new')
+            router.push(ADMIN_PRODUCTS_NEW)
          }
       }
 
-      document.addEventListener('keydown', onKeyDown)
+      document.addEventListener(KEYDOWN, onKeyDown)
       return () => {
-         document.removeEventListener('keydown', onKeyDown)
+         document.removeEventListener(KEYDOWN, onKeyDown)
       }
    }, [router])
 

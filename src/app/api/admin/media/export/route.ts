@@ -2,30 +2,72 @@ import type { Prisma } from '@/generated/prisma/client'
 import { createExportRoute } from '@/lib/admin/export'
 import { findMediaUsageForAssets } from '@/lib/media-usage'
 import prisma from '@/lib/prisma'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
+const BLOB = 'blob' as const
+const CLOUDINARY = 'cloudinary' as const
+const VALUE_0 = '0' as const
+const VALUE_1 = '1' as const
+const NEWEST = 'newest' as const
+const OLDEST = 'oldest' as const
+const LARGEST = 'largest' as const
+const SMALLEST = 'smallest' as const
+const NAME = 'name' as const
+const HTTP_OK_STATUS = 200
+const PRODUCT = 'product' as const
+const BRAND = 'brand' as const
+const CATEGORY = 'category' as const
+const BANNER = 'banner' as const
+const BLOG = 'blog' as const
+const CONTENT = 'content' as const
+const OTHER = 'other' as const
+const MIN_BYTES_Z_COERCE_NUMBER_100000000 = 100_000_000
+const BLOB_2 = 'Blob' as const
+const CLOUDINARY_2 = 'Cloudinary' as const
+const INSENSITIVE = 'insensitive' as const
+const SORT_ASCENDING = 'asc' as const
+const SORT_DESCENDING = 'desc' as const
+const IF_TOTAL_THROW_NEW_ERROR__10000 = 10_000
+const MEDIA_EXPORT_UNUSED_SET_TOO_LARGE_2 =
+   'MEDIA_EXPORT_UNUSED_SET_TOO_LARGE' as const
+const MEDIA = 'media' as const
+const MEDIA_EXPORT = 'media-export' as const
+const MEDIA_LIBRARY = 'media-library' as const
+const TEXT = 'text' as const
+const NUMBER = 'number' as const
+const DATE = 'date' as const
+const INVALID_MEDIA_QUERY_2 = 'INVALID_MEDIA_QUERY' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_api_admin_media_export_route' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
+
 export const runtime = 'nodejs'
 const schema = z.object({
-   source: z.enum(['blob', 'cloudinary']).optional(),
-   provider: z.enum(['blob', 'cloudinary']).optional(),
-   unused: z.enum(['0', '1']).optional(),
-   sort: z.enum(['newest', 'oldest', 'largest', 'smallest', 'name']).optional(),
-   q: z.string().trim().max(200).optional(),
+   source: z.enum([BLOB, CLOUDINARY]).optional(),
+   provider: z.enum([BLOB, CLOUDINARY]).optional(),
+   unused: z.enum([VALUE_0, VALUE_1]).optional(),
+   sort: z.enum([NEWEST, OLDEST, LARGEST, SMALLEST, NAME]).optional(),
+   q: z.string().trim().max(HTTP_OK_STATUS).optional(),
    folder: z
-      .enum([
-         'product',
-         'brand',
-         'category',
-         'banner',
-         'blog',
-         'content',
-         'other',
-      ])
+      .enum([PRODUCT, BRAND, CATEGORY, BANNER, BLOG, CONTENT, OTHER])
       .optional(),
    from: z.iso.datetime().optional(),
    to: z.iso.datetime().optional(),
-   minBytes: z.coerce.number().int().min(0).max(100_000_000).optional(),
+   minBytes: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(MIN_BYTES_Z_COERCE_NUMBER_100000000)
+      .optional(),
 })
 type Filters = z.infer<typeof schema>
 type Row = Prisma.MediaAssetGetPayload<{
@@ -63,15 +105,15 @@ function where(filters: Filters): Prisma.MediaAssetWhereInput {
    return {
       deletedAt: null,
       ...(provider
-         ? { provider: provider === 'blob' ? 'Blob' : 'Cloudinary' }
+         ? { provider: provider === BLOB ? BLOB_2 : CLOUDINARY_2 }
          : {}),
       ...(filters.folder ? { folder: filters.folder } : {}),
       ...(filters.q
          ? {
               OR: [
-                 { name: { contains: filters.q, mode: 'insensitive' } },
-                 { alt: { contains: filters.q, mode: 'insensitive' } },
-                 { url: { contains: filters.q, mode: 'insensitive' } },
+                 { name: { contains: filters.q, mode: INSENSITIVE } },
+                 { alt: { contains: filters.q, mode: INSENSITIVE } },
+                 { url: { contains: filters.q, mode: INSENSITIVE } },
               ],
            }
          : {}),
@@ -90,20 +132,20 @@ function where(filters: Filters): Prisma.MediaAssetWhereInput {
 }
 function orderBy(sort: Filters['sort']) {
    switch (sort) {
-      case 'oldest': {
-         return [{ createdAt: 'asc' as const }, { id: 'asc' as const }]
+      case OLDEST: {
+         return [{ createdAt: SORT_ASCENDING }, { id: SORT_ASCENDING }]
       }
-      case 'largest': {
-         return [{ bytes: 'desc' as const }, { id: 'asc' as const }]
+      case LARGEST: {
+         return [{ bytes: SORT_DESCENDING }, { id: SORT_ASCENDING }]
       }
-      case 'smallest': {
-         return [{ bytes: 'asc' as const }, { id: 'asc' as const }]
+      case SMALLEST: {
+         return [{ bytes: SORT_ASCENDING }, { id: SORT_ASCENDING }]
       }
-      case 'name': {
-         return [{ name: 'asc' as const }, { id: 'asc' as const }]
+      case NAME: {
+         return [{ name: SORT_ASCENDING }, { id: SORT_ASCENDING }]
       }
       default: {
-         return [{ createdAt: 'desc' as const }, { id: 'desc' as const }]
+         return [{ createdAt: SORT_DESCENDING }, { id: SORT_DESCENDING }]
       }
    }
 }
@@ -115,12 +157,13 @@ const parse = (params: Record<string, string>): Query => {
    const filters = schema.parse(params)
    return {
       filters,
-      unusedRows: filters.unused === '1' ? unusedMedia(filters) : undefined,
+      unusedRows: filters.unused === VALUE_1 ? unusedMedia(filters) : undefined,
    }
 }
 async function unusedMedia(filters: Filters): Promise<Row[]> {
    const total = await prisma.mediaAsset.count({ where: where(filters) })
-   if (total > 10_000) throw new Error('MEDIA_EXPORT_UNUSED_SET_TOO_LARGE')
+   if (total > IF_TOTAL_THROW_NEW_ERROR__10000)
+      throw new Error(MEDIA_EXPORT_UNUSED_SET_TOO_LARGE_2)
    const assets = await prisma.mediaAsset.findMany({
       where: where(filters),
       orderBy: orderBy(filters.sort),
@@ -131,10 +174,10 @@ async function unusedMedia(filters: Filters): Promise<Row[]> {
    return assets.filter((asset) => (usage.get(asset.id)?.length ?? 0) === 0)
 }
 const handler = createExportRoute<Query, Row>({
-   section: 'media',
-   rateKey: 'media-export',
-   filenameBase: 'media-library',
-   sheetName: 'رسانه‌ها',
+   section: MEDIA,
+   rateKey: MEDIA_EXPORT,
+   filenameBase: MEDIA_LIBRARY,
+   sheetName: runtimeT('sheetNameLine137'),
    parse,
    count: async ({ filters, unusedRows }) => {
       if (unusedRows) {
@@ -156,20 +199,44 @@ const handler = createExportRoute<Query, Row>({
       })
    },
    columns: [
-      { header: 'شناسه', value: (row) => row.id, kind: 'text' },
-      { header: 'ارائه‌دهنده', value: (row) => row.provider, kind: 'text' },
-      { header: 'نام', value: (row) => row.name, kind: 'text' },
-      { header: 'متن جایگزین', value: (row) => row.alt },
-      { header: 'پوشه', value: (row) => row.folder },
-      { header: 'نشانی', value: (row) => row.url, kind: 'text' },
-      { header: 'نوع فایل', value: (row) => row.mime },
-      { header: 'حجم (بایت)', value: (row) => row.bytes, kind: 'number' },
-      { header: 'عرض (پیکسل)', value: (row) => row.width, kind: 'number' },
-      { header: 'ارتفاع (پیکسل)', value: (row) => row.height, kind: 'number' },
+      { header: runtimeT('headerLine159'), value: (row) => row.id, kind: TEXT },
       {
-         header: 'تاریخ بارگذاری (شمسی)',
+         header: runtimeT('headerLine160'),
+         value: (row) => row.provider,
+         kind: TEXT,
+      },
+      {
+         header: runtimeT('headerLine161'),
+         value: (row) => row.name,
+         kind: TEXT,
+      },
+      { header: runtimeT('headerLine162'), value: (row) => row.alt },
+      { header: runtimeT('headerLine163'), value: (row) => row.folder },
+      {
+         header: runtimeT('headerLine164'),
+         value: (row) => row.url,
+         kind: TEXT,
+      },
+      { header: runtimeT('headerLine165'), value: (row) => row.mime },
+      {
+         header: runtimeT('headerLine166'),
+         value: (row) => row.bytes,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine167'),
+         value: (row) => row.width,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine168'),
+         value: (row) => row.height,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine170'),
          value: (row) => row.createdAt,
-         kind: 'date',
+         kind: DATE,
       },
    ],
 })
@@ -179,7 +246,7 @@ export async function GET(req: Request): Promise<Response> {
    )
    if (!parsed.success)
       return NextResponse.json(
-         { message: 'INVALID_MEDIA_QUERY' },
+         { message: INVALID_MEDIA_QUERY_2 },
          { status: 400 }
       )
    return handler(req)

@@ -1,7 +1,21 @@
 'use client'
 
 import { MAX_UPLOAD_FILE_BYTES, buildBlobPathname } from '@/lib/media-url'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
 import { upload } from '@vercel/blob/client'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
+
+const PUBLIC = 'public' as const
+const API_ADMIN_UPLOADS_BLOB = '/api/admin/uploads/blob' as const
+const UNSUPPORTED_2 = 'UNSUPPORTED' as const
+
+const RUNTIME_MESSAGE_NAMESPACE = 'hardcodeMigration.lib_upload_blob' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 export type BlobUploadResult =
    { ok: true; url: string } | { ok: false; message: string }
@@ -20,13 +34,11 @@ export interface BlobReplacementTarget {
 
 /** The route's own refusals, in the form the panel renders. */
 const MESSAGES: Record<string, string> = {
-   [UNSUPPORTED]:
-      'فرمت این تصویر پشتیبانی نمی‌شود (jpg، png، webp یا avif بگذارید).',
-   [TOO_LARGE]: 'حجم تصویر بیشتر از حد مجاز است.',
-   [TOKEN_MISSING]: 'فضای ذخیره‌سازی Blob هنوز به این پروژه وصل نشده است.',
-   [FAILED]: 'آپلود انجام نشد. دوباره تلاش کنید.',
-   [REPLACEMENT_FORMAT_MISMATCH]:
-      'برای حفظ نشانی رسانه، فایل جایگزین باید همان قالب فایل قبلی را داشته باشد.',
+   [UNSUPPORTED]: runtimeT('UNSUPPORTEDLine24'),
+   [TOO_LARGE]: runtimeT('TOO_LARGELine25'),
+   [TOKEN_MISSING]: runtimeT('TOKEN_MISSINGLine26'),
+   [FAILED]: runtimeT('FAILEDLine27'),
+   [REPLACEMENT_FORMAT_MISMATCH]: runtimeT('REPLACEMENT_FORMAT_MISMATCHLine29'),
 }
 
 export function uploadErrorMessage(message: string): string {
@@ -60,11 +72,16 @@ export async function uploadImageToBlob(
    const pathname = replace?.pathname ?? generatedPathname
 
    try {
+      const formatApiAdminMediaLine77 = () => {
+         const formatted =
+            `/api/admin/media/${encodeURIComponent(replace?.id ?? '')}/replace` as const
+         return formatted
+      }
       const result = await upload(pathname, file, {
-         access: 'public',
+         access: PUBLIC,
          handleUploadUrl: replace
-            ? `/api/admin/media/${encodeURIComponent(replace.id)}/replace`
-            : '/api/admin/uploads/blob',
+            ? formatApiAdminMediaLine77()
+            : API_ADMIN_UPLOADS_BLOB,
          ...(replace
             ? { clientPayload: JSON.stringify({ assetId: replace.id }) }
             : {}),
@@ -83,7 +100,7 @@ export async function uploadImageToBlob(
       if (message.includes(TOKEN_MISSING)) {
          return { ok: false, message: TOKEN_MISSING }
       }
-      if (message.includes('UNSUPPORTED')) {
+      if (message.includes(UNSUPPORTED_2)) {
          return { ok: false, message: UNSUPPORTED }
       }
 

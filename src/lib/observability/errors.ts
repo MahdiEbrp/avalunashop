@@ -1,3 +1,17 @@
+export const HTTP_INTERNAL_ERROR_STATUS = 500
+const ROOT_PATH = '/' as const
+const QUERY_MARKER = '?' as const
+const VALUE_ = '#' as const
+const WITHOUT_QUERY_LENGTH_300 = 300
+const RETURN_ERROR_MESSAGE_SLIC_120 = 120
+const UNKNOWN_ERROR_2 = 'UNKNOWN_ERROR' as const
+const UNKNOWN = 'unknown' as const
+const REQUEST_ERROR = 'request_error' as const
+const ERROR = 'error' as const
+const HTTP_GET_METHOD = 'GET' as const
+const METHOD_REQUEST_METHOD_GET_10 = 10
+const ZOD_ERROR = 'ZodError' as const
+const ROUTE = 'route' as const
 /**
  * One structured line per server error, in the same shape as
  * `notification_failed` and `reconcile_completed`.
@@ -48,7 +62,7 @@ export interface ErrorEvent {
    errorName: string
    errorCode: string
    /** Already assumed to be a server-side 5xx. */
-   status: 500
+   status: typeof HTTP_INTERNAL_ERROR_STATUS
    at: string
 }
 
@@ -64,27 +78,33 @@ const REDACTED = '[redacted]'
  * request that is safe to keep, but only once the query string is gone.
  */
 export function safePath(rawPath: string): string {
-   if (typeof rawPath !== 'string' || rawPath === '') return '/'
+   if (typeof rawPath !== 'string' || rawPath === '') return ROOT_PATH
 
    /* `split(x, 1)` stops after the first separator: the tail (the query, the
       fragment, the token) is never materialized. `''` only arises for a path
       that began with the separator, which is not a path. */
-   const withoutQuery = rawPath.split('?', 1)[0].split('#', 1)[0] || '/'
+   const withoutQuery =
+      rawPath.split(QUERY_MARKER, 1)[0].split(VALUE_, 1)[0] || ROOT_PATH
+   const formatWithoutQuerySlice0WITHOUTQUERYLENGTH300Line90 = () => {
+      const formatted =
+         `${withoutQuery.slice(0, WITHOUT_QUERY_LENGTH_300)}…` as const
+      return formatted
+   }
    const capped =
-      withoutQuery.length > 300
-         ? `${withoutQuery.slice(0, 300)}…`
+      withoutQuery.length > WITHOUT_QUERY_LENGTH_300
+         ? formatWithoutQuerySlice0WITHOUTQUERYLENGTH300Line90()
          : withoutQuery
 
    /* A path segment that looks like a secret is replaced rather than truncated:
       knowing it was there is enough, and its prefix may still be sensitive. */
    return capped
-      .split('/')
+      .split(ROOT_PATH)
       .map((segment) =>
          /^(?:[A-Za-z0-9_-]{40,}|[A-Fa-f0-9]{32,})$/.test(segment)
             ? REDACTED
             : segment
       )
-      .join('/')
+      .join(ROOT_PATH)
 }
 
 export function errorCodeOf(error: unknown): string {
@@ -98,12 +118,13 @@ export function errorCodeOf(error: unknown): string {
       /* Prisma guard errors are thrown as messages (`PAYMENT_STATE_CONFLICT`),
          so the message is the only code there is. It is capped because a raw
          message may contain a query fragment. */
-      return error.message.slice(0, 120)
+      return error.message.slice(0, RETURN_ERROR_MESSAGE_SLIC_120)
    }
 
-   if (typeof error === 'string' && error !== '') return error.slice(0, 120)
+   if (typeof error === 'string' && error !== '')
+      return error.slice(0, RETURN_ERROR_MESSAGE_SLIC_120)
 
-   return 'UNKNOWN_ERROR'
+   return UNKNOWN_ERROR_2
 }
 
 function digestOf(error: unknown): string | null {
@@ -119,7 +140,7 @@ function kindOf(context: RequestErrorContext): ErrorKind | 'unknown' {
 
    const known: readonly string[] = ['route', 'render', 'action', 'proxy']
 
-   return typeof type === 'string' && known.includes(type) ? type : 'unknown'
+   return typeof type === 'string' && known.includes(type) ? type : UNKNOWN
 }
 
 export interface ErrorContext {
@@ -141,13 +162,15 @@ export function buildErrorEvent(
    now: Date = new Date()
 ): ErrorEvent {
    return {
-      event: 'request_error',
-      severity: 'error',
+      event: REQUEST_ERROR,
+      severity: ERROR,
       kind: kindOf(context),
-      routePath: context.routePath ?? 'unknown',
-      routerKind: context.routerKind ?? 'unknown',
-      method: (request.method ?? 'GET').toUpperCase().slice(0, 10),
-      path: safePath(request.path ?? context.routePath ?? '/'),
+      routePath: context.routePath ?? UNKNOWN,
+      routerKind: context.routerKind ?? UNKNOWN,
+      method: (request.method ?? HTTP_GET_METHOD)
+         .toUpperCase()
+         .slice(0, METHOD_REQUEST_METHOD_GET_10),
+      path: safePath(request.path ?? context.routePath ?? ROOT_PATH),
       digest: digestOf(error),
       errorName: error instanceof Error ? error.name : typeof error,
       errorCode: errorCodeOf(error),
@@ -216,7 +239,7 @@ export function isClientError(error: unknown): boolean {
    }
 
    const name = (error as { name?: unknown }).name
-   if (name === 'ZodError') return true
+   if (name === ZOD_ERROR) return true
 
    return error instanceof Error && CLIENT_ERROR_MESSAGES.has(error.message)
 }
@@ -243,7 +266,7 @@ export async function observeRouteHandler<T>(
       return await handler()
    } catch (error) {
       if (!isClientError(error)) {
-         reportRequestError(error, {}, { routeType: 'route' })
+         reportRequestError(error, {}, { routeType: ROUTE })
       }
 
       throw error

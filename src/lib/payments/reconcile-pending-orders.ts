@@ -1,3 +1,4 @@
+import { Prisma } from '@/generated/prisma/client'
 import { isTomanAmount, tomanToRial } from '@/lib/money'
 import {
    completePendingOrder,
@@ -6,6 +7,19 @@ import {
 import { sendPaidOrderNotification } from '@/lib/payments/paid-notification'
 import { verifyTabapayPayment } from '@/lib/payments/tabapay'
 import prisma from '@/lib/prisma'
+
+const INVALID_RECONCILE_OPTIONS_2 = 'INVALID_RECONCILE_OPTIONS' as const
+const MANUAL = 'manual' as const
+const RELEASED = 'released' as const
+const PAID = 'paid' as const
+const COMPLETED = 'completed' as const
+const RECONCILE_VERIFY_2 = '[RECONCILE_VERIFY]' as const
+const DEFAULT_PENDING_ORDER_EXP_60000 = 60_000
+const PENDING_PAYMENT = 'PendingPayment' as const
+const PAID_2 = 'Paid' as const
+const SORT_ASCENDING = 'asc' as const
+const PROCESSING = 'Processing' as const
+const PENDING = 'pending:' as const
 
 export const DEFAULT_PENDING_ORDER_EXPIRY_MINUTES = 30
 export const MIN_PENDING_ORDER_EXPIRY_MINUTES = 5
@@ -43,7 +57,7 @@ function clampInteger(
 ): number {
    if (value === undefined) return fallback
    if (!Number.isInteger(value) || value < min || value > max) {
-      throw new Error('INVALID_RECONCILE_OPTIONS')
+      throw new Error(INVALID_RECONCILE_OPTIONS_2)
    }
    return value
 }
@@ -59,7 +73,7 @@ async function verifyOrderWithProvider(input: {
    /* Rial is what the gateway was charged; the stored order amount is Toman.
       An unrepresentable amount cannot be compared with what the provider
       reports, so it is treated exactly like any other ambiguous outcome. */
-   if (!isTomanAmount(input.amountToman)) return 'manual'
+   if (!isTomanAmount(input.amountToman)) return MANUAL
    const amountRial = tomanToRial(input.amountToman)
 
    try {
@@ -73,24 +87,24 @@ async function verifyOrderWithProvider(input: {
             input.orderId,
             input.paymentId
          )
-         return released ? 'released' : 'manual'
+         return released ? RELEASED : MANUAL
       }
 
       const settled = await completePendingOrder(input.orderId, input.paymentId)
       if (!settled) {
          /* Another request (the real callback) already settled it; it is also
             the one that notified the customer. */
-         return 'paid'
+         return PAID
       }
 
       /* Exactly one request moves the order out of `PendingPayment`, so this is
          the one and only confirmation the customer gets. */
       await sendPaidOrderNotification(input.orderId)
-      return 'completed'
+      return COMPLETED
    } catch (error) {
       /* Transport failure, mismatch or an "error" status: never a failure. */
-      console.error('[RECONCILE_VERIFY]', error)
-      return 'manual'
+      console.error(RECONCILE_VERIFY_2, error)
+      return MANUAL
    }
 }
 
@@ -149,9 +163,10 @@ export async function reconcilePendingOrders(
       transaction. It is not an error to lose the race: the other run is doing
       exactly this work. */
    const lockAcquired = await prisma.$transaction(async (tx) => {
-      const [row] = await tx.$queryRaw<{ locked: boolean }[]>`
+      const reconcileLockSql = Prisma.sql`
          SELECT pg_try_advisory_lock(hashtext(${RECONCILE_LOCK_KEY})) AS locked
       `
+      const [row] = await tx.$queryRaw<{ locked: boolean }[]>(reconcileLockSql)
       /* `pg_try_advisory_lock` answers a real boolean. */
       return row?.locked === true
    })
@@ -160,7 +175,8 @@ export async function reconcilePendingOrders(
       return {
          cutoffIso: new Date(
             (options.now ?? new Date()).getTime() -
-               DEFAULT_PENDING_ORDER_EXPIRY_MINUTES * 60_000
+               DEFAULT_PENDING_ORDER_EXPIRY_MINUTES *
+                  DEFAULT_PENDING_ORDER_EXP_60000
          ).toISOString(),
          scannedCount: 0,
          releasedOrderIds: [],
@@ -184,9 +200,13 @@ export async function reconcilePendingOrders(
       MAX_RECONCILE_BATCH_SIZE
    )
    const now = options.now ?? new Date()
-   const cutoff = new Date(now.getTime() - expiryMinutes * 60_000)
+   const cutoff = new Date(
+      now.getTime() - expiryMinutes * DEFAULT_PENDING_ORDER_EXP_60000
+   )
    const verificationCutoff = new Date(
-      now.getTime() - DEFAULT_PROVIDER_VERIFICATION_AGE_MINUTES * 60_000
+      now.getTime() -
+         DEFAULT_PROVIDER_VERIFICATION_AGE_MINUTES *
+            DEFAULT_PENDING_ORDER_EXP_60000
    )
 
    /* The fields both passes classify on. `amount` is the order's payable, and
@@ -227,13 +247,13 @@ export async function reconcilePendingOrders(
          orders that can actually be released. */
          prisma.order.findMany({
             where: {
-               status: 'PendingPayment',
+               status: PENDING_PAYMENT,
                createdAt: { lte: cutoff },
                payments: {
-                  none: { OR: [{ isSuccessful: true }, { status: 'Paid' }] },
+                  none: { OR: [{ isSuccessful: true }, { status: PAID_2 }] },
                },
             },
-            orderBy: { createdAt: 'asc' },
+            orderBy: { createdAt: SORT_ASCENDING },
             take: limit,
             select: pendingOrderSelect,
          }),
@@ -241,16 +261,16 @@ export async function reconcilePendingOrders(
          instead of pinning the window. */
          prisma.order.findMany({
             where: {
-               status: 'PendingPayment',
+               status: PENDING_PAYMENT,
                createdAt: { lte: verificationCutoff },
                payments: {
                   some: {
-                     status: 'Processing',
-                     NOT: { refId: { startsWith: 'pending:' } },
+                     status: PROCESSING,
+                     NOT: { refId: { startsWith: PENDING } },
                   },
                },
             },
-            orderBy: { createdAt: 'asc' },
+            orderBy: { createdAt: SORT_ASCENDING },
             take: limit,
             select: pendingOrderSelect,
          }),
@@ -264,8 +284,7 @@ export async function reconcilePendingOrders(
    async function release(order: PendingOrder) {
       const staleLocalPayment = order.payments.find(
          (payment) =>
-            payment.status === 'Processing' &&
-            payment.refId.startsWith('pending:')
+            payment.status === PROCESSING && payment.refId.startsWith(PENDING)
       )
       const released = await releasePendingOrder(
          order.id,
@@ -278,7 +297,7 @@ export async function reconcilePendingOrders(
       const hasPaidEvidence =
          order.isPaid ||
          order.payments.some(
-            (payment) => payment.isSuccessful || payment.status === 'Paid'
+            (payment) => payment.isSuccessful || payment.status === PAID_2
          )
       if (hasPaidEvidence) {
          skippedPaidOrderIds.push(order.id)
@@ -289,8 +308,8 @@ export async function reconcilePendingOrders(
       if (
          order.payments.some(
             (payment) =>
-               payment.status === 'Processing' &&
-               !payment.refId.startsWith('pending:')
+               payment.status === PROCESSING &&
+               !payment.refId.startsWith(PENDING)
          )
       ) {
          continue
@@ -302,13 +321,14 @@ export async function reconcilePendingOrders(
    for (const order of tokenOrders) {
       const payment = order.payments.find(
          (candidate) =>
-            candidate.status === 'Processing' &&
-            !candidate.refId.startsWith('pending:')
+            candidate.status === PROCESSING &&
+            !candidate.refId.startsWith(PENDING)
       )
       if (!payment) continue
 
       const attemptsIntervalMs =
-         DEFAULT_PROVIDER_VERIFICATION_AGE_MINUTES * 60_000
+         DEFAULT_PROVIDER_VERIFICATION_AGE_MINUTES *
+         DEFAULT_PENDING_ORDER_EXP_60000
       const elapsedMs = now.getTime() - order.updatedAt.getTime()
       const attempts = Math.floor(elapsedMs / attemptsIntervalMs)
 
@@ -327,15 +347,15 @@ export async function reconcilePendingOrders(
       })
 
       switch (outcome) {
-         case 'released': {
+         case RELEASED: {
             releasedOrderIds.push(order.id)
             break
          }
-         case 'completed': {
+         case COMPLETED: {
             completedOrderIds.push(order.id)
             break
          }
-         case 'paid': {
+         case PAID: {
             skippedPaidOrderIds.push(order.id)
             break
          }

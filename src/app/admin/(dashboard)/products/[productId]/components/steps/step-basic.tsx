@@ -1,6 +1,5 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { QuickCreateModal } from '@/components/admin/modals/quick-create-modal'
 import { Button } from '@/components/admin/ui/button'
 import {
@@ -21,14 +20,42 @@ import {
 } from '@/components/admin/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import type { Brand } from '@/generated/prisma/client'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
 import { Plus } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import { useState } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 import { toast } from 'react-hot-toast'
 
 import type { ProductFormValues } from '../wizard-schema'
 import { ProductFulfillmentFields } from './product-fulfillment-fields'
+
+const API_ADMIN_BRANDS_QUICK_CREATE = '/api/admin/brands/quick-create' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const GENERIC_ERROR = 'genericError' as const
+const BRAND_ID = 'brandId' as const
+const VALUE_ = ' — ' as const
+const FIELD_VALUE_TRIM_LENGTH_10 = 10
+const LENGTH_APPROPRIATE = 'lengthAppropriate' as const
+const LENGTH_NEEDS_DETAIL = 'lengthNeedsDetail' as const
+const FIELD_VALUE_TRIM_LENGTH_50 = 50
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_products_productId_components_steps_step_basic' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 interface StepBasicProps {
    form: UseFormReturn<ProductFormValues>
@@ -50,23 +77,23 @@ export function StepBasic({
 
    const createBrand = async (title: string): Promise<boolean> => {
       try {
-         const response = await fetch('/api/admin/brands/quick-create', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+         const response = await fetch(API_ADMIN_BRANDS_QUICK_CREATE, {
+            method: HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({ title }),
             cache: FETCH_CACHE_NO_STORE,
          })
          if (!response.ok) {
-            toast.error(commonT('genericError'))
+            toast.error(commonT(GENERIC_ERROR))
             return false
          }
          const brand = (await response.json()) as { id: string }
-         form.setValue('brandId', brand.id, { shouldDirty: true })
+         form.setValue(BRAND_ID, brand.id, { shouldDirty: true })
          toast.success(t('brandCreatedToast'))
          onBrandCreated?.()
          return true
       } catch {
-         toast.error(commonT('genericError'))
+         toast.error(commonT(GENERIC_ERROR))
          return false
       }
    }
@@ -88,12 +115,14 @@ export function StepBasic({
                      />
                   </FormControl>
                   <FormDescription>
-                     {t('titleGuide')} {(field.value ?? '').length}/۱۲۰
-                     {' — '}
+                     {t('titleGuide')} {(field.value ?? '').length}
+                     {runtimeT('textLine91')}
+                     {VALUE_}
                      {t(
-                        (field.value ?? '').trim().length >= 10
-                           ? 'lengthAppropriate'
-                           : 'lengthNeedsDetail'
+                        (field.value ?? '').trim().length >=
+                           FIELD_VALUE_TRIM_LENGTH_10
+                           ? LENGTH_APPROPRIATE
+                           : LENGTH_NEEDS_DETAIL
                      )}
                   </FormDescription>
                   <FormMessage />
@@ -172,12 +201,14 @@ export function StepBasic({
                      />
                   </FormControl>
                   <FormDescription>
-                     {t('descriptionGuide')} {(field.value ?? '').length}/۵۰۰۰
-                     {' — '}
+                     {t('descriptionGuide')} {(field.value ?? '').length}
+                     {runtimeT('textLine175')}
+                     {VALUE_}
                      {t(
-                        (field.value ?? '').trim().length >= 50
-                           ? 'lengthAppropriate'
-                           : 'lengthNeedsDetail'
+                        (field.value ?? '').trim().length >=
+                           FIELD_VALUE_TRIM_LENGTH_50
+                           ? LENGTH_APPROPRIATE
+                           : LENGTH_NEEDS_DETAIL
                      )}
                   </FormDescription>
                   <FormMessage />

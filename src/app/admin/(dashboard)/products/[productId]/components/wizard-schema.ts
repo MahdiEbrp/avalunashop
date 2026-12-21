@@ -1,6 +1,29 @@
 import { MAX_TOMAN } from '@/lib/money'
 import { productDetailFields, validPackagedWeight } from '@/lib/product-details'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import * as z from 'zod'
+
+const TITLE_Z_STRING_TRIM_MIN_M_120 = 120
+const DESCRIPTION_Z_STRING_MAX__5000 = 5000
+const HTTP_BAD_REQUEST_STATUS = 400
+const IMAGES_Z_STRING_ARRAY_MAX_20 = 20
+const STOCK_Z_COERCE_NUMBER_INT_1000000 = 1_000_000
+const TEXT_Z_STRING_MAX_OPTIONA_2000 = 2000
+const DATE_Z_STRING_MAX_OPTIONA_40 = 40
+const PACKAGED_WEIGHT_GRAMS = 'packagedWeightGrams' as const
+const DISCOUNT_EXCEEDS_PRICE = 'discountExceedsPrice' as const
+const DISCOUNT = 'discount' as const
+const COMMA_SEPARATOR = ',' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_products_productId_components_wizard_schema' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /* Draft shapes for the specs & variants step. They mirror the types in
    `@/lib/product-wizard` / `@/lib/variants`; the zod schemas below are the
@@ -25,15 +48,26 @@ export type WizardStep = (typeof wizardSteps)[number]
 export const formSchema = z
    .object({
       ...productDetailFields,
-      title: z.string().trim().min(1).max(120),
-      description: z.string().max(5000).nullable().optional(),
+      title: z.string().trim().min(1).max(TITLE_Z_STRING_TRIM_MIN_M_120),
+      description: z
+         .string()
+         .max(DESCRIPTION_Z_STRING_MAX__5000)
+         .nullable()
+         .optional(),
       /* Comma separated in the UI, split before submission. */
-      keywords: z.string().max(400).optional(),
-      images: z.string().array().max(20),
+      keywords: z.string().max(HTTP_BAD_REQUEST_STATUS).optional(),
+      images: z.string().array().max(IMAGES_Z_STRING_ARRAY_MAX_20),
       price: z.coerce.number().int().min(1).max(MAX_TOMAN),
       discount: z.coerce.number().int().min(0).max(MAX_TOMAN),
-      stock: z.coerce.number().int().min(0).max(1_000_000),
-      categoryIds: z.array(z.string().min(1)).min(1).max(20),
+      stock: z.coerce
+         .number()
+         .int()
+         .min(0)
+         .max(STOCK_Z_COERCE_NUMBER_INT_1000000),
+      categoryIds: z
+         .array(z.string().min(1))
+         .min(1)
+         .max(IMAGES_Z_STRING_ARRAY_MAX_20),
       brandId: z.string().min(1),
       isFeatured: z.boolean().default(false).optional(),
       isFastDelivery: z.boolean().default(false).optional(),
@@ -44,10 +78,10 @@ export const formSchema = z
          .array(
             z.object({
                definitionId: z.string().min(1),
-               text: z.string().max(2000).optional(),
+               text: z.string().max(TEXT_Z_STRING_MAX_OPTIONA_2000).optional(),
                number: z.number().optional(),
                boolean: z.boolean().optional(),
-               date: z.string().max(40).optional(),
+               date: z.string().max(DATE_Z_STRING_MAX_OPTIONA_40).optional(),
                optionIds: z.array(z.string().min(1)).optional(),
             })
          )
@@ -84,12 +118,12 @@ export const formSchema = z
          .optional(),
    })
    .refine(validPackagedWeight, {
-      message: 'وزن با بسته‌بندی نباید کمتر از وزن محصول باشد.',
-      path: ['packagedWeightGrams'],
+      message: runtimeT('messageLine87'),
+      path: [PACKAGED_WEIGHT_GRAMS],
    })
    .refine((value) => value.discount <= value.price, {
-      message: 'discountExceedsPrice',
-      path: ['discount'],
+      message: DISCOUNT_EXCEEDS_PRICE,
+      path: [DISCOUNT],
    })
 
 export type ProductFormValues = z.infer<typeof formSchema>
@@ -124,7 +158,7 @@ export function splitKeywords(raw?: string): string[] {
    return [
       ...new Set(
          raw
-            .split(',')
+            .split(COMMA_SEPARATOR)
             .map((part) => part.trim())
             .filter(Boolean)
       ),

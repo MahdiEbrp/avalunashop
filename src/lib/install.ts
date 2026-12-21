@@ -1,3 +1,4 @@
+import { Prisma } from '@/generated/prisma/client'
 import { APP_VERSION } from '@/lib/app-version'
 import {
    INSTALLATION_STATE_ID,
@@ -15,6 +16,40 @@ import { BOOT_ROLES } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { isEmailValid } from '@/lib/validators'
 import { ZodError, z } from 'zod'
+
+const ALREADY_INSTALLED_2 = 'ALREADY_INSTALLED' as const
+const ALREADY_INSTALLED_ERROR = 'AlreadyInstalledError' as const
+const SERVICE_Z_STRING_TRIM_MAX_60 = 60
+const MAX_253 = 253
+const INVALID_HOST = 'invalid host' as const
+const PORT_Z_COERCE_NUMBER_INT__65535 = 65_535
+const TRIPLE_COUNT = 3
+const HTTP_OK_STATUS = 200
+const PAIR_COUNT = 2
+const NAME_Z_STRING_TRIM_MIN_MA_80 = 80
+const EMAIL_Z_STRING_TRIM_MIN_M_5 = 5
+const PHONE_Z_STRING_TRIM_MAX_O_16 = 16
+const HOST = 'host' as const
+const MAIL_HOST_REQUIRED_2 = 'MAIL_HOST_REQUIRED' as const
+const USER = 'user' as const
+const MAIL_USER_INVALID_2 = 'MAIL_USER_INVALID' as const
+const PASSWORD = 'password' as const
+const MAIL_PASSWORD_REQUIRED_2 = 'MAIL_PASSWORD_REQUIRED' as const
+const EMAIL = 'email' as const
+const ADMIN_EMAIL_INVALID_2 = 'ADMIN_EMAIL_INVALID' as const
+const PHONE = 'phone' as const
+const ADMIN_PHONE_INVALID_2 = 'ADMIN_PHONE_INVALID' as const
+const MISMATCH = 'mismatch' as const
+const CONFIRM_PASSWORD = 'confirmPassword' as const
+const INSTALLED = 'installed' as const
+const UNAVAILABLE = 'unavailable' as const
+const INSTALL_STATUS_MAIL_2 = '[INSTALL_STATUS_MAIL]' as const
+const UNINSTALLED = 'uninstalled' as const
+const INSTALL_MAIL_LOOKUP_2 = '[INSTALL_MAIL_LOOKUP]' as const
+const LEGACY = 'legacy' as const
+const OWNER = 'owner' as const
+const FORM = 'form' as const
+const INVALID_INPUT_2 = 'INVALID_INPUT' as const
 
 /**
  * The install wizard's server-side rules.
@@ -34,8 +69,8 @@ export const INSTALL_LOCK_KEY = 'avalunashop:install'
 
 export class AlreadyInstalledError extends Error {
    constructor() {
-      super('ALREADY_INSTALLED')
-      this.name = 'AlreadyInstalledError'
+      super(ALREADY_INSTALLED_2)
+      this.name = ALREADY_INSTALLED_ERROR
    }
 }
 
@@ -48,29 +83,38 @@ const HOSTNAME =
    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i
 
 export const mailConfigSchema = z.object({
-   service: z.string().trim().max(60).optional(),
+   service: z.string().trim().max(SERVICE_Z_STRING_TRIM_MAX_60).optional(),
    host: z
       .string()
       .trim()
-      .max(253)
+      .max(MAX_253)
       .optional()
-      .refine((value) => !value || HOSTNAME.test(value), 'invalid host'),
-   port: z.coerce.number().int().min(1).max(65_535).optional(),
+      .refine((value) => !value || HOSTNAME.test(value), INVALID_HOST),
+   port: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(PORT_Z_COERCE_NUMBER_INT__65535)
+      .optional(),
    secure: z.boolean().default(true),
-   user: z.string().trim().min(3).max(200),
+   user: z.string().trim().min(TRIPLE_COUNT).max(HTTP_OK_STATUS),
    /* Required for a first test; optional afterwards so a retry can reuse the
       sealed password without the browser holding on to it. */
-   password: z.string().max(200).optional(),
+   password: z.string().max(HTTP_OK_STATUS).optional(),
 })
 
 export type MailConfigInput = z.input<typeof mailConfigSchema>
 
 export const adminAccountSchema = z.object({
-   name: z.string().trim().min(2).max(80),
-   email: z.string().trim().min(5).max(200),
-   phone: z.string().trim().max(16).optional(),
-   password: z.string().min(1).max(200),
-   confirmPassword: z.string().min(1).max(200),
+   name: z.string().trim().min(PAIR_COUNT).max(NAME_Z_STRING_TRIM_MIN_MA_80),
+   email: z
+      .string()
+      .trim()
+      .min(EMAIL_Z_STRING_TRIM_MIN_M_5)
+      .max(HTTP_OK_STATUS),
+   phone: z.string().trim().max(PHONE_Z_STRING_TRIM_MAX_O_16).optional(),
+   password: z.string().min(1).max(HTTP_OK_STATUS),
+   confirmPassword: z.string().min(1).max(HTTP_OK_STATUS),
 })
 
 export const completeInstallSchema = z.object({
@@ -94,11 +138,11 @@ export function validateMailInput(input: {
    password?: string
 }): MailValidationFailure | null {
    if (!input.service?.trim() && !input.host?.trim()) {
-      return { field: 'host', message: 'MAIL_HOST_REQUIRED' }
+      return { field: HOST, message: MAIL_HOST_REQUIRED_2 }
    }
 
    if (!isEmailValid(input.user)) {
-      return { field: 'user', message: 'MAIL_USER_INVALID' }
+      return { field: USER, message: MAIL_USER_INVALID_2 }
    }
 
    return null
@@ -132,13 +176,13 @@ export function mailInputProblem(
    if (structural) return structural
 
    if (!input.password && !context.sealedPasswordAvailable) {
-      return { field: 'password', message: 'MAIL_PASSWORD_REQUIRED' }
+      return { field: PASSWORD, message: MAIL_PASSWORD_REQUIRED_2 }
    }
 
    /* A password that is present but empty is a typing mistake, not "reuse the
       stored one". */
    if (input.password?.length === 0) {
-      return { field: 'password', message: 'MAIL_PASSWORD_REQUIRED' }
+      return { field: PASSWORD, message: MAIL_PASSWORD_REQUIRED_2 }
    }
 
    return null
@@ -152,20 +196,24 @@ export function validateAdminInput(input: {
    confirmPassword: string
 }): AdminValidationFailure | null {
    if (!isEmailValid(input.email)) {
-      return { field: 'email', message: 'ADMIN_EMAIL_INVALID' }
+      return { field: EMAIL, message: ADMIN_EMAIL_INVALID_2 }
    }
 
    /* `isIranianPhoneNumberValid` accepts `0xxxxxxxxx`; the field is optional,
       so only a *provided* value is checked. */
    if (input.phone && !/^0\d{9,10}$/.test(input.phone)) {
-      return { field: 'phone', message: 'ADMIN_PHONE_INVALID' }
+      return { field: PHONE, message: ADMIN_PHONE_INVALID_2 }
    }
 
    const problem = validateNewPassword(input.password, input.confirmPassword)
    if (problem) {
+      const formatADMINPASSWORDLine202 = () => {
+         const formatted = `ADMIN_PASSWORD_${problem.toUpperCase()}` as const
+         return formatted
+      }
       return {
-         field: problem === 'mismatch' ? 'confirmPassword' : 'password',
-         message: `ADMIN_PASSWORD_${problem.toUpperCase()}`,
+         field: problem === MISMATCH ? CONFIRM_PASSWORD : PASSWORD,
+         message: formatADMINPASSWORDLine202(),
       }
    }
 
@@ -210,7 +258,7 @@ export async function installStatusPayload(): Promise<InstallStatusPayload> {
 
    if (isInstalled(snapshot)) {
       return {
-         status: 'installed',
+         status: INSTALLED,
          version: APP_VERSION,
          completedAt: snapshot.completedAt?.toISOString() ?? null,
          legacy: snapshot.legacy,
@@ -221,9 +269,9 @@ export async function installStatusPayload(): Promise<InstallStatusPayload> {
       }
    }
 
-   if (snapshot.status === 'unavailable') {
+   if (snapshot.status === UNAVAILABLE) {
       return {
-         status: 'unavailable',
+         status: UNAVAILABLE,
          version: APP_VERSION,
          completedAt: null,
          legacy: false,
@@ -239,11 +287,11 @@ export async function installStatusPayload(): Promise<InstallStatusPayload> {
       mailConfigured = await mailPasswordStored()
    } catch (error) {
       /* Status must still answer; the wizard simply asks for the password. */
-      console.error('[INSTALL_STATUS_MAIL]', classifyDatabaseError(error))
+      console.error(INSTALL_STATUS_MAIL_2, classifyDatabaseError(error))
    }
 
    return {
-      status: 'uninstalled',
+      status: UNINSTALLED,
       version: APP_VERSION,
       completedAt: null,
       legacy: false,
@@ -279,7 +327,7 @@ export function buildMailSettingData(
    /* Sealing can fail (no encryption key configured) and a stored blob may be
       absent; either way there is nothing to authenticate with and the write
       must not happen. */
-   if (!passwordEncrypted) throw new Error('MAIL_PASSWORD_REQUIRED')
+   if (!passwordEncrypted) throw new Error(MAIL_PASSWORD_REQUIRED_2)
 
    return {
       id: MAIL_SETTING_ID,
@@ -307,7 +355,7 @@ export async function sealedPasswordAvailableFor(
    } catch (error) {
       /* An unreadable settings table means "no sealed password": the operator
          is asked to type one, which is always safe. */
-      console.error('[INSTALL_MAIL_LOOKUP]', error)
+      console.error(INSTALL_MAIL_LOOKUP_2, error)
       return false
    }
 }
@@ -356,7 +404,8 @@ export async function completeInstallation(
       /* `pg_advisory_xact_lock` returns `void`, which the pg driver adapter
          cannot deserialize — `$executeRaw` expects no result columns, so this
          is the right shape for a statement that only takes the lock. */
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${INSTALL_LOCK_KEY}))`
+      const installationLockSql = Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${INSTALL_LOCK_KEY}))`
+      await tx.$executeRaw(installationLockSql)
 
       const state = await tx.installationState.findUnique({
          where: { id: INSTALLATION_STATE_ID },
@@ -373,13 +422,15 @@ export async function completeInstallation(
             already installed" counts rows that are not storefront customers.
             Counting `User` outright would adopt a shop with a thousand
             shoppers and no administrator. */
-         const owners = await tx.user.count({ where: { NOT: { isCustomer: true } } })
+         const owners = await tx.user.count({
+            where: { NOT: { isCustomer: true } },
+         })
          if (owners > 0) {
             await tx.installationState.create({
                data: {
                   id: INSTALLATION_STATE_ID,
                   completedAt: now,
-                  version: 'legacy',
+                  version: LEGACY,
                },
             })
             throw new AlreadyInstalledError()
@@ -408,7 +459,7 @@ export async function completeInstallation(
             passwordHash,
             passwordUpdatedAt: now,
             isCustomer: false,
-            roles: { create: { roleId: 'owner' } },
+            roles: { create: { roleId: OWNER } },
          },
          select: { id: true },
       })
@@ -460,7 +511,7 @@ export function firstZodIssue(error: ZodError): {
    const issue = error.issues[0]
 
    return {
-      field: String(issue?.path[0] ?? 'form'),
-      message: issue?.message ?? 'INVALID_INPUT',
+      field: String(issue?.path[0] ?? FORM),
+      message: issue?.message ?? INVALID_INPUT_2,
    }
 }

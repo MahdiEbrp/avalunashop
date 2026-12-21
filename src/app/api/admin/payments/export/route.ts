@@ -5,6 +5,23 @@ import {
    parsePaymentsQuery,
 } from '@/lib/admin/payments'
 import prisma from '@/lib/prisma'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
+
+const PAYMENTS = 'payments' as const
+const PAYMENTS_EXPORT = 'payments-export' as const
+const TEXT = 'text' as const
+const NUMBER = 'number' as const
+const DATE = 'date' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_api_admin_payments_export_route' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 export const runtime = 'nodejs'
 interface Row {
@@ -20,10 +37,10 @@ export const GET = createExportRoute<
    ReturnType<typeof parsePaymentsQuery>,
    Row
 >({
-   section: 'payments',
-   rateKey: 'payments-export',
-   filenameBase: 'payments',
-   sheetName: 'پرداخت‌ها',
+   section: PAYMENTS,
+   rateKey: PAYMENTS_EXPORT,
+   filenameBase: PAYMENTS,
+   sheetName: runtimeT('sheetNameLine26'),
    sensitive: true,
    parse: parsePaymentsQuery,
    count: (query) => prisma.payment.count({ where: buildPaymentWhere(query) }),
@@ -43,20 +60,34 @@ export const GET = createExportRoute<
          take,
       }),
    columns: [
-      { header: 'شناسه', value: (row) => row.id, kind: 'text' },
-      { header: 'شماره پرداخت', value: (row) => row.number, kind: 'number' },
+      { header: runtimeT('headerLine46'), value: (row) => row.id, kind: TEXT },
       {
-         header: 'شماره سفارش',
-         value: (row) => row.order.number,
-         kind: 'number',
+         header: runtimeT('headerLine47'),
+         value: (row) => row.number,
+         kind: NUMBER,
       },
-      { header: 'وضعیت', value: (row) => row.status },
-      { header: 'موفق', value: (row) => (row.isSuccessful ? 'بله' : 'خیر') },
-      { header: 'مبلغ (تومان)', value: (row) => row.payable, kind: 'number' },
       {
-         header: 'تاریخ ثبت (شمسی)',
+         header: runtimeT('headerLine49'),
+         value: (row) => row.order.number,
+         kind: NUMBER,
+      },
+      { header: runtimeT('headerLine53'), value: (row) => row.status },
+      {
+         header: runtimeT('headerLine54'),
+         value: (row) =>
+            row.isSuccessful
+               ? runtimeT('messageLine54')
+               : runtimeT('messageLine54_2'),
+      },
+      {
+         header: runtimeT('headerLine55'),
+         value: (row) => row.payable,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine57'),
          value: (row) => row.createdAt,
-         kind: 'date',
+         kind: DATE,
       },
    ],
 })

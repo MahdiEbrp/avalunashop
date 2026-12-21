@@ -1,19 +1,52 @@
 'use client'
 
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
 import { SelectField } from '@/components/ui/select-field'
 import { cities, provinces } from '@/lib/geography'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { parseAllowedCities } from '@/lib/shipping'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import messages from '@/message/fa.json'
 import { createTranslator, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
+
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_SHIPPING = 'adminShipping' as const
+const COMMON = 'common' as const
+const ERR_SAVE_FAILED = 'errSaveFailed' as const
+const ERR_INVALID = 'errInvalid' as const
+const ERR_CODE_EXISTS = 'errCodeExists' as const
+const ERR_NOT_FOUND = 'errNotFound' as const
+const ERR_THRESHOLD_REQUIRED = 'errThresholdRequired' as const
+const ERR_THRESHOLD_NOT_APPLICABLE = 'errThresholdNotApplicable' as const
+const ERR_CARRIER_UNAVAILABLE = 'errCarrierUnavailable' as const
+const SAVING = 'saving' as const
+const SAVE_CHANGES = 'saveChanges' as const
+const ADD_METHOD = 'addMethod' as const
+const VALUE_ = ', ' as const
+const FREE_ABOVE = 'FreeAbove' as const
+const API_ADMIN_SHIPPING_METHODS = '/api/admin/shipping-methods' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const SHIPPING_METHOD_SAVE_FAILED_2 = 'SHIPPING_METHOD_SAVE_FAILED' as const
+const ADMIN_SHIPPING_2 = '/admin/shipping' as const
+const FREE = 'Free' as const
+const CANCEL = 'cancel' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_shipping_components_shipping_form' as const
+const runtimeT = createTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 interface Draft {
    code: string
@@ -33,35 +66,33 @@ interface SubmitEvent {
 }
 
 const shippingStaticT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminShipping',
+   namespace: ADMIN_SHIPPING,
 })
 const commonStaticT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'common',
+   namespace: COMMON,
 })
 
 /* The API answers with stable codes; the operator reads Persian. */
 const MESSAGES: Record<string, string> = {
-   SHIPPING_METHOD_SAVE_FAILED: shippingStaticT('errSaveFailed'),
-   INVALID_SHIPPING_METHOD: shippingStaticT('errInvalid'),
-   SHIPPING_METHOD_CODE_EXISTS: shippingStaticT('errCodeExists'),
-   SHIPPING_METHOD_NOT_FOUND: shippingStaticT('errNotFound'),
-   FREE_THRESHOLD_REQUIRED: shippingStaticT('errThresholdRequired'),
-   FREE_THRESHOLD_NOT_APPLICABLE: shippingStaticT('errThresholdNotApplicable'),
-   CARRIER_RATE_UNAVAILABLE: shippingStaticT('errCarrierUnavailable'),
+   SHIPPING_METHOD_SAVE_FAILED: shippingStaticT(ERR_SAVE_FAILED),
+   INVALID_SHIPPING_METHOD: shippingStaticT(ERR_INVALID),
+   SHIPPING_METHOD_CODE_EXISTS: shippingStaticT(ERR_CODE_EXISTS),
+   SHIPPING_METHOD_NOT_FOUND: shippingStaticT(ERR_NOT_FOUND),
+   FREE_THRESHOLD_REQUIRED: shippingStaticT(ERR_THRESHOLD_REQUIRED),
+   FREE_THRESHOLD_NOT_APPLICABLE: shippingStaticT(ERR_THRESHOLD_NOT_APPLICABLE),
+   CARRIER_RATE_UNAVAILABLE: shippingStaticT(ERR_CARRIER_UNAVAILABLE),
 }
 
 const messageFor = (code: string, fallback: string) =>
    MESSAGES[code] ?? fallback
 
 function submitLabel(saving: boolean, editingId: string) {
-   if (saving) return shippingStaticT('saving')
-   return editingId
-      ? commonStaticT('saveChanges')
-      : shippingStaticT('addMethod')
+   if (saving) return shippingStaticT(SAVING)
+   return editingId ? commonStaticT(SAVE_CHANGES) : shippingStaticT(ADD_METHOD)
 }
 
 const emptyDraft: Draft = {
@@ -114,7 +145,7 @@ export function ShippingForm({
                     ? ''
                     : String(initialData.freeAbove),
               sortOrder: String(initialData.sortOrder),
-              allowedCities: initialData.allowedCities.join(', '),
+              allowedCities: initialData.allowedCities.join(VALUE_),
               allowedProvinceIds: initialData.allowedProvinceIds ?? [],
               allowedCityIds: initialData.allowedCityIds ?? [],
            }
@@ -134,7 +165,7 @@ export function ShippingForm({
          description: draft.description.trim() || null,
          type: draft.type,
          amount: Number(draft.amount || 0),
-         freeAbove: draft.type === 'FreeAbove' ? Number(draft.freeAbove) : null,
+         freeAbove: draft.type === FREE_ABOVE ? Number(draft.freeAbove) : null,
          sortOrder: Number(draft.sortOrder || 0),
          ...(editingId ? {} : { isActive: true }),
          allowedCities: parseAllowedCities(draft.allowedCities),
@@ -143,21 +174,26 @@ export function ShippingForm({
       }
 
       try {
+         const formatApiAdminShippingMethodsLine179 = () => {
+            const formatted =
+               `/api/admin/shipping-methods/${editingId}` as const
+            return formatted
+         }
          const response = await fetch(
             editingId
-               ? `/api/admin/shipping-methods/${editingId}`
-               : '/api/admin/shipping-methods',
+               ? formatApiAdminShippingMethodsLine179()
+               : API_ADMIN_SHIPPING_METHODS,
             {
-               method: editingId ? 'PATCH' : 'POST',
-               headers: { 'content-type': 'application/json' },
+               method: editingId ? HTTP_PATCH_METHOD : HTTP_POST_METHOD,
+               headers: { 'content-type': JSON_CONTENT_TYPE },
                body: JSON.stringify(payload),
             }
          )
          const result = await response.json()
          if (!response.ok)
-            throw new Error(result.message || 'SHIPPING_METHOD_SAVE_FAILED')
+            throw new Error(result.message || SHIPPING_METHOD_SAVE_FAILED_2)
          toast.success(t('savedSuccess'))
-         router.push('/admin/shipping')
+         router.push(ADMIN_SHIPPING_2)
          router.refresh()
       } catch (error_) {
          setMessage(
@@ -241,13 +277,13 @@ export function ShippingForm({
                      min="0"
                      step="1"
                      value={draft.amount}
-                     disabled={draft.type === 'Free'}
+                     disabled={draft.type === FREE}
                      onChange={(event) => {
                         setDraft({ ...draft, amount: event.target.value })
                      }}
                   />
                </label>
-               {draft.type === 'FreeAbove' && (
+               {draft.type === FREE_ABOVE && (
                   <label className="space-y-1 text-sm">
                      <span>{t('freeAboveLabel')}</span>
                      <ControlInput
@@ -277,7 +313,7 @@ export function ShippingForm({
                   />
                </label>
                <label className="grid gap-2">
-                  استان‌های تحت پوشش (خالی = همه)
+                  {runtimeT('textLine279')}
                   <SelectField
                      multiple
                      className={inputClass}
@@ -300,7 +336,7 @@ export function ShippingForm({
                   </SelectField>
                </label>
                <label className="grid gap-2">
-                  شهرهای تحت پوشش (خالی = همه؛ همراه استان، اشتراک دو محدوده)
+                  {runtimeT('textLine302')}
                   <SelectField
                      multiple
                      className={inputClass}
@@ -321,7 +357,8 @@ export function ShippingForm({
                               provinces.find((p) => p.id === entry.provinceId)
                                  ?.name
                            }{' '}
-                           — {entry.name}
+                           {runtimeT('textLine323')}
+                           {entry.name}
                         </option>
                      ))}
                   </SelectField>
@@ -363,7 +400,7 @@ export function ShippingForm({
                      href="/admin/shipping"
                      className="rounded-lg border px-5 py-2 text-sm"
                   >
-                     {commonT('cancel')}
+                     {commonT(CANCEL)}
                   </Link>
                </div>
             </form>

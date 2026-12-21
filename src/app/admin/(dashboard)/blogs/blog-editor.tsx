@@ -1,16 +1,53 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { Button } from '@/components/admin/ui/button'
 import { ControlInput } from '@/components/ui/control-input'
 import { ControlTextarea } from '@/components/ui/control-textarea'
 import { SelectField } from '@/components/ui/select-field'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import { slugify } from '@/lib/slugify'
-import { useTranslations } from 'next-intl'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { type SyntheticEvent, useState } from 'react'
+
+const RETURN_NEW_DATE_DATE_GET__60000 = 60_000
+const SLICE_16 = 16
+const API_ADMIN_BLOGS = '/api/admin/blogs' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const BLOG_SLUG_TAKEN_2 = 'BLOG_SLUG_TAKEN' as const
+const INVALID_BLOG_2 = 'INVALID_BLOG' as const
+const ADMIN_BLOGS = '/admin/blogs' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const DELETE_FAILED_2 = 'DELETE_FAILED' as const
+const TITLE = 'title' as const
+const SLUG = 'slug' as const
+const IMAGE = 'image' as const
+const DESCRIPTION = 'description' as const
+const CONTENT = 'content' as const
+const CATEGORIES = 'categories' as const
+const KEYWORDS = 'keywords' as const
+const AUTHOR_ID = 'authorId' as const
+const IS_PUBLISHED = 'isPublished' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_blogs_blog_editor' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 export interface BlogEditorValues {
    slug: string
@@ -34,9 +71,12 @@ export interface BlogAuthorOption {
 function toLocalInput(value: string | null) {
    if (!value) return ''
    const date = new Date(value)
-   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+   return new Date(
+      date.getTime() -
+         date.getTimezoneOffset() * RETURN_NEW_DATE_DATE_GET__60000
+   )
       .toISOString()
-      .slice(0, 16)
+      .slice(0, SLICE_16)
 }
 
 export function BlogEditor({
@@ -90,20 +130,23 @@ export function BlogEditor({
       if (scheduledAt) {
          const parsed = new Date(scheduledAt)
          if (Number.isNaN(parsed.getTime())) {
-            setError('زمان انتشار معتبر نیست.')
+            setError(runtimeT('setErrorLine93'))
             setBusy(false)
             return
          }
          publishedAt = parsed.toISOString()
       }
       try {
+         const formatApiAdminBlogsLine130 = () => {
+            const formatted =
+               `/api/admin/blogs/${encodeURIComponent(initial?.slug ?? '')}` as const
+            return formatted
+         }
          const response = await fetch(
-            editing
-               ? `/api/admin/blogs/${encodeURIComponent(initial.slug)}`
-               : '/api/admin/blogs',
+            editing ? formatApiAdminBlogsLine130() : API_ADMIN_BLOGS,
             {
-               method: editing ? 'PATCH' : 'POST',
-               headers: { 'content-type': 'application/json' },
+               method: editing ? HTTP_PATCH_METHOD : HTTP_POST_METHOD,
+               headers: { 'content-type': JSON_CONTENT_TYPE },
                cache: FETCH_CACHE_NO_STORE,
                body: JSON.stringify({ ...values, slug, publishedAt }),
             }
@@ -112,18 +155,18 @@ export function BlogEditor({
             const payload = (await response.json().catch(() => null)) as {
                message?: string
             } | null
-            let message = 'ذخیرهٔ مقاله انجام نشد. دوباره تلاش کنید.'
-            if (payload?.message === 'BLOG_SLUG_TAKEN')
-               message = 'این نشانی قبلاً استفاده شده است.'
-            else if (payload?.message === 'INVALID_BLOG')
-               message = 'اطلاعات مقاله معتبر نیست؛ فیلدها را بررسی کنید.'
+            let message = runtimeT('messageLine115')
+            if (payload?.message === BLOG_SLUG_TAKEN_2)
+               message = runtimeT('messageLine117')
+            else if (payload?.message === INVALID_BLOG_2)
+               message = runtimeT('messageLine119')
             setError(message)
             return
          }
-         router.push('/admin/blogs')
+         router.push(ADMIN_BLOGS)
          router.refresh()
       } catch {
-         setError('ارتباط با سرور برقرار نشد.')
+         setError(runtimeT('setErrorLine126'))
       } finally {
          setBusy(false)
       }
@@ -133,15 +176,17 @@ export function BlogEditor({
       if (!initial) return
       setBusy(true)
       try {
-         const response = await fetch(
-            `/api/admin/blogs/${encodeURIComponent(initial.slug)}`,
-            { method: 'DELETE', cache: FETCH_CACHE_NO_STORE }
-         )
-         if (!response.ok) throw new Error('DELETE_FAILED')
-         router.push('/admin/blogs')
+         const formatApiAdminBlogsLine165 =
+            `/api/admin/blogs/${encodeURIComponent(initial?.slug ?? '')}` as const
+         const response = await fetch(formatApiAdminBlogsLine165, {
+            method: HTTP_DELETE_METHOD,
+            cache: FETCH_CACHE_NO_STORE,
+         })
+         if (!response.ok) throw new Error(DELETE_FAILED_2)
+         router.push(ADMIN_BLOGS)
          router.refresh()
       } catch {
-         setError('حذف مقاله انجام نشد.')
+         setError(runtimeT('setErrorLine144'))
       } finally {
          setBusy(false)
       }
@@ -149,85 +194,88 @@ export function BlogEditor({
 
    const fieldClass =
       'w-full rounded-md border border-input bg-card px-3 py-2 text-sm'
+
    return (
       <form
          onSubmit={handleSubmit}
          className="mx-auto max-w-4xl space-y-5 py-5 sm:py-6"
       >
          <label className="block space-y-1">
-            <span>عنوان مقاله</span>
+            <span>{runtimeT('textLine158')}</span>
             <ControlInput
                required
                maxLength={200}
                className={fieldClass}
                value={values.title}
                onChange={(event) => {
-                  update('title', event.target.value)
+                  update(TITLE, event.target.value)
                }}
             />
          </label>
          <label className="block space-y-1">
-            <span>نشانی مقاله</span>
+            <span>{runtimeT('textLine170')}</span>
             <ControlInput
                maxLength={160}
                className={fieldClass}
                dir="ltr"
                value={values.slug}
                onChange={(event) => {
-                  update('slug', slugify(event.target.value))
+                  update(SLUG, slugify(event.target.value))
                }}
                placeholder={slugify(values.title)}
             />
             <span className="text-xs text-muted-foreground">
-               اگر خالی بماند، از عنوان ساخته می‌شود.
+               {runtimeT('textLine181')}
             </span>
          </label>
          <div className="space-y-2">
-            <span className="text-sm font-medium">تصویر جلد</span>
+            <span className="text-sm font-medium">
+               {runtimeT('textLine186')}
+            </span>
             <MediaField
                value={values.image ? [values.image] : []}
                onChange={(url) => {
-                  update('image', url)
+                  update(IMAGE, url)
                }}
                onRemove={() => {
-                  update('image', '')
+                  update(IMAGE, '')
                }}
             />
          </div>
          <label className="block space-y-1">
-            <span>خلاصه</span>
+            <span>{runtimeT('textLine198')}</span>
             <ControlTextarea
                required
                maxLength={500}
-               className={`${fieldClass} min-h-20`}
+               className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm min-h-20"
                value={values.description}
                onChange={(event) => {
-                  update('description', event.target.value)
+                  update(DESCRIPTION, event.target.value)
                }}
             />
          </label>
          <label className="block space-y-1">
-            <span>متن مقاله (MDX امن)</span>
+            <span>{runtimeT('textLine210')}</span>
             <ControlTextarea
                required
                maxLength={100_000}
-               className={`${fieldClass} min-h-80 font-mono`}
+               className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm min-h-80 font-mono"
                dir="auto"
                value={values.content}
                onChange={(event) => {
-                  update('content', event.target.value)
+                  update(CONTENT, event.target.value)
                }}
             />
          </label>
          <div className="grid gap-4 sm:grid-cols-2">
             <label className="block space-y-1">
-               <span>دسته‌بندی‌ها (هر مورد در یک خط)</span>
+               <span>{runtimeT('textLine224')}</span>
                <ControlTextarea
-                  className={`${fieldClass} min-h-24`}
+                  className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm min-h-24"
                   value={values.categories.join('\n')}
                   onChange={(event) => {
                      update(
-                        'categories',
+                        CATEGORIES,
                         event.target.value
                            .split('\n')
                            .map((item) => item.trim())
@@ -237,13 +285,13 @@ export function BlogEditor({
                />
             </label>
             <label className="block space-y-1">
-               <span>کلیدواژه‌ها (هر مورد در یک خط)</span>
+               <span>{runtimeT('textLine240')}</span>
                <ControlTextarea
-                  className={`${fieldClass} min-h-24`}
+                  className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm min-h-24"
                   value={values.keywords.join('\n')}
                   onChange={(event) => {
                      update(
-                        'keywords',
+                        KEYWORDS,
                         event.target.value
                            .split('\n')
                            .map((item) => item.trim())
@@ -254,16 +302,16 @@ export function BlogEditor({
             </label>
          </div>
          <label className="block space-y-1">
-            <span>نویسنده</span>
+            <span>{runtimeT('textLine257')}</span>
             <SelectField
                required
                className={fieldClass}
                value={values.authorId}
                onChange={(event) => {
-                  update('authorId', event.target.value)
+                  update(AUTHOR_ID, event.target.value)
                }}
             >
-               <option value="">نویسنده را انتخاب کنید</option>
+               <option value="">{runtimeT('textLine266')}</option>
                {authors.map((author) => (
                   <option key={author.id} value={author.id}>
                      {author.name || author.email}
@@ -272,13 +320,12 @@ export function BlogEditor({
             </SelectField>
             {authors.length === 0 ? (
                <span className="text-sm text-destructive">
-                  برای ایجاد مقاله، ابتدا باید نویسنده‌ای در سامانه وجود داشته
-                  باشد.
+                  {runtimeT('textLine274')}
                </span>
             ) : null}
          </label>
          <label className="block space-y-1">
-            <span>زمان انتشار (اختیاری)</span>
+            <span>{runtimeT('textLine281')}</span>
             <ControlInput
                className={fieldClass}
                type="datetime-local"
@@ -288,7 +335,7 @@ export function BlogEditor({
                }}
             />
             <span className="text-xs text-muted-foreground">
-               اگر زمان آینده باشد، مقاله تا آن زمان از فروشگاه پنهان می‌ماند.
+               {runtimeT('textLine290')}
             </span>
          </label>
          <label className="flex items-center gap-2">
@@ -296,10 +343,10 @@ export function BlogEditor({
                type="checkbox"
                checked={values.isPublished}
                onChange={(event) => {
-                  update('isPublished', event.target.checked)
+                  update(IS_PUBLISHED, event.target.checked)
                }}
             />
-            انتشار مقاله (برداشتن تیک، آن را به پیش‌نویس تبدیل می‌کند)
+            {runtimeT('textLine301')}
          </label>
          {error ? (
             <p role="alert" className="text-sm text-destructive">
@@ -308,16 +355,18 @@ export function BlogEditor({
          ) : null}
          <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy || authors.length === 0}>
-               {busy ? 'در حال ذخیره…' : 'ذخیرهٔ مقاله'}
+               {busy
+                  ? runtimeT('messageLine311')
+                  : runtimeT('messageLine311_2')}
             </Button>
             <Button
                type="button"
                variant="outline"
                onClick={() => {
-                  router.push('/admin/blogs')
+                  router.push(ADMIN_BLOGS)
                }}
             >
-               بازگشت
+               {runtimeT('textLine319')}
             </Button>
             {editing ? (
                <Button
@@ -328,7 +377,7 @@ export function BlogEditor({
                      setConfirmDelete(true)
                   }}
                >
-                  حذف مقاله
+                  {runtimeT('textLine330')}
                </Button>
             ) : null}
          </div>

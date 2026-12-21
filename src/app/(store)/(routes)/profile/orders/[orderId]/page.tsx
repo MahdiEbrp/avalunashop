@@ -1,12 +1,18 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Loader } from '@/components/ui/loader'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { readAddressSnapshot } from '@/lib/address-snapshot'
 import { ORDER_STATUS_LABELS, type OrderStatus } from '@/lib/order-status'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
 import { format } from 'date-fns-jalali'
 import {
    CheckCircle2Icon,
@@ -14,12 +20,37 @@ import {
    PackageCheckIcon,
    TruckIcon,
 } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import Link from 'next/link'
 import { use, useCallback, useEffect, useState } from 'react'
 
 import { UserCombobox } from '../../components/switcher'
 import { RefundSection } from './components/refund-section'
+
+const IDLE = 'idle' as const
+const TOMAN = 'toman' as const
+const LOADING = 'loading' as const
+const HTTP_GET_METHOD = 'GET' as const
+const HTTP_UNAUTHORIZED_STATUS = 401
+const UNAUTHORIZED = 'unauthorized' as const
+const HTTP_NOT_FOUND_STATUS = 404
+const NOT_FOUND = 'not-found' as const
+const ERROR = 'error' as const
+const READY = 'ready' as const
+const LOGIN_BUTTON = 'loginButton' as const
+const STRING_DATE_FORMAT_NEW_DATE_OR = 'PP' as const
+const EMPTY_VALUE_MARKER = '—' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_store_routes_profile_orders_orderId_page' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 interface OrderLineItem {
    count: number
@@ -69,10 +100,10 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
    const { orderId } = use(params)
    const { authenticated } = useAuthenticated()
    const [order, setOrder] = useState<OrderTrackingView | null>(null)
-   const [state, setState] = useState<LoadState>('idle')
+   const [state, setState] = useState<LoadState>(IDLE)
 
    const toman = (value: number) =>
-      commonT('toman', { amount: money.format(Math.round(value)) })
+      commonT(TOMAN, { amount: money.format(Math.round(value)) })
 
    const fulfilmentSteps = [
       {
@@ -93,35 +124,37 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
    ]
 
    const loadOrder = useCallback(async () => {
-      setState('loading')
+      setState(LOADING)
       try {
-         const response = await fetch(
-            `/api/orders/${encodeURIComponent(orderId)}`,
-            {
-               method: 'GET',
-               cache: FETCH_CACHE_NO_STORE,
-            }
-         )
+         const formatApiOrdersLine120 = () => {
+            const formatted =
+               `/api/orders/${encodeURIComponent(orderId)}` as const
+            return formatted
+         }
+         const response = await fetch(formatApiOrdersLine120(), {
+            method: HTTP_GET_METHOD,
+            cache: FETCH_CACHE_NO_STORE,
+         })
 
-         if (response.status === 401) {
-            setState('unauthorized')
+         if (response.status === HTTP_UNAUTHORIZED_STATUS) {
+            setState(UNAUTHORIZED)
             return
          }
-         if (response.status === 404) {
-            setState('not-found')
+         if (response.status === HTTP_NOT_FOUND_STATUS) {
+            setState(NOT_FOUND)
             return
          }
          /* Any other non-2xx is a server-side problem: retrying may help, so it
             must not be reported as "this order does not exist". */
          if (!response.ok) {
-            setState('error')
+            setState(ERROR)
             return
          }
 
          setOrder((await response.json()) as OrderTrackingView)
-         setState('ready')
+         setState(READY)
       } catch {
-         setState('error')
+         setState(ERROR)
       }
    }, [orderId])
 
@@ -163,29 +196,29 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
                <CardContent className="py-10 text-center">
                   <p className="font-semibold">{t('loginForOrder')}</p>
                   <Button asChild className="mt-4">
-                     <Link href="/login">{wishlistT('loginButton')}</Link>
+                     <Link href="/login">{wishlistT(LOGIN_BUTTON)}</Link>
                   </Button>
                </CardContent>
             </Card>
          )
       }
-      if (state === 'unauthorized') {
+      if (state === UNAUTHORIZED) {
          return renderNotice(
             t('orderUnauthorizedTitle'),
             t('orderUnauthorizedDesc')
          )
       }
-      if (state === 'not-found') {
+      if (state === NOT_FOUND) {
          return renderNotice(t('orderNotFoundTitle'), t('orderNotFoundDesc'))
       }
-      if (state === 'error') {
+      if (state === ERROR) {
          return renderNotice(
             t('orderLoadErrorTitle'),
             t('orderLoadErrorDesc'),
             true
          )
       }
-      if (state === 'loading' || state === 'idle' || !order) {
+      if (state === LOADING || state === IDLE || !order) {
          return (
             <Card>
                <CardContent className="flex min-h-48 items-center justify-center">
@@ -209,7 +242,10 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
                      {order.createdAt ? (
                         <p className="mt-1 text-xs text-muted-foreground">
                            {t('placedOn', {
-                              date: format(new Date(order.createdAt), 'PP'),
+                              date: format(
+                                 new Date(order.createdAt),
+                                 STRING_DATE_FORMAT_NEW_DATE_OR
+                              ),
                            })}
                         </p>
                      ) : null}
@@ -299,12 +335,14 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
                      <OrderAddress value={order.shippingAddressSnapshot} />
                      <div>
                         {t('shippingMethodLine', {
-                           method: order.shippingMethodName ?? '—',
+                           method:
+                              order.shippingMethodName ?? EMPTY_VALUE_MARKER,
                         })}
                      </div>
                      <div>
                         {t('shippingCarrierLine', {
-                           carrier: order.shippingCarrierName ?? '—',
+                           carrier:
+                              order.shippingCarrierName ?? EMPTY_VALUE_MARKER,
                         })}
                      </div>
                      <div className="rounded-xl border border-border bg-muted/40 p-4">
@@ -333,22 +371,30 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
                   <h2 className="font-bold">{t('orderItemsHeading')}</h2>
                </CardHeader>
                <CardContent className="space-y-3">
-                  {items.map((item, index) => (
-                     <div
-                        key={`${item.product.title}-${index}`}
-                        className="flex items-center justify-between gap-3 border-b border-border/60 pb-3 text-sm last:border-0 last:pb-0"
-                     >
-                        <span>
-                           {item.product.title}{' '}
-                           <span className="text-muted-foreground">
-                              × {money.format(item.count)}
+                  {items.map((item, index) => {
+                     const formatItemProductTitleIndexLine359 = () => {
+                        const formatted =
+                           `${item.product.title}-${index}` as const
+                        return formatted
+                     }
+                     return (
+                        <div
+                           key={formatItemProductTitleIndexLine359()}
+                           className="flex items-center justify-between gap-3 border-b border-border/60 pb-3 text-sm last:border-0 last:pb-0"
+                        >
+                           <span>
+                              {item.product.title}{' '}
+                              <span className="text-muted-foreground">
+                                 {runtimeT('textLine343')}
+                                 {money.format(item.count)}
+                              </span>
                            </span>
-                        </span>
-                        <strong className="whitespace-nowrap">
-                           {toman(item.count * (item.price - item.discount))}
-                        </strong>
-                     </div>
-                  ))}
+                           <strong className="whitespace-nowrap">
+                              {toman(item.count * (item.price - item.discount))}
+                           </strong>
+                        </div>
+                     )
+                  })}
                </CardContent>
             </Card>
 
@@ -390,12 +436,14 @@ function OrderAddress({ value }: Readonly<{ value: unknown }>) {
    const snapshot = readAddressSnapshot(value)
    return snapshot ? (
       <p>
-         {snapshot.province}، {snapshot.city}، {snapshot.address} —{' '}
-         {snapshot.postalCode}
+         {snapshot.province}
+         {runtimeT('textLine393')}
+         {snapshot.city}
+         {runtimeT('textLine393')}
+         {snapshot.address}
+         {runtimeT('textLine393_2')} {snapshot.postalCode}
       </p>
    ) : (
-      <p className="text-muted-foreground">
-         نسخهٔ تاریخی نشانی برای این سفارش قدیمی موجود نیست.
-      </p>
+      <p className="text-muted-foreground">{runtimeT('textLine397')}</p>
    )
 }

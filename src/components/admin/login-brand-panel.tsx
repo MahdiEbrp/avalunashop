@@ -1,5 +1,16 @@
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
 import { ArrowUpRight, Package, ShoppingCart, TrendingUp } from 'lucide-react'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_admin_login_brand_panel' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * The dark half of the sign-in screen.
@@ -14,7 +25,9 @@ import { ArrowUpRight, Package, ShoppingCart, TrendingUp } from 'lucide-react'
  * 3. The background is a very soft black→midnight-blue gradient with a faint
  *    dot grid, not a solid fill.
  */
-export function LoginBrandPanel({ storeName }: Readonly<{ storeName: string }>) {
+export function LoginBrandPanel({
+   storeName,
+}: Readonly<{ storeName: string }>) {
    return (
       <div
          className={cn(
@@ -33,17 +46,18 @@ export function LoginBrandPanel({ storeName }: Readonly<{ storeName: string }>) 
             <span className="grid size-10 place-items-center rounded-sm bg-white/95 text-brand-ink">
                <Package className="size-5" aria-hidden />
             </span>
-            <span className="text-base font-semibold text-white">{storeName}</span>
+            <span className="text-base font-semibold text-white">
+               {storeName}
+            </span>
          </div>
 
          <div className="relative flex flex-col gap-8">
             <div className="flex max-w-md flex-col gap-3">
                <p className="text-2xl font-semibold text-white">
-                  فروش، موجودی و سفارش‌ها، در یک نگاه.
+                  {runtimeT('textLine41')}
                </p>
                <p className="text-sm leading-relaxed text-white/60">
-                  هر روز کاری را با تصویری روشن از فروشگاه شروع کنید؛ از سفارش‌های
-                  در انتظار تا کالاهایی که باید دوباره سفارش دهید.
+                  {runtimeT('textLine44')}
                </p>
             </div>
 
@@ -51,7 +65,8 @@ export function LoginBrandPanel({ storeName }: Readonly<{ storeName: string }>) 
          </div>
 
          <p className="relative text-xs text-white/35">
-            © {new Date().getFullYear()} {storeName}
+            {runtimeT('textLine53')}
+            {new Date().getFullYear()} {storeName}
          </p>
       </div>
    )
@@ -69,19 +84,33 @@ function DashboardPreview() {
          className="w-full max-w-sm rounded-lg border border-white/10 bg-white/[0.06] p-4 backdrop-blur-md"
       >
          <div className="mb-3 flex items-center justify-between">
-            <span className="text-xs font-medium text-white/70">فروش امروز</span>
+            <span className="text-xs font-medium text-white/70">
+               {runtimeT('textLine72')}
+            </span>
             <span className="inline-flex items-center gap-1 rounded-sm bg-white/10 px-1.5 py-0.5 text-xs text-tone-success">
                <TrendingUp className="size-3" />
-               ۱۲٪
+               {runtimeT('textLine74')}
             </span>
          </div>
 
          {/* Sparkline: a plain path, no chart library on a login screen. */}
-         <svg viewBox="0 0 200 48" className="mb-3 h-12 w-full" preserveAspectRatio="none">
+         <svg
+            viewBox="0 0 200 48"
+            className="mb-3 h-12 w-full"
+            preserveAspectRatio="none"
+         >
             <defs>
                <linearGradient id="login-spark" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--color-brand)" stopOpacity="0.35" />
-                  <stop offset="100%" stopColor="var(--color-brand)" stopOpacity="0" />
+                  <stop
+                     offset="0%"
+                     stopColor="var(--color-brand)"
+                     stopOpacity="0.35"
+                  />
+                  <stop
+                     offset="100%"
+                     stopColor="var(--color-brand)"
+                     stopOpacity="0"
+                  />
                </linearGradient>
             </defs>
             <path
@@ -102,17 +131,19 @@ function DashboardPreview() {
             <div className="rounded-sm bg-white/[0.06] p-2.5">
                <div className="mb-1 flex items-center gap-1.5 text-white/50">
                   <ShoppingCart className="size-3" />
-                  <span className="text-xs">سفارش</span>
+                  <span className="text-xs">{runtimeT('textLine105')}</span>
                </div>
-               <p className="text-sm font-semibold tabular-nums text-white">۱۸</p>
+               <p className="text-sm font-semibold tabular-nums text-white">
+                  {runtimeT('textLine107')}
+               </p>
             </div>
             <div className="rounded-sm bg-white/[0.06] p-2.5">
                <div className="mb-1 flex items-center gap-1.5 text-white/50">
                   <ArrowUpRight className="size-3" />
-                  <span className="text-xs">فروش</span>
+                  <span className="text-xs">{runtimeT('textLine112')}</span>
                </div>
                <p className="text-sm font-semibold tabular-nums text-white">
-                  ۱۲٫۴م
+                  {runtimeT('textLine114')}
                </p>
             </div>
          </div>

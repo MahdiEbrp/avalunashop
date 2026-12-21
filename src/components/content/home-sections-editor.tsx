@@ -4,20 +4,31 @@ import { Button } from '@/components/admin/ui/button'
 import { ControlInput } from '@/components/ui/control-input'
 import { ControlTextarea } from '@/components/ui/control-textarea'
 import type { StorefrontHomeSection } from '@/lib/content-schema'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 
 import { LinkPicker } from './link-picker'
 
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_content_home_sections_editor' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
+
 const labels: Record<StorefrontHomeSection['id'], string> = {
-   hero: 'بنر اصلی',
-   shortcuts: 'دسته‌بندی‌های سریع',
-   offers: 'پیشنهادهای ویژه',
-   discounted: 'محصولات تخفیف‌دار',
-   promos: 'بنرهای تبلیغاتی',
-   categories: 'دسته‌بندی‌ها',
-   newArrivals: 'تازه‌رسیده‌ها',
-   brands: 'برندها',
-   magazine: 'مجله و مقاله‌ها',
-   seo: 'معرفی فروشگاه',
+   hero: runtimeT('heroLine11'),
+   shortcuts: runtimeT('shortcutsLine12'),
+   offers: runtimeT('offersLine13'),
+   discounted: runtimeT('discountedLine14'),
+   promos: runtimeT('promosLine15'),
+   categories: runtimeT('categoriesLine16'),
+   newArrivals: runtimeT('newArrivalsLine17'),
+   brands: runtimeT('brandsLine18'),
+   magazine: runtimeT('magazineLine19'),
+   seo: runtimeT('seoLine20'),
 }
 
 export function reorderHomeSections(
@@ -57,10 +68,9 @@ export function HomeSectionsEditor({
    return (
       <section className="space-y-4 rounded-xl border bg-card p-5">
          <div>
-            <h2 className="text-lg font-bold">چیدمان صفحهٔ اصلی</h2>
+            <h2 className="text-lg font-bold">{runtimeT('textLine60')}</h2>
             <p className="text-sm text-muted-foreground">
-               ترتیب، نمایش و متن‌های محدود هر بخش را بدون تغییر کد مدیریت کنید.
-               لینک بیرونی فقط با HTTPS امن پذیرفته می‌شود.
+               {runtimeT('textLine61')}
             </p>
          </div>
          {sections
@@ -81,7 +91,7 @@ export function HomeSectionsEditor({
                            update(section.id, { visible: event.target.checked })
                         }}
                      />
-                     نمایش این بخش
+                     {runtimeT('textLine83')}
                   </label>
                   <div className="flex gap-2">
                      <Button
@@ -92,7 +102,7 @@ export function HomeSectionsEditor({
                            move(index, -1)
                         }}
                      >
-                        بالا
+                        {runtimeT('textLine94')}
                      </Button>
                      <Button
                         type="button"
@@ -102,13 +112,18 @@ export function HomeSectionsEditor({
                            move(index, 1)
                         }}
                      >
-                        پایین
+                        {runtimeT('textLine104')}
                      </Button>
                   </div>
                   <label className="space-y-1">
-                     <span>عنوان بخش {labels[section.id]}</span>
+                     <span>
+                        {runtimeT('textLine109')}
+                        {labels[section.id]}
+                     </span>
                      <ControlInput
-                        aria-label={`عنوان بخش ${labels[section.id]}`}
+                        aria-label={runtimeT('formatLine111', {
+                           value0: labels[section.id],
+                        })}
                         className="w-full rounded-lg border bg-background p-2"
                         maxLength={120}
                         value={section.heading}
@@ -118,9 +133,14 @@ export function HomeSectionsEditor({
                      />
                   </label>
                   <label className="space-y-1">
-                     <span>متن بخش {labels[section.id]}</span>
+                     <span>
+                        {runtimeT('textLine121')}
+                        {labels[section.id]}
+                     </span>
                      <ControlTextarea
-                        aria-label={`متن بخش ${labels[section.id]}`}
+                        aria-label={runtimeT('formatLine123', {
+                           value0: labels[section.id],
+                        })}
                         className="min-h-20 w-full rounded-lg border bg-background p-2"
                         maxLength={1000}
                         value={section.description}
@@ -132,16 +152,23 @@ export function HomeSectionsEditor({
                      />
                   </label>
                   <LinkPicker
-                     label={`پیوند بخش ${labels[section.id]}`}
+                     label={runtimeT('formatLine135', {
+                        value0: labels[section.id],
+                     })}
                      value={section.href ?? ''}
                      onChange={(href) => {
                         update(section.id, { href: href || null })
                      }}
                   />
                   <label className="space-y-1">
-                     <span>عنوان پیوند {labels[section.id]}</span>
+                     <span>
+                        {runtimeT('textLine142')}
+                        {labels[section.id]}
+                     </span>
                      <ControlInput
-                        aria-label={`عنوان پیوند ${labels[section.id]}`}
+                        aria-label={runtimeT('formatLine144', {
+                           value0: labels[section.id],
+                        })}
                         className="w-full rounded-lg border bg-background p-2"
                         maxLength={80}
                         value={section.linkLabel}

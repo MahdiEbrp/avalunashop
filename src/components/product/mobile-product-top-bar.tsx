@@ -1,14 +1,34 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { ButtonBase } from '@/components/ui/button-base'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { productPath } from '@/lib/product-url'
+import { FETCH_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { absoluteUrl } from '@/lib/site-url'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
 import { ChevronRightIcon, HeartIcon, Share2Icon } from 'lucide-react'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
+
+const IDLE = 'idle' as const
+const API_WISHLIST = '/api/wishlist' as const
+const LOGIN = '/login' as const
+const HTTP_POST_METHOD = 'POST' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const DONE = 'done' as const
+const _2000 = 2000
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_product_mobile_product_top_bar' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * Mobile-only PDP top bar: back / share / wishlist. Self-contained island —
@@ -34,13 +54,16 @@ export function MobileProductTopBar({
 }>) {
    const router = useRouter()
    const { authenticated } = useAuthenticated()
-   const [shareState, setShareState] = useState<'idle' | 'done'>('idle')
+   const [shareState, setShareState] = useState<'idle' | 'done'>(IDLE)
    const [wishlisted, setWishlisted] = useState(false)
 
    useEffect(() => {
       if (!authenticated) return
       const controller = new AbortController()
-      fetch('/api/wishlist', { cache: FETCH_CACHE_NO_STORE, signal: controller.signal })
+      fetch(API_WISHLIST, {
+         cache: FETCH_CACHE_NO_STORE,
+         signal: controller.signal,
+      })
          .then((response) => (response.ok ? response.json() : []))
          .then((list: unknown) => {
             if (Array.isArray(list)) {
@@ -64,16 +87,16 @@ export function MobileProductTopBar({
 
    async function toggleWishlist() {
       if (!authenticated) {
-         router.push('/login')
+         router.push(LOGIN)
          return
       }
       const next = !wishlisted
       setWishlisted(next)
       try {
-         const response = await fetch('/api/wishlist', {
-            method: next ? 'POST' : 'DELETE',
+         const response = await fetch(API_WISHLIST, {
+            method: next ? HTTP_POST_METHOD : HTTP_DELETE_METHOD,
             body: JSON.stringify({ productId, connect: next }),
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             cache: FETCH_CACHE_NO_STORE,
          })
          if (!response.ok) setWishlisted(!next)
@@ -90,10 +113,10 @@ export function MobileProductTopBar({
             return
          }
          await navigator.clipboard?.writeText(url)
-         setShareState('done')
+         setShareState(DONE)
          globalThis.setTimeout(() => {
-            setShareState('idle')
-         }, 2000)
+            setShareState(IDLE)
+         }, _2000)
       } catch {
          /* User dismissed the share sheet — nothing to report. */
       }
@@ -117,7 +140,7 @@ export function MobileProductTopBar({
             <ChevronRightIcon className="h-6 w-6" aria-hidden="true" />
          </ButtonBase>
          <span className="min-w-0 flex-1 truncate text-center text-xs font-medium text-foreground">
-            {shareState === 'done' ? 'پیوند کپی شد' : title}
+            {shareState === DONE ? runtimeT('messageLine120') : title}
          </span>
          <div className="flex items-center">
             <ButtonBase
