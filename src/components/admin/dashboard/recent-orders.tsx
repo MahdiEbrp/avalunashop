@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type { RecentOrder } from '@/actions/get-admin-dashboard-overview'
 import { DashboardCard } from '@/components/admin/dashboard/dashboard-card'
 import { RecentOrdersTable } from '@/components/admin/dashboard/recent-orders-table'
@@ -11,8 +12,8 @@ import type { ReactNode } from 'react'
 export const RecentOrders = ({
    result,
 }: Readonly<{ result: Settled<RecentOrder[]> }>) => {
-   const t = useTranslations('adminDashboard.orders')
-   const tErrors = useTranslations('adminDashboard.errors')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_orders)
+   const tErrors = useTranslations(MESSAGE_NAMESPACE.adminDashboard_errors)
 
    let body: ReactNode
    if (!result.ok) {

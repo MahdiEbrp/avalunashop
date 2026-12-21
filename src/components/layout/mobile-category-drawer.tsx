@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ContentMenu } from '@/components/content/content-menu'
 import { CategoryLabel } from '@/components/layout/category-label'
 import { Button } from '@/components/ui/button'
@@ -20,7 +21,7 @@ export interface DrawerCategory {
    children?: DrawerCategory[]
 }
 
-const faCount = new Intl.NumberFormat('fa-IR')
+const faCount = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /**
  * The mobile category drawer shared by the header hamburger and the bottom
@@ -30,8 +31,8 @@ const faCount = new Intl.NumberFormat('fa-IR')
 export function MobileCategoryDrawer({
    categories,
 }: Readonly<{ categories: DrawerCategory[] }>) {
-   const t = useTranslations('mobileMenu')
-   const menuT = useTranslations('adminCategoryMenu')
+   const t = useTranslations(MESSAGE_NAMESPACE.mobileMenu)
+   const menuT = useTranslations(MESSAGE_NAMESPACE.adminCategoryMenu)
    const [expanded, setExpanded] = useState(false)
    const { isOpen, close } = useMobileMenu()
    const pathname = usePathname()

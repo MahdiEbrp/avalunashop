@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Card, CardContent } from '@/components/admin/ui/card'
 import { getTranslations } from 'next-intl/server'
@@ -16,7 +17,7 @@ export const dynamic = 'force-dynamic'
  * mailed, 30-minute link.
  */
 const NewOwnerPage = async () => {
-   const t = await getTranslations('adminUsers')
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminUsers)
 
    return (
       <div className="space-y-5 pb-12">

@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader } from '@/components/ui/loader'
@@ -38,8 +39,8 @@ export default function UserPage() {
 function ProfileEditor({
    authenticated,
 }: Readonly<{ authenticated: boolean }>) {
-   const t = useTranslations('profile')
-   const common = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.profile)
+   const common = useTranslations(MESSAGE_NAMESPACE.common)
    const pathname = usePathname()
    const [state, setState] = useState<ProfileState>({ status: 'loading' })
    const [attempt, setAttempt] = useState(0)
@@ -50,7 +51,7 @@ function ProfileEditor({
       async function load() {
          try {
             const response = await fetch('/api/profile', {
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
                signal: controller.signal,
             })
             if (!response.ok) throw new Error('PROFILE_READ_FAILED')

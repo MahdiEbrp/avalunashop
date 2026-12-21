@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { ButtonBase } from '@/components/ui/button-base'
 import { parseIsoDate, toFaDigits } from '@/lib/dashboard-range'
@@ -53,7 +54,7 @@ export const JalaliRangeCalendar = ({
    onApply,
    allowFutureDays = false,
 }: Readonly<JalaliRangeCalendarProps>) => {
-   const t = useTranslations('adminDashboard.range')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_range)
    const initialFrom = parseIsoDate(fromIso)
    const initialTo = parseIsoDate(toIso)
    const [viewMonth, setViewMonth] = useState<Date>(() =>

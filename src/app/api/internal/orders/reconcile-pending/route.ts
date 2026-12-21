@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { reconcilePendingOrders } from '@/lib/payments/reconcile-pending-orders'
 import { NextResponse } from 'next/server'
 import { timingSafeEqual } from 'node:crypto'
@@ -30,7 +31,7 @@ async function reconcile(req: Request) {
    if (configuredSecret.length < 16) {
       return NextResponse.json(
          { message: 'CRON_SECRET_NOT_CONFIGURED' },
-         { status: 503, headers: { 'Cache-Control': 'no-store' } }
+         { status: 503, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    }
 
@@ -38,7 +39,7 @@ async function reconcile(req: Request) {
    if (!providedSecret || !secretsMatch(configuredSecret, providedSecret)) {
       return NextResponse.json(
          { message: 'UNAUTHORIZED' },
-         { status: 401, headers: { 'Cache-Control': 'no-store' } }
+         { status: 401, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    }
 
@@ -51,14 +52,14 @@ async function reconcile(req: Request) {
          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
             return NextResponse.json(
                { message: 'INVALID_RECONCILE_OPTIONS' },
-               { status: 400, headers: { 'Cache-Control': 'no-store' } }
+               { status: 400, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
             )
          }
          body = parsed
       } catch {
          return NextResponse.json(
             { message: 'INVALID_RECONCILE_OPTIONS' },
-            { status: 400, headers: { 'Cache-Control': 'no-store' } }
+            { status: 400, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
          )
       }
    }
@@ -95,7 +96,7 @@ async function reconcile(req: Request) {
 
       return NextResponse.json(result, {
          status: 200,
-         headers: { 'Cache-Control': 'no-store' },
+         headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch (error) {
       if (
@@ -104,7 +105,7 @@ async function reconcile(req: Request) {
       ) {
          return NextResponse.json(
             { message: 'INVALID_RECONCILE_OPTIONS' },
-            { status: 400, headers: { 'Cache-Control': 'no-store' } }
+            { status: 400, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
          )
       }
       /* The scheduled workflow fails on a 5xx, which is what turns this into a
@@ -119,7 +120,7 @@ async function reconcile(req: Request) {
       )
       return NextResponse.json(
          { message: 'INTERNAL_ERROR' },
-         { status: 500, headers: { 'Cache-Control': 'no-store' } }
+         { status: 500, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    }
 }

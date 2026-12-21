@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import prisma from '@/lib/prisma'
 import { requirePermission, forbidden } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
@@ -26,7 +27,7 @@ export async function GET(req: Request) {
          orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }],
       })
       return NextResponse.json(rates, {
-         headers: { 'Cache-Control': 'no-store' },
+         headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch (error) {
       console.error('[ADMIN_TAX_RATES_GET]', error)

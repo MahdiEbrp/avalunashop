@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import type {
@@ -47,7 +48,7 @@ export function AttributeValueInput({
    disabled,
    onPatch,
 }: Readonly<AttributeValueInputProps>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
 
    switch (definition.type) {
       case 'TEXT': {

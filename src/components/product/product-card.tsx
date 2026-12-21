@@ -1,3 +1,4 @@
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { getPriceBreakdown } from '@/lib/price'
 import { productPath } from '@/lib/product-url'
 import { cn } from '@/lib/utils'
@@ -11,7 +12,7 @@ import { PriceTag } from './price-tag'
 import { RatingStars } from './rating-stars'
 import { WishlistHeart } from './wishlist-heart'
 
-const faDigits = new Intl.NumberFormat('fa-IR')
+const faDigits = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /**
  * Digikala-style product card. The whole surface is a link to the PDP; the

@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { FiltersCard } from '@/components/admin/filters-card'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
@@ -36,7 +37,7 @@ const STATUSES = ['OPEN', 'PENDING', 'RESOLVED', 'CLOSED'] as const
 const PRIORITIES = ['LOW', 'NORMAL', 'HIGH', 'URGENT'] as const
 
 export function TicketFilters() {
-   const t = useTranslations('adminTickets')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminTickets)
    const router = useRouter()
    const params = useSearchParams()
    const q = params.get('q') ?? ''

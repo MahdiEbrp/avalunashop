@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AmazingOffersSection } from '@/components/home/amazing-offers-section'
 import { BrandStrip } from '@/components/home/brand-strip'
 import { CategoryGrid } from '@/components/home/category-grid'
@@ -40,7 +41,7 @@ import type { ReactNode } from 'react'
 export const revalidate = 60
 
 export default async function Index() {
-   const t = await getTranslations('home')
+   const t = await getTranslations(MESSAGE_NAMESPACE.home)
 
    const [products, discountCandidates, categoryIndex, banners, brands, posts] =
       await Promise.all([

@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { ControlInput } from '@/components/ui/control-input'
 import { isDraftFilled, requiredProgress } from '@/lib/attribute-inputs'
@@ -85,8 +86,8 @@ function inheritedFrom(
  * and mixing them meant an edit to one silently regenerated the other.
  */
 export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
-   const t = useTranslations('adminProducts')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const categoryIds = form.watch('categoryIds')
    const categoryKey = categoryIds.join(',')
    const [reloadKey, setReloadKey] = useState(0)
@@ -105,7 +106,7 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
       let cancelled = false
       fetch(
          `/api/admin/attributes?categoryIds=${encodeURIComponent(categoryKey)}`,
-         { cache: 'no-store' }
+         { cache: FETCH_CACHE_NO_STORE }
       )
          .then(async (response) => {
             if (!response.ok) throw new Error('ATTRIBUTE_FETCH_FAILED')
@@ -186,7 +187,7 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
       block publishing; counting all eight told the admin nothing about whether
       they could move on. */
    const progress = requiredProgress(definitions, attributes)
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
    /**
     * Values left over from a category the admin moved away from.

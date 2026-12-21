@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import {
    Select,
@@ -28,7 +29,7 @@ const t = createTranslator({
    namespace: 'adminAttributes',
 })
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 export interface LinkableAttribute {
    id: string
@@ -140,7 +141,7 @@ export function CategoryAttributesEditor({
                      sortOrder: index,
                   })),
                }),
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             }
          )
 

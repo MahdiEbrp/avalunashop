@@ -1,3 +1,4 @@
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { productPath } from '@/lib/product-url'
 import { cn } from '@/lib/utils'
 import type { MiniCartData } from '@/types/cart'
@@ -5,9 +6,9 @@ import { ArrowLeftIcon, ShoppingBasketIcon, TruckIcon } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 
-const toman = new Intl.NumberFormat('fa-IR')
+const toman = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
-const faCount = new Intl.NumberFormat('fa-IR')
+const faCount = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /**
  * The hover popover behind the desktop cart button: up to three lines, the

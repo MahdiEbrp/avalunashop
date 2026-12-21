@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader } from '@/components/ui/loader'
 import { useAuthenticated } from '@/hooks/useAuthentication'
@@ -20,11 +21,11 @@ interface OrderListItem {
    isPaid: boolean
 }
 
-const money = new Intl.NumberFormat('fa-IR')
+const money = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 export default function UserPage() {
-   const t = useTranslations('profile')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.profile)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const { authenticated } = useAuthenticated()
    const [orders, setOrders] = useState<OrderColumn[] | null>(null)
    const pathname = usePathname()
@@ -34,7 +35,7 @@ export default function UserPage() {
          try {
             const response = await fetch('/api/orders', {
                method: 'GET',
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             })
             const result = (await response.json()) as OrderListItem[]
             const formatted: OrderColumn[] = result.map((order) => ({

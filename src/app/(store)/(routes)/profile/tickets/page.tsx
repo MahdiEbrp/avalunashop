@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { TicketStatusBadge } from '@/app/(store)/(routes)/profile/tickets/components/ticket-status-badge'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -25,10 +26,10 @@ interface TicketListItem {
    unreadCount: number
 }
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 export default function MyTicketsPage() {
-   const t = useTranslations('profileTickets')
+   const t = useTranslations(MESSAGE_NAMESPACE.profileTickets)
    const { authenticated } = useAuthenticated()
    const [tickets, setTickets] = useState<TicketListItem[] | null>(null)
    const pathname = usePathname()
@@ -38,7 +39,7 @@ export default function MyTicketsPage() {
          try {
             const response = await fetch('/api/tickets', {
                method: 'GET',
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             })
             const result = (await response.json()) as {
                tickets: TicketListItem[]

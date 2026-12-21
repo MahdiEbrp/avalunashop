@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { LoginBrandPanel } from '@/components/admin/login-brand-panel'
 import config from '@/config/site'
 import messages from '@/message/fa.json'
@@ -30,8 +31,8 @@ export const metadata: Metadata = {
  * the form's bottom edge falls off the screen.
  */
 export default function AuthenticationPage() {
-   const t = useTranslations('adminAuth')
-   const authT = useTranslations('auth')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminAuth)
+   const authT = useTranslations(MESSAGE_NAMESPACE.auth)
 
    return (
       <div className="grid min-h-dvh lg:grid-cols-2">

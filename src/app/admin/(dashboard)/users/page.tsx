@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
@@ -51,8 +52,8 @@ export default async function UsersPage({
       total,
       rows,
    ] = await Promise.all([
-      getTranslations('adminUsers'),
-      getTranslations('common'),
+      getTranslations(MESSAGE_NAMESPACE.adminUsers),
+      getTranslations(MESSAGE_NAMESPACE.common),
       headers(),
       prisma.user.count({ where: { roles: { none: {} } } }),
       prisma.user.count({ where: { roles: { some: {} } } }),
@@ -93,7 +94,7 @@ export default async function UsersPage({
       }),
    }))
    const pages = Math.max(1, Math.ceil(total / USERS_PAGE_SIZE))
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    return (
       <div className="space-y-4 py-5 sm:py-6">
          <AdminPageHeader

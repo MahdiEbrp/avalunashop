@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { Button } from '@/components/admin/ui/button'
@@ -46,7 +47,7 @@ export function BlogEditor({
    authors: BlogAuthorOption[]
 }>) {
    const router = useRouter()
-   const t = useTranslations('adminBlogs')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminBlogs)
    const [confirmDelete, setConfirmDelete] = useState(false)
    const [values, setValues] = useState<BlogEditorValues>(
       initial ?? {
@@ -103,7 +104,7 @@ export function BlogEditor({
             {
                method: editing ? 'PATCH' : 'POST',
                headers: { 'content-type': 'application/json' },
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
                body: JSON.stringify({ ...values, slug, publishedAt }),
             }
          )
@@ -134,7 +135,7 @@ export function BlogEditor({
       try {
          const response = await fetch(
             `/api/admin/blogs/${encodeURIComponent(initial.slug)}`,
-            { method: 'DELETE', cache: 'no-store' }
+            { method: 'DELETE', cache: FETCH_CACHE_NO_STORE }
          )
          if (!response.ok) throw new Error('DELETE_FAILED')
          router.push('/admin/blogs')

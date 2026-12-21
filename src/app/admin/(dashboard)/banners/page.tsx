@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
@@ -32,8 +33,8 @@ export default async function BannersPage({
    const query = parseBannerQuery(params)
    const where = buildBannerWhere(query)
    const [t, commonT] = await Promise.all([
-      getTranslations('adminBanners'),
-      getTranslations('common'),
+      getTranslations(MESSAGE_NAMESPACE.adminBanners),
+      getTranslations(MESSAGE_NAMESPACE.common),
    ])
    const [total, active, linked, filtered, banners, order, categories] =
       await Promise.all([
@@ -65,7 +66,7 @@ export default async function BannersPage({
             orderBy: { title: 'asc' },
          }),
       ])
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    const pages = Math.max(1, Math.ceil(filtered / BANNERS_PAGE_SIZE))
    const filtersActive = Boolean(query.q || query.status || query.category)
    return (

@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { carrierMappingSchema } from '@/lib/carrier-city-mapping'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -19,7 +20,7 @@ export async function GET(req: Request) {
    })
    return NextResponse.json(
       { version: 1, carrierCode: parsed.data, mappings },
-      { headers: { 'Cache-Control': 'no-store' } }
+      { headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
    )
 }
 /** Additive/upsert import. Empty imports never erase operational mappings. Dry run is default. */

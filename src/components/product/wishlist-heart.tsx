@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ButtonBase } from '@/components/ui/button-base'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { cn, isVariableValid } from '@/lib/utils'
@@ -46,7 +47,7 @@ function WishlistHeartState({
    className?: string
    authenticated: boolean
 }>) {
-   const t = useTranslations('productDetail')
+   const t = useTranslations(MESSAGE_NAMESPACE.productDetail)
    const router = useRouter()
    const [saving, setSaving] = useState(false)
    const savingRef = useRef(false)
@@ -61,7 +62,7 @@ function WishlistHeartState({
       if (!authenticated) return
 
       const controller = new AbortController()
-      fetch('/api/wishlist', { cache: 'no-store', signal: controller.signal })
+      fetch('/api/wishlist', { cache: FETCH_CACHE_NO_STORE, signal: controller.signal })
          .then((response) => (response.ok ? response.json() : []))
          .then((list: unknown) => {
             if (controller.signal.aborted) return
@@ -106,7 +107,7 @@ function WishlistHeartState({
             signal: controller.signal,
             body: JSON.stringify({ productId, connect: next }),
             headers: { 'Content-Type': 'application/json' },
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          if (!response.ok) throw new Error('WISHLIST_WRITE_FAILED')
       } catch {

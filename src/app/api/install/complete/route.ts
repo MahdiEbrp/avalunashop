@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import {
    AlreadyInstalledError,
    completeInstallSchema,
@@ -161,7 +162,7 @@ export async function POST(req: NextRequest) {
             completedAt: completed.completedAt.toISOString(),
             redirectTo: '/admin/login',
          },
-         { status: 201, headers: { 'Cache-Control': 'no-store' } }
+         { status: 201, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    } catch (error) {
       return failureFromError(error)

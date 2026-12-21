@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AlertModal } from '@/components/admin/modals/alert-modal'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
@@ -49,8 +50,8 @@ interface BrandFormProps {
 }
 
 export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
-   const t = useTranslations('adminBrands')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminBrands)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const params = useParams()
    const router = useRouter()
 
@@ -79,13 +80,13 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                  method: 'PATCH',
                  headers: { 'Content-Type': 'application/json' },
                  body: JSON.stringify(data),
-                 cache: 'no-store',
+                 cache: FETCH_CACHE_NO_STORE,
               })
             : fetch(`/api/admin/brands`, {
                  method: 'POST',
                  headers: { 'Content-Type': 'application/json' },
                  body: JSON.stringify(data),
-                 cache: 'no-store',
+                 cache: FETCH_CACHE_NO_STORE,
               }))
          if (!response.ok) throw new Error('Brand save failed')
          router.refresh()
@@ -106,7 +107,7 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
             `/api/admin/brands/${String(params.brandId)}`,
             {
                method: 'DELETE',
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             }
          )
          if (!response.ok) throw new Error('Brand delete failed')

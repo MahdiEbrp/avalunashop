@@ -1,5 +1,6 @@
 'use client'
 
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { SelectField } from '@/components/ui/select-field'
 import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
@@ -14,7 +15,7 @@ const commonT = createTranslator({
    namespace: 'common',
 })
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /** Rows-per-page choices. 25 is the default because 12 cut most catalogues in
  *  half; 100 is the largest that still scans as a list rather than a dump. */

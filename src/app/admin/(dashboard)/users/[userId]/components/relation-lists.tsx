@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 
 /**
@@ -42,8 +43,8 @@ export interface ReviewRow {
    createdAt: Date | string
 }
 
-const money = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 0 })
-const date = new Intl.DateTimeFormat('fa-IR', {
+const money = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, { maximumFractionDigits: 0 })
+const date = new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE, {
    year: 'numeric',
    month: '2-digit',
    day: '2-digit',
@@ -53,7 +54,7 @@ const asDate = (value: Date | string) =>
    typeof value === 'string' ? new Date(value) : value
 
 export function AddressList({ rows }: Readonly<{ rows: AddressRow[] }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    if (rows.length === 0) return <Empty>{t('addressesEmpty')}</Empty>
 
    return (
@@ -77,7 +78,7 @@ export function AddressList({ rows }: Readonly<{ rows: AddressRow[] }>) {
 }
 
 export function PaymentList({ rows }: Readonly<{ rows: PaymentRow[] }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    if (rows.length === 0) return <Empty>{t('paymentsEmpty')}</Empty>
 
    return (
@@ -105,7 +106,7 @@ export function PaymentList({ rows }: Readonly<{ rows: PaymentRow[] }>) {
 }
 
 export function ReviewList({ rows }: Readonly<{ rows: ReviewRow[] }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    if (rows.length === 0) return <Empty>{t('reviewsEmpty')}</Empty>
 
    return (

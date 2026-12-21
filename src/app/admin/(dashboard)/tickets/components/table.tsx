@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
@@ -76,13 +77,13 @@ const PRIORITY_TONE = {
    'neutral' | 'info' | 'warning' | 'danger'
 >
 
-const nf = new Intl.NumberFormat('fa-IR')
-const dateFormat = new Intl.DateTimeFormat('fa-IR', {
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
+const dateFormat = new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE, {
    dateStyle: 'short',
 })
 
 function TicketStatusBadge({ ticket }: Readonly<{ ticket: TicketRow }>) {
-   const t = useTranslations('adminTickets')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminTickets)
    return (
       <Badge tone={STATUS_TONE[ticket.status]}>
          {t(STATUS_KEYS[ticket.status])}
@@ -91,7 +92,7 @@ function TicketStatusBadge({ ticket }: Readonly<{ ticket: TicketRow }>) {
 }
 
 function TicketPriorityBadge({ ticket }: Readonly<{ ticket: TicketRow }>) {
-   const t = useTranslations('adminTickets')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminTickets)
    return (
       <Badge
          tone={PRIORITY_TONE[ticket.priority]}
@@ -103,7 +104,7 @@ function TicketPriorityBadge({ ticket }: Readonly<{ ticket: TicketRow }>) {
 }
 
 function TicketOpen({ ticket }: Readonly<{ ticket: TicketRow }>) {
-   const t = useTranslations('adminTickets')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminTickets)
    return (
       <Button
          asChild
@@ -125,7 +126,7 @@ export function TicketsTable({
    tickets,
    hasActiveFilters,
 }: Readonly<{ tickets: TicketRow[]; hasActiveFilters: boolean }>) {
-   const t = useTranslations('adminTickets')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminTickets)
 
    if (tickets.length === 0) {
       return (

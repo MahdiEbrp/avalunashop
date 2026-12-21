@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { readSecret } from '@/lib/app-secrets'
 import { isCloudinaryUploadConfigured } from '@/lib/media-url'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -28,6 +29,6 @@ export async function GET(req: Request) {
          blob: Boolean(blobToken),
          cloudinary: isCloudinaryUploadConfigured(),
       },
-      { headers: { 'Cache-Control': 'no-store' } }
+      { headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
    )
 }

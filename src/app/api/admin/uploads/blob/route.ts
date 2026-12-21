@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { readSecret } from '@/lib/app-secrets'
 import { callbackUrl } from '@/lib/blob-callback-url'
 import {
@@ -304,7 +305,7 @@ export async function POST(req: Request) {
 
       return NextResponse.json(result, {
          status: 200,
-         headers: { 'Cache-Control': 'no-store' },
+         headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {

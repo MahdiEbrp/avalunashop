@@ -1,8 +1,14 @@
+import {
+   EXPERT_REVIEW_SCORE_MAX,
+   STOREFRONT_MESSAGE_NAMESPACE,
+   STORE_LOCALE,
+} from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import type { ExpertReview } from '@/types/product'
 import { CheckIcon, SparklesIcon, XIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 
-const faDigits = new Intl.NumberFormat('fa-IR', {
+const faDigits = new Intl.NumberFormat(STORE_LOCALE, {
    minimumFractionDigits: 1,
    maximumFractionDigits: 1,
 })
@@ -27,6 +33,7 @@ export function ExpertReviewSection({
    verdictLabel: string
    className?: string
 }>) {
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.storefrontAssets)
    if (!review) return null
 
    return (
@@ -44,13 +51,21 @@ export function ExpertReviewSection({
                className="flex h-16 w-16 flex-col items-center justify-center rounded-2xl bg-digikala-soft text-digikala"
             >
                <span className="text-xl font-black leading-none tabular-nums">
-                  {faDigits.format(Math.min(10, Math.max(0, review.score)))}
+                  {faDigits.format(
+                     Math.min(
+                        EXPERT_REVIEW_SCORE_MAX,
+                        Math.max(0, review.score)
+                     )
+                  )}
                </span>
-               <span className="text-xs font-medium">از ۱۰</span>
+               <span className="text-xs font-medium">{t('scoreOutOfTen')}</span>
             </span>
             <div className="min-w-0 flex-1">
                <h2 className="flex items-center gap-1.5 text-sm font-bold text-foreground md:text-base">
-                  <SparklesIcon className="h-4 w-4 text-digikala" aria-hidden="true" />
+                  <SparklesIcon
+                     className="h-4 w-4 text-digikala"
+                     aria-hidden="true"
+                  />
                   {title}
                </h2>
                <p className="mt-1 text-xs leading-6 text-muted-foreground">
@@ -106,7 +121,10 @@ export function ExpertReviewSection({
          </div>
 
          <div className="mt-4 rounded-xl bg-secondary/70 p-3 text-xs leading-6 text-foreground">
-            <span className="font-bold">{verdictLabel}: </span>
+            <span className="font-bold">
+               {verdictLabel}
+               {t('verdictSeparator')}
+            </span>
             {review.verdict}
          </div>
       </section>

@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import { Input } from '@/components/admin/ui/input'
@@ -42,7 +43,7 @@ export function VariantMatrix({
    disabled,
    onPatch,
 }: Readonly<VariantMatrixProps>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
 
    if (capExceeded) {
       return (
@@ -104,7 +105,7 @@ export function VariantMatrix({
                         {/* Row numbers, so a support call can say «row 7»
                            instead of «the black one, but the second». */}
                         <span className="me-1.5 text-xs text-muted-foreground tabular-nums">
-                           {new Intl.NumberFormat('fa-IR').format(rowIndex + 1)}
+                           {new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(rowIndex + 1)}
                         </span>
                         {row.values.join(' / ') || '—'}
                      </td>

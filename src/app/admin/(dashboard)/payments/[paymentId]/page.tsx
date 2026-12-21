@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Separator } from '@/components/admin/ui/separator'
 import prisma from '@/lib/prisma'
@@ -12,7 +13,7 @@ export default async function PaymentPage({
 }>) {
    const [{ paymentId }, t] = await Promise.all([
       params,
-      getTranslations('adminPayments'),
+      getTranslations(MESSAGE_NAMESPACE.adminPayments),
    ])
 
    const payment = await prisma.payment.findUnique({

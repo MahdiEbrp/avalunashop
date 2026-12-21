@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn, formatter } from '@/lib/utils'
 import { toFaDigits } from '@/lib/dashboard-range'
 import { formatDistanceToNow } from 'date-fns-jalali'
@@ -50,8 +51,8 @@ const isOrderStatusKey = (value: string): value is OrderStatusKey =>
 export const RecentOrdersTable = ({
    orders,
 }: Readonly<{ orders: RecentOrderRow[] }>) => {
-   const t = useTranslations('adminDashboard.orders')
-   const tStatus = useTranslations('adminDashboard.orderStatuses')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_orders)
+   const tStatus = useTranslations(MESSAGE_NAMESPACE.adminDashboard_orderStatuses)
    const router = useRouter()
 
    return (

@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { ALLOWED_IMAGE_FORMATS, MAX_UPLOAD_FILE_BYTES } from '@/lib/media-url'
 
 interface CloudinaryReplacementSignature {
@@ -111,7 +112,7 @@ export async function replaceCloudinaryImage(
    try {
       const signResponse = await fetch(
          `/api/admin/media/${encodeURIComponent(assetId)}/replace/sign`,
-         { method: 'POST', cache: 'no-store' }
+         { method: 'POST', cache: FETCH_CACHE_NO_STORE }
       )
       if (!signResponse.ok)
          throw new Error('CLOUDINARY_REPLACEMENT_SIGN_FAILED')

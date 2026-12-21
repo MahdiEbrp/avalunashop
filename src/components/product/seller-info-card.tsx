@@ -1,3 +1,4 @@
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import {
    CircleHelpIcon,
@@ -24,7 +25,7 @@ export function SellerInfoCard({
    sellerLabel: string
    className?: string
 }>) {
-   const faDigits = new Intl.NumberFormat('fa-IR', { useGrouping: false })
+   const faDigits = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, { useGrouping: false })
    const icons = [FileTextIcon, RotateCcwIcon, TruckIcon, CircleHelpIcon]
 
    return (

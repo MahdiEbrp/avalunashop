@@ -1,4 +1,6 @@
 'use client'
+
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { ControlInput } from '@/components/ui/control-input'
@@ -121,7 +123,7 @@ async function orderErrorMessage(response: Response) {
    return code || checkoutT('errOrderSubmitFailed')
 }
 
-const money = new Intl.NumberFormat('fa-IR')
+const money = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 const toman = (value: number) =>
    commonStaticT('toman', { amount: money.format(Math.round(value)) })
 
@@ -250,7 +252,7 @@ export default function CheckoutPage() {
 }
 
 function CheckoutContent() {
-   const t = useTranslations('checkout')
+   const t = useTranslations(MESSAGE_NAMESPACE.checkout)
    const { user, loading: userLoading } = useUserContext()
    const { cart, loading: cartLoading } = useCartContext()
    const [addresses, setAddresses] = useState<Address[]>([])
@@ -308,7 +310,7 @@ function CheckoutContent() {
          if (!orderId) return
 
          let cancelled = false
-         fetch('/api/orders', { cache: 'no-store' })
+         fetch('/api/orders', { cache: FETCH_CACHE_NO_STORE })
             .then(async (response) => {
                if (!response.ok) throw new Error(t('errFetchOrderStatus'))
                return response.json()
@@ -350,7 +352,7 @@ function CheckoutContent() {
       if (!user) return
 
       let cancelled = false
-      fetch('/api/addresses', { cache: 'no-store' })
+      fetch('/api/addresses', { cache: FETCH_CACHE_NO_STORE })
          .then(async (response) => {
             if (!response.ok) throw new Error(t('errFetchAddresses'))
             return response.json()
@@ -392,9 +394,9 @@ function CheckoutContent() {
       Promise.all([
          fetch(
             `/api/shipping-methods?city=${encodeURIComponent(address.city)}&cityId=${encodeURIComponent(address.cityId ?? '')}&provinceId=${encodeURIComponent(address.provinceId ?? '')}`,
-            { cache: 'no-store' }
+            { cache: FETCH_CACHE_NO_STORE }
          ),
-         fetch('/api/store-settings', { cache: 'no-store' }),
+         fetch('/api/store-settings', { cache: FETCH_CACHE_NO_STORE }),
       ])
          .then(async ([shippingResponse, settingsResponse]) => {
             if (!shippingResponse.ok || !settingsResponse.ok) {

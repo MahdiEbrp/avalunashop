@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import {
    DropdownMenu,
@@ -31,7 +32,7 @@ async function logOut() {
          method: 'POST',
          headers: { 'Content-Type': 'application/json' },
          body: '{}',
-         cache: 'no-store',
+         cache: FETCH_CACHE_NO_STORE,
       })
       if (response.status === 200) globalThis.location.reload()
    } catch (error) {
@@ -44,7 +45,7 @@ async function logOut() {
  * destinations of this shop (orders / wishlist / addresses / logout).
  */
 export function AuthButton() {
-   const t = useTranslations('authButton')
+   const t = useTranslations(MESSAGE_NAMESPACE.authButton)
    const { authenticated } = useAuthenticated()
 
    if (!authenticated) return <GuestAuthButton />

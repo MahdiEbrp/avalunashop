@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import config from '@/config/site'
 import messages from '@/message/fa.json'
 import { Metadata } from 'next'
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
 }
 
 export default function AuthenticationPage() {
-   const t = useTranslations('auth')
+   const t = useTranslations(MESSAGE_NAMESPACE.auth)
 
    return (
       <div className="container relative h-screen flex-col items-center justify-center md:grid lg:max-w-none lg:grid-cols-2 lg:px-0">

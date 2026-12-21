@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import {
    Form,
@@ -32,8 +33,8 @@ interface UserFormProps {
 }
 
 export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
-   const t = useTranslations('profile')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.profile)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
 
    const [loading, setLoading] = useState(false)
@@ -70,7 +71,7 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name: data.name }),
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
 
          if (!response.ok) {

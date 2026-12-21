@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { ControlInput } from '@/components/ui/control-input'
@@ -59,7 +60,7 @@ export function AccessPanel({
    /** True when the file belongs to the viewer; the route refuses either way. */
    isSelf: boolean
 }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    const router = useRouter()
    const [selected, setSelected] = React.useState<string[]>(initialRoleIds)
    const [password, setPassword] = React.useState('')

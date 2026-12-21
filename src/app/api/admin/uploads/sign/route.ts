@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { signCloudinaryUpload } from '@/lib/cloudinary'
 import {
    ADMIN_WRITE_POLICY,
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
 
       return NextResponse.json(signed, {
          status: 200,
-         headers: { 'Cache-Control': 'no-store' },
+         headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {

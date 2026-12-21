@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 
 interface Details {
@@ -8,10 +9,10 @@ interface Details {
    packagedWeightGrams?: number | null
    preparationDays?: number | null
 }
-const faDigits = new Intl.NumberFormat('fa-IR')
+const faDigits = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 export function ProductExtras({ product }: Readonly<{ product: Details }>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
    return (
       <>
          {product.videoUrl ? (

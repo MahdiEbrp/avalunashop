@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
 import {
@@ -33,7 +34,7 @@ const DEBOUNCE_MS = 300
  * mobile (<md). The mobile dialog is portaled out of the sticky header.
  */
 export function SearchBar({ className }: Readonly<{ className?: string }>) {
-   const t = useTranslations('searchBar')
+   const t = useTranslations(MESSAGE_NAMESPACE.searchBar)
    const router = useRouter()
    const listboxId = useId()
    const optionId = useCallback(
@@ -76,7 +77,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
       const timer = globalThis.setTimeout(() => {
          fetch(`/api/products/suggest?q=${encodeURIComponent(trimmed)}`, {
             signal: controller.signal,
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
             .then((response) => (response.ok ? response.json() : EMPTY_RESULTS))
             .then((body: SuggestResults) => {

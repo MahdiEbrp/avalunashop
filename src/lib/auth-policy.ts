@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
 
@@ -38,7 +39,7 @@ export async function rejectAuthPolicy(
    ) {
       return NextResponse.json(
          { message: policy.authBlockedMessage, code: 'AUTH_DISABLED' },
-         { status: 403, headers: { 'Cache-Control': 'no-store' } }
+         { status: 403, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    }
    return null

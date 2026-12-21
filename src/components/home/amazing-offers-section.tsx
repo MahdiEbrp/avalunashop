@@ -5,14 +5,20 @@ import { Carousel } from '@/components/ui/carousel'
 import { CountdownTimer } from '@/components/ui/countdown-timer'
 import { getPriceBreakdown } from '@/lib/price'
 import { productPath } from '@/lib/product-url'
+import {
+   formatSoldPercentage,
+   STOREFRONT_MESSAGE_NAMESPACE,
+   STORE_LOCALE,
+} from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import type { AmazingOffer } from '@/types/home'
 import { ZapIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import Link from 'next/link'
 import type { CSSProperties } from 'react'
 
-const faDigits = new Intl.NumberFormat('fa-IR')
+const faDigits = new Intl.NumberFormat(STORE_LOCALE)
 
 /**
  * «پیشنهاد ویژه» — countdown is opt-in: callers must supply a real campaign
@@ -37,6 +43,7 @@ export function AmazingOffersSection({
    soldLabel: string
    className?: string
 }>) {
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.storefrontAssets)
    if (offers.length === 0) return null
 
    return (
@@ -94,8 +101,8 @@ export function AmazingOffersSection({
          <Carousel
             ariaLabel={title}
             itemClassName="basis-5/12 sm:basis-1/4 lg:basis-1/5 xl:basis-1/6"
-            previousLabel="قبلی"
-            nextLabel="بعدی"
+            previousLabel={t('carouselPrevious')}
+            nextLabel={t('carouselNext')}
          >
             {offers.map((offer) => {
                const breakdown = getPriceBreakdown(offer.price, offer.discount)
@@ -116,7 +123,7 @@ export function AmazingOffersSection({
                            />
                         ) : (
                            <span className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-                              بدون تصویر
+                              {t('noImage')}
                            </span>
                         )}
                         {breakdown.discountPercent > 0 ? (
@@ -154,7 +161,7 @@ export function AmazingOffersSection({
                                  className="block h-full w-(--sold) rounded-full bg-digikala transition-all"
                                  style={
                                     {
-                                       '--sold': `${offer.soldPercent}%`,
+                                       '--sold': formatSoldPercentage(offer.soldPercent),
                                     } as CSSProperties
                                  }
                               />

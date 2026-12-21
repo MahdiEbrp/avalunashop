@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -35,7 +36,7 @@ interface RefundSectionProps {
    onChanged: () => void
 }
 
-const money = new Intl.NumberFormat('fa-IR')
+const money = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /**
  * Customer-facing refund request and status.
@@ -52,7 +53,7 @@ export function RefundSection({
    order,
    onChanged,
 }: Readonly<RefundSectionProps>) {
-   const t = useTranslations('refund')
+   const t = useTranslations(MESSAGE_NAMESPACE.refund)
    const [reason, setReason] = useState('')
    const [submitting, setSubmitting] = useState(false)
    const [error, setError] = useState('')

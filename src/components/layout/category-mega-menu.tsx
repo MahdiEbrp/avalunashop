@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { CategoryLabel } from '@/components/layout/category-label'
 import { Button } from '@/components/ui/button'
 import { ButtonBase } from '@/components/ui/button-base'
@@ -31,7 +32,7 @@ export interface MegaMenuCategory {
 }
 
 const HOVER_INTENT_MS = 150
-const faCount = new Intl.NumberFormat('fa-IR')
+const faCount = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /**
  * Desktop category mega menu. Hover-intent (150ms) opens/keeps the panel;
@@ -44,8 +45,8 @@ export function CategoryMegaMenu({
    categories: MegaMenuCategory[]
    className?: string
 }>) {
-   const t = useTranslations('megaMenu')
-   const menuT = useTranslations('adminCategoryMenu')
+   const t = useTranslations(MESSAGE_NAMESPACE.megaMenu)
+   const menuT = useTranslations(MESSAGE_NAMESPACE.adminCategoryMenu)
    const [expanded, setExpanded] = useState(false)
    const [open, setOpen] = useState(false)
    const [activeId, setActiveId] = useState<string | null>(
@@ -240,7 +241,7 @@ export function CategoryMegaMenu({
 /** One second-level category per column. Deeper descendants are reachable
  * through the category page rather than nesting endlessly inside the menu. */
 function MegaColumn({ node }: Readonly<{ node: StorefrontCategoryNode }>) {
-   const t = useTranslations('megaMenu')
+   const t = useTranslations(MESSAGE_NAMESPACE.megaMenu)
    return (
       <li className="min-w-0">
          <Link
@@ -284,7 +285,7 @@ function MegaColumn({ node }: Readonly<{ node: StorefrontCategoryNode }>) {
 function CategoryPreview({
    category,
 }: Readonly<{ category: MegaMenuCategory }>) {
-   const t = useTranslations('megaMenu')
+   const t = useTranslations(MESSAGE_NAMESPACE.megaMenu)
    if (category.children && category.children.length > 0)
       return (
          <ul className="mt-4 grid gap-x-8 gap-y-6 @md:grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4">

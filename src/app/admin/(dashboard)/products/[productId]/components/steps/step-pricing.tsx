@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import {
    FormControl,
@@ -24,7 +25,7 @@ interface StepPricingProps {
 }
 
 export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
    const price = form.watch('price') || 0
    const discount = form.watch('discount') || 0
    const stock = form.watch('stock') || 0

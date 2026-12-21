@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { SettingsLayout } from '@/components/admin/shared/settings-layout'
@@ -22,7 +23,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function AdvancedSettingsPage() {
    const [t, requestHeaders] = await Promise.all([
-      getTranslations('adminSettings'),
+      getTranslations(MESSAGE_NAMESPACE.adminSettings),
       headers(),
    ])
    const id = requestHeaders.get('x-user-id')
@@ -34,7 +35,7 @@ export default async function AdvancedSettingsPage() {
       notFound()
    const settings = await listSettings()
    const secrets = settings.filter((row) => row.kind === 'secret')
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    return (
       <SettingsLayout currentPath="/admin/settings/advanced" roles={roles}>
          <div className="space-y-5 py-5">

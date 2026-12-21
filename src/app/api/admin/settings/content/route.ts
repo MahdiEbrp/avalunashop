@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { recordAudit } from '@/lib/audit'
 import { contentSchema } from '@/lib/content-schema'
 import { isPrimaryAdministrator } from '@/lib/permissions'
@@ -22,7 +23,7 @@ export async function GET(req: Request) {
    if (!actor || !isPrimaryAdministrator(actor.roles)) return forbidden()
    try {
       return NextResponse.json(await readContentDocument(), {
-         headers: { 'Cache-Control': 'no-store' },
+         headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch {
       return NextResponse.json(
@@ -102,7 +103,7 @@ export async function PUT(req: Request) {
       revalidateTag(CONTENT_TAG, { expire: 0 })
       revalidatePath('/', 'layout')
       return NextResponse.json(document, {
-         headers: { 'Cache-Control': 'no-store' },
+         headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch (error) {
       if (error instanceof z.ZodError || error instanceof SyntaxError)

@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Spinner } from '@/components/native/icons'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -21,16 +22,16 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useState } from 'react'
 
-const toman = new Intl.NumberFormat('fa-IR')
+const toman = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 interface ItemProps {
    cartItem: LocalCartItem
 }
 
 export const Item = ({ cartItem }: Readonly<ItemProps>) => {
-   const t = useTranslations('cart')
-   const commonT = useTranslations('common')
-   const carouselT = useTranslations('carousel')
+   const t = useTranslations(MESSAGE_NAMESPACE.cart)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
+   const carouselT = useTranslations(MESSAGE_NAMESPACE.carousel)
    const { authenticated } = useAuthenticated()
    const { cart, dispatchCart } = useCartContext()
    const [fetchingCart, setFetchingCart] = useState(false)
@@ -44,7 +45,7 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
       const response = await fetch('/api/product', {
          method: 'POST',
          body: JSON.stringify({ productId }),
-         cache: 'no-store',
+         cache: FETCH_CACHE_NO_STORE,
          headers: { 'Content-Type': 'application/json' },
       })
       if (!response.ok) throw new Error('Product request failed')
@@ -70,7 +71,7 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
                   count: nextCount,
                   variantId: variantId ?? null,
                }),
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
                headers: { 'Content-Type': 'application/json' },
             })
             if (!response.ok) throw new Error('Cart update failed')

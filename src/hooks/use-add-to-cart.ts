@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import {
    type LocalCartProduct,
    type LocalCartVariant,
@@ -48,7 +49,7 @@ export function useAddToCart(
                   count: nextCount,
                   variantId,
                }),
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
                headers: { 'Content-Type': 'application/json' },
             })
             dispatchCart(await response.json())

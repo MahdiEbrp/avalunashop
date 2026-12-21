@@ -1,19 +1,24 @@
+import { PRODUCT_SPEC_KEYS } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { PackageIcon, TagIcon, TruckIcon, ZapIcon } from 'lucide-react'
 
 const iconFor = (key: string) => {
    switch (key) {
-      case 'brand': {
+      case PRODUCT_SPEC_KEYS.brand: {
          return <TagIcon className="h-4 w-4 text-digikala" aria-hidden="true" />
       }
-      case 'availability': {
-         return <PackageIcon className="h-4 w-4 text-digikala" aria-hidden="true" />
+      case PRODUCT_SPEC_KEYS.availability: {
+         return (
+            <PackageIcon className="h-4 w-4 text-digikala" aria-hidden="true" />
+         )
       }
-      case 'delivery': {
+      case PRODUCT_SPEC_KEYS.delivery: {
          return <ZapIcon className="h-4 w-4 text-digikala" aria-hidden="true" />
       }
       default: {
-         return <TruckIcon className="h-4 w-4 text-digikala" aria-hidden="true" />
+         return (
+            <TruckIcon className="h-4 w-4 text-digikala" aria-hidden="true" />
+         )
       }
    }
 }

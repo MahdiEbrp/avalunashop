@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Modal } from '@/components/admin/ui/modal'
 import { useIsClient } from '@/hooks/use-is-client'
@@ -18,7 +19,7 @@ export const AlertModal: React.FC<AlertModalProps> = ({
    onConfirm,
    loading,
 }) => {
-   const t = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.common)
    const isMounted = useIsClient()
 
    if (!isMounted) {

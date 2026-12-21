@@ -1,4 +1,18 @@
 {
+  "storefrontAssets": {
+    "logoSubtitle": "خرید آنلاین اکسسوری",
+    "footerLinks": "پیوندهای فروشگاه",
+    "searching": "در حال جستجو…",
+    "categoryCountAria": "{title}، {count}",
+    "noImage": "بدون تصویر",
+    "unknownCategoryInitial": "؟",
+    "carouselPrevious": "قبلی",
+    "carouselNext": "بعدی",
+    "readMore": "ادامه مطلب",
+    "percentSign": "٪",
+    "scoreOutOfTen": "از ۱۰",
+    "verdictSeparator": ": "
+  },
    "adminCategoryMenu": {
       "title": "منوی دسته‌بندی‌ها",
       "description": "نمایش و ترتیب منو مستقل از فعال‌بودن دسته و فیلتر محصولات است. مخفی‌کردن والد، شاخهٔ آن را فقط در منو پنهان می‌کند.",

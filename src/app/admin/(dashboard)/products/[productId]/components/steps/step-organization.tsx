@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { QuickCreateModal } from '@/components/admin/modals/quick-create-modal'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
@@ -33,8 +34,8 @@ export function StepOrganization({
    disabled,
    onCategoryCreated,
 }: Readonly<StepOrganizationProps>) {
-   const t = useTranslations('adminProducts')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const [quickOpen, setQuickOpen] = useState(false)
 
    const createCategory = async (title: string): Promise<boolean> => {
@@ -43,7 +44,7 @@ export function StepOrganization({
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ title }),
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          if (!response.ok) {
             toast.error(commonT('genericError'))

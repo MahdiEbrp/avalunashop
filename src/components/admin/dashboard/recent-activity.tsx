@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type { ActivityItem } from '@/actions/get-admin-dashboard-overview'
 import { DashboardCard } from '@/components/admin/dashboard/dashboard-card'
 import { SectionError } from '@/components/admin/dashboard/section-error'
@@ -25,8 +26,8 @@ const ACTIVITY_ICONS: Record<ActivityItem['kind'], LucideIcon> = {
 export const RecentActivity = ({
    result,
 }: Readonly<{ result: Settled<ActivityItem[]> }>) => {
-   const t = useTranslations('adminDashboard.activity')
-   const tErrors = useTranslations('adminDashboard.errors')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_activity)
+   const tErrors = useTranslations(MESSAGE_NAMESPACE.adminDashboard_errors)
 
    let body: ReactNode
    if (!result.ok) {

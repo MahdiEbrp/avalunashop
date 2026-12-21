@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { saveMediaAsset } from '@/lib/media-assets'
 import { listProviderMedia } from '@/lib/media-provider'
 import {
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
       }
       return NextResponse.json(
          { provider, imported, nextCursor: page.nextCursor },
-         { headers: { 'Cache-Control': 'no-store' } }
+         { headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    } catch (error) {
       const code = error instanceof Error ? error.message : ''

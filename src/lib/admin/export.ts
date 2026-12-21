@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import type { Prisma } from '@/generated/prisma/client'
 import { recordAudit } from '@/lib/audit'
 import { buildCsv, formatJalaliDate, normalizePersianText } from '@/lib/csv'
@@ -140,7 +141,7 @@ export function createExportRoute<Query, Row>(
                'X-Total-Count': String(total),
                'X-Exported-Count': String(rows.length),
                ...(total > rows.length ? { 'X-Export-Truncated': '1' } : {}),
-               'Cache-Control': 'no-store',
+               'Cache-Control': RESPONSE_CACHE_NO_STORE,
             },
          })
       } catch (error) {

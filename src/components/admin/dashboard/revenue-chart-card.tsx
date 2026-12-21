@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type { RevenueOverview } from '@/actions/get-admin-dashboard-overview'
 import { DashboardCard } from '@/components/admin/dashboard/dashboard-card'
 import { SectionError } from '@/components/admin/dashboard/section-error'
@@ -19,8 +20,8 @@ export const RevenueChartCard = ({
    bucketKind: DashboardRange['bucketKind']
    bucketCount: number
 }>) => {
-   const t = useTranslations('adminDashboard.chart')
-   const tErrors = useTranslations('adminDashboard.errors')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_chart)
+   const tErrors = useTranslations(MESSAGE_NAMESPACE.adminDashboard_errors)
 
    const points: RevenueChartPoint[] = result.ok ? result.data.points : []
    let xAxisInterval = 0

@@ -3,6 +3,11 @@
 import { useStorefrontContent } from '@/components/content/content-provider'
 import { ButtonBase } from '@/components/ui/button-base'
 import { announcementVisible } from '@/lib/content-schema'
+import {
+   DISMISSED_SESSION_VALUE,
+   PROMO_CLOCK_INTERVAL_MS,
+   STOREFRONT_MESSAGE_NAMESPACE,
+} from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { ShoppingBagIcon, XIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -26,7 +31,7 @@ const subscribeClock = (onChange: () => void) => {
    const timer = globalThis.setInterval(() => {
       storefrontClock = Date.now()
       onChange()
-   }, 60_000)
+   }, PROMO_CLOCK_INTERVAL_MS)
    return () => {
       globalThis.clearInterval(timer)
    }
@@ -36,7 +41,10 @@ const getClockServerSnapshot = () => 0
 
 function getSnapshot(storageKey: string): boolean {
    try {
-      return globalThis.sessionStorage?.getItem(storageKey) === '1'
+      return (
+         globalThis.sessionStorage?.getItem(storageKey) ===
+         DISMISSED_SESSION_VALUE
+      )
    } catch {
       /* Storage blocked — keep showing the bar. */
       return false
@@ -50,7 +58,7 @@ function getServerSnapshot(): boolean {
 /** Persisted dismissal; local state covers browsers where storage is blocked. */
 function dismiss(storageKey: string) {
    try {
-      globalThis.sessionStorage?.setItem(storageKey, '1')
+      globalThis.sessionStorage?.setItem(storageKey, DISMISSED_SESSION_VALUE)
    } catch {
       /* Storage blocked — the bar just reappears next mount. */
    }
@@ -63,7 +71,7 @@ function dismiss(storageKey: string) {
 export function PromoTopBanner({
    className,
 }: Readonly<{ className?: string }>) {
-   const t = useTranslations('promoTop')
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.promoTop)
    const { revision, content } = useStorefrontContent()
    const announcement = content.announcement
    const storageKey = `${STORAGE_KEY}${revision}`

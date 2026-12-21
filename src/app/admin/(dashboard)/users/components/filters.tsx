@@ -1,4 +1,6 @@
 'use client'
+
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { FiltersCard } from '@/components/admin/filters-card'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
@@ -7,7 +9,7 @@ import { useTranslations } from 'next-intl'
 import { useRouter, useSearchParams } from 'next/navigation'
 
 export function UsersFilters() {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    const router = useRouter()
    const params = useSearchParams()
    const q = params.get('q') ?? ''

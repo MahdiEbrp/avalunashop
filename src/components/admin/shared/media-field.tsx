@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import ImageUpload from '@/components/admin/shared/image-upload'
 import { MediaPicker } from '@/components/admin/shared/media-picker'
 import { useTranslations } from 'next-intl'
@@ -23,7 +24,7 @@ export function MediaField({
    showGallery = true,
    showLibrary = true,
 }: Readonly<MediaFieldProps>) {
-   const t = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.common)
 
    return (
       <div className="space-y-3">

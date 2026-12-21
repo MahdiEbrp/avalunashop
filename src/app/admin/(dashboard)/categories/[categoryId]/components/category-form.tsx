@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AlertModal } from '@/components/admin/modals/alert-modal'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
@@ -88,8 +89,8 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
    initialData,
    tree = [],
 }) => {
-   const t = useTranslations('adminCategories')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminCategories)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const params = useParams()
    const router = useRouter()
 
@@ -144,13 +145,13 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                  method: 'PATCH',
                  headers: { 'Content-Type': 'application/json' },
                  body: JSON.stringify(payload),
-                 cache: 'no-store',
+                 cache: FETCH_CACHE_NO_STORE,
               })
             : fetch(`/api/admin/categories`, {
                  method: 'POST',
                  headers: { 'Content-Type': 'application/json' },
                  body: JSON.stringify(payload),
-                 cache: 'no-store',
+                 cache: FETCH_CACHE_NO_STORE,
               }))
          if (!response.ok) {
             const result = (await response.json().catch(() => null)) as {
@@ -180,7 +181,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
             `/api/admin/categories/${String(params.categoryId)}`,
             {
                method: 'DELETE',
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             }
          )
          if (!response.ok) throw new Error('Category delete failed')

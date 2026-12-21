@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { ProductPreviewCard } from '@/components/admin/shared/product-preview-card'
@@ -162,8 +163,8 @@ export const ProductForm: React.FC<ProductFormProps> = ({
    categories,
    brands,
 }) => {
-   const t = useTranslations('adminProducts')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const params = useParams()
    const router = useRouter()
 
@@ -314,7 +315,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
             method: initialData ? 'PATCH' : 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          if (!response.ok) {
             /* 422 = the server's required-attributes gate fired on publish:
@@ -379,7 +380,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
          setLoading(true)
          const response = await fetch(
             `/api/admin/products/${String(params.productId)}`,
-            { method: 'DELETE', cache: 'no-store' }
+            { method: 'DELETE', cache: FETCH_CACHE_NO_STORE }
          )
          if (!response.ok) throw new Error('Product delete failed')
          const result = (await response.json()) as { archived?: boolean }

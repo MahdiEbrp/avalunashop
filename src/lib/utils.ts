@@ -1,3 +1,4 @@
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import { type ClassValue, clsx } from 'clsx'
 import { createTranslator } from 'next-intl'
@@ -84,7 +85,7 @@ export function getErrorResponse(
    )
 }
 
-const persianNumberFormatter = new Intl.NumberFormat('fa-IR', {
+const persianNumberFormatter = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, {
    maximumFractionDigits: 0,
 })
 
@@ -96,7 +97,7 @@ const persianNumberFormatter = new Intl.NumberFormat('fa-IR', {
  * too. One decimal: an axis that reads «۲٫۵ میلیون» is telling you more than
  * one that reads «۲ میلیون» and «۳ میلیون» for neighbouring gridlines.
  */
-const compactNumberFormatter = new Intl.NumberFormat('fa-IR', {
+const compactNumberFormatter = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, {
    notation: 'compact',
    maximumFractionDigits: 1,
 })

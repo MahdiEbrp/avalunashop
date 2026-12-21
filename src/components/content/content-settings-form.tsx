@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
@@ -86,7 +87,7 @@ export function ContentSettingsForm({
    pageDefaults?: Partial<Record<EditablePageId, EditablePage>>
    initialTab?: ContentTab
 }>) {
-   const t = useTranslations('adminSettings')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminSettings)
    const [tab, setTab] = useState<ContentTab>(initialTab)
    const [document, setDocument] = useState(initialDocument)
    const [saved, setSaved] = useState(initialDocument)

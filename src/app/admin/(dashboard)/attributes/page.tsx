@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
@@ -34,8 +35,8 @@ export default async function AttributesPage({
 }>) {
    const params = (await searchParams) ?? {}
    const query = parseAttributesQuery(params, ATTRIBUTE_TYPES)
-   const t = await getTranslations('adminAttributes')
-   const commonT = await getTranslations('common')
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminAttributes)
+   const commonT = await getTranslations(MESSAGE_NAMESPACE.common)
    const where = buildAttributeWhere(query)
 
    const [
@@ -82,7 +83,7 @@ export default async function AttributesPage({
       1,
       Math.ceil(filteredCount / ATTRIBUTES_PAGE_SIZE)
    )
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
    const columns: AttributeColumn[] = attributes.map((attribute) => ({
       id: attribute.id,

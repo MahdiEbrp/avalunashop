@@ -1,3 +1,4 @@
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ButtonBase } from '@/components/ui/button-base'
 import { getPriceBreakdown } from '@/lib/price'
 import { cn } from '@/lib/utils'
@@ -7,7 +8,7 @@ import { DeliveryTag } from './delivery-tag'
 import { PriceTag } from './price-tag'
 import { RatingStars } from './rating-stars'
 
-const faDigits = new Intl.NumberFormat('fa-IR', { useGrouping: false })
+const faDigits = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, { useGrouping: false })
 
 /**
  * «فروشندگان دیگر» — renders nothing when this store is the only seller

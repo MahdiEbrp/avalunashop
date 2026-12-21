@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
@@ -38,8 +39,8 @@ export default async function DiscountCodesPage({
    const query = parseCodesQuery(params)
    const now = new Date()
    const [t, commonT] = await Promise.all([
-      getTranslations('adminCodes'),
-      getTranslations('common'),
+      getTranslations(MESSAGE_NAMESPACE.adminCodes),
+      getTranslations(MESSAGE_NAMESPACE.common),
    ])
    const where = buildCodeWhere(query, now)
 
@@ -83,7 +84,7 @@ export default async function DiscountCodesPage({
    ])
 
    const totalPages = Math.max(1, Math.ceil(filteredCount / CODES_PAGE_SIZE))
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    const formattedCodes: CodeColumn[] = codes.map((code) => ({
       id: code.id,
       code: code.code,

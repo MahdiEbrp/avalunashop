@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { visibleSettingsNav } from '@/lib/admin/settings-nav'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
@@ -13,7 +14,7 @@ export async function SettingsLayout({
    currentPath: string
    roles: readonly string[]
 }>) {
-   const t = await getTranslations('adminSettings')
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminSettings)
    const groups = visibleSettingsNav(roles)
    return (
       <div className="grid min-w-0 gap-6 lg:grid-cols-4" dir="rtl">

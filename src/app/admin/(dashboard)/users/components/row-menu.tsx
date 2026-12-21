@@ -1,4 +1,6 @@
 'use client'
+
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import {
    DropdownMenu,
@@ -51,7 +53,7 @@ export function UserRowMenu({
    isBanned: boolean
    actions: UserRowAction[]
 }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    if (actions.length === 0) return null
 
    const detailHref =

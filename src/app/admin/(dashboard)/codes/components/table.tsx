@@ -1,5 +1,6 @@
 'use client'
 
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { AlertModal } from '@/components/admin/modals/alert-modal'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Button } from '@/components/admin/ui/button'
@@ -44,7 +45,7 @@ const codesT = createTranslator({
    namespace: 'adminCodes',
 })
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 interface CodesTableProps {
    data: CodeColumn[]

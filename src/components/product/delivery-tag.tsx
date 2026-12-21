@@ -1,3 +1,7 @@
+import {
+   DELIVERY_TAG_VARIANTS,
+   STOREFRONT_MESSAGE_NAMESPACE,
+} from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { TruckIcon, ZapIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -8,15 +12,15 @@ import { useTranslations } from 'next-intl'
 export function DeliveryTag({
    isFastDelivery = false,
    className,
-   variant = 'tag',
+   variant = DELIVERY_TAG_VARIANTS.tag,
 }: Readonly<{
    isFastDelivery?: boolean
    className?: string
    /** `tag` = compact pill for cards; `row` = icon + text line for the PDP. */
    variant?: 'tag' | 'row'
 }>) {
-   const t = useTranslations('pdp')
-   if (variant === 'row') {
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.pdp)
+   if (variant === DELIVERY_TAG_VARIANTS.row) {
       return (
          <span
             className={cn(

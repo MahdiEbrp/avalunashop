@@ -1,12 +1,13 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
 export function ProfileNavigation() {
-   const t = useTranslations('profile')
+   const t = useTranslations(MESSAGE_NAMESPACE.profile)
    const pathname = usePathname()
    const links = [
       { href: '/profile/edit', label: t('switcherEdit') },

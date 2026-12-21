@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import {
    DropdownMenu,
@@ -16,7 +17,7 @@ import React from 'react'
 export function UserCombobox({
    initialValue,
 }: Readonly<{ initialValue: string }>) {
-   const t = useTranslations('profile')
+   const t = useTranslations(MESSAGE_NAMESPACE.profile)
    const [value] = useSyncedState<string>(initialValue)
 
    const categories = [

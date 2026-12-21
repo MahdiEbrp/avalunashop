@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import MDXComponents from '@/components/native/mdx/MDXComponents'
 import { Separator } from '@/components/native/separator'
 import prisma from '@/lib/prisma'
@@ -76,7 +77,7 @@ function Content({
    blog: NonNullable<BlogWithAuthor>
    mdx: MdxDocument
 }>) {
-   const t = useTranslations('blog')
+   const t = useTranslations(MESSAGE_NAMESPACE.blog)
    const { title } = blog
 
    return (
@@ -101,7 +102,7 @@ function Recomendations({
       author: { name: string | null } | null
    }[]
 }>) {
-   const t = useTranslations('blog')
+   const t = useTranslations(MESSAGE_NAMESPACE.blog)
 
    return (
       <div className="col-span-1">

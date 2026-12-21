@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import {
    Dialog,
@@ -42,7 +43,7 @@ function useMediaSources(open: boolean) {
       const timeout = globalThis.setTimeout(() => {
          setLoading(true)
          setError(false)
-         void fetch('/api/admin/media', { cache: 'no-store' })
+         void fetch('/api/admin/media', { cache: FETCH_CACHE_NO_STORE })
             .then(async (response) => {
                if (!response.ok) throw new Error('MEDIA_SOURCES_FAILED')
                return (await response.json()) as { sources: MediaSource[] }
@@ -85,7 +86,7 @@ export function MediaPicker({
    disabled,
    onSelect,
 }: Readonly<MediaPickerProps>) {
-   const t = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.common)
    const [open, setOpen] = useState(false)
    const { sources, source, setSource, loadingSources, sourceError } =
       useMediaSources(open)
@@ -111,7 +112,7 @@ export function MediaPicker({
             if (searchTerm) params.set('q', searchTerm)
             if (nextCursor) params.set('cursor', nextCursor)
             const response = await fetch(`/api/admin/media?${params}`, {
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             })
             if (!response.ok) throw new Error('MEDIA_LIBRARY_FAILED')
             const result = (await response.json()) as {

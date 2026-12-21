@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { CheckSquareIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
@@ -7,7 +8,7 @@ type ConsCardProps = Readonly<{
 }>
 
 export default function ConsCard({ title, cons }: ConsCardProps) {
-   const t = useTranslations('mdx')
+   const t = useTranslations(MESSAGE_NAMESPACE.mdx)
 
    return (
       <div className="my-6 w-full rounded-xl border border-destructive/30 bg-destructive/10 p-6">

@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { FiltersCard } from '@/components/admin/filters-card'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
@@ -35,7 +36,7 @@ function Field({
 export function BannerFilters({
    categories,
 }: Readonly<{ categories: { id: string; title: string }[] }>) {
-   const t = useTranslations('adminBanners')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminBanners)
    const router = useRouter()
    const params = useSearchParams()
    const q = params.get('q') ?? ''

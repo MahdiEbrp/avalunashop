@@ -1,4 +1,6 @@
 'use client'
+
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FiltersCard } from '@/components/admin/filters-card'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
@@ -99,8 +101,8 @@ export default function ShippingPage() {
 }
 
 function ShippingContent() {
-   const t = useTranslations('adminShipping')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminShipping)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
    const params = useSearchParams()
    const urlQuery = params.get('q') ?? ''
@@ -136,7 +138,7 @@ function ShippingContent() {
    const totalPages = Math.max(1, Math.ceil(filtered.length / 12))
    const visible = filtered.slice((page - 1) * 12, page * 12)
    const activeMethods = methods.filter((method) => method.isActive).length
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
    function updateUrl(changes: Record<string, string>) {
       const next = new URLSearchParams(params.toString())
@@ -152,7 +154,7 @@ function ShippingContent() {
       setLoading(true)
       try {
          const response = await fetch('/api/admin/shipping-methods', {
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          const data = await response.json()
          if (!response.ok)

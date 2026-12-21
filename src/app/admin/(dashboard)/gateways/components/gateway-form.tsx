@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { ButtonBase } from '@/components/ui/button-base'
@@ -79,8 +80,8 @@ export interface GatewayFormData {
 export function GatewayForm({
    initialData,
 }: Readonly<{ initialData?: GatewayFormData }>) {
-   const t = useTranslations('adminGateways')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminGateways)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
    const editingId = initialData?.id ?? ''
    const [draft, setDraft] = useState<Draft>(

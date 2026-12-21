@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import prisma from '@/lib/prisma'
 import { shapeCartForClient } from '@/lib/cart'
 import {
@@ -66,7 +67,7 @@ export async function GET(req: Request) {
       if (user.isBanned) {
          return NextResponse.json(
             { status: 'fail', message: 'ACCOUNT_BANNED' },
-            { status: 403, headers: { 'Cache-Control': 'no-store' } }
+            { status: 403, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
          )
       }
 

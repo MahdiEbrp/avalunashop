@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
@@ -83,7 +84,7 @@ export function AdminSidebar({
    pendingOrders = 0,
    user,
 }: Readonly<AdminSidebarProps>) {
-   const t = useTranslations('adminNav')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
    const pathname = usePathname()
    const [collapsed, setCollapsed] = useStoredCollapsed()
    const groups = buildAdminNavGroups((key) => t(key as never), pathname)
@@ -248,7 +249,7 @@ function AccountMenu({
    user?: { name: string | null; email: string | null }
    collapsed: boolean
 }>) {
-   const t = useTranslations('adminNav')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
    const [open, setOpen] = React.useState(false)
    const [logoutOpen, setLogoutOpen] = React.useState(false)
    const containerRef = React.useRef<HTMLDivElement>(null)

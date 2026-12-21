@@ -381,6 +381,14 @@ export async function checkAdminBrowserAcceptance({ ownerCookie, customerId }) {
             )
             await page.keyboard.press('Escape')
             await dialog.waitFor({ state: 'hidden' })
+            // The portal can become hidden before Radix's close-auto-focus
+            // callback finishes. Verify the eventual focus target, not the
+            // intermediate frame (particularly on the mobile viewport).
+            await page.waitForFunction(
+               (button) => document.activeElement === button,
+               await openDetails.elementHandle(),
+               { timeout: 3000 }
+            )
             check(
                `browser ${width}px: Escape closes details and restores focus`,
                !(await dialog.isVisible()) &&

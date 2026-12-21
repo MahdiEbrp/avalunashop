@@ -1,3 +1,4 @@
+import { FETCH_CACHE_NO_STORE, RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import {
    MAX_UPLOAD_FILE_BYTES,
    verifyCloudinaryUploadSignature,
@@ -95,7 +96,7 @@ export async function POST(request: Request) {
          `https://api.cloudinary.com/v1_1/${cloudName}/resources/image/upload/${resourcePath}`,
          {
             headers: { Authorization: `Basic ${authorization}` },
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
             signal: AbortSignal.timeout(8000),
          }
       )
@@ -155,7 +156,7 @@ export async function POST(request: Request) {
          actor.id
       )
       return NextResponse.json(asset, {
-         headers: { 'Cache-Control': 'no-store' },
+         headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch (error) {
       console.error('[ADMIN_MEDIA_REGISTER]', error)

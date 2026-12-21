@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ButtonBase } from '@/components/ui/button-base'
 import { SelectField } from '@/components/ui/select-field'
 import {
@@ -64,7 +65,7 @@ export function JalaliDateField({
    onChange,
    label,
 }: Readonly<JalaliDateFieldProps>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
 
    /**
     * The three boxes hold a partial date while it is being assembled.
@@ -152,7 +153,7 @@ export function JalaliDateField({
                </option>
                {years.map((year) => (
                   <option key={year} value={year}>
-                     {new Intl.NumberFormat('fa-IR').format(year)}
+                     {new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(year)}
                   </option>
                ))}
             </SelectField>
@@ -191,7 +192,7 @@ export function JalaliDateField({
                {Array.from({ length: maxDay }, (_, index) => index + 1).map(
                   (value) => (
                      <option key={value} value={value}>
-                        {new Intl.NumberFormat('fa-IR').format(value)}
+                        {new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(value)}
                      </option>
                   )
                )}

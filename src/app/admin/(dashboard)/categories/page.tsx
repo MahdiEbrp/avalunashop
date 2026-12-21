@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import {
    CATEGORIES_PAGE_SIZE,
    type CategoriesSearchParams,
@@ -24,8 +25,8 @@ export default async function CategoriesPage({
    const params = (await searchParams) ?? {}
    const query = parseCategoriesQuery(params)
    const [t, commonT] = await Promise.all([
-      getTranslations('adminCategories'),
-      getTranslations('common'),
+      getTranslations(MESSAGE_NAMESPACE.adminCategories),
+      getTranslations(MESSAGE_NAMESPACE.common),
    ])
    const categories = await prisma.category.findMany({
       select: {
@@ -64,7 +65,7 @@ export default async function CategoriesPage({
       (query.page - 1) * CATEGORIES_PAGE_SIZE,
       query.page * CATEGORIES_PAGE_SIZE
    )
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
    return (
       <div className="space-y-4 py-5 sm:py-6">

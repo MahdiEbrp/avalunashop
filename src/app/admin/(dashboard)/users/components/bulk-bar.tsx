@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
 import { useTranslations } from 'next-intl'
@@ -37,7 +38,7 @@ const ACTION_KEYS = {
 type BulkAction = keyof typeof ACTION_KEYS
 
 export function BulkBar({ selectedIds, onClear }: Readonly<BulkBarProps>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    const router = useRouter()
    const [pending, setPending] = React.useState<BulkAction | null>(null)
    const [confirmBan, setConfirmBan] = React.useState(false)
@@ -66,8 +67,8 @@ export function BulkBar({ selectedIds, onClear }: Readonly<BulkBarProps>) {
             different fact from «۴۳ انجام شد» and the operator needs the first.*/
          toast.success(
             t('bulkDone', {
-               changed: new Intl.NumberFormat('fa-IR').format(result.changed),
-               skipped: new Intl.NumberFormat('fa-IR').format(result.skipped),
+               changed: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(result.changed),
+               skipped: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(result.skipped),
             })
          )
          onClear()
@@ -87,7 +88,7 @@ export function BulkBar({ selectedIds, onClear }: Readonly<BulkBarProps>) {
       >
          <span className="text-sm font-medium">
             {t('bulkSelected', {
-               count: new Intl.NumberFormat('fa-IR').format(selectedIds.length),
+               count: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(selectedIds.length),
             })}
          </span>
          {(['ban', 'unban', 'verify'] as const).map((action) => (
@@ -113,7 +114,7 @@ export function BulkBar({ selectedIds, onClear }: Readonly<BulkBarProps>) {
             onOpenChange={setConfirmBan}
             title={t('bulkBan')}
             description={t('bulkBanConfirm', {
-               count: new Intl.NumberFormat('fa-IR').format(selectedIds.length),
+               count: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(selectedIds.length),
             })}
             confirmLabel={t('bulkBan')}
             onConfirm={() => {

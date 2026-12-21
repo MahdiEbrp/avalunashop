@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { format } from 'date-fns-jalali'
@@ -22,7 +23,7 @@ interface RefundPanelProps {
    refund: AdminRefundView | null
 }
 
-const money = new Intl.NumberFormat('fa-IR')
+const money = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /**
  * Admin side of the refund workflow.
@@ -38,7 +39,7 @@ export function RefundPanel({
    orderStatus,
    refund,
 }: Readonly<RefundPanelProps>) {
-   const t = useTranslations('adminOrders')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminOrders)
    const router = useRouter()
    const [note, setNote] = useState('')
    const [loading, setLoading] = useState(false)

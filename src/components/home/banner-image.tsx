@@ -1,3 +1,9 @@
+import {
+   IMAGE_LOADING_EAGER,
+   IMAGE_LOADING_LAZY,
+   IMAGE_PRIORITY_AUTO,
+   IMAGE_PRIORITY_HIGH,
+} from '@/lib/storefront-constants'
 import Image, { getImageProps } from 'next/image'
 
 /** Browser-selected art direction: one image, not two CSS-hidden downloads. */
@@ -36,8 +42,8 @@ export function BannerImage({
             alt={label}
             fill
             sizes={sizes}
-            loading={eager ? 'eager' : 'lazy'}
-            fetchPriority={eager ? 'high' : 'auto'}
+            loading={eager ? IMAGE_LOADING_EAGER : IMAGE_LOADING_LAZY}
+            fetchPriority={eager ? IMAGE_PRIORITY_HIGH : IMAGE_PRIORITY_AUTO}
             className={className}
          />
       </picture>

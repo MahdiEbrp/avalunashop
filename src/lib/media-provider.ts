@@ -1,3 +1,4 @@
+import { FETCH_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { readSecret } from '@/lib/app-secrets'
 import {
    ALLOWED_IMAGE_FORMATS,
@@ -117,7 +118,7 @@ export async function deleteProviderMedia(
          'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: new URLSearchParams({ ...params, api_key: apiKey, signature }),
-      cache: 'no-store',
+      cache: FETCH_CACHE_NO_STORE,
       signal: AbortSignal.timeout(8000),
    })
    if (!response.ok) throw new Error('MEDIA_PROVIDER_DELETE_FAILED')
@@ -216,7 +217,7 @@ async function listCloudinaryMedia(
       `https://api.cloudinary.com/v1_1/${cloudName}/resources/image/upload?${search}`,
       {
          headers: { Authorization: `Basic ${authorization}` },
-         cache: 'no-store',
+         cache: FETCH_CACHE_NO_STORE,
          signal: AbortSignal.timeout(8000),
       }
    )

@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import {
    PROVIDER_SELECT,
    type ProviderRow,
@@ -48,7 +49,7 @@ export async function GET(req: Request) {
       })
       return NextResponse.json(
          providers.map((provider: ProviderRow) => serializeProvider(provider)),
-         { headers: { 'Cache-Control': 'no-store' } }
+         { headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    } catch (error) {
       console.error('[ADMIN_PAYMENT_PROVIDERS_GET]', error)

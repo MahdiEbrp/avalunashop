@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Spinner } from '@/components/native/icons'
 import { Button } from '@/components/ui/button'
 import { QuantityStepper } from '@/components/ui/quantity-stepper'
@@ -55,7 +56,7 @@ function StickyMobileBuyBarInner({
    className?: string
    variant?: LocalCartVariant | null
 }>) {
-   const t = useTranslations('cart')
+   const t = useTranslations(MESSAGE_NAMESPACE.cart)
    const { count, fetching, changeCount } = useAddToCart(product, variant)
    const breakdown = getPriceBreakdown(product.price, product.discount)
 

@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { ButtonBase } from '@/components/ui/button-base'
@@ -68,8 +69,8 @@ export interface TaxFormData {
 export function TaxForm({
    initialData,
 }: Readonly<{ initialData?: TaxFormData }>) {
-   const t = useTranslations('adminTax')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminTax)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
    const editingId = initialData?.id ?? ''
    const [draft, setDraft] = useState<Draft>(

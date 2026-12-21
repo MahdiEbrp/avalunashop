@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import prisma from '@/lib/prisma'
 import { getTranslations } from 'next-intl/server'
@@ -12,7 +13,7 @@ export default async function EditBlogPage({
 }: Readonly<{ params: Promise<{ slug: string }> }>) {
    const [{ slug }, t] = await Promise.all([
       params,
-      getTranslations('adminBlogs'),
+      getTranslations(MESSAGE_NAMESPACE.adminBlogs),
    ])
    const [post, authors] = await Promise.all([
       prisma.blog.findUnique({ where: { slug } }),

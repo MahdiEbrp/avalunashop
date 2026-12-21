@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Card, CardContent } from '@/components/ui/card'
 import { isVariableValid } from '@/lib/utils'
 import { useCartContext } from '@/state/Cart'
@@ -11,7 +12,7 @@ import { Receipt } from './receipt'
 import { Skeleton } from './skeleton'
 
 export const CartGrid = () => {
-   const t = useTranslations('cart')
+   const t = useTranslations(MESSAGE_NAMESPACE.cart)
    const { cart, loading } = useCartContext()
 
    if (loading || !isVariableValid(cart) || !isVariableValid(cart.items)) {

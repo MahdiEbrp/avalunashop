@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AlertModal } from '@/components/admin/modals/alert-modal'
 import { Button } from '@/components/admin/ui/button'
 import {
@@ -47,8 +48,8 @@ export const BannerForm: React.FC<BannerFormProps> = ({
    onSaved,
    onDeleted,
 }) => {
-   const t = useTranslations('adminBanners')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminBanners)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
 
    const [confirmDelete, setConfirmDelete] = useState(false)
@@ -110,13 +111,13 @@ export const BannerForm: React.FC<BannerFormProps> = ({
                  method: 'PATCH',
                  headers: { 'content-type': 'application/json' },
                  body: JSON.stringify(payload),
-                 cache: 'no-store',
+                 cache: FETCH_CACHE_NO_STORE,
               })
             : fetch('/api/admin/banners', {
                  method: 'POST',
                  headers: { 'content-type': 'application/json' },
                  body: JSON.stringify(payload),
-                 cache: 'no-store',
+                 cache: FETCH_CACHE_NO_STORE,
               }))
          if (!response.ok) {
             throw new Error(`Banner save failed with ${response.status}`)
@@ -143,7 +144,7 @@ export const BannerForm: React.FC<BannerFormProps> = ({
          setLoading(true)
          const response = await fetch(`/api/admin/banners/${initialData.id}`, {
             method: 'DELETE',
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          if (!response.ok) {
             throw new Error(`Banner delete failed with ${response.status}`)

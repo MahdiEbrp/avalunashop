@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { Separator } from '@/components/native/separator'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
@@ -11,11 +12,11 @@ import { useCartContext } from '@/state/Cart'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 
-const toman = new Intl.NumberFormat('fa-IR')
+const toman = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 export function Receipt() {
-   const t = useTranslations('cart')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.cart)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const { authenticated } = useAuthenticated()
    const { loading, cart } = useCartContext()
    const items: readonly LocalCartItem[] =

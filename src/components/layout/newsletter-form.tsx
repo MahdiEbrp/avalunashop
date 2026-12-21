@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { MailCheckIcon, SendIcon } from 'lucide-react'
@@ -13,7 +14,7 @@ import { useState } from 'react'
  * /login — collecting a stray address would only pretend to work.
  */
 export function NewsletterForm({ className }: Readonly<{ className?: string }>) {
-   const t = useTranslations('footer')
+   const t = useTranslations(MESSAGE_NAMESPACE.footer)
    const { authenticated } = useAuthenticated()
    const router = useRouter()
    const [state, setState] = useState<'idle' | 'loading' | 'done' | 'error'>(
@@ -29,7 +30,7 @@ export function NewsletterForm({ className }: Readonly<{ className?: string }>) 
       try {
          const response = await fetch('/api/subscription/email', {
             method: 'POST',
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          setState(response.ok ? 'done' : 'error')
       } catch {

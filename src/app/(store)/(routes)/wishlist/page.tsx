@@ -1,5 +1,6 @@
 'use client'
 
+import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ProductCard } from '@/components/product/product-card'
 import { toProductSummary } from '@/lib/product-mapper'
 import { Heading } from '@/components/native/heading'
@@ -12,7 +13,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 export default function WishlistPage() {
-   const t = useTranslations('wishlist')
+   const t = useTranslations(MESSAGE_NAMESPACE.wishlist)
    const { authenticated } = useAuthenticated()
    const [products, setProducts] = useState<ProductWithIncludes[]>([])
    const [loading, setLoading] = useState(true)
@@ -22,7 +23,7 @@ export default function WishlistPage() {
          try {
             setLoading(true)
             const response = await fetch('/api/wishlist', {
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             })
             const result: unknown = await response.json()
             setProducts(

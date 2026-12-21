@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { SettingsLayout } from '@/components/admin/shared/settings-layout'
 import { rolesOf } from '@/lib/admin-scope'
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function AuthSettingsPage() {
    const [t, requestHeaders] = await Promise.all([
-      getTranslations('adminSettings'),
+      getTranslations(MESSAGE_NAMESPACE.adminSettings),
       headers(),
    ])
    const id = requestHeaders.get('x-user-id')

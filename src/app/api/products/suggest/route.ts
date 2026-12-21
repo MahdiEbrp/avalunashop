@@ -1,3 +1,4 @@
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import prisma from '@/lib/prisma'
 import {
    SEARCH_SUGGEST_POLICY,
@@ -11,7 +12,7 @@ import { NextResponse } from 'next/server'
 
 export const dynamic = 'force-dynamic'
 
-const RESPONSE_HEADERS = { 'Cache-Control': 'no-store' }
+const RESPONSE_HEADERS = { 'Cache-Control': RESPONSE_CACHE_NO_STORE }
 
 /**
  * Search autocomplete for the header. Returns up to 8 available products

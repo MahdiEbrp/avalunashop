@@ -1,5 +1,6 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { Monitor, Moon, Sun } from 'lucide-react'
@@ -22,7 +23,7 @@ const OPTIONS = [
  * `theme`, and a duplicate would have carried the same latent bug.
  */
 export function ThemePicker({ className }: Readonly<{ className?: string }>) {
-   const t = useTranslations('adminNav')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
    const { theme, setTheme } = useTheme()
 
    return (

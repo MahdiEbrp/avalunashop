@@ -1,4 +1,6 @@
 'use client'
+
+import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
@@ -48,7 +50,7 @@ export function UserTabs({
    /** True for someone else's file: the security tab acts on the viewer. */
    hideSecurity?: boolean
 }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    const params = useSearchParams()
    const pathname = usePathname()
 
@@ -88,7 +90,7 @@ export function UserTabs({
                   {t(`tab_${tab}`)}
                   {typeof count === 'number' ? (
                      <span className="ms-1.5 rounded-md bg-secondary px-1.5 text-2xs tabular-nums text-muted-foreground">
-                        {new Intl.NumberFormat('fa-IR').format(count)}
+                        {new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(count)}
                      </span>
                   ) : null}
                </Link>
