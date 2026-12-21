@@ -1,3 +1,4 @@
+import type { Prisma } from '@/generated/prisma/client'
 import { getCategoryPreviewProducts } from '@/lib/category-preview-products'
 import { PGlite } from '@electric-sql/pglite'
 
@@ -23,17 +24,10 @@ it('executes production SQL: four per leaf without global starvation, availabili
          INSERT INTO "Product" VALUES ('quiet-a','Older leaf product','PUBLISHED',true,'2026-01-01'),('quiet-b','Same time','PUBLISHED',true,'2026-01-01'),('draft','Draft','DRAFT',true,'2026-02-01'),('off','Unavailable','PUBLISHED',false,'2026-02-01');
          INSERT INTO "_CategoryToProduct" VALUES ('quiet','quiet-a'),('quiet','quiet-b'),('quiet','draft'),('quiet','off'),('busy','quiet-a');
       `)
-      prismaMock.$queryRaw.mockImplementation(
-         async (strings: TemplateStringsArray, ...values: unknown[]) => {
-            const sql = strings.reduce(
-               (query, part, index) =>
-                  query + (index ? `$${index}` : '') + part,
-               ''
-            )
-            const result = await db.query(sql, values)
-            return result.rows
-         }
-      )
+      prismaMock.$queryRaw.mockImplementation(async (statement: Prisma.Sql) => {
+         const result = await db.query(statement.text, statement.values)
+         return result.rows
+      })
       const result = await getCategoryPreviewProducts([
          'busy',
          'quiet',
@@ -47,11 +41,9 @@ it('executes production SQL: four per leaf without global starvation, availabili
          result.filter((row) => row.categoryId === 'quiet').map((row) => row.id)
       ).toEqual(['quiet-a', 'quiet-b'])
       expect(result).toHaveLength(6)
-      expect(prismaMock.$queryRaw.mock.calls[0][1]).toEqual([
-         'busy',
-         'quiet',
-         'empty',
-      ])
+      expect(
+         (prismaMock.$queryRaw.mock.calls[0][0] as Prisma.Sql).values[0]
+      ).toEqual(['busy', 'quiet', 'empty'])
    } finally {
       await db.close()
    }
