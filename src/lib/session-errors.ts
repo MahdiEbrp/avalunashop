@@ -1,3 +1,10 @@
+const CONTRACT_SESSIONINFRASTRUCTUREERROR =
+   'SessionInfrastructureError' as const
+const CONTRACT_SESSION_STORE_UNAVAILABLE = 'session_store_unavailable' as const
+const STATUS_ERROR = 'error' as const
+const CODE_UNKNOWN_ERROR = 'UNKNOWN_ERROR' as const
+const CODE_SESSION_STORE_UNAVAILABLE = 'SESSION_STORE_UNAVAILABLE' as const
+
 /**
  * The difference between "this token is not valid" and "I could not check".
  *
@@ -14,7 +21,7 @@ export class SessionInfrastructureError extends Error {
       readonly cause?: unknown
    ) {
       super(message)
-      this.name = 'SessionInfrastructureError'
+      this.name = CONTRACT_SESSIONINFRASTRUCTUREERROR
    }
 }
 
@@ -32,14 +39,18 @@ export async function withSessionStore<T>(
    } catch (error) {
       console.error(
          JSON.stringify({
-            event: 'session_store_unavailable',
-            severity: 'error',
+            event: CONTRACT_SESSION_STORE_UNAVAILABLE,
+            severity: STATUS_ERROR,
             operation,
-            errorCode: error instanceof Error ? error.message : 'UNKNOWN_ERROR',
+            errorCode:
+               error instanceof Error ? error.message : CODE_UNKNOWN_ERROR,
          })
       )
 
-      throw new SessionInfrastructureError('SESSION_STORE_UNAVAILABLE', error)
+      throw new SessionInfrastructureError(
+         CODE_SESSION_STORE_UNAVAILABLE,
+         error
+      )
    }
 }
 

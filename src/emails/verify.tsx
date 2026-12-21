@@ -14,22 +14,30 @@ import { getYear } from 'date-fns-jalali'
 import { createTranslator } from 'next-intl'
 import React from 'react'
 
+const PERSIAN_LANGUAGE = 'fa' as const
+const MESSAGE_NAMESPACE_EMAILS = 'emails' as const
+const CONTRACT_DEFAULTBRANDNAME = 'defaultBrandName' as const
+const CONTRACT_VERIFYPREVIEW = 'verifyPreview' as const
+const CONTRACT_VERIFYINTRO = 'verifyIntro' as const
+const CONTRACT_VERIFYOUTRO = 'verifyOutro' as const
+const CONTRACT_COPYRIGHT = 'copyright' as const
+
 interface VercelInviteUserEmailProps {
    name?: string
    code?: string
 }
 
 const emailT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LANGUAGE,
    messages,
-   namespace: 'emails',
+   namespace: MESSAGE_NAMESPACE_EMAILS,
 })
 
 export default function Verification({
-   name = emailT('defaultBrandName'),
+   name = emailT(CONTRACT_DEFAULTBRANDNAME),
    code = ``,
 }: Readonly<VercelInviteUserEmailProps>) {
-   const previewText = emailT('verifyPreview')
+   const previewText = emailT(CONTRACT_VERIFYPREVIEW)
 
    return (
       <Html lang="fa" dir="rtl">
@@ -39,14 +47,14 @@ export default function Verification({
             <Body className="my-auto mx-auto w-full max-w-lg">
                <Container className="border border-solid border-neutral-500/25 rounded mx-auto p-6">
                   <Heading className="mt-0">{name}</Heading>
-                  <Text>{emailT('verifyIntro')}</Text>
+                  <Text>{emailT(CONTRACT_VERIFYINTRO)}</Text>
                   <div className="w-3/4 bg-neutral-500/5 border border-solid border-neutral-400/25 rounded-lg px-6">
                      <pre className="text-base">{code}</pre>
                   </div>
-                  <Text>{emailT('verifyOutro')}</Text>
+                  <Text>{emailT(CONTRACT_VERIFYOUTRO)}</Text>
                   <Hr className="border border-solid border-neutral-500/25 my-4 mx-0 w-full" />
                   <Text className="text-xs text-center mx-auto text-muted-foreground/75">
-                     {emailT('copyright', {
+                     {emailT(CONTRACT_COPYRIGHT, {
                         year: String(getYear(new Date())),
                         name,
                      })}

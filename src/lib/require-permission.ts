@@ -7,6 +7,12 @@ import {
 import prisma from '@/lib/prisma'
 import { getErrorResponse } from '@/lib/utils'
 
+const USER_ROLE_HEADER = 'X-USER-ROLE' as const
+const ADMIN_ROLE = 'admin' as const
+const USER_ID_HEADER = 'X-USER-ID' as const
+const HTTP_STATUS_403 = 403
+const CONTRACT_FORBIDDEN = 'FORBIDDEN' as const
+
 /**
  * The permission gate for admin routes.
  *
@@ -50,9 +56,9 @@ export async function adminActor(req: Request): Promise<AdminActor | null> {
    /* The proxy stamps these from the verified token and strips them from every
       public path, so a client cannot inject them. This is the same trust
       boundary `adminId` already relied on. */
-   if (req.headers.get('X-USER-ROLE') !== 'admin') return null
+   if (req.headers.get(USER_ROLE_HEADER) !== ADMIN_ROLE) return null
 
-   const id = req.headers.get('X-USER-ID')
+   const id = req.headers.get(USER_ID_HEADER)
    if (!id) return null
 
    try {
@@ -83,7 +89,7 @@ export async function adminActor(req: Request): Promise<AdminActor | null> {
  * refund and install endpoints.
  */
 export function forbidden(): Response {
-   return getErrorResponse(403, 'FORBIDDEN')
+   return getErrorResponse(HTTP_STATUS_403, CONTRACT_FORBIDDEN)
 }
 
 /**

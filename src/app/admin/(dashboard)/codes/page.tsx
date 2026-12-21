@@ -1,4 +1,3 @@
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
@@ -14,6 +13,10 @@ import {
    parseCodesQuery,
 } from '@/lib/admin/codes'
 import prisma from '@/lib/prisma'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { format } from 'date-fns-jalali'
 import {
    BadgePercentIcon,
@@ -27,6 +30,20 @@ import Link from 'next/link'
 
 import { CodeFilters } from './components/filters'
 import { type CodeColumn, CodesTable } from './components/table'
+
+const DATE_P_FORMAT = 'P' as const
+const CONTRACT_EXPORTCOUNT = 'exportCount' as const
+const CONTRACT_XLSX = 'xlsx' as const
+const CONTRACT_CSV_SEMICOLON = 'csv-semicolon' as const
+const CONTRACT_CSV = 'csv' as const
+const CONTRACT_TOTAL = 'total' as const
+const CONTRACT_ACTIVE = 'active' as const
+const STATUS_SUCCESS = 'success' as const
+const CONTRACT_UPCOMING = 'upcoming' as const
+const STATUS_WARNING = 'warning' as const
+const CONTRACT_EXPIRED = 'expired' as const
+const PREVIOUS_TRANSLATION_KEY = 'previous' as const
+const NEXT_TRANSLATION_KEY = 'next' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -94,8 +111,8 @@ export default async function DiscountCodesPage({
       minOrderAmount: code.minOrderAmount,
       maxUsesPerUser: code.maxUsesPerUser,
       validity: t('dateRange', {
-         start: format(code.startDate, 'P'),
-         end: format(code.endDate, 'P'),
+         start: format(code.startDate, DATE_P_FORMAT),
+         end: format(code.endDate, DATE_P_FORMAT),
       }),
       orders: code._count.order,
       status: getCodeStatus(code, now),
@@ -112,10 +129,14 @@ export default async function DiscountCodesPage({
                      count={filteredCount}
                      endpoint="/api/admin/codes/export"
                      filename="codes.csv"
-                     label={commonT('exportCount', {
+                     label={commonT(CONTRACT_EXPORTCOUNT, {
                         count: nf.format(filteredCount),
                      })}
-                     formats={['xlsx', 'csv-semicolon', 'csv']}
+                     formats={[
+                        CONTRACT_XLSX,
+                        CONTRACT_CSV_SEMICOLON,
+                        CONTRACT_CSV,
+                     ]}
                      params={params}
                   />
                   <Button type="button" asChild>
@@ -131,27 +152,27 @@ export default async function DiscountCodesPage({
          <AdminStats
             items={[
                {
-                  id: 'total',
+                  id: CONTRACT_TOTAL,
                   label: t('statsTotal'),
                   value: nf.format(totalCodes),
                   icon: TagsIcon,
                },
                {
-                  id: 'active',
+                  id: CONTRACT_ACTIVE,
                   label: t('statsActive'),
                   value: nf.format(activeCodes),
-                  tone: 'success',
+                  tone: STATUS_SUCCESS,
                   icon: CheckCircle2Icon,
                },
                {
-                  id: 'upcoming',
+                  id: CONTRACT_UPCOMING,
                   label: t('statsUpcoming'),
                   value: nf.format(upcomingCodes),
-                  tone: 'warning',
+                  tone: STATUS_WARNING,
                   icon: CalendarClockIcon,
                },
                {
-                  id: 'expired',
+                  id: CONTRACT_EXPIRED,
                   label: t('statsExpired'),
                   value: nf.format(expiredCodes),
                   icon: BadgePercentIcon,
@@ -179,14 +200,14 @@ export default async function DiscountCodesPage({
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={buildCodesPageUrl(params, query.page - 1)}
                   >
-                     {commonT('previous')}
+                     {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </Link>
                ) : (
                   <span
                      aria-disabled="true"
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
-                     {commonT('previous')}
+                     {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </span>
                )}
                {query.page < totalPages ? (
@@ -194,14 +215,14 @@ export default async function DiscountCodesPage({
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={buildCodesPageUrl(params, query.page + 1)}
                   >
-                     {commonT('next')}
+                     {commonT(NEXT_TRANSLATION_KEY)}
                   </Link>
                ) : (
                   <span
                      aria-disabled="true"
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
-                     {commonT('next')}
+                     {commonT(NEXT_TRANSLATION_KEY)}
                   </span>
                )}
             </div>

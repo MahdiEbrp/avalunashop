@@ -1,6 +1,5 @@
 'use client'
 
-import { FETCH_CACHE_NO_STORE, MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/ui/button'
 import {
    DropdownMenu,
@@ -14,6 +13,10 @@ import {
 import config from '@/config/site'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
+import {
    ChevronDownIcon,
    CircleUserRoundIcon,
    HeartIcon,
@@ -26,15 +29,21 @@ import Link from 'next/link'
 
 import { GuestAuthButton } from './auth-drawer'
 
+const API_AUTH_LOGOUT_PATH = '/api/auth/logout' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const EMPTY_JSON_BODY = '{}' as const
+const HTTP_STATUS_200 = 200
+
 async function logOut() {
    try {
-      const response = await fetch('/api/auth/logout', {
-         method: 'POST',
-         headers: { 'Content-Type': 'application/json' },
-         body: '{}',
+      const response = await fetch(API_AUTH_LOGOUT_PATH, {
+         method: HTTP_POST_METHOD,
+         headers: { 'Content-Type': JSON_CONTENT_TYPE },
+         body: EMPTY_JSON_BODY,
          cache: FETCH_CACHE_NO_STORE,
       })
-      if (response.status === 200) globalThis.location.reload()
+      if (response.status === HTTP_STATUS_200) globalThis.location.reload()
    } catch (error) {
       console.error({ error })
    }

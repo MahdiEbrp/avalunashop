@@ -1,6 +1,5 @@
 'use client'
 
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Label } from '@/components/admin/ui/label'
 import {
    Select,
@@ -10,7 +9,10 @@ import {
    SelectValue,
 } from '@/components/admin/ui/select'
 import { buildCategoryPaths, collectSubtreeIds } from '@/lib/category-tree'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
+
+const CONTRACT_ROOT = '__root__' as const
 
 export interface ParentOption {
    id: string
@@ -39,10 +41,10 @@ export function ParentPicker({
       <div className="space-y-1.5">
          <Label htmlFor="category-parent-picker">{t('parentLabel')}</Label>
          <Select
-            value={value ?? '__root__'}
+            value={value ?? CONTRACT_ROOT}
             disabled={disabled}
             onValueChange={(next) => {
-               onChange(next === '__root__' ? null : next)
+               onChange(next === CONTRACT_ROOT ? null : next)
             }}
          >
             <SelectTrigger id="category-parent-picker">

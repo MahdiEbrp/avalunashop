@@ -1,8 +1,10 @@
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { visibleSettingsNav } from '@/lib/admin/settings-nav'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
+
+const CURRENT_PAGE_ARIA = 'page' as const
 
 /** Server-rendered settings navigation. Roles only control link visibility. */
 export async function SettingsLayout({
@@ -30,7 +32,9 @@ export async function SettingsLayout({
                            key={item.href}
                            href={item.href}
                            aria-current={
-                              currentPath === item.href ? 'page' : undefined
+                              currentPath === item.href
+                                 ? CURRENT_PAGE_ARIA
+                                 : undefined
                            }
                            className="flex whitespace-nowrap rounded-lg px-3 py-2 text-xs text-foreground hover:bg-secondary aria-[current=page]:bg-secondary aria-[current=page]:font-bold lg:whitespace-normal"
                         >

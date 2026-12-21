@@ -4,12 +4,14 @@ import { ButtonBase } from '@/components/ui/button-base'
 import { Drawer } from '@/components/ui/drawer'
 import { useRef, useState, useSyncExternalStore } from 'react'
 
+const CONTRACT_CHANGE = 'change' as const
+
 const mobileQuery = '(max-width: 63.999rem)'
 function subscribe(onChange: () => void) {
    const media = globalThis.matchMedia(mobileQuery)
-   media.addEventListener('change', onChange)
+   media.addEventListener(CONTRACT_CHANGE, onChange)
    return () => {
-      media.removeEventListener('change', onChange)
+      media.removeEventListener(CONTRACT_CHANGE, onChange)
    }
 }
 const mobileSnapshot = () => globalThis.matchMedia(mobileQuery).matches

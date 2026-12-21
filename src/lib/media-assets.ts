@@ -2,6 +2,11 @@ import { diffFields, recordAudit } from '@/lib/audit'
 import type { ProviderMediaAsset } from '@/lib/media-provider'
 import prisma from '@/lib/prisma'
 
+const ADMIN_ROLE = 'admin' as const
+const CODE_MEDIA_UPDATE = 'MEDIA_UPDATE' as const
+const CODE_MEDIA_UPLOAD = 'MEDIA_UPLOAD' as const
+const CONTRACT_MEDIAASSET = 'MediaAsset' as const
+
 export type MediaFolder =
    'product' | 'brand' | 'category' | 'banner' | 'blog' | 'content' | 'other'
 
@@ -81,9 +86,9 @@ export function saveMediaAsset(input: PersistMediaAsset, actorId: string) {
       if (changes) {
          await recordAudit(tx, {
             actorId,
-            actorRole: 'admin',
-            action: existing ? 'MEDIA_UPDATE' : 'MEDIA_UPLOAD',
-            entityType: 'MediaAsset',
+            actorRole: ADMIN_ROLE,
+            action: existing ? CODE_MEDIA_UPDATE : CODE_MEDIA_UPLOAD,
+            entityType: CONTRACT_MEDIAASSET,
             entityId: asset.id,
             changes,
          })

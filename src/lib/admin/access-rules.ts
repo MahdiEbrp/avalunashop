@@ -1,5 +1,10 @@
 import { highestRank, isPrimaryAdministrator } from '@/lib/permissions'
 
+const CODE_PRIMARY_OWNER_IMMUTABLE = 'PRIMARY_OWNER_IMMUTABLE' as const
+const CONTRACT_DEMOTE = 'demote' as const
+const CODE_LAST_OWNER = 'LAST_OWNER' as const
+const CODE_SELF_ACCESS_CHANGE = 'SELF_ACCESS_CHANGE' as const
+
 /**
  * The rules that stop a shop from locking itself out of its own panel.
  *
@@ -42,9 +47,7 @@ export interface AccessSubject {
 }
 
 export type AccessRefusal =
-   | 'PRIMARY_OWNER_IMMUTABLE'
-   | 'LAST_OWNER'
-   | 'SELF_ACCESS_CHANGE'
+   'PRIMARY_OWNER_IMMUTABLE' | 'LAST_OWNER' | 'SELF_ACCESS_CHANGE'
 
 /**
  * The refusal, or `null` when the change is allowed.
@@ -59,22 +62,22 @@ export function accessRefusal(
    actorId: string
 ): AccessRefusal | null {
    if (subject.primaryOwnerId && subject.userId === subject.primaryOwnerId) {
-      return 'PRIMARY_OWNER_IMMUTABLE'
+      return CODE_PRIMARY_OWNER_IMMUTABLE
    }
 
    /* Whether this change removes the account from the owner class at all. A
       ban and a delete always do; a demotion only when the remaining roles no
       longer reach `settings`. */
    const losesOwnership =
-      change !== 'demote' ||
+      change !== CONTRACT_DEMOTE ||
       !isPrimaryAdministrator(subject.nextRoleIds ?? [])
    const wasOwner = isPrimaryAdministrator(subject.roleIds)
 
    if (wasOwner && losesOwnership && subject.otherOwnersAfter === 0) {
-      return 'LAST_OWNER'
+      return CODE_LAST_OWNER
    }
 
-   if (subject.userId === actorId) return 'SELF_ACCESS_CHANGE'
+   if (subject.userId === actorId) return CODE_SELF_ACCESS_CHANGE
 
    return null
 }

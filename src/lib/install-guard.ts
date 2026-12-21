@@ -2,6 +2,11 @@ import { isInstalled, readInstallationState } from '@/lib/install-state'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 
+const CONTRACT_INSTALLED = 'installed' as const
+const CONTRACT_UNAVAILABLE = 'unavailable' as const
+const CONTRACT_DATABASE_UNREACHABLE = 'database_unreachable' as const
+const CONTRACT_WIZARD = 'wizard' as const
+
 export const INSTALL_PATH = '/install'
 
 /**
@@ -54,17 +59,17 @@ export async function wizardGate(): Promise<WizardGate> {
 
    const snapshot = await readInstallationState()
 
-   if (isInstalled(snapshot)) return { state: 'installed' }
+   if (isInstalled(snapshot)) return { state: CONTRACT_INSTALLED }
 
-   if (snapshot.status === 'unavailable') {
+   if (snapshot.status === CONTRACT_UNAVAILABLE) {
       /* `readInstallationState` always names a reason for this state; the
          fallback keeps the type honest without inventing behaviour. */
       /* v8 ignore next 3 */
       return {
-         state: 'unavailable',
-         reason: snapshot.reason ?? 'database_unreachable',
+         state: CONTRACT_UNAVAILABLE,
+         reason: snapshot.reason ?? CONTRACT_DATABASE_UNREACHABLE,
       }
    }
 
-   return { state: 'wizard' }
+   return { state: CONTRACT_WIZARD }
 }

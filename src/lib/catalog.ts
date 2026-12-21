@@ -1,6 +1,10 @@
 import prisma from '@/lib/prisma'
 import { unstable_cache } from 'next/cache'
 
+const PUBLISHED_STATUS = 'PUBLISHED' as const
+const SORT_DESCENDING = 'desc' as const
+const CONTRACT_PRODUCTS_JSON = 'products-json' as const
+
 /**
  * The product payload behind `/api/products`, cached through `next/cache`
  * for a short window and tagged, so an admin write can invalidate it
@@ -19,13 +23,13 @@ export const CATALOG_TAG = 'catalog'
 export const getProductsJson = unstable_cache(
    async (): Promise<string> => {
       const products = await prisma.product.findMany({
-         where: { status: 'PUBLISHED' },
+         where: { status: PUBLISHED_STATUS },
          include: { brand: true, categories: true },
-         orderBy: { createdAt: 'desc' },
+         orderBy: { createdAt: SORT_DESCENDING },
       })
 
       return JSON.stringify(products)
    },
-   ['products-json'],
+   [CONTRACT_PRODUCTS_JSON],
    { revalidate: 30, tags: [CATALOG_TAG] }
 )

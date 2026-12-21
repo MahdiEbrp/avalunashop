@@ -1,4 +1,3 @@
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { SettingsLayout } from '@/components/admin/shared/settings-layout'
@@ -6,6 +5,10 @@ import { AdminStats } from '@/components/admin/shared/stats'
 import { rolesOf } from '@/lib/admin-scope'
 import { listSettings } from '@/lib/app-secrets'
 import { hasPermission, isPrimaryAdministrator } from '@/lib/permissions'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import {
    CreditCard,
    KeyRound,
@@ -19,6 +22,18 @@ import { notFound } from 'next/navigation'
 
 import { SettingsTable } from '../components/settings-table'
 
+const USER_ID_HEADER = 'x-user-id' as const
+const CONTRACT_SETTINGS = 'settings' as const
+const WRITE_ACCESS = 'write' as const
+const CONTRACT_SECRET = 'secret' as const
+const CONTRACT_TOTAL = 'total' as const
+const CONTRACT_SECRETS = 'secrets' as const
+const CONTRACT_ENV = 'env' as const
+const CONTRACT_ENVIRONMENT = 'environment' as const
+const STATUS_SUCCESS = 'success' as const
+const STATUS_MISSING = 'missing' as const
+const STATUS_WARNING = 'warning' as const
+
 export const dynamic = 'force-dynamic'
 
 export default async function AdvancedSettingsPage() {
@@ -26,15 +41,15 @@ export default async function AdvancedSettingsPage() {
       getTranslations(MESSAGE_NAMESPACE.adminSettings),
       headers(),
    ])
-   const id = requestHeaders.get('x-user-id')
+   const id = requestHeaders.get(USER_ID_HEADER)
    const roles = id ? await rolesOf(id) : []
    if (
-      !hasPermission(roles, 'settings', 'write') &&
+      !hasPermission(roles, CONTRACT_SETTINGS, WRITE_ACCESS) &&
       !isPrimaryAdministrator(roles)
    )
       notFound()
    const settings = await listSettings()
-   const secrets = settings.filter((row) => row.kind === 'secret')
+   const secrets = settings.filter((row) => row.kind === CONTRACT_SECRET)
    const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    return (
       <SettingsLayout currentPath="/admin/settings/advanced" roles={roles}>
@@ -47,35 +62,36 @@ export default async function AdvancedSettingsPage() {
             <AdminStats
                items={[
                   {
-                     id: 'total',
+                     id: CONTRACT_TOTAL,
                      label: t('statsTotal'),
                      value: nf.format(settings.length),
                      icon: SlidersHorizontal,
                   },
                   {
-                     id: 'secrets',
+                     id: CONTRACT_SECRETS,
                      label: t('statsSecrets'),
                      value: nf.format(secrets.length),
                      icon: KeyRound,
                   },
                   {
-                     id: 'env',
+                     id: CONTRACT_ENV,
                      label: t('statsFromEnv'),
                      value: nf.format(
-                        secrets.filter((row) => row.source === 'environment')
-                           .length
+                        secrets.filter(
+                           (row) => row.source === CONTRACT_ENVIRONMENT
+                        ).length
                      ),
-                     tone: 'success',
+                     tone: STATUS_SUCCESS,
                      icon: Receipt,
                   },
                   {
-                     id: 'missing',
+                     id: STATUS_MISSING,
                      label: t('statsMissing'),
                      value: nf.format(
-                        settings.filter((row) => row.source === 'missing')
+                        settings.filter((row) => row.source === STATUS_MISSING)
                            .length
                      ),
-                     tone: 'warning',
+                     tone: STATUS_WARNING,
                      icon: CreditCard,
                   },
                ]}

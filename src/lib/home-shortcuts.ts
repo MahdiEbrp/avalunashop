@@ -5,6 +5,13 @@ import {
 import type { ShortcutItem } from '@/types/home'
 import { z } from 'zod'
 
+const MAX_CATEGORY_ID_191 = 191
+const MAX_SORT_ORDER_100000 = 100_000
+const MAX_HOME_SHORTCUT_ITEMS = 200
+const CONTRACT_CUSTOM = 'custom' as const
+const CODE_DUPLICATE_CATEGORY = 'DUPLICATE_CATEGORY' as const
+const SLICE_BOUND_10 = 10
+
 export const SHORTCUT_ICONS = [
    'phone',
    'laptop',
@@ -22,19 +29,22 @@ export const shortcutSettingsSchema = z
    .array(
       z
          .object({
-            categoryId: z.string().min(1).max(191),
+            categoryId: z.string().min(1).max(MAX_CATEGORY_ID_191),
             icon: z.enum(SHORTCUT_ICONS).nullable(),
             visible: z.boolean(),
-            sortOrder: z.number().int().min(0).max(100_000),
+            sortOrder: z.number().int().min(0).max(MAX_SORT_ORDER_100000),
          })
          .strict()
    )
-   .max(200)
+   .max(MAX_HOME_SHORTCUT_ITEMS)
    .superRefine((entries, ctx) => {
       const ids = new Set<string>()
       for (const entry of entries) {
          if (ids.has(entry.categoryId))
-            ctx.addIssue({ code: 'custom', message: 'DUPLICATE_CATEGORY' })
+            ctx.addIssue({
+               code: CONTRACT_CUSTOM,
+               message: CODE_DUPLICATE_CATEGORY,
+            })
          ids.add(entry.categoryId)
       }
    })
@@ -65,7 +75,7 @@ export function buildHomeShortcuts(
                (b.setting?.sortOrder ?? b.category.sortOrder) ||
             a.index - b.index
       )
-      .slice(0, 10)
+      .slice(0, SLICE_BOUND_10)
       .map(({ category, setting }) => ({
          id: category.id,
          label: category.title,

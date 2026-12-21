@@ -1,10 +1,13 @@
 'use client'
 
-import { MESSAGE_NAMESPACE, PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { CategoryLabel } from '@/components/layout/category-label'
 import { Button } from '@/components/ui/button'
 import { ButtonBase } from '@/components/ui/button-base'
 import { productPath } from '@/lib/product-url'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import {
    type StorefrontCategoryNode,
    categoryHref,
@@ -19,6 +22,17 @@ import {
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
+
+const CONTRACT_ESCAPE = 'Escape' as const
+const CONTRACT_POINTERDOWN = 'pointerdown' as const
+const CONTRACT_KEYDOWN = 'keydown' as const
+const SLICE_BOUND_9 = 9
+const CONTRACT_ARROWDOWN = 'ArrowDown' as const
+const TRUE_ARIA_VALUE = 'true' as const
+const CONTRACT_LESS = 'less' as const
+const CONTRACT_MORE = 'more' as const
+const CONTRACT_NONE = 'none' as const
+const SLICE_BOUND_7 = 7
 
 export interface MegaMenuCategory {
    id: string
@@ -81,18 +95,18 @@ export function CategoryMegaMenu({
          }
       }
       function onKey(event: KeyboardEvent) {
-         if (event.key === 'Escape') {
+         if (event.key === CONTRACT_ESCAPE) {
             if (openTimer.current) globalThis.clearTimeout(openTimer.current)
             if (closeTimer.current) globalThis.clearTimeout(closeTimer.current)
             setOpen(false)
             triggerRef.current?.focus()
          }
       }
-      globalThis.addEventListener('pointerdown', onPointerDown)
-      globalThis.addEventListener('keydown', onKey)
+      globalThis.addEventListener(CONTRACT_POINTERDOWN, onPointerDown)
+      globalThis.addEventListener(CONTRACT_KEYDOWN, onKey)
       return () => {
-         globalThis.removeEventListener('pointerdown', onPointerDown)
-         globalThis.removeEventListener('keydown', onKey)
+         globalThis.removeEventListener(CONTRACT_POINTERDOWN, onPointerDown)
+         globalThis.removeEventListener(CONTRACT_KEYDOWN, onKey)
       }
    }, [open])
 
@@ -113,7 +127,9 @@ export function CategoryMegaMenu({
 
    if (categories.length === 0) return null
 
-   const visibleCategories = expanded ? categories : categories.slice(0, 9)
+   const visibleCategories = expanded
+      ? categories
+      : categories.slice(0, SLICE_BOUND_9)
    const active =
       visibleCategories.find((category) => category.id === activeId) ??
       categories[0]
@@ -136,7 +152,7 @@ export function CategoryMegaMenu({
                setOpen((value) => !value)
             }}
             onKeyDown={(event) => {
-               if (event.key === 'ArrowDown') {
+               if (event.key === CONTRACT_ARROWDOWN) {
                   event.preventDefault()
                   setOpen(true)
                }
@@ -175,7 +191,9 @@ export function CategoryMegaMenu({
                         <li key={category.id}>
                            <Link
                               href={categoryHref(category.id)}
-                              aria-current={isActive ? 'true' : undefined}
+                              aria-current={
+                                 isActive ? TRUE_ARIA_VALUE : undefined
+                              }
                               onMouseEnter={() => {
                                  setActiveId(category.id)
                               }}
@@ -201,7 +219,7 @@ export function CategoryMegaMenu({
                         </li>
                      )
                   })}
-                  {categories.length > 9 && (
+                  {categories.length > SLICE_BOUND_9 && (
                      <li>
                         <Button
                            variant="ghost"
@@ -211,7 +229,7 @@ export function CategoryMegaMenu({
                               setExpanded((value) => !value)
                            }}
                         >
-                           {menuT(expanded ? 'less' : 'more')}
+                           {menuT(expanded ? CONTRACT_LESS : CONTRACT_MORE)}
                         </Button>
                      </li>
                   )}
@@ -248,7 +266,8 @@ function MegaColumn({ node }: Readonly<{ node: StorefrontCategoryNode }>) {
             href={categoryHref(node.id)}
             className="block text-sm font-extrabold text-foreground hover:text-digikala"
          >
-            {node.image || (node.iconName && node.iconName !== 'none') ? (
+            {node.image ||
+            (node.iconName && node.iconName !== CONTRACT_NONE) ? (
                <CategoryLabel category={node} />
             ) : (
                <span className="line-clamp-2">{node.title}</span>
@@ -256,7 +275,7 @@ function MegaColumn({ node }: Readonly<{ node: StorefrontCategoryNode }>) {
          </Link>
          {node.children.length > 0 ? (
             <ul className="mt-2 space-y-1">
-               {node.children.slice(0, 7).map((child) => (
+               {node.children.slice(0, SLICE_BOUND_7).map((child) => (
                   <li key={child.id}>
                      <Link
                         href={categoryHref(child.id)}
@@ -266,7 +285,7 @@ function MegaColumn({ node }: Readonly<{ node: StorefrontCategoryNode }>) {
                      </Link>
                   </li>
                ))}
-               {node.children.length > 7 ? (
+               {node.children.length > SLICE_BOUND_7 ? (
                   <li>
                      <Link
                         href={categoryHref(node.id)}

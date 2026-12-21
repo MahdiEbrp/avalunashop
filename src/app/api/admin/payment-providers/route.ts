@@ -1,4 +1,3 @@
-import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import {
    PROVIDER_SELECT,
    type ProviderRow,
@@ -7,18 +6,48 @@ import {
    serializeProvider,
 } from '@/lib/admin/payment-providers'
 import prisma from '@/lib/prisma'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import { PAYMENT_ADAPTER_CODES } from '@/lib/providers/payment'
+import { forbidden, requirePermission } from '@/lib/require-permission'
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const MIN_TITLE_2 = 2
+const MAX_TITLE_80 = 80
+const MAX_DESCRIPTION_500 = 500
+const MAX_WEBSITE_URL_300 = 300
+const CONTRACT_LIVE = 'Live' as const
+const CONTRACT_FAKE = 'Fake' as const
+const CONTRACT_PAYMENT_PROVIDERS = 'payment-providers' as const
+const WRITE_ACCESS = 'write' as const
+const SORT_DESCENDING = 'desc' as const
+const SORT_ASCENDING = 'asc' as const
+const CODE_ADMIN_PAYMENT_PROVIDERS_GET =
+   '[ADMIN_PAYMENT_PROVIDERS_GET]' as const
+const CODE_PAYMENT_PROVIDERS_READ_FAILED =
+   'PAYMENT_PROVIDERS_READ_FAILED' as const
+const CODE_INVALID_PAYMENT_PROVIDER = 'INVALID_PAYMENT_PROVIDER' as const
+const CONTRACT_CODE = 'code' as const
+const CONTRACT_P2002 = 'P2002' as const
+const CODE_PAYMENT_PROVIDER_TITLE_EXISTS =
+   'PAYMENT_PROVIDER_TITLE_EXISTS' as const
+const CODE_ADMIN_PAYMENT_PROVIDERS_POST =
+   '[ADMIN_PAYMENT_PROVIDERS_POST]' as const
+const CODE_PAYMENT_PROVIDER_SAVE_FAILED =
+   'PAYMENT_PROVIDER_SAVE_FAILED' as const
+
 const providerSchema = z.object({
-   title: z.string().trim().min(2).max(80),
-   description: z.string().trim().max(500).nullable().optional(),
-   websiteUrl: z.url().max(300).nullable().optional(),
+   title: z.string().trim().min(MIN_TITLE_2).max(MAX_TITLE_80),
+   description: z
+      .string()
+      .trim()
+      .max(MAX_DESCRIPTION_500)
+      .nullable()
+      .optional(),
+   websiteUrl: z.url().max(MAX_WEBSITE_URL_300).nullable().optional(),
    isActive: z.boolean().default(false),
    sandbox: z.boolean().default(true),
-   merchantKey: z.string().trim().max(500).optional(),
+   merchantKey: z.string().trim().max(MAX_DESCRIPTION_500).optional(),
    /**
     * Which registered adapter serves this row.
     *
@@ -31,20 +60,21 @@ const providerSchema = z.object({
     */
    code: z.enum(PAYMENT_ADAPTER_CODES),
    /** `Fake` records a settlement locally instead of charging a card. */
-   mode: z.enum(['Live', 'Fake']).default('Live'),
+   mode: z.enum([CONTRACT_LIVE, CONTRACT_FAKE]).default(CONTRACT_LIVE),
 })
 
 async function isAdmin(req: Request) {
-   return Boolean(await requirePermission(req, 'payment-providers', 'write'))
+   return Boolean(
+      await requirePermission(req, CONTRACT_PAYMENT_PROVIDERS, WRITE_ACCESS)
+   )
 }
 
 export async function GET(req: Request) {
-   if (!(await isAdmin(req)))
-      return forbidden()
+   if (!(await isAdmin(req))) return forbidden()
 
    try {
       const providers = await prisma.paymentProvider.findMany({
-         orderBy: [{ isActive: 'desc' }, { title: 'asc' }],
+         orderBy: [{ isActive: SORT_DESCENDING }, { title: SORT_ASCENDING }],
          select: { ...PROVIDER_SELECT, _count: { select: { orders: true } } },
       })
       return NextResponse.json(
@@ -52,17 +82,16 @@ export async function GET(req: Request) {
          { headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    } catch (error) {
-      console.error('[ADMIN_PAYMENT_PROVIDERS_GET]', error)
+      console.error(CODE_ADMIN_PAYMENT_PROVIDERS_GET, error)
       return NextResponse.json(
-         { message: 'PAYMENT_PROVIDERS_READ_FAILED' },
+         { message: CODE_PAYMENT_PROVIDERS_READ_FAILED },
          { status: 500 }
       )
    }
 }
 
 export async function POST(req: Request) {
-   if (!(await isAdmin(req)))
-      return forbidden()
+   if (!(await isAdmin(req))) return forbidden()
 
    try {
       const input = providerSchema.parse(await req.json())
@@ -71,7 +100,7 @@ export async function POST(req: Request) {
          process. Requiring a merchant key for it would be a lie about what the
          key is for, and would stop a development install from switching the
          gateway on at all. */
-      const needsCredentials = input.mode === 'Live'
+      const needsCredentials = input.mode === CONTRACT_LIVE
       if (needsCredentials && !input.merchantKey) {
          return credentialRejection()
       }
@@ -97,9 +126,7 @@ export async function POST(req: Request) {
             mode: input.mode,
             settings: { sandbox: input.sandbox },
             credentialsEncrypted,
-            ...(input.merchantKey
-               ? { credentialsUpdatedAt: new Date() }
-               : {}),
+            ...(input.merchantKey ? { credentialsUpdatedAt: new Date() } : {}),
          },
          select: { ...PROVIDER_SELECT, _count: { select: { orders: true } } },
       })
@@ -107,24 +134,24 @@ export async function POST(req: Request) {
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_PAYMENT_PROVIDER' },
+            { message: CODE_INVALID_PAYMENT_PROVIDER },
             { status: 400 }
          )
       }
       if (
          error &&
          typeof error === 'object' &&
-         'code' in error &&
-         error.code === 'P2002'
+         CONTRACT_CODE in error &&
+         error.code === CONTRACT_P2002
       ) {
          return NextResponse.json(
-            { message: 'PAYMENT_PROVIDER_TITLE_EXISTS' },
+            { message: CODE_PAYMENT_PROVIDER_TITLE_EXISTS },
             { status: 409 }
          )
       }
-      console.error('[ADMIN_PAYMENT_PROVIDERS_POST]', error)
+      console.error(CODE_ADMIN_PAYMENT_PROVIDERS_POST, error)
       return NextResponse.json(
-         { message: 'PAYMENT_PROVIDER_SAVE_FAILED' },
+         { message: CODE_PAYMENT_PROVIDER_SAVE_FAILED },
          { status: 500 }
       )
    }

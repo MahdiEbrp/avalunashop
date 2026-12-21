@@ -17,6 +17,8 @@ import {
    Truck,
 } from 'lucide-react'
 
+const CONTRACT_PRIMARY_ADMIN = 'primary-admin' as const
+
 export type SettingsKey = keyof typeof messages.adminSettings
 
 export interface SettingsNavItem {
@@ -124,7 +126,7 @@ export function visibleSettingsNav(
       items: group.items.filter(
          (item) =>
             !item.requires ||
-            (item.requires === 'primary-admin'
+            (item.requires === CONTRACT_PRIMARY_ADMIN
                ? isPrimaryAdministrator(roles)
                : hasPermission(
                     roles,

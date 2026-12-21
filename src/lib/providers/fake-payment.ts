@@ -20,12 +20,18 @@ import type {
    CreatedPayment,
    PaymentAdapter,
 } from '@/lib/providers/payment'
-import {
-   TABAPAY_MAX_RIAL,
-   TABAPAY_MIN_RIAL,
-} from '@/lib/providers/payment'
+import { TABAPAY_MAX_RIAL, TABAPAY_MIN_RIAL } from '@/lib/providers/payment'
 import { resolveSiteUrl } from '@/lib/site-url'
 import { randomUUID } from 'node:crypto'
+
+const CONTRACT_FAKE = 'fake' as const
+const CODE_FAKE_PAYMENT_AMOUNT_OUT_OF_RANGE =
+   'FAKE_PAYMENT_AMOUNT_OUT_OF_RANGE' as const
+const ROUTE_PAYMENTS_FAKE_PATH = '/payments/fake' as const
+const CONTRACT_TOKEN = 'token' as const
+const CONTRACT_ORDER = 'order' as const
+const CONTRACT_AMOUNT = 'amount' as const
+const CONTRACT_FAKE_2 = 'fake_' as const
 
 export function isFakePaymentAmountValid(amountRial: number) {
    return (
@@ -36,12 +42,12 @@ export function isFakePaymentAmountValid(amountRial: number) {
 }
 
 export class FakePaymentAdapter implements PaymentAdapter {
-   readonly code = 'fake' as const
-   readonly name = 'fake' as const
+   readonly code = CONTRACT_FAKE
+   readonly name = CONTRACT_FAKE
 
    create(input: CreatePaymentInput): Promise<CreatedPayment> {
       if (!isFakePaymentAmountValid(input.amountRial)) {
-         throw new Error('FAKE_PAYMENT_AMOUNT_OUT_OF_RANGE')
+         throw new Error(CODE_FAKE_PAYMENT_AMOUNT_OUT_OF_RANGE)
       }
 
       /* The token is the `Payment.refId`, exactly as the real adapter's is, so
@@ -52,10 +58,10 @@ export class FakePaymentAdapter implements PaymentAdapter {
       /* A local page, not an `https://api.tabapay.ir` URL: the real adapter
          validates its hostname against the gateway, and a fake that returned a
          gateway URL would be claiming to be something it is not. */
-      const paymentUrl = new URL('/payments/fake', resolveSiteUrl())
-      paymentUrl.searchParams.set('token', token)
-      paymentUrl.searchParams.set('order', String(input.orderNumber))
-      paymentUrl.searchParams.set('amount', String(input.amountRial))
+      const paymentUrl = new URL(ROUTE_PAYMENTS_FAKE_PATH, resolveSiteUrl())
+      paymentUrl.searchParams.set(CONTRACT_TOKEN, token)
+      paymentUrl.searchParams.set(CONTRACT_ORDER, String(input.orderNumber))
+      paymentUrl.searchParams.set(CONTRACT_AMOUNT, String(input.amountRial))
 
       return Promise.resolve({ token, paymentUrl: paymentUrl.toString() })
    }
@@ -71,7 +77,8 @@ export class FakePaymentAdapter implements PaymentAdapter {
       is exactly what the linter (rightly) refuses. The interface still promises a
       Promise, so one is returned. */
    verify(input: { token: string; amountRial: number }): Promise<boolean> {
-      if (!input.token.startsWith('fake_')) return Promise.resolve(false)
+      if (!input.token.startsWith(CONTRACT_FAKE_2))
+         return Promise.resolve(false)
 
       return Promise.resolve(isFakePaymentAmountValid(input.amountRial))
    }

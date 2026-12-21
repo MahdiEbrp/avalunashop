@@ -9,10 +9,22 @@ import {
 } from '@/lib/settings-crypto'
 import { NextResponse } from 'next/server'
 
+const PAYMENT_TIME_UNIT_2 = 2
+const PAYMENT_TIME_UNIT_60 = 60
+const PAYMENT_TIME_UNIT_1000 = 1000
+const CODE_GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID =
+   'GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID' as const
+const CODE_ADMIN_PAYMENT_PROVIDER_ENCRYPT_KEY =
+   '[ADMIN_PAYMENT_PROVIDER_ENCRYPT_KEY]' as const
+
 /** An abandoned checkout leaves its payment row in `Processing` forever, so
  * the guard only looks at recent rows: without a window, one abandoned
  * payment would freeze the gateway settings for good. */
-export const PENDING_PAYMENT_WINDOW_MS = 2 * 60 * 60 * 1000
+export const PENDING_PAYMENT_WINDOW_MS =
+   PAYMENT_TIME_UNIT_2 *
+   PAYMENT_TIME_UNIT_60 *
+   PAYMENT_TIME_UNIT_60 *
+   PAYMENT_TIME_UNIT_1000
 
 /** Never selects `credentialsEncrypted` for a response — only the boolean. */
 export const PROVIDER_SELECT = {
@@ -39,7 +51,7 @@ export class PendingPaymentsError extends Error {}
  * instruction. */
 export function credentialRejection() {
    return NextResponse.json(
-      { message: 'GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID' },
+      { message: CODE_GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID },
       { status: 400 }
    )
 }
@@ -55,7 +67,7 @@ export function sealMerchantKey(
    try {
       return encryptSettingSecret(merchantKey, TABAPAY_SECRET_PURPOSE)
    } catch (error) {
-      console.error('[ADMIN_PAYMENT_PROVIDER_ENCRYPT_KEY]', error)
+      console.error(CODE_ADMIN_PAYMENT_PROVIDER_ENCRYPT_KEY, error)
       return null
    }
 }

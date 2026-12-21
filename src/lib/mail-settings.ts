@@ -4,6 +4,11 @@ import {
    encryptSettingSecret,
 } from '@/lib/settings-crypto'
 
+const MAX_TCP_PORT = 65_535
+const FALSE_ARIA_VALUE = 'false' as const
+const CODE_MAIL_SETTING_DECRYPT = '[MAIL_SETTING_DECRYPT]' as const
+const CODE_MAIL_SETTING_READ = '[MAIL_SETTING_READ]' as const
+
 /**
  * Where the SMTP configuration actually lives.
  *
@@ -90,7 +95,7 @@ function trimmed(value: string | null | undefined): string | undefined {
 function environmentPort(raw: string | undefined): number | undefined {
    const port = Number.parseInt(raw ?? '', 10)
 
-   return Number.isInteger(port) && port > 0 && port <= 65_535
+   return Number.isInteger(port) && port > 0 && port <= MAX_TCP_PORT
       ? port
       : undefined
 }
@@ -105,9 +110,9 @@ export function environmentMailConfiguration(): MailConfiguration | null {
    const configuration: MailConfiguration = {
       user,
       pass,
-      secure: process.env.MAIL_SMTP_SECURE !== 'false',
+      secure: process.env.MAIL_SMTP_SECURE !== FALSE_ARIA_VALUE,
       rejectUnauthorized:
-         process.env.MAIL_SMTP_TLS_REJECT_UNAUTHORIZED !== 'false',
+         process.env.MAIL_SMTP_TLS_REJECT_UNAUTHORIZED !== FALSE_ARIA_VALUE,
       source: 'environment',
    }
 
@@ -145,7 +150,7 @@ export function databaseMailConfiguration(
    try {
       pass = unsealMailPassword(row.passwordEncrypted)
    } catch (error) {
-      console.error('[MAIL_SETTING_DECRYPT]', error)
+      console.error(CODE_MAIL_SETTING_DECRYPT, error)
       return null
    }
 
@@ -159,7 +164,7 @@ export function databaseMailConfiguration(
       pass,
       secure: row.secure,
       rejectUnauthorized:
-         process.env.MAIL_SMTP_TLS_REJECT_UNAUTHORIZED !== 'false',
+         process.env.MAIL_SMTP_TLS_REJECT_UNAUTHORIZED !== FALSE_ARIA_VALUE,
       source: 'database',
    }
 
@@ -207,7 +212,7 @@ export function assembleMailConfiguration(
       pass,
       secure: fields.secure,
       rejectUnauthorized:
-         process.env.MAIL_SMTP_TLS_REJECT_UNAUTHORIZED !== 'false',
+         process.env.MAIL_SMTP_TLS_REJECT_UNAUTHORIZED !== FALSE_ARIA_VALUE,
       source,
    }
 
@@ -246,7 +251,7 @@ export async function loadMailConfiguration(
    } catch (error) {
       /* A read failure must not take mail delivery down when the environment
          fallback is configured; it is reported by the install/status surface. */
-      console.error('[MAIL_SETTING_READ]', error)
+      console.error(CODE_MAIL_SETTING_READ, error)
    }
 
    return preferMailConfiguration(row)

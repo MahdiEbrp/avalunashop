@@ -1,4 +1,3 @@
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import {
    getDashboardKpis,
    getNeedsAttention,
@@ -9,8 +8,8 @@ import {
    getStoreCounters,
    getTopProducts,
 } from '@/actions/get-admin-dashboard-overview'
-import { NeedsAttention } from '@/components/admin/dashboard/needs-attention'
 import { KpiRow } from '@/components/admin/dashboard/kpis'
+import { NeedsAttention } from '@/components/admin/dashboard/needs-attention'
 import { RangeSelector } from '@/components/admin/dashboard/range-selector'
 import { RecentActivity } from '@/components/admin/dashboard/recent-activity'
 import { RecentOrders } from '@/components/admin/dashboard/recent-orders'
@@ -23,9 +22,14 @@ import {
    resolveDashboardRange,
    toIsoDate,
 } from '@/lib/dashboard-range'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { settle } from '@/lib/settle'
 import { addDays } from 'date-fns-jalali'
 import { getTranslations } from 'next-intl/server'
+
+const DATE_CUSTOM_FORMAT = 'custom' as const
+const DASHBOARD_PREVIEW_LIMIT = 5
+const RANGE_THRESHOLD_6 = 6
 
 export const dynamic = 'force-dynamic'
 
@@ -49,9 +53,12 @@ export default async function DashboardPage({
    const setup = await settle(getSetupStatus())
    const isFreshStore = setup.ok && !setup.data.hasProducts
 
-   const fromIso = range.key === 'custom' ? toIsoDate(range.from) : undefined
+   const fromIso =
+      range.key === DATE_CUSTOM_FORMAT ? toIsoDate(range.from) : undefined
    const toIso =
-      range.key === 'custom' ? toIsoDate(addDays(range.to, -1)) : undefined
+      range.key === DATE_CUSTOM_FORMAT
+         ? toIsoDate(addDays(range.to, -1))
+         : undefined
 
    const attention = await settle(getNeedsAttention())
 
@@ -66,11 +73,7 @@ export default async function DashboardPage({
                   <h1 className="text-2xl font-semibold tracking-normal">
                      {t('greeting', { date: greetingDateLabel() })}
                   </h1>
-                  <RangeSelector
-                     range={range.key}
-                     from={fromIso}
-                     to={toIso}
-                  />
+                  <RangeSelector range={range.key} from={fromIso} to={toIso} />
                </header>
 
                {/* ۲) نیازمند توجه */}
@@ -92,9 +95,9 @@ export default async function DashboardPage({
       await Promise.all([
          settle(getRevenueOverview(range)),
          settle(getDashboardKpis(range)),
-         settle(getRecentOrders(5)),
-         settle(getTopProducts(range, 5)),
-         settle(getRecentActivity(range, 6)),
+         settle(getRecentOrders(DASHBOARD_PREVIEW_LIMIT)),
+         settle(getTopProducts(range, DASHBOARD_PREVIEW_LIMIT)),
+         settle(getRecentActivity(range, RANGE_THRESHOLD_6)),
          settle(getStoreCounters()),
       ])
 
@@ -106,11 +109,7 @@ export default async function DashboardPage({
                <h1 className="text-2xl font-semibold tracking-normal">
                   {t('greeting', { date: greetingDateLabel() })}
                </h1>
-               <RangeSelector
-                  range={range.key}
-                  from={fromIso}
-                  to={toIso}
-               />
+               <RangeSelector range={range.key} from={fromIso} to={toIso} />
             </header>
 
             {/* ۲) نیازمند توجه */}

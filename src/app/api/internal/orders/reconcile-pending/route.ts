@@ -1,19 +1,35 @@
-import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { reconcilePendingOrders } from '@/lib/payments/reconcile-pending-orders'
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { NextResponse } from 'next/server'
 import { timingSafeEqual } from 'node:crypto'
 
+const AUTHORIZATION_HEADER = 'authorization' as const
+const CONTRACT_BEARER = 'Bearer ' as const
+const X_CRON_SECRET_HEADER = 'x-cron-secret' as const
+const CONTRACT_UTF8 = 'utf8' as const
+const LENGTH_THRESHOLD_16 = 16
+const CODE_CRON_SECRET_NOT_CONFIGURED = 'CRON_SECRET_NOT_CONFIGURED' as const
+const CONTRACT_UNAUTHORIZED = 'UNAUTHORIZED' as const
+const CODE_INVALID_RECONCILE_OPTIONS = 'INVALID_RECONCILE_OPTIONS' as const
+const CONTRACT_RECONCILE_COMPLETED = 'reconcile_completed' as const
+const STATUS_WARNING = 'warning' as const
+const CONTRACT_INFO = 'info' as const
+const CONTRACT_RECONCILE_FAILED = 'reconcile_failed' as const
+const STATUS_ERROR = 'error' as const
+const CODE_UNKNOWN_ERROR = 'UNKNOWN_ERROR' as const
+const CODE_INTERNAL_ERROR = 'INTERNAL_ERROR' as const
+
 function extractCronToken(req: Request): string | null {
-   const bearer = req.headers.get('authorization')
-   if (bearer?.startsWith('Bearer ')) {
-      return bearer.slice('Bearer '.length).trim()
+   const bearer = req.headers.get(AUTHORIZATION_HEADER)
+   if (bearer?.startsWith(CONTRACT_BEARER)) {
+      return bearer.slice(CONTRACT_BEARER.length).trim()
    }
-   return req.headers.get('x-cron-secret')?.trim() ?? null
+   return req.headers.get(X_CRON_SECRET_HEADER)?.trim() ?? null
 }
 
 function secretsMatch(expected: string, provided: string): boolean {
-   const expectedBuf = Buffer.from(expected, 'utf8')
-   const providedBuf = Buffer.from(provided, 'utf8')
+   const expectedBuf = Buffer.from(expected, CONTRACT_UTF8)
+   const providedBuf = Buffer.from(provided, CONTRACT_UTF8)
    if (expectedBuf.length !== providedBuf.length) return false
    return timingSafeEqual(expectedBuf, providedBuf)
 }
@@ -28,9 +44,9 @@ export const GET = POST
 
 async function reconcile(req: Request) {
    const configuredSecret = process.env.CRON_SECRET?.trim() ?? ''
-   if (configuredSecret.length < 16) {
+   if (configuredSecret.length < LENGTH_THRESHOLD_16) {
       return NextResponse.json(
-         { message: 'CRON_SECRET_NOT_CONFIGURED' },
+         { message: CODE_CRON_SECRET_NOT_CONFIGURED },
          { status: 503, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    }
@@ -38,7 +54,7 @@ async function reconcile(req: Request) {
    const providedSecret = extractCronToken(req)
    if (!providedSecret || !secretsMatch(configuredSecret, providedSecret)) {
       return NextResponse.json(
-         { message: 'UNAUTHORIZED' },
+         { message: CONTRACT_UNAUTHORIZED },
          { status: 401, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    }
@@ -51,15 +67,21 @@ async function reconcile(req: Request) {
             { expiryMinutes?: number; limit?: number } | unknown[] | null
          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
             return NextResponse.json(
-               { message: 'INVALID_RECONCILE_OPTIONS' },
-               { status: 400, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
+               { message: CODE_INVALID_RECONCILE_OPTIONS },
+               {
+                  status: 400,
+                  headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
+               }
             )
          }
          body = parsed
       } catch {
          return NextResponse.json(
-            { message: 'INVALID_RECONCILE_OPTIONS' },
-            { status: 400, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
+            { message: CODE_INVALID_RECONCILE_OPTIONS },
+            {
+               status: 400,
+               headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
+            }
          )
       }
    }
@@ -77,11 +99,11 @@ async function reconcile(req: Request) {
          stuck orders is the only place those ids are ever surfaced. */
       console.info(
          JSON.stringify({
-            event: 'reconcile_completed',
+            event: CONTRACT_RECONCILE_COMPLETED,
             severity:
                result.manualReconciliationOrderIds.length > 0
-                  ? 'warning'
-                  : 'info',
+                  ? STATUS_WARNING
+                  : CONTRACT_INFO,
             durationMs: Date.now() - startedAt,
             scannedCount: result.scannedCount,
             skippedForConcurrentRun: result.skippedForConcurrentRun === true,
@@ -101,25 +123,29 @@ async function reconcile(req: Request) {
    } catch (error) {
       if (
          error instanceof Error &&
-         error.message === 'INVALID_RECONCILE_OPTIONS'
+         error.message === CODE_INVALID_RECONCILE_OPTIONS
       ) {
          return NextResponse.json(
-            { message: 'INVALID_RECONCILE_OPTIONS' },
-            { status: 400, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
+            { message: CODE_INVALID_RECONCILE_OPTIONS },
+            {
+               status: 400,
+               headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
+            }
          )
       }
       /* The scheduled workflow fails on a 5xx, which is what turns this into a
          GitHub Actions notification; the JSON line carries the reason. */
       console.error(
          JSON.stringify({
-            event: 'reconcile_failed',
-            severity: 'error',
+            event: CONTRACT_RECONCILE_FAILED,
+            severity: STATUS_ERROR,
             durationMs: Date.now() - startedAt,
-            errorCode: error instanceof Error ? error.message : 'UNKNOWN_ERROR',
+            errorCode:
+               error instanceof Error ? error.message : CODE_UNKNOWN_ERROR,
          })
       )
       return NextResponse.json(
-         { message: 'INTERNAL_ERROR' },
+         { message: CODE_INTERNAL_ERROR },
          { status: 500, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    }

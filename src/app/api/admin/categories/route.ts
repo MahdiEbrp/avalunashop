@@ -1,42 +1,68 @@
 import { CATALOG_TAG } from '@/lib/catalog'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import { mediaUrlSchema } from '@/lib/media-url'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const MIN_TITLE_2 = 2
+const MAX_TITLE_100 = 100
+const MAX_DESCRIPTION_500 = 500
+const MAX_SORT_ORDER_100000 = 100_000
+const CONTRACT_CATEGORIES = 'categories' as const
+const READ_ACCESS = 'read' as const
+const SORT_ASCENDING = 'asc' as const
+const PRIVATE_NO_STORE_HEADER = 'private, no-store' as const
+const CODE_ADMIN_CATEGORIES_GET = '[ADMIN_CATEGORIES_GET]' as const
+const CODE_CATEGORIES_READ_FAILED = 'CATEGORIES_READ_FAILED' as const
+const WRITE_ACCESS = 'write' as const
+const CODE_PARENT_NOT_FOUND = 'PARENT_NOT_FOUND' as const
+const CODE_INVALID_CATEGORY = 'INVALID_CATEGORY' as const
+const CONTRACT_CODE = 'code' as const
+const CONTRACT_P2002 = 'P2002' as const
+const CODE_CATEGORY_ALREADY_EXISTS = 'CATEGORY_ALREADY_EXISTS' as const
+const CODE_ADMIN_CATEGORIES_POST = '[ADMIN_CATEGORIES_POST]' as const
+const CODE_CATEGORY_CREATE_FAILED = 'CATEGORY_CREATE_FAILED' as const
+
 const categorySchema = z.object({
-   title: z.string().trim().min(2).max(100),
-   description: z.string().trim().max(500).optional().nullable(),
+   title: z.string().trim().min(MIN_TITLE_2).max(MAX_TITLE_100),
+   description: z
+      .string()
+      .trim()
+      .max(MAX_DESCRIPTION_500)
+      .optional()
+      .nullable(),
    image: mediaUrlSchema.optional().nullable(),
    parentId: z.string().trim().min(1).optional().nullable(),
    isActive: z.boolean().optional(),
-   sortOrder: z.number().int().min(0).max(100_000).optional(),
+   sortOrder: z.number().int().min(0).max(MAX_SORT_ORDER_100000).optional(),
 })
 
 export async function GET(req: Request) {
-   if (!(await requirePermission(req, 'categories', 'read'))) return forbidden()
+   if (!(await requirePermission(req, CONTRACT_CATEGORIES, READ_ACCESS)))
+      return forbidden()
 
    try {
       const categories = await prisma.category.findMany({
          include: { _count: { select: { products: true } } },
-         orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
+         orderBy: [{ sortOrder: SORT_ASCENDING }, { title: SORT_ASCENDING }],
       })
       return NextResponse.json(categories, {
-         headers: { 'Cache-Control': 'private, no-store' },
+         headers: { 'Cache-Control': PRIVATE_NO_STORE_HEADER },
       })
    } catch (error) {
-      console.error('[ADMIN_CATEGORIES_GET]', error)
+      console.error(CODE_ADMIN_CATEGORIES_GET, error)
       return NextResponse.json(
-         { message: 'CATEGORIES_READ_FAILED' },
+         { message: CODE_CATEGORIES_READ_FAILED },
          { status: 500 }
       )
    }
 }
 
 export async function POST(req: Request) {
-   if (!(await requirePermission(req, 'categories', 'write'))) return forbidden()
+   if (!(await requirePermission(req, CONTRACT_CATEGORIES, WRITE_ACCESS)))
+      return forbidden()
 
    try {
       const input = categorySchema.parse(await req.json())
@@ -47,7 +73,7 @@ export async function POST(req: Request) {
          })
          if (!parent) {
             return NextResponse.json(
-               { message: 'PARENT_NOT_FOUND' },
+               { message: CODE_PARENT_NOT_FOUND },
                { status: 400 }
             )
          }
@@ -67,24 +93,24 @@ export async function POST(req: Request) {
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_CATEGORY' },
+            { message: CODE_INVALID_CATEGORY },
             { status: 400 }
          )
       }
       if (
          typeof error === 'object' &&
          error !== null &&
-         'code' in error &&
-         error.code === 'P2002'
+         CONTRACT_CODE in error &&
+         error.code === CONTRACT_P2002
       ) {
          return NextResponse.json(
-            { message: 'CATEGORY_ALREADY_EXISTS' },
+            { message: CODE_CATEGORY_ALREADY_EXISTS },
             { status: 409 }
          )
       }
-      console.error('[ADMIN_CATEGORIES_POST]', error)
+      console.error(CODE_ADMIN_CATEGORIES_POST, error)
       return NextResponse.json(
-         { message: 'CATEGORY_CREATE_FAILED' },
+         { message: CODE_CATEGORY_CREATE_FAILED },
          { status: 500 }
       )
    }

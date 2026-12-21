@@ -1,5 +1,13 @@
 import prisma from '@/lib/prisma'
 
+const CONTRACT_PENDINGPAYMENT = 'PendingPayment' as const
+const CONTRACT_CANCELLED = 'Cancelled' as const
+const CONTRACT_PROCESSING = 'Processing' as const
+const CONTRACT_FAILED = 'Failed' as const
+const CODE_PAYMENT_STATE_CONFLICT = 'PAYMENT_STATE_CONFLICT' as const
+const CONTRACT_PAID = 'Paid' as const
+const CODE_ORDER_STATE_CONFLICT = 'ORDER_STATE_CONFLICT' as const
+
 export function releasePendingOrder(orderId: string, paymentId?: string) {
    return Promise.resolve(
       prisma.$transaction(async (tx) => {
@@ -8,21 +16,26 @@ export function releasePendingOrder(orderId: string, paymentId?: string) {
             include: { orderItems: true },
          })
 
-         if (!order || order.isPaid || order.status !== 'PendingPayment')
+         if (!order || order.isPaid || order.status !== CONTRACT_PENDINGPAYMENT)
             return false
 
          const cancelled = await tx.order.updateMany({
-            where: { id: orderId, status: 'PendingPayment', isPaid: false },
-            data: { status: 'Cancelled' },
+            where: {
+               id: orderId,
+               status: CONTRACT_PENDINGPAYMENT,
+               isPaid: false,
+            },
+            data: { status: CONTRACT_CANCELLED },
          })
          if (cancelled.count !== 1) return false
 
          if (paymentId) {
             const payment = await tx.payment.updateMany({
-               where: { id: paymentId, orderId, status: 'Processing' },
-               data: { status: 'Failed' },
+               where: { id: paymentId, orderId, status: CONTRACT_PROCESSING },
+               data: { status: CONTRACT_FAILED },
             })
-            if (payment.count !== 1) throw new Error('PAYMENT_STATE_CONFLICT')
+            if (payment.count !== 1)
+               throw new Error(CODE_PAYMENT_STATE_CONFLICT)
          }
 
          for (const item of order.orderItems) {
@@ -58,24 +71,28 @@ export function completePendingOrder(orderId: string, paymentId: string) {
    return Promise.resolve(
       prisma.$transaction(async (tx) => {
          const paid = await tx.payment.updateMany({
-            where: { id: paymentId, orderId, status: 'Processing' },
-            data: { status: 'Paid', isSuccessful: true },
+            where: { id: paymentId, orderId, status: CONTRACT_PROCESSING },
+            data: { status: CONTRACT_PAID, isSuccessful: true },
          })
 
          if (paid.count === 0) {
             const existing = await tx.payment.findUnique({
                where: { id: paymentId },
             })
-            if (existing?.status === 'Paid') return false
-            throw new Error('PAYMENT_STATE_CONFLICT')
+            if (existing?.status === CONTRACT_PAID) return false
+            throw new Error(CODE_PAYMENT_STATE_CONFLICT)
          }
 
          const completed = await tx.order.updateMany({
-            where: { id: orderId, status: 'PendingPayment', isPaid: false },
-            data: { isPaid: true, status: 'Processing' },
+            where: {
+               id: orderId,
+               status: CONTRACT_PENDINGPAYMENT,
+               isPaid: false,
+            },
+            data: { isPaid: true, status: CONTRACT_PROCESSING },
          })
 
-         if (completed.count !== 1) throw new Error('ORDER_STATE_CONFLICT')
+         if (completed.count !== 1) throw new Error(CODE_ORDER_STATE_CONFLICT)
 
          const order = await tx.order.findUnique({
             where: { id: orderId },

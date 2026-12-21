@@ -1,10 +1,10 @@
+import { PolicyPage, policySections } from '@/components/native/policy-page'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
-import {
-   PolicyPage,
-   policySections,
-} from '@/components/native/policy-page'
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
+
+const CONTRACT_RETURNSPOLICY = 'returnsPolicy' as const
+const POLICY_SECTION_COUNT = 6
 
 export async function generateMetadata(): Promise<Metadata> {
    const t = await getTranslations(MESSAGE_NAMESPACE.returnsPolicy)
@@ -23,7 +23,10 @@ export default async function ReturnsPolicyPage() {
    return (
       <PolicyPage
          namespace="returnsPolicy"
-         sections={await policySections('returnsPolicy', 6)}
+         sections={await policySections(
+            CONTRACT_RETURNSPOLICY,
+            POLICY_SECTION_COUNT
+         )}
       />
    )
 }

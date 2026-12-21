@@ -106,6 +106,19 @@ function isStructural(node) {
    )
       return true
    if (parent.type === 'TSLiteralType') return true
+   // `typeof` comparison tokens are JavaScript's type grammar. Replacing
+   // them with variables prevents TypeScript from narrowing the checked value.
+   if (
+      parent.type === 'BinaryExpression' &&
+      ['===', '!==', '==', '!='].includes(parent.operator) &&
+      ((parent.left === node &&
+         parent.right.type === 'UnaryExpression' &&
+         parent.right.operator === 'typeof') ||
+         (parent.right === node &&
+            parent.left.type === 'UnaryExpression' &&
+            parent.left.operator === 'typeof'))
+   )
+      return true
    // Ambient module names are declarations, not values evaluated at runtime.
    if (parent.type === 'TSModuleDeclaration' && parent.id === node) return true
    // React DevTools identity is framework metadata, not display copy or data.

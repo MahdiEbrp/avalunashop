@@ -1,9 +1,28 @@
 import { CATALOG_TAG } from '@/lib/catalog'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
+
+const MIN_NAME_2 = 2
+const MAX_NAME_60 = 60
+const MAX_SORT_ORDER_1000 = 1000
+const CONTRACT_CODE = 'code' as const
+const CONTRACT_P2002 = 'P2002' as const
+const CONTRACT_ATTRIBUTE_GROUPS = 'attribute-groups' as const
+const READ_ACCESS = 'read' as const
+const SORT_ASCENDING = 'asc' as const
+const CODE_ADMIN_ATTRIBUTE_GROUPS_GET = '[ADMIN_ATTRIBUTE_GROUPS_GET]' as const
+const CODE_ATTRIBUTE_GROUPS_READ_FAILED =
+   'ATTRIBUTE_GROUPS_READ_FAILED' as const
+const WRITE_ACCESS = 'write' as const
+const CODE_ATTRIBUTE_GROUP_NAME_EXISTS = 'ATTRIBUTE_GROUP_NAME_EXISTS' as const
+const CODE_INVALID_ATTRIBUTE_GROUP = 'INVALID_ATTRIBUTE_GROUP' as const
+const CODE_ADMIN_ATTRIBUTE_GROUPS_POST =
+   '[ADMIN_ATTRIBUTE_GROUPS_POST]' as const
+const CODE_ATTRIBUTE_GROUP_CREATE_FAILED =
+   'ATTRIBUTE_GROUP_CREATE_FAILED' as const
 
 /**
  * `/api/admin/attribute-groups`
@@ -15,19 +34,20 @@ import { ZodError, z } from 'zod'
  */
 
 const createSchema = z.object({
-   name: z.string().trim().min(2).max(60),
-   sortOrder: z.number().int().min(0).max(1000).optional(),
+   name: z.string().trim().min(MIN_NAME_2).max(MAX_NAME_60),
+   sortOrder: z.number().int().min(0).max(MAX_SORT_ORDER_1000).optional(),
    isActive: z.boolean().optional(),
 })
 
 const isUniqueViolation = (error: unknown): boolean =>
    typeof error === 'object' &&
    error !== null &&
-   'code' in error &&
-   error.code === 'P2002'
+   CONTRACT_CODE in error &&
+   error.code === CONTRACT_P2002
 
 export async function GET(req: Request) {
-   if (!(await requirePermission(req, 'attribute-groups', 'read'))) return forbidden()
+   if (!(await requirePermission(req, CONTRACT_ATTRIBUTE_GROUPS, READ_ACCESS)))
+      return forbidden()
 
    try {
       const groups = await prisma.attributeGroup.findMany({
@@ -38,21 +58,22 @@ export async function GET(req: Request) {
             isActive: true,
             _count: { select: { definitions: true } },
          },
-         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+         orderBy: [{ sortOrder: SORT_ASCENDING }, { name: SORT_ASCENDING }],
       })
 
       return NextResponse.json(groups)
    } catch (error) {
-      console.error('[ADMIN_ATTRIBUTE_GROUPS_GET]', error)
+      console.error(CODE_ADMIN_ATTRIBUTE_GROUPS_GET, error)
       return NextResponse.json(
-         { message: 'ATTRIBUTE_GROUPS_READ_FAILED' },
+         { message: CODE_ATTRIBUTE_GROUPS_READ_FAILED },
          { status: 500 }
       )
    }
 }
 
 export async function POST(req: Request) {
-   if (!(await requirePermission(req, 'attribute-groups', 'write'))) return forbidden()
+   if (!(await requirePermission(req, CONTRACT_ATTRIBUTE_GROUPS, WRITE_ACCESS)))
+      return forbidden()
 
    try {
       const input = createSchema.parse(await req.json())
@@ -63,7 +84,7 @@ export async function POST(req: Request) {
       })
       if (existing) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_GROUP_NAME_EXISTS' },
+            { message: CODE_ATTRIBUTE_GROUP_NAME_EXISTS },
             { status: 409 }
          )
       }
@@ -93,19 +114,19 @@ export async function POST(req: Request) {
    } catch (error) {
       if (error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_ATTRIBUTE_GROUP' },
+            { message: CODE_INVALID_ATTRIBUTE_GROUP },
             { status: 422 }
          )
       }
       if (isUniqueViolation(error)) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_GROUP_NAME_EXISTS' },
+            { message: CODE_ATTRIBUTE_GROUP_NAME_EXISTS },
             { status: 409 }
          )
       }
-      console.error('[ADMIN_ATTRIBUTE_GROUPS_POST]', error)
+      console.error(CODE_ADMIN_ATTRIBUTE_GROUPS_POST, error)
       return NextResponse.json(
-         { message: 'ATTRIBUTE_GROUP_CREATE_FAILED' },
+         { message: CODE_ATTRIBUTE_GROUP_CREATE_FAILED },
          { status: 500 }
       )
    }

@@ -4,6 +4,9 @@ import { notFound } from 'next/navigation'
 
 import { AddressForm } from './components/address-form'
 
+const CONTRACT_NEW = 'new' as const
+const USER_ID_HEADER = 'x-user-id' as const
+
 export const dynamic = 'force-dynamic'
 
 /**
@@ -23,7 +26,7 @@ export default async function AddressPage({
 }>) {
    const { addressId } = await params
 
-   if (addressId === 'new') {
+   if (addressId === CONTRACT_NEW) {
       return (
          <div className="flex-col">
             <div className="flex-1 space-y-4 p-8 pt-6">
@@ -34,7 +37,7 @@ export default async function AddressPage({
    }
 
    const requestHeaders = await headers()
-   const userId = requestHeaders.get('x-user-id')
+   const userId = requestHeaders.get(USER_ID_HEADER)
    /* The proxy stamps the owner on every authenticated request; a request
       without it is not signed in, and an address is not a public resource. */
    /* v8 ignore next */

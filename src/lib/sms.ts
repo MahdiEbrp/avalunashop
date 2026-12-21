@@ -11,14 +11,19 @@
  * decides whether a failure is retryable, and swallowing here would hide a real
  * outage behind a fake that always answers.
  */
-import { isFakeAllowed, type ProviderMode } from '@/lib/providers/mode'
+import prisma from '@/lib/prisma'
+import { type ProviderMode, isFakeAllowed } from '@/lib/providers/mode'
 import {
    FakeSmsProvider,
    LiveSmsProvider,
    type SmsProvider,
    type TransactionalSmsInput,
 } from '@/lib/providers/sms'
-import prisma from '@/lib/prisma'
+
+const CONTRACT_LIVE = 'Live' as const
+const DEFAULT_VARIANT = 'default' as const
+const CONTRACT_SMS = 'sms' as const
+const CONTRACT_FAKE = 'Fake' as const
 
 export type { SmsMessage, TransactionalSmsInput } from '@/lib/providers/sms'
 export { readCapturedSms } from '@/lib/providers/sms'
@@ -32,23 +37,23 @@ export { readCapturedSms } from '@/lib/providers/sms'
 export async function resolveSmsProvider(
    nodeEnv: string | undefined = process.env.NODE_ENV
 ): Promise<SmsProvider> {
-   let mode: ProviderMode = 'Live'
+   let mode: ProviderMode = CONTRACT_LIVE
 
    try {
       const row = await prisma.smsSetting.findUnique({
-         where: { id: 'default' },
+         where: { id: DEFAULT_VARIANT },
          select: { mode: true },
       })
-      mode = row?.mode ?? 'Live'
+      mode = row?.mode ?? CONTRACT_LIVE
    } catch {
       /* A database that cannot be read must not silently switch channel; the
         live adapter will raise its own configuration error, which is the
         truthful outcome. */
    }
 
-   isFakeAllowed('sms', mode, nodeEnv)
+   isFakeAllowed(CONTRACT_SMS, mode, nodeEnv)
 
-   return mode === 'Fake' ? new FakeSmsProvider() : new LiveSmsProvider()
+   return mode === CONTRACT_FAKE ? new FakeSmsProvider() : new LiveSmsProvider()
 }
 
 /** Send one transactional SMS through the resolved provider. */

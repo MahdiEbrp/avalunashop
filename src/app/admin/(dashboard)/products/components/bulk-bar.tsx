@@ -7,10 +7,16 @@ import { EyeIcon, EyeOffIcon, Loader2, XIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import * as React from 'react'
 
+const PERSIAN_LANGUAGE = 'fa' as const
+const MESSAGE_NAMESPACE_ADMINPRODUCTS = 'adminProducts' as const
+const PERSIAN_FORMAT_LOCALE = 'fa-IR' as const
+const CONTRACT_PUBLISH = 'publish' as const
+const CONTRACT_UNPUBLISH = 'unpublish' as const
+
 const t = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LANGUAGE,
    messages,
-   namespace: 'adminProducts',
+   namespace: MESSAGE_NAMESPACE_ADMINPRODUCTS,
 })
 
 export type BulkAction = 'publish' | 'unpublish'
@@ -54,7 +60,9 @@ export function BulkBar({
          aria-busy={busy || undefined}
       >
          <span role="status" className="text-xs font-medium">
-            {t('bulkSelectedCount', { count: count.toLocaleString('fa-IR') })}
+            {t('bulkSelectedCount', {
+               count: count.toLocaleString(PERSIAN_FORMAT_LOCALE),
+            })}
          </span>
 
          <div className="ms-auto flex flex-wrap items-center gap-1.5">
@@ -62,7 +70,7 @@ export function BulkBar({
                size="sm"
                variant="outline"
                disabled={busy}
-               onClick={() => void onAction('publish')}
+               onClick={() => void onAction(CONTRACT_PUBLISH)}
             >
                {busy ? (
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -75,7 +83,7 @@ export function BulkBar({
                size="sm"
                variant="outline"
                disabled={busy}
-               onClick={() => void onAction('unpublish')}
+               onClick={() => void onAction(CONTRACT_UNPUBLISH)}
             >
                <EyeOffIcon className="size-4" aria-hidden="true" />
                {t('bulkUnpublish')}

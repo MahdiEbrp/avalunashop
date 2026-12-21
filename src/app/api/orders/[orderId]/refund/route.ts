@@ -5,10 +5,31 @@ import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const MIN_REASON_5 = 5
+const MIN_REASON_500 = 500
+const CONTRACT_CODE = 'code' as const
+const CONTRACT_P2002 = 'P2002' as const
+const USER_ID_HEADER = 'X-USER-ID' as const
+const CONTRACT_UNAUTHORIZED = 'UNAUTHORIZED' as const
+const CODE_ORDER_ID_REQUIRED = 'ORDER_ID_REQUIRED' as const
+const CODE_ORDER_NOT_FOUND = 'ORDER_NOT_FOUND' as const
+const CONTRACT_REFUNDPROCESSING = 'RefundProcessing' as const
+const CONTRACT_REFUNDCOMPLETED = 'RefundCompleted' as const
+const CODE_REFUND_ALREADY_REQUESTED = 'REFUND_ALREADY_REQUESTED' as const
+const CODE_ORDER_NOT_ELIGIBLE_FOR_REFUND =
+   'ORDER_NOT_ELIGIBLE_FOR_REFUND' as const
+const CODE_REFUND_AMOUNT_EXCEEDS_PAYABLE =
+   'REFUND_AMOUNT_EXCEEDS_PAYABLE' as const
+const CODE_ORDER_STATE_CONFLICT = 'ORDER_STATE_CONFLICT' as const
+const PRIVATE_NO_STORE_HEADER = 'private, no-store' as const
+const CODE_INVALID_REFUND_REQUEST = 'INVALID_REFUND_REQUEST' as const
+const CODE_ORDER_REFUND_POST = '[ORDER_REFUND_POST]' as const
+const CODE_INTERNAL_ERROR = 'INTERNAL_ERROR' as const
+
 const ELIGIBLE_REFUND_STATUSES = new Set(['Processing', 'Shipped', 'Delivered'])
 
 const refundRequestSchema = z.object({
-   reason: z.string().trim().min(5).max(500),
+   reason: z.string().trim().min(MIN_REASON_5).max(MIN_REASON_500),
    /* Whole Toman, and bounded: a refund larger than the order is rejected
       again below once the payable is known. */
    amount: z.number().int().positive().max(MAX_TOMAN).optional(),
@@ -20,21 +41,24 @@ function isUniqueConstraintError(error: unknown): boolean {
    return (
       typeof error === 'object' &&
       error !== null &&
-      'code' in error &&
-      error.code === 'P2002'
+      CONTRACT_CODE in error &&
+      error.code === CONTRACT_P2002
    )
 }
 
 export async function POST(req: Request, { params }: RouteContext) {
-   const userId = req.headers.get('X-USER-ID')
+   const userId = req.headers.get(USER_ID_HEADER)
    if (!userId) {
-      return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
+      return NextResponse.json(
+         { message: CONTRACT_UNAUTHORIZED },
+         { status: 401 }
+      )
    }
 
    const { orderId } = await params
    if (!orderId) {
       return NextResponse.json(
-         { message: 'ORDER_ID_REQUIRED' },
+         { message: CODE_ORDER_ID_REQUIRED },
          { status: 400 }
       )
    }
@@ -63,25 +87,25 @@ export async function POST(req: Request, { params }: RouteContext) {
 
       if (!order) {
          return NextResponse.json(
-            { message: 'ORDER_NOT_FOUND' },
+            { message: CODE_ORDER_NOT_FOUND },
             { status: 404 }
          )
       }
 
       if (
          order.refund ||
-         order.status === 'RefundProcessing' ||
-         order.status === 'RefundCompleted'
+         order.status === CONTRACT_REFUNDPROCESSING ||
+         order.status === CONTRACT_REFUNDCOMPLETED
       ) {
          return NextResponse.json(
-            { message: 'REFUND_ALREADY_REQUESTED' },
+            { message: CODE_REFUND_ALREADY_REQUESTED },
             { status: 409 }
          )
       }
 
       if (!order.isPaid || !ELIGIBLE_REFUND_STATUSES.has(order.status)) {
          return NextResponse.json(
-            { message: 'ORDER_NOT_ELIGIBLE_FOR_REFUND' },
+            { message: CODE_ORDER_NOT_ELIGIBLE_FOR_REFUND },
             { status: 409 }
          )
       }
@@ -89,7 +113,7 @@ export async function POST(req: Request, { params }: RouteContext) {
       const amount = data.amount ?? order.payable
       if (amount > order.payable) {
          return NextResponse.json(
-            { message: 'REFUND_AMOUNT_EXCEEDS_PAYABLE' },
+            { message: CODE_REFUND_AMOUNT_EXCEEDS_PAYABLE },
             { status: 400 }
          )
       }
@@ -102,10 +126,10 @@ export async function POST(req: Request, { params }: RouteContext) {
                isPaid: true,
                status: order.status,
             },
-            data: { status: 'RefundProcessing' },
+            data: { status: CONTRACT_REFUNDPROCESSING },
          })
          if (updated.count !== 1) {
-            throw new Error('ORDER_STATE_CONFLICT')
+            throw new Error(CODE_ORDER_STATE_CONFLICT)
          }
 
          return tx.refund.create({
@@ -137,26 +161,30 @@ export async function POST(req: Request, { params }: RouteContext) {
       })
 
       return NextResponse.json(
-         { refund, status: 'RefundProcessing' },
-         { status: 201, headers: { 'Cache-Control': 'private, no-store' } }
+         { refund, status: CONTRACT_REFUNDPROCESSING },
+         { status: 201, headers: { 'Cache-Control': PRIVATE_NO_STORE_HEADER } }
       )
    } catch (error) {
       if (error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_REFUND_REQUEST' },
+            { message: CODE_INVALID_REFUND_REQUEST },
             { status: 400 }
          )
       }
       if (
-         (error instanceof Error && error.message === 'ORDER_STATE_CONFLICT') ||
+         (error instanceof Error &&
+            error.message === CODE_ORDER_STATE_CONFLICT) ||
          isUniqueConstraintError(error)
       ) {
          return NextResponse.json(
-            { message: 'REFUND_ALREADY_REQUESTED' },
+            { message: CODE_REFUND_ALREADY_REQUESTED },
             { status: 409 }
          )
       }
-      console.error('[ORDER_REFUND_POST]', error)
-      return NextResponse.json({ message: 'INTERNAL_ERROR' }, { status: 500 })
+      console.error(CODE_ORDER_REFUND_POST, error)
+      return NextResponse.json(
+         { message: CODE_INTERNAL_ERROR },
+         { status: 500 }
+      )
    }
 }

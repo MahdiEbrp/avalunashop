@@ -1,3 +1,5 @@
+const CONTRACT_VALUE_1VERIFY_FULL = '$1verify-full' as const
+
 /**
  * Makes the `sslmode` parameter of a Postgres connection string explicit.
  *
@@ -24,6 +26,6 @@ export function normalizeDatabaseUrl(
 
    return url.replaceAll(
       /([?&]sslmode=)(prefer|require|verify-ca)(?=&|#|$)/gi,
-      '$1verify-full'
+      CONTRACT_VALUE_1VERIFY_FULL
    )
 }

@@ -1,5 +1,7 @@
 import prisma from '@/lib/prisma'
 
+const LENGTH_THRESHOLD_2 = 2
+
 /** Keep independent branches, but never store a selected ancestor alongside a
  * selected descendant. A corrupt cyclic chain is left intact, not erased. */
 export function deepestCategoryIds(
@@ -29,7 +31,7 @@ export function deepestCategoryIds(
  * handles selected ancestors separated by unselected intermediate categories. */
 export async function normalizeProductCategoryIds(ids: readonly string[]) {
    const unique = [...new Set(ids)]
-   if (unique.length < 2) return unique
+   if (unique.length < LENGTH_THRESHOLD_2) return unique
    const categories = await prisma.category.findMany({
       select: { id: true, parentId: true },
    })

@@ -12,13 +12,17 @@ import { ListFilterIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import { type ReactNode, useState } from 'react'
 
+const PERSIAN_LANGUAGE = 'fa' as const
+const MESSAGE_NAMESPACE_COMMON = 'common' as const
+const CONTRACT_FILTERSACTIVECOUNT = 'filtersActiveCount' as const
+
 const commonT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LANGUAGE,
    messages,
-   namespace: 'common',
+   namespace: MESSAGE_NAMESPACE_COMMON,
 })
 
-const VALUE = 'filters'
+const VALUE = 'filters' as const
 
 interface FiltersCardProps {
    title: string
@@ -77,7 +81,7 @@ export function FiltersCard({
                   </span>
                   {activeCount > 0 ? (
                      <span className="rounded-full bg-secondary px-2 py-0.5 text-2xs font-medium tabular-nums text-secondary-foreground">
-                        {commonT('filtersActiveCount', {
+                        {commonT(CONTRACT_FILTERSACTIVECOUNT, {
                            count: toFaDigits(activeCount),
                         })}
                      </span>

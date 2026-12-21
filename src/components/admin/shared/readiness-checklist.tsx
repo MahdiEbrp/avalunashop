@@ -6,10 +6,14 @@ import messages from '@/message/fa.json'
 import { CheckIcon, CircleIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 
+const PERSIAN_LANGUAGE = 'fa' as const
+const MESSAGE_NAMESPACE_ADMINPRODUCTS = 'adminProducts' as const
+const PERSIAN_FORMAT_LOCALE = 'fa-IR' as const
+
 const t = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LANGUAGE,
    messages,
-   namespace: 'adminProducts',
+   namespace: MESSAGE_NAMESPACE_ADMINPRODUCTS,
 })
 
 export interface ReadinessItem {
@@ -57,8 +61,8 @@ export function ReadinessChecklist({
                   : /* `next-intl` formats raw numbers with Latin digits; the
                        rest of the admin passes Persian digits in by hand. */
                     t('readinessCount', {
-                       done: done.toLocaleString('fa-IR'),
-                       total: total.toLocaleString('fa-IR'),
+                       done: done.toLocaleString(PERSIAN_FORMAT_LOCALE),
+                       total: total.toLocaleString(PERSIAN_FORMAT_LOCALE),
                     })}
             </span>
          </div>

@@ -2,6 +2,8 @@ import { Badge } from '@/components/admin/ui/badge'
 import type { TicketStatus } from '@/generated/prisma/client'
 import { useTranslations } from 'next-intl'
 
+const MESSAGE_NAMESPACE_ADMINTICKETS = 'adminTickets' as const
+
 /* `satisfies` proves every status has an entry; `as const` keeps the values
    literal, which is what `t()` requires. The map's keys are exactly the enum's,
    so it indexes with `status` directly — no assertion. */
@@ -32,7 +34,7 @@ const STATUS_TONE = {
  */
 export function TicketStatusBadge({
    status,
-   namespace = 'adminTickets',
+   namespace = MESSAGE_NAMESPACE_ADMINTICKETS,
 }: Readonly<{
    status: TicketStatus
    namespace?: 'adminTickets' | 'profileTickets'

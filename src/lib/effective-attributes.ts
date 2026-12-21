@@ -1,3 +1,5 @@
+const PERSIAN_LANGUAGE = 'fa' as const
+
 /**
  * One source of truth for «which attributes does a product in these
  * categories have to answer».
@@ -161,10 +163,15 @@ export function resolveEffectiveAttributes(
          here and the `null` arm cannot be taken — it stays as the written
          statement of «a global ranks last». */
       /* v8 ignore next 3 */
-      const existingRank = existing.sourceCategoryId === null ? Number.MAX_SAFE_INTEGER : existing.distance
+      const existingRank =
+         existing.sourceCategoryId === null
+            ? Number.MAX_SAFE_INTEGER
+            : existing.distance
       /* v8 ignore next 2 */
       const candidateRank =
-         candidate.sourceCategoryId === null ? Number.MAX_SAFE_INTEGER : candidate.distance
+         candidate.sourceCategoryId === null
+            ? Number.MAX_SAFE_INTEGER
+            : candidate.distance
 
       if (
          candidateRank < existingRank ||
@@ -225,7 +232,7 @@ export function resolveEffectiveAttributes(
       if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder
       if (a.distance !== b.distance) return a.distance - b.distance
 
-      return a.name.localeCompare(b.name, 'fa')
+      return a.name.localeCompare(b.name, PERSIAN_LANGUAGE)
    })
 }
 
