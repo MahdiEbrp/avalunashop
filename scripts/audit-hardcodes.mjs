@@ -1,6 +1,14 @@
 import { ESLint } from 'eslint'
+import { writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 import { magicNumbersPolicy } from './eslint-rules/magic-numbers-policy.mjs'
+import { renderHardcodeReport } from './hardcode-report.mjs'
+
+const reportRequested = process.argv.slice(2).includes('--report')
+if (process.argv.slice(2).some((argument) => argument !== '--report')) {
+   throw new Error('Usage: node scripts/audit-hardcodes.mjs [--report]')
+}
 
 // Full-source audit. This intentionally returns a non-zero exit status until
 // every legacy file has been migrated; it does not suppress existing findings.
@@ -50,4 +58,11 @@ for (const finding of findings.slice(0, 25)) {
 }
 if (findings.length > 25)
    console.log(`… and ${findings.length - 25} more findings`)
-if (findings.length) process.exitCode = 1
+if (reportRequested) {
+   const root = fileURLToPath(new URL('../', import.meta.url))
+   const destination = new URL('../docs/hardcode-remaining.md', import.meta.url)
+   writeFileSync(destination, renderHardcodeReport(findings, root))
+   console.log('Updated docs/hardcode-remaining.md')
+} else if (findings.length) {
+   process.exitCode = 1
+}

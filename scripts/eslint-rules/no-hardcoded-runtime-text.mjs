@@ -106,6 +106,8 @@ function isStructural(node) {
    )
       return true
    if (parent.type === 'TSLiteralType') return true
+   // Ambient module names are declarations, not values evaluated at runtime.
+   if (parent.type === 'TSModuleDeclaration' && parent.id === node) return true
    // React DevTools identity is framework metadata, not display copy or data.
    if (
       parent.type === 'AssignmentExpression' &&

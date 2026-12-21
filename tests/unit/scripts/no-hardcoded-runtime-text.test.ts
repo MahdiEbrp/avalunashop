@@ -1,3 +1,4 @@
+import parser from '@typescript-eslint/parser'
 import { type Rule, RuleTester } from 'eslint'
 
 import noHardcodedRuntimeText from '../../../scripts/eslint-rules/no-hardcoded-runtime-text.mjs'
@@ -13,6 +14,10 @@ ruleTester.run(
    noHardcodedRuntimeText as Rule.RuleModule,
    {
       valid: [
+         {
+            code: "declare module 'next-intl' { interface AppConfig {} }",
+            languageOptions: { parser },
+         },
          { code: "import thing from './thing'" },
          { code: "'use client'; const API_PATH = '/api/items'" },
          { code: "const FILE_TYPES = { jpeg: 'image/jpeg' }" },
