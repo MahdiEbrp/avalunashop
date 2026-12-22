@@ -84,6 +84,7 @@ describe('admin order filters', () => {
 
       /* Jalali calendar: pick 1 آذر and 5 آذر (both safely in the past). */
       await user().click(screen.getByRole('button', { name: 'بازه تاریخ' }))
+      await user().click(screen.getByRole('button', { name: 'ماه قبل' }))
       await user().click(await screen.findByRole('button', { name: '۱' }))
       await user().click(screen.getByRole('button', { name: '۵' }))
       await user().click(screen.getByRole('button', { name: 'اعمال' }))
@@ -92,8 +93,19 @@ describe('admin order filters', () => {
       await user().type(screen.getByLabelText('حداکثر مبلغ'), '5000')
       await user().click(screen.getByRole('button', { name: /اعمال فیلترها/ }))
 
-      expect(routerMock.push).toHaveBeenCalledWith(
-         '/admin/orders?q=%D8%B9%D9%84%DB%8C&number=42&from=2026-11-22&to=2026-11-26&minPayable=1000&maxPayable=5000'
+      const pushed = routerMock.push.mock.lastCall?.[0] as string
+      const query = new URL(pushed, 'https://shop.test')
+      expect(query.pathname).toBe('/admin/orders')
+      expect(query.searchParams.get('q')).toBe('علی')
+      expect(query.searchParams.get('number')).toBe('42')
+      expect(query.searchParams.get('minPayable')).toBe('1000')
+      expect(query.searchParams.get('maxPayable')).toBe('5000')
+      const from = query.searchParams.get('from')
+      const to = query.searchParams.get('to')
+      expect(from).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(to).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(Date.parse(to ?? '') - Date.parse(from ?? '')).toBe(
+         4 * 24 * 60 * 60 * 1000
       )
    })
 

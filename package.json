@@ -163,7 +163,8 @@
       },
       "eslint-plugin-react": {
          "minimatch": "^3.1.5"
-      }
+      },
+      "mysql2": "^3.27.0"
    },
    "trustedDependencies": [
       "@parcel/watcher",

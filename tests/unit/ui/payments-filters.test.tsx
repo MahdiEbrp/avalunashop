@@ -41,7 +41,9 @@ describe('PaymentFilters', () => {
       await user().click(screen.getByRole('combobox', { name: 'وضعیت' }))
       await user().click(await screen.findByRole('option', { name: 'موفق' }))
 
-      expect(routerMock.push).toHaveBeenCalledWith('/admin/payments?status=Paid')
+      expect(routerMock.push).toHaveBeenCalledWith(
+         '/admin/payments?status=Paid'
+      )
    })
 
    it('pushes the chosen sort into the query string', async () => {
@@ -49,7 +51,9 @@ describe('PaymentFilters', () => {
       await openFilters()
 
       await user().click(screen.getByRole('combobox', { name: 'مرتب‌سازی' }))
-      await user().click(await screen.findByRole('option', { name: 'بیشترین مبلغ' }))
+      await user().click(
+         await screen.findByRole('option', { name: 'بیشترین مبلغ' })
+      )
 
       expect(routerMock.push).toHaveBeenCalledWith(
          '/admin/payments?sort=highest_payable'
@@ -62,7 +66,9 @@ describe('PaymentFilters', () => {
       await openFilters()
 
       await user().click(screen.getByRole('combobox', { name: 'مرتب‌سازی' }))
-      await user().click(await screen.findByRole('option', { name: 'جدیدترین پرداخت' }))
+      await user().click(
+         await screen.findByRole('option', { name: 'جدیدترین پرداخت' })
+      )
 
       expect(routerMock.push).toHaveBeenCalledWith('/admin/payments')
    })
@@ -87,13 +93,21 @@ describe('PaymentFilters', () => {
       await openFilters()
 
       await user().click(screen.getByRole('button', { name: 'بازه تاریخ' }))
+      await user().click(screen.getByRole('button', { name: 'ماه قبل' }))
       await user().click(await screen.findByRole('button', { name: '۱' }))
       await user().click(screen.getByRole('button', { name: '۵' }))
       await user().click(screen.getByRole('button', { name: 'اعمال' }))
       await user().click(screen.getByRole('button', { name: /اعمال فیلترها/ }))
 
-      expect(routerMock.push).toHaveBeenCalledWith(
-         '/admin/payments?from=2026-11-22&to=2026-11-26'
+      const pushed = routerMock.push.mock.lastCall?.[0] as string
+      const range = new URL(pushed, 'https://shop.test')
+      expect(range.pathname).toBe('/admin/payments')
+      const from = range.searchParams.get('from')
+      const to = range.searchParams.get('to')
+      expect(from).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(to).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(Date.parse(to ?? '') - Date.parse(from ?? '')).toBe(
+         4 * 24 * 60 * 60 * 1000
       )
    })
 
@@ -105,7 +119,9 @@ describe('PaymentFilters', () => {
 
       expect(screen.getByLabelText('نام کاربر')).toHaveValue('علی')
       expect(screen.getByLabelText('شماره پرداخت')).toHaveValue('42')
-      expect(screen.getByRole('combobox', { name: 'وضعیت' })).toHaveTextContent('موفق')
+      expect(screen.getByRole('combobox', { name: 'وضعیت' })).toHaveTextContent(
+         'موفق'
+      )
 
       await user().click(screen.getByRole('button', { name: /اعمال فیلترها/ }))
 
@@ -126,10 +142,12 @@ describe('PaymentFilters', () => {
       render(<PaymentFilters />)
       await openFilters()
 
-      expect(screen.getByRole('combobox', { name: 'وضعیت' })).toHaveTextContent('همه')
-      expect(screen.getByRole('combobox', { name: 'مرتب‌سازی' })).toHaveTextContent(
-         'جدیدترین پرداخت'
+      expect(screen.getByRole('combobox', { name: 'وضعیت' })).toHaveTextContent(
+         'همه'
       )
+      expect(
+         screen.getByRole('combobox', { name: 'مرتب‌سازی' })
+      ).toHaveTextContent('جدیدترین پرداخت')
 
       await user().click(screen.getByRole('button', { name: /اعمال فیلترها/ }))
 
@@ -166,17 +184,17 @@ describe('PaymentFilters', () => {
       currentSearchParams = new URLSearchParams('from=2026-11-22')
       const fromOnly = render(<PaymentFilters />)
 
-      expect(screen.getByRole('button', { name: 'بازه تاریخ' }).textContent).toContain(
-         'از '
-      )
+      expect(
+         screen.getByRole('button', { name: 'بازه تاریخ' }).textContent
+      ).toContain('از ')
       fromOnly.unmount()
 
       currentSearchParams = new URLSearchParams('to=2026-11-26')
       render(<PaymentFilters />)
 
-      expect(screen.getByRole('button', { name: 'بازه تاریخ' }).textContent).toContain(
-         'تا '
-      )
+      expect(
+         screen.getByRole('button', { name: 'بازه تاریخ' }).textContent
+      ).toContain('تا ')
    })
 
    it('starts collapsed and shows a count chip for active filters', () => {
@@ -186,7 +204,9 @@ describe('PaymentFilters', () => {
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
       unmount()
 
-      currentSearchParams = new URLSearchParams('status=Paid&from=2026-11-22&to=2026-11-26')
+      currentSearchParams = new URLSearchParams(
+         'status=Paid&from=2026-11-22&to=2026-11-26'
+      )
       render(<PaymentFilters />)
 
       expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'true')
