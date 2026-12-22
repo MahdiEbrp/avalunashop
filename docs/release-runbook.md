@@ -218,9 +218,12 @@ Watch the log drain for 15 minutes for `notification_failed`, `reconcile_failed`
 
 ## 5. Arm the scheduler (GitHub Actions ≠ Vercel)
 
-The pending-payment sweep runs from `.github/workflows/reconcile.yml`, not from Vercel. It authenticates
-to `POST /api/internal/orders/reconcile-pending` with a bearer token, so it needs **two** values that
-live in **two different stores**:
+The pending-payment sweep has two schedulers: `.github/workflows/reconcile.yml`
+runs hourly at minute 15, and `vercel.json` runs a daily fallback at 03:00.
+The workflow authenticates to `POST /api/internal/orders/reconcile-pending`
+with a bearer token; the app takes a PostgreSQL advisory lock so overlapping
+sweeps cannot both act on an order. The GitHub scheduler needs **two** values
+that live in **two different stores**:
 
 | Value         | Where the app reads it | Where the workflow reads it  | Set with                    |
 | ------------- | ---------------------- | ---------------------------- | --------------------------- |
@@ -259,7 +262,10 @@ reached the app.
 
 **Verify it actually ran** — a green workflow is not proof the sweep reached the app:
 
-1. `gh run list --workflow=reconcile.yml --limit 3` → `success` within the last 15 minutes.
+1. `gh run list --workflow=reconcile.yml --limit 3` → inspect the most recent
+   hourly scheduled run (allow for GitHub scheduling delay); do not expect a run
+   every 15 minutes. A sandbox-only direct API call can be checked immediately;
+   this workflow uses repository-wide secrets and must not be repointed casually.
 2. The step log shows `HTTP 200` followed by a `reconcile_completed` JSON line.
 3. The Vercel log drain shows the same `reconcile_completed` line at the same timestamp.
 

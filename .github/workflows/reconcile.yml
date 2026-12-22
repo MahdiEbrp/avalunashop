@@ -7,8 +7,8 @@ name: reconcile-pending-orders
 # a redundant run is a no-op instead of an ambiguity.
 #
 # Belt and braces on purpose: GitHub disables scheduled workflows in a public
-# repository after 60 days without a commit, so a shop that simply keeps running
-# would lose its only scheduler silently. Vercel's cron keeps sweeping either way.
+# repository after 60 days without a commit, so an idle shop could lose its
+# hourly sweep. Vercel's daily cron keeps sweeping either way.
 on:
    schedule:
       - cron: '15 * * * *'
