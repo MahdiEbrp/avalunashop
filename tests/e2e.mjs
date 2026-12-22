@@ -861,9 +861,25 @@ async function main() {
 
    section('16. Guest cart survives sign-in (and junk in it is dropped)')
 
-   /* Reuses the account created at sign-up; the checkout fixture left its
-      cart empty, which the merge assertion below relies on. */
+   /* Reuses the signed-out account created at sign-up. An existing account
+      line must be ADDED to the guest line, not replaced during verification. */
    check('a registered address is available', Boolean(userEmail), userEmail)
+   await dbQuery(
+      'INSERT INTO "Cart" ("userId") VALUES ($1) ON CONFLICT DO NOTHING',
+      [user.id]
+   )
+   await dbQuery(
+      'INSERT INTO "CartItem" (id, "cartId", "productId", count) VALUES ($1,$2,$3,2)',
+      [`e2e-merge-${Date.now()}`, user.id, target.id]
+   )
+   /* A draft still marked available must not leak back into a customer's cart
+      just because it was saved in an old localStorage snapshot. */
+   const draftId = `e2e-draft-${Date.now()}`
+   const [brand] = await dbQuery('SELECT "brandId" FROM "Product" WHERE id=$1', [target.id])
+   await dbQuery(
+      'INSERT INTO "Product" (id,title,images,keywords,price,stock,status,"isAvailable","brandId","updatedAt") VALUES ($1,$1,ARRAY[]::text[],ARRAY[]::text[],100,10,\'DRAFT\',true,$2,now())',
+      [draftId, brand.brandId]
+   )
 
    const resend = await req('/api/auth/otp/email/try', {
       method: 'POST',
@@ -876,9 +892,28 @@ async function main() {
    )
 
    const freshOtp = await currentOtp('User', userEmail)
+   const rejectedMerge = await req('/api/auth/otp/email/verify', {
+      method: 'POST',
+      body: {
+         email: userEmail,
+         OTP: '000000' === freshOtp ? '000001' : '000000',
+         cart: { items: [{ productId: target.id, count: 3 }] },
+      },
+   })
+   const [beforeMerge] = await dbQuery(
+      'SELECT count FROM "CartItem" WHERE "cartId"=$1 AND "productId"=$2',
+      [user.id, target.id]
+   )
+   check(
+      'failed OTP does not merge the guest cart or issue a session',
+      rejectedMerge.status === 401 &&
+         !rejectedMerge.setCookie.some((c) => c.startsWith('token=')) &&
+         beforeMerge?.count === 2,
+      `${rejectedMerge.status} · count=${beforeMerge?.count}`
+   )
 
    /* The payload a browser sends: two lines for the same product, one line for
-      a product that does not exist, one line whose count is garbage. */
+      a product that does not exist, a draft, and one invalid count. */
    const merged = await req('/api/auth/otp/email/verify', {
       method: 'POST',
       body: {
@@ -889,6 +924,7 @@ async function main() {
                { productId: target.id, count: 2 },
                { productId: target.id, count: 1 },
                { productId: 'ghost-product', count: 4 },
+               { productId: draftId, count: 4 },
                { productId: target.id, count: 'NaN' },
             ],
          },
@@ -909,20 +945,39 @@ async function main() {
    const lines = mergedCart.json?.items ?? []
    const mergedLine = lines.find((item) => item.productId === target.id)
    check(
-      'the two guest lines were summed into the account cart',
-      mergedLine?.count === 3,
+      'two existing units plus three guest units were summed into the account cart',
+      mergedLine?.count === 5,
       `count=${mergedLine?.count ?? 'missing'}`
    )
    check(
-      'the unknown product and the invalid line were dropped',
+      'the unknown, draft and invalid lines were dropped',
       lines.length === 1 &&
-         !lines.some((item) => item.productId === 'ghost-product'),
+         !lines.some((item) =>
+            [draftId, 'ghost-product'].includes(item.productId)
+         ),
       `${lines.length} line(s)`
    )
 
-   await dbQuery('DELETE FROM "CartItem" WHERE "cartId" = $1', [
-      mergedCart.json?.userId ?? '',
-   ])
+   const reusedOtp = await req('/api/auth/otp/email/verify', {
+      method: 'POST',
+      body: {
+         email: userEmail,
+         OTP: freshOtp,
+         cart: { items: [{ productId: target.id, count: 3 }] },
+      },
+   })
+   const [afterReplay] = await dbQuery(
+      'SELECT count FROM "CartItem" WHERE "cartId"=$1 AND "productId"=$2',
+      [user.id, target.id]
+   )
+   check(
+      'a consumed OTP cannot merge the guest cart twice',
+      reusedOtp.status === 401 && afterReplay?.count === 5,
+      `${reusedOtp.status} · count=${afterReplay?.count}`
+   )
+
+   await dbQuery('DELETE FROM "CartItem" WHERE "cartId" = $1', [user.id])
+   await dbQuery('DELETE FROM "Product" WHERE id=$1', [draftId])
 
    section('17. Admin writes that used to post to the wrong endpoint')
 
