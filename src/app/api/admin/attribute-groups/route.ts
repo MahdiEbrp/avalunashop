@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -71,7 +72,7 @@ export async function GET(req: Request) {
    }
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    if (!(await requirePermission(req, CONTRACT_ATTRIBUTE_GROUPS, WRITE_ACCESS)))
       return forbidden()
 
@@ -131,3 +132,5 @@ export async function POST(req: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { MAX_TOMAN } from '@/lib/money'
 import { notifyRefundReceived } from '@/lib/notifications'
 import prisma from '@/lib/prisma'
@@ -46,7 +47,7 @@ function isUniqueConstraintError(error: unknown): boolean {
    )
 }
 
-export async function POST(req: Request, { params }: RouteContext) {
+async function POSTImpl(req: Request, { params }: RouteContext) {
    const userId = req.headers.get(USER_ID_HEADER)
    if (!userId) {
       return NextResponse.json(
@@ -188,3 +189,5 @@ export async function POST(req: Request, { params }: RouteContext) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

@@ -1,4 +1,5 @@
 import { Prisma } from '@/generated/prisma/client'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { isTomanAmount, tomanToRial } from '@/lib/money'
 import { releasePendingOrder } from '@/lib/payments/order-lifecycle'
 import {
@@ -304,7 +305,7 @@ async function prepareAdapter(
    }
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    let orderId: string | undefined
    let paymentId: string | undefined
    let gatewayRequestStarted = false
@@ -400,3 +401,5 @@ export async function POST(req: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

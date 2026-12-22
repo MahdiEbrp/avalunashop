@@ -1745,6 +1745,120 @@ describe('checkout — shipping methods', () => {
       expect(keys[1]).toBe(keys[0])
    })
 
+   it('resumes payment from a 409 duplicate order instead of creating another order', async () => {
+      const fetchMock = stubShipping([flat], {
+         orders: () =>
+            Promise.resolve(
+               jsonResponse(
+                  {
+                     code: 'REQUEST_ALREADY_SENT',
+                     message: 'این درخواست قبلاً با موفقیت ارسال شده است.',
+                     result: { orderId: 'previous-order' },
+                  },
+                  409
+               )
+            ),
+      })
+      render(<CheckoutPage />)
+      await ready()
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
+      await waitFor(() => {
+         expect(redirectToPayment).toHaveBeenCalled()
+      })
+      const paymentCall = fetchMock.mock.calls.find(
+         ([url]) => url === '/api/payments/tabapay'
+      )
+      expect(jsonBody(paymentCall?.[1]?.body)).toEqual({
+         orderId: 'previous-order',
+      })
+   })
+
+   it('resumes the original gateway URL from a 409 duplicate payment', async () => {
+      const fetchMock = stubShipping([flat])
+      fetchMock.mockImplementation((url: string, _init?: RequestInit) => {
+         if (url === '/api/payments/tabapay')
+            return Promise.resolve(
+               jsonResponse(
+                  {
+                     code: 'REQUEST_ALREADY_SENT',
+                     message: 'این درخواست قبلاً با موفقیت ارسال شده است.',
+                     result: {
+                        paymentUrl: 'https://api.tabapay.ir/pay/existing',
+                     },
+                  },
+                  409
+               )
+            )
+         if (url === '/api/orders')
+            return Promise.resolve(jsonResponse({ id: 'o1' }))
+         if (url.startsWith('/api/shipping-methods'))
+            return Promise.resolve(jsonResponse([flat]))
+         if (url === '/api/store-settings')
+            return Promise.resolve(jsonResponse(settings))
+         return Promise.resolve(jsonResponse([address]))
+      })
+      render(<CheckoutPage />)
+      await ready()
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
+      await waitFor(() => {
+         expect(redirectToPayment).toHaveBeenCalledWith(
+            'https://api.tabapay.ir/pay/existing'
+         )
+      })
+   })
+
+   it('starts a new checkout key when the shipping choice changes after a failed gateway attempt', async () => {
+      const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
+         if (url.startsWith('/api/shipping-methods'))
+            return Promise.resolve(
+               jsonResponse([flat, { ...flat, id: 'sm2', title: 'ارسال دوم' }])
+            )
+         if (url === '/api/store-settings')
+            return Promise.resolve(jsonResponse(settings))
+         if (url === '/api/orders')
+            return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
+         if (url === '/api/payments/tabapay')
+            return Promise.resolve(
+               jsonResponse({ message: 'GATEWAY_DOWN' }, 502)
+            )
+         return Promise.resolve(jsonResponse([address]))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      render(<CheckoutPage />)
+      await ready()
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
+      await waitFor(() => {
+         expect(
+            fetchMock.mock.calls.filter(([url]) => url === '/api/orders')
+         ).toHaveLength(1)
+      })
+      await waitFor(() => {
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      })
+      fireEvent.click(screen.getByRole('radio', { name: /ارسال دوم/ }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
+      await waitFor(() => {
+         expect(
+            fetchMock.mock.calls.filter(([url]) => url === '/api/orders')
+         ).toHaveLength(2)
+      })
+      const requests = fetchMock.mock.calls
+         .filter(([url]) => url === '/api/orders')
+         .map(([, init]) => jsonBody(init?.body))
+      expect(requests[0].idempotencyKey).not.toBe(requests[1].idempotencyKey)
+      expect(requests[1].shippingMethodId).toBe('sm2')
+   })
+
    it('lets an order through when the store has no shipping methods', async () => {
       stubShipping([])
 
@@ -2122,11 +2236,33 @@ describe('checkout — shipping edge cases', () => {
    })
 })
 it('explains a missing city mapping instead of offering unpriced shipping', async () => {
-   vi.stubGlobal('fetch', vi.fn((url: string) => {
-      if (url === '/api/addresses') return Promise.resolve(jsonResponse([address]))
-      if (url.startsWith('/api/shipping-methods')) return Promise.resolve(jsonResponse([{ ...shippingMethod, available: false, unavailableReason: 'CARRIER_CITY_CODE_MISSING' }]))
-      return Promise.resolve(jsonResponse({ taxEnabled: false, taxRate: 0, taxLabel: 'مالیات', currency: 'IRT' }))
-   }))
+   vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+         if (url === '/api/addresses')
+            return Promise.resolve(jsonResponse([address]))
+         if (url.startsWith('/api/shipping-methods'))
+            return Promise.resolve(
+               jsonResponse([
+                  {
+                     ...shippingMethod,
+                     available: false,
+                     unavailableReason: 'CARRIER_CITY_CODE_MISSING',
+                  },
+               ])
+            )
+         return Promise.resolve(
+            jsonResponse({
+               taxEnabled: false,
+               taxRate: 0,
+               taxLabel: 'مالیات',
+               currency: 'IRT',
+            })
+         )
+      })
+   )
    render(<CheckoutPage />)
-   expect(await screen.findByText('کد شهر برای این شرکت حمل ثبت نشده است')).toBeInTheDocument()
+   expect(
+      await screen.findByText('کد شهر برای این شرکت حمل ثبت نشده است')
+   ).toBeInTheDocument()
 })

@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { shapeCartForClient } from '@/lib/cart'
 import prisma from '@/lib/prisma'
 import { rejectBannedUser } from '@/lib/user-guard'
@@ -170,7 +171,7 @@ export async function GET(req: Request) {
    }
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    const userId = req.headers.get(X_USER_ID)
 
    if (!userId) return unauthorized()
@@ -252,3 +253,5 @@ export async function POST(req: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

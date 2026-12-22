@@ -1,6 +1,12 @@
 import { POST as ordersPOST } from '@/app/api/orders/route'
 
-import { mockUserReads, USER, json, prismaMock, silenceConsole  } from './helpers'
+import {
+   USER,
+   mockUserReads,
+   orderJson,
+   prismaMock,
+   silenceConsole,
+} from './helpers'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -38,9 +44,7 @@ const sellableVariant = (
    ...over,
 })
 
-const variantCart = (
-   variant: Record<string, unknown> | null
-) => ({
+const variantCart = (variant: Record<string, unknown> | null) => ({
    items: [
       {
          count: 2,
@@ -82,7 +86,7 @@ describe('POST /api/orders — variant lines', () => {
    it('sells a variant line at the variant price and snapshots its title', async () => {
       stubHappyPath(variantCart(sellableVariant()))
 
-      const response = await ordersPOST(json({ addressId: 'ad1' }, USER))
+      const response = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
 
       expect(response.status).toBe(201)
       /* Variant stock is the single source of truth: the conditional
@@ -124,12 +128,10 @@ describe('POST /api/orders — variant lines', () => {
 
    it('inherits product pricing when the variant has no overrides', async () => {
       stubHappyPath(
-         variantCart(
-            sellableVariant({ price: null, discount: null, stock: 4 })
-         )
+         variantCart(sellableVariant({ price: null, discount: null, stock: 4 }))
       )
 
-      const response = await ordersPOST(json({ addressId: 'ad1' }, USER))
+      const response = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
 
       expect(response.status).toBe(201)
       const created = prismaMock.order.create.mock.calls[0][0] as {
@@ -148,7 +150,7 @@ describe('POST /api/orders — variant lines', () => {
    it('drops a variant-product line whose variant is missing or forged', async () => {
       /* No variant selected on a variant product → nothing sellable → 409. */
       stubHappyPath(variantCart(null))
-      const missing = await ordersPOST(json({ addressId: 'ad1' }, USER))
+      const missing = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
       expect(missing.status).toBe(409)
       expect(prismaMock.order.create).not.toHaveBeenCalled()
 
@@ -156,7 +158,7 @@ describe('POST /api/orders — variant lines', () => {
       stubHappyPath(
          variantCart(sellableVariant({ productId: 'other-product' }))
       )
-      const forged = await ordersPOST(json({ addressId: 'ad1' }, USER))
+      const forged = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
       expect(forged.status).toBe(409)
       expect(prismaMock.order.create).not.toHaveBeenCalled()
    })
@@ -175,7 +177,7 @@ describe('POST /api/orders — variant lines', () => {
       ;(cart.items[0].product as Record<string, unknown>).status = status
       stubHappyPath(cart)
 
-      const response = await ordersPOST(json({ addressId: 'ad1' }, USER))
+      const response = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
 
       expect(response.status).toBe(409)
       expect(prismaMock.$transaction).not.toHaveBeenCalled()
@@ -187,7 +189,7 @@ describe('POST /api/orders — variant lines', () => {
    it('drops an unavailable variant line', async () => {
       stubHappyPath(variantCart(sellableVariant({ isAvailable: false })))
 
-      const response = await ordersPOST(json({ addressId: 'ad1' }, USER))
+      const response = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
 
       expect(response.status).toBe(409)
       expect(prismaMock.productVariant.updateMany).not.toHaveBeenCalled()
@@ -197,7 +199,7 @@ describe('POST /api/orders — variant lines', () => {
       stubHappyPath(variantCart(sellableVariant()))
       prismaMock.productVariant.updateMany.mockResolvedValue({ count: 0 })
 
-      const response = await ordersPOST(json({ addressId: 'ad1' }, USER))
+      const response = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
 
       expect(response.status).toBe(409)
       expect(prismaMock.order.create).not.toHaveBeenCalled()
@@ -215,7 +217,7 @@ describe('POST /api/orders — variant lines', () => {
          )
       )
 
-      const response = await ordersPOST(json({ addressId: 'ad1' }, USER))
+      const response = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
 
       expect(response.status).toBe(201)
       const created = prismaMock.order.create.mock.calls[0][0] as {
@@ -235,7 +237,7 @@ describe('POST /api/orders — variant lines', () => {
          )
       )
 
-      const response = await ordersPOST(json({ addressId: 'ad1' }, USER))
+      const response = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
 
       expect(response.status).toBe(201)
       const created = prismaMock.order.create.mock.calls[0][0] as {
@@ -249,7 +251,7 @@ describe('POST /api/orders — variant lines', () => {
    it('treats an option-values-less variant as untitled', async () => {
       stubHappyPath(variantCart(sellableVariant({ optionValues: [] })))
 
-      const response = await ordersPOST(json({ addressId: 'ad1' }, USER))
+      const response = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
 
       expect(response.status).toBe(201)
       const created = prismaMock.order.create.mock.calls[0][0] as {
@@ -265,7 +267,7 @@ describe('POST /api/orders — gates', () => {
    it('answers 429 when the checkout rate limit is exhausted', async () => {
       consumeMock.mockResolvedValue({ allowed: false, retryAfterSeconds: 30 })
 
-      const response = await ordersPOST(json({ addressId: 'ad1' }, USER))
+      const response = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
 
       expect(response.status).toBe(429)
       expect(response.headers.get('Retry-After')).toBe('30')
@@ -275,7 +277,7 @@ describe('POST /api/orders — gates', () => {
    it('answers 403 for a banned account', async () => {
       mockUserReads(prismaMock, { isBanned: true })
 
-      const response = await ordersPOST(json({ addressId: 'ad1' }, USER))
+      const response = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
 
       expect(response.status).toBe(403)
       expect(prismaMock.address.findFirst).not.toHaveBeenCalled()

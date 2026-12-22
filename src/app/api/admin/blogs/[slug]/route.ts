@@ -1,5 +1,6 @@
 import { blogPatchSchema, toBlogWriteData } from '@/lib/admin/blog-schema'
 import { isUniqueConflict, revalidateBlogPaths } from '@/lib/admin/blog-utils'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
@@ -26,7 +27,7 @@ export async function GET(req: Request, { params }: RouteContext) {
       : NextResponse.json({ message: CODE_BLOG_NOT_FOUND }, { status: 404 })
 }
 
-export async function PATCH(req: Request, { params }: RouteContext) {
+async function PATCHImpl(req: Request, { params }: RouteContext) {
    if (!(await requirePermission(req, CONTRACT_BLOGS, WRITE_ACCESS)))
       return forbidden()
    const { slug } = await params
@@ -63,7 +64,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
    }
 }
 
-export async function DELETE(req: Request, { params }: RouteContext) {
+async function DELETEImpl(req: Request, { params }: RouteContext) {
    if (!(await requirePermission(req, CONTRACT_BLOGS, WRITE_ACCESS)))
       return forbidden()
    const { slug } = await params
@@ -84,3 +85,6 @@ export async function DELETE(req: Request, { params }: RouteContext) {
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

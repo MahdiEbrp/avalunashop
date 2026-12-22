@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import {
    MAX_UPLOAD_FILE_BYTES,
    verifyCloudinaryUploadSignature,
@@ -68,7 +69,7 @@ const MIME_BY_FORMAT: Record<string, string> = {
    avif: 'image/avif',
 }
 
-export async function POST(request: Request) {
+async function POSTImpl(request: Request) {
    const actor = await requirePermission(request, MEDIA, WRITE)
    if (!actor) return forbidden()
 
@@ -209,3 +210,5 @@ export async function POST(request: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

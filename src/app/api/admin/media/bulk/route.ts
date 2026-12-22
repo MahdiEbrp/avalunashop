@@ -1,4 +1,5 @@
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { findMediaUsageForAssets } from '@/lib/media-usage'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -49,7 +50,7 @@ const bodySchema = z.discriminatedUnion(CONTRACT_ACTION, [
    }),
 ])
 
-export async function POST(request: Request) {
+async function POSTImpl(request: Request) {
    const body = await request.json().catch(() => null)
    const parsed = bodySchema.safeParse(body)
    if (!parsed.success) {
@@ -139,3 +140,5 @@ export async function POST(request: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

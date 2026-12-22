@@ -26,6 +26,7 @@ import { getErrorResponse } from '@/lib/utils'
 import hardcodeMessages from '@/message/fa.json'
 import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { NextRequest, NextResponse } from 'next/server'
+import { createHash } from 'node:crypto'
 
 const API_PRODUCTS_SUGGEST = '/api/products/suggest' as const
 const HTTP_GET_METHOD = 'GET' as const
@@ -116,6 +117,19 @@ const PUBLIC_PATHS = new Set([
 /** Identity headers only this proxy may write. */
 const IDENTITY_HEADERS = ['X-USER-ID', 'X-USER-ROLE'] as const
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+const PAGE_OPERATION_HEADER = 'X-Page-Operation' as const
+const REQUEST_HASH_HEADER = 'X-Request-Hash' as const
+const FETCH_SITE_HEADER = 'sec-fetch-site' as const
+const SAME_ORIGIN = 'same-origin' as const
+const CALLBACK_PATH = '/api/payments/tabapay/callback' as const
+const REQUEST_HASH_REQUIRED = 'REQUEST_HASH_REQUIRED' as const
+const REQUEST_HASH_MISMATCH = 'REQUEST_HASH_MISMATCH' as const
+const SHA256 = 'sha256' as const
+const HASH_PREFIX_SEPARATOR = ':' as const
+const HEX = 'hex' as const
+const PAGE_ID_PATTERN =
+   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const REQUEST_HASH_PATTERN = /^[0-9a-f]{64}$/i
 
 function isUnder(pathname: string, prefix: string): boolean {
    const formatPrefixLine116 = () => {
@@ -284,11 +298,11 @@ async function verifyActiveAccessSession(
    return { sub, role: resolvedRole }
 }
 
-function handleApiPreflightGuards(
+async function handleApiPreflightGuards(
    req: NextRequest,
    isAPI: boolean,
    isInternalAPI: boolean
-): NextResponse | null {
+): Promise<NextResponse | null> {
    /* State-changing API requests (except CRON_SECRET-authenticated /api/internal/**)
       must pass Origin / Sec-Fetch-Site / Content-Type CSRF validation first.
 
@@ -299,6 +313,47 @@ function handleApiPreflightGuards(
       const csrfRejected = verifyCsrf(req)
       if (csrfRejected) return csrfRejected
    }
+
+   // Server-to-server cron/callback requests are outside the browser protocol.
+   // Only same-origin browser mutations must carry the page-scoped fingerprint.
+   if (
+      !isAPI ||
+      isInternalAPI ||
+      req.nextUrl.pathname === CALLBACK_PATH ||
+      !MUTATING_METHODS.has(req.method.toUpperCase()) ||
+      req.headers.get(FETCH_SITE_HEADER) !== SAME_ORIGIN
+   )
+      return null
+
+   const pageId = req.headers.get(PAGE_OPERATION_HEADER)
+   const suppliedHash = req.headers.get(REQUEST_HASH_HEADER)
+   if (
+      !pageId ||
+      !suppliedHash ||
+      !PAGE_ID_PATTERN.test(pageId) ||
+      !REQUEST_HASH_PATTERN.test(suppliedHash)
+   )
+      return NextResponse.json(
+         { message: REQUEST_HASH_REQUIRED },
+         { status: 400 }
+      )
+
+   const prefix = JSON.stringify([
+      pageId,
+      req.method.toUpperCase(),
+      req.nextUrl.pathname + req.nextUrl.search,
+   ])
+   const bytes = new Uint8Array(await req.clone().arrayBuffer())
+   const expectedHash = createHash(SHA256)
+      .update(prefix)
+      .update(HASH_PREFIX_SEPARATOR)
+      .update(bytes)
+      .digest(HEX)
+   if (suppliedHash.toLowerCase() !== expectedHash)
+      return NextResponse.json(
+         { message: REQUEST_HASH_MISMATCH },
+         { status: 400 }
+      )
 
    return null
 }
@@ -322,7 +377,11 @@ export async function proxy(req: NextRequest) {
    const isAPI = isUnder(pathname, STRING_CONST_IS_API_IS_UNDER_PA)
    const isInternalAPI = isUnder(pathname, API_INTERNAL)
 
-   const preflightRejected = handleApiPreflightGuards(req, isAPI, isInternalAPI)
+   const preflightRejected = await handleApiPreflightGuards(
+      req,
+      isAPI,
+      isInternalAPI
+   )
    if (preflightRejected) return preflightRejected
 
    /* A public route must never see identity headers from the client, or a

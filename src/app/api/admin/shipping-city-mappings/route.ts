@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { carrierMappingSchema } from '@/lib/carrier-city-mapping'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -43,7 +44,7 @@ export async function GET(req: Request) {
    )
 }
 /** Additive/upsert import. Empty imports never erase operational mappings. Dry run is default. */
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    if (!(await requirePermission(req, CONTRACT_SHIPPING_METHODS, WRITE_ACCESS)))
       return forbidden()
    let body: unknown
@@ -97,3 +98,5 @@ export async function POST(req: Request) {
    }
    return NextResponse.json({ dryRun: !apply, count: input.mappings.length })
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

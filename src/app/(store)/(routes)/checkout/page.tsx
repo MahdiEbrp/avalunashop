@@ -46,6 +46,9 @@ const ERR_SHIPPING_REQUIRED = 'errShippingRequired' as const
 const ERR_SHIPPING_UNAVAILABLE = 'errShippingUnavailable' as const
 const ERR_CITY_NOT_SUPPORTED = 'errCityNotSupported' as const
 const ERR_INVALID_ORDER = 'errInvalidOrder' as const
+const ERR_ORDER_KEY_CONFLICT = 'errOrderKeyConflict' as const
+const IDEMPOTENCY_KEY_CONFLICT = 'IDEMPOTENCY_KEY_CONFLICT' as const
+const REQUEST_ALREADY_SENT = 'REQUEST_ALREADY_SENT' as const
 const ERR_INSUFFICIENT_STOCK = 'errInsufficientStock' as const
 const HTTP_CONFLICT_STATUS = 409
 const ERR_ORDER_SUBMIT_FAILED = 'errOrderSubmitFailed' as const
@@ -166,6 +169,7 @@ const ORDER_MESSAGES: Record<string, string> = {
    SHIPPING_METHOD_UNAVAILABLE: checkoutT(ERR_SHIPPING_UNAVAILABLE),
    SHIPPING_NOT_AVAILABLE_FOR_CITY: checkoutT(ERR_CITY_NOT_SUPPORTED),
    INVALID_ORDER_REQUEST: checkoutT(ERR_INVALID_ORDER),
+   [IDEMPOTENCY_KEY_CONFLICT]: checkoutT(ERR_ORDER_KEY_CONFLICT),
    INSUFFICIENT_STOCK: checkoutT(ERR_INSUFFICIENT_STOCK),
 }
 
@@ -174,7 +178,12 @@ async function orderErrorMessage(response: Response) {
    let code = raw.trim()
 
    try {
-      const parsed = JSON.parse(raw) as { message?: unknown }
+      const parsed = JSON.parse(raw) as { code?: unknown; message?: unknown }
+      if (
+         parsed?.code === REQUEST_ALREADY_SENT &&
+         typeof parsed.message === 'string'
+      )
+         return parsed.message
       if (typeof parsed?.message === 'string') code = parsed.message
    } catch {
       /* Plain-text body; `code` already holds it. */
@@ -300,6 +309,10 @@ function submitLabel(submitting: boolean, paymentPending: boolean) {
    return checkoutT(SUBMIT_PAY)
 }
 
+function isPaymentResponseUsable(response: Response, body: { code?: string }) {
+   return response.ok || body.code === REQUEST_ALREADY_SENT
+}
+
 function paymentErrorMessage(code: unknown) {
    if (code === TABAPAY_AMOUNT_OUT_OF_RANGE_2)
       return checkoutT(ERR_AMOUNT_RANGE)
@@ -343,6 +356,8 @@ function CheckoutContent() {
    // Keep one key for this checkout view so retries after an uncertain response
    // resolve to the same server-side order rather than reserving stock twice.
    const orderRequestKey = useRef<string | null>(null)
+   const orderRequestChoices = useRef<string | null>(null)
+   const orderSubmissionInFlight = useRef(false)
    const locationSearch = useSyncExternalStore(
       subscribeToLocation,
       readLocationSearch,
@@ -619,6 +634,7 @@ function CheckoutContent() {
    }
 
    async function submitOrder() {
+      if (orderSubmissionInFlight.current) return
       /* The trigger button is already disabled without a selection; this guard
          only protects a programmatic call. */
       /* v8 ignore next 3 */
@@ -627,13 +643,27 @@ function CheckoutContent() {
          return
       }
 
+      orderSubmissionInFlight.current = true
       setSubmitting(true)
       setError('')
       setSuccess('')
 
       try {
-         if (!orderRequestKey.current)
+         // A changed address, shipping choice or coupon is a new operation.
+         // Retries of identical choices retain the same key after network or
+         // gateway failures, even if the cart changes on the server.
+         const choices = JSON.stringify([
+            selectedAddress,
+            selectedShippingMethod || null,
+            discountCode.trim(),
+         ])
+         if (
+            !orderRequestKey.current ||
+            orderRequestChoices.current !== choices
+         ) {
             orderRequestKey.current = globalThis.crypto.randomUUID()
+            orderRequestChoices.current = choices
+         }
          const response = await fetch(API_ORDERS, {
             method: HTTP_POST_METHOD,
             headers: { 'Content-Type': JSON_CONTENT_TYPE },
@@ -644,8 +674,26 @@ function CheckoutContent() {
                discountCode: discountCode.trim() || undefined,
             }),
          })
-         if (!response.ok) throw new Error(await orderErrorMessage(response))
-         const order = await response.json()
+         let order: { id: string }
+         if (response.ok) {
+            order = await response.json()
+         } else {
+            const duplicate = (await response
+               .clone()
+               .json()
+               .catch(() => ({}))) as {
+               code?: string
+               message?: string
+               result?: { orderId?: string }
+            }
+            if (
+               duplicate.code !== REQUEST_ALREADY_SENT ||
+               !duplicate.result?.orderId
+            )
+               throw new Error(await orderErrorMessage(response))
+            setError(duplicate.message ?? t('errOrderKeyConflict'))
+            order = { id: duplicate.result.orderId }
+         }
          const paymentResponse = await fetch(API_PAYMENTS_TABAPAY, {
             method: HTTP_POST_METHOD,
             headers: { 'Content-Type': JSON_CONTENT_TYPE },
@@ -657,12 +705,17 @@ function CheckoutContent() {
             setError(t('errPaymentCreateUncertain'))
             return
          }
-         if (!paymentResponse.ok) {
+         if (!isPaymentResponseUsable(paymentResponse, paymentBody)) {
             throw new Error(paymentErrorMessage(paymentBody.message))
          }
+         if (paymentBody.code === REQUEST_ALREADY_SENT)
+            setError(paymentBody.message ?? t('errOrderKeyConflict'))
          /* The body was already consumed for the 202 check above; reading it a
             second time throws and would abort the redirect entirely. */
-         const { paymentUrl } = paymentBody
+         const { paymentUrl } =
+            paymentBody.code === REQUEST_ALREADY_SENT
+               ? (paymentBody.result ?? {})
+               : paymentBody
          if (typeof paymentUrl !== 'string')
             throw new Error(t('errInvalidPaymentUrl'))
          redirectToPayment(paymentUrl)
@@ -671,6 +724,7 @@ function CheckoutContent() {
             error_ instanceof Error ? error_.message : t('errSubmitFallback')
          )
       } finally {
+         orderSubmissionInFlight.current = false
          setSubmitting(false)
       }
    }

@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { MAX_TOMAN } from '@/lib/money'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -72,7 +73,7 @@ async function authorized(req: Request) {
    return Boolean(await requirePermission(req, CONTRACT_CODES, WRITE_ACCESS))
 }
 
-export async function PATCH(req: Request, context: RouteContext) {
+async function PATCHImpl(req: Request, context: RouteContext) {
    if (!(await authorized(req))) {
       return forbidden()
    }
@@ -135,7 +136,7 @@ export async function PATCH(req: Request, context: RouteContext) {
    }
 }
 
-export async function DELETE(req: Request, context: RouteContext) {
+async function DELETEImpl(req: Request, context: RouteContext) {
    if (!(await authorized(req))) {
       return forbidden()
    }
@@ -182,3 +183,6 @@ export async function DELETE(req: Request, context: RouteContext) {
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

@@ -678,10 +678,22 @@ model ProductReview {
   @@index([productId])
 }
 
+/// Page-scoped browser mutation receipts. Failures are removed so the user can
+/// retry; successful responses are retained to reject an identical operation.
+model BrowserMutationReceipt {
+  id        String   @id
+  status    String
+  /// Only safe resume metadata (orderId or paymentUrl), never arbitrary responses.
+  result    Json?
+  createdAt DateTime @default(now())
+}
+
 model Order {
   id             String          @id @default(cuid())
-  /// Optional client request key; unique to make checkout retries safe.
+  /// Legacy orders may lack a key; new checkout requests must supply one.
   idempotencyKey String?
+  /// SHA-256 of the normalized client checkout fields; null on legacy rows.
+  requestHash    String?
   number         Int             @unique @default(autoincrement())
   status         OrderStatusEnum
 

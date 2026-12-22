@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { categoryAttributeLinkSchema } from '@/lib/catalog-schemas'
 import prisma from '@/lib/prisma'
@@ -96,7 +97,7 @@ export async function GET(req: Request, context: RouteContext) {
    }
 }
 
-export async function POST(req: Request, context: RouteContext) {
+async function POSTImpl(req: Request, context: RouteContext) {
    if (!(await requirePermission(req, CATEGORIES, WRITE))) return forbidden()
 
    try {
@@ -172,7 +173,7 @@ export async function POST(req: Request, context: RouteContext) {
    }
 }
 
-export async function DELETE(req: Request, context: RouteContext) {
+async function DELETEImpl(req: Request, context: RouteContext) {
    if (!(await requirePermission(req, CATEGORIES, WRITE))) return forbidden()
 
    try {
@@ -224,7 +225,7 @@ const replaceSchema = z.object({
  * category keep pointing at the definition, which now simply stops appearing
  * in this category's form. T7 cleans those up explicitly, with a notice.
  */
-export async function PUT(req: Request, context: RouteContext) {
+async function PUTImpl(req: Request, context: RouteContext) {
    if (!(await requirePermission(req, CATEGORIES, WRITE))) return forbidden()
 
    try {
@@ -305,3 +306,7 @@ export async function PUT(req: Request, context: RouteContext) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)
+export const PUT = withBrowserMutationReceipt(PUTImpl)

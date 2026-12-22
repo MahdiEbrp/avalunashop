@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import {
    AUTH_VERIFY_IP_POLICY,
@@ -33,7 +34,7 @@ const unsubscribeSchema = z.object({
    }),
 })
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    try {
       const userId = req.headers.get(X_USER_ID)
 
@@ -67,7 +68,7 @@ export async function POST(req: Request) {
    }
 }
 
-export async function DELETE(req: Request) {
+async function DELETEImpl(req: Request) {
    const verdict = await consume(
       limitKey(EMAIL_UNSUBSCRIBE, clientIp(req), TOKEN),
       AUTH_VERIFY_IP_POLICY
@@ -120,3 +121,6 @@ export async function DELETE(req: Request) {
       return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

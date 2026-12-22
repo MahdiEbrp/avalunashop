@@ -1,5 +1,6 @@
 import config from '@/config/site'
 import { adminOnly } from '@/lib/admin-scope'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { sendMail } from '@/lib/mail'
 import prisma from '@/lib/prisma'
 import {
@@ -50,7 +51,7 @@ const runtimeT = createRuntimeTranslator({
    namespace: RUNTIME_MESSAGE_NAMESPACE,
 })
 
-export async function POST(
+async function POSTImpl(
    req: NextRequest,
    { params }: Readonly<{ params: Promise<{ ownerId: string }> }>
 ) {
@@ -128,3 +129,5 @@ export async function POST(
       return getErrorResponse(HTTP_INTERNAL_ERROR_STATUS, RESET_DELIVERY_FAILED)
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { mediaUrlSchema } from '@/lib/media-url'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -67,7 +68,7 @@ export async function GET(req: Request, { params }: RouteContext) {
    }
 }
 
-export async function PATCH(req: Request, { params }: RouteContext) {
+async function PATCHImpl(req: Request, { params }: RouteContext) {
    if (!(await requirePermission(req, BANNERS, WRITE))) return forbidden()
 
    const { bannerId } = await params
@@ -123,7 +124,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
    }
 }
 
-export async function DELETE(req: Request, { params }: RouteContext) {
+async function DELETEImpl(req: Request, { params }: RouteContext) {
    if (!(await requirePermission(req, BANNERS, WRITE))) return forbidden()
 
    const { bannerId } = await params
@@ -157,3 +158,6 @@ export async function DELETE(req: Request, { params }: RouteContext) {
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

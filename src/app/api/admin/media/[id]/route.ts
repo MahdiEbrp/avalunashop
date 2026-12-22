@@ -1,4 +1,5 @@
 import { diffFields, recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { findMediaUsage } from '@/lib/media-usage'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -89,7 +90,7 @@ export async function GET(request: Request, context: RouteContext) {
    }
 }
 
-export async function DELETE(request: Request, context: RouteContext) {
+async function DELETEImpl(request: Request, context: RouteContext) {
    const actor = await requirePermission(request, MEDIA, DELETE_2)
    if (!actor) return forbidden()
    const { id } = await context.params
@@ -129,7 +130,7 @@ export async function DELETE(request: Request, context: RouteContext) {
    }
 }
 
-export async function PATCH(request: Request, context: RouteContext) {
+async function PATCHImpl(request: Request, context: RouteContext) {
    const actor = await requirePermission(request, MEDIA, WRITE)
    if (!actor) return forbidden()
    const { id } = await context.params
@@ -177,3 +178,6 @@ export async function PATCH(request: Request, context: RouteContext) {
       return getErrorResponse(HTTP_INTERNAL_ERROR_STATUS, MEDIA_UPDATE_FAILED_2)
    }
 }
+
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)

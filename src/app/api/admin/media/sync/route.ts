@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { saveMediaAsset } from '@/lib/media-assets'
 import { listProviderMedia } from '@/lib/media-provider'
 import {
@@ -31,7 +32,7 @@ const bodySchema = z.object({
 })
 
 /** Import one bounded provider page. Repeating the same cursor is idempotent. */
-export async function POST(request: Request) {
+async function POSTImpl(request: Request) {
    const actor = await requirePermission(request, CONTRACT_MEDIA, WRITE_ACCESS)
    if (!actor) return forbidden()
 
@@ -77,3 +78,5 @@ export async function POST(request: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

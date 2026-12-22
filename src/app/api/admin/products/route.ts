@@ -5,6 +5,7 @@ import {
    skuConflictResponse,
 } from '@/lib/admin-product-responses'
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import {
    attributeValuesSchema,
@@ -178,7 +179,7 @@ export async function GET(req: Request) {
    }
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    const admin = await requirePermission(req, PRODUCTS, WRITE)
    if (!admin) return forbidden()
 
@@ -305,3 +306,5 @@ export async function POST(req: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

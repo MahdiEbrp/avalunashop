@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import {
    canTransition,
@@ -105,7 +106,7 @@ export async function GET(req: Request, { params }: Params) {
    }
 }
 
-export async function POST(req: Request, { params }: Params) {
+async function POSTImpl(req: Request, { params }: Params) {
    const customerId = customerIdOf(req)
    if (!customerId)
       return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, UNAUTHORIZED_2)
@@ -165,7 +166,7 @@ export async function POST(req: Request, { params }: Params) {
 }
 
 /** The customer may close their own question, and reopen it. */
-export async function PATCH(req: Request, { params }: Params) {
+async function PATCHImpl(req: Request, { params }: Params) {
    const customerId = customerIdOf(req)
    if (!customerId)
       return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, UNAUTHORIZED_2)
@@ -210,3 +211,6 @@ export async function PATCH(req: Request, { params }: Params) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)

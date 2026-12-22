@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { signCloudinaryUpload } from '@/lib/cloudinary'
 import {
    ADMIN_WRITE_POLICY,
@@ -26,7 +27,7 @@ const signRequestSchema = z.object({
       .optional(),
 })
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    const actor = await requirePermission(req, CONTRACT_MEDIA, WRITE_ACCESS)
    if (!actor) return forbidden()
 
@@ -67,3 +68,5 @@ export async function POST(req: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

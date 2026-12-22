@@ -1,6 +1,7 @@
 import config from '@/config/site'
 import { contactSchema } from '@/lib/admin/user-contact'
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { sendMail } from '@/lib/mail'
 import { hashPassword } from '@/lib/password'
 import { PASSWORD_MIN_LENGTH, validateNewPassword } from '@/lib/password-policy'
@@ -257,7 +258,7 @@ async function insertAdministrator(
    return user
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    const actor = await requirePermission(req, USERS, WRITE)
    if (!actor) return forbidden()
    if (!isPrimaryAdministrator(actor.roles)) return forbidden()
@@ -380,3 +381,5 @@ export async function POST(req: Request) {
       return failureResponse(error)
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

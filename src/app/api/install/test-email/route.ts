@@ -1,4 +1,5 @@
 import config from '@/config/site'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import {
    type MailConfigInput,
    mailConfigSchema,
@@ -244,7 +245,7 @@ function failureFromError(error: unknown): Response {
  * Public by necessity (there is no account before installation) and therefore
  * rate-limited per IP and validated field by field.
  */
-export async function POST(req: NextRequest) {
+async function POSTImpl(req: NextRequest) {
    const limited = await installRateLimit(
       req,
       TEST_EMAIL,
@@ -303,3 +304,5 @@ export async function POST(req: NextRequest) {
       return failureFromError(error)
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

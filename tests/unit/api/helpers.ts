@@ -9,6 +9,18 @@ export const json = (body: unknown, headers: Record<string, string> = {}) =>
       body: JSON.stringify(body),
    })
 
+/** A checkout operation has one stable key; explicit keys override this fixture. */
+export const orderJson = (
+   body: unknown,
+   headers: Record<string, string> = {}
+) =>
+   json(
+      body && typeof body === 'object' && !Array.isArray(body)
+         ? { idempotencyKey: 'unit-checkout-request-1234567890', ...body }
+         : body,
+      headers
+   )
+
 export const get = (
    headers: Record<string, string> = {},
    url = 'http://localhost/api/test'

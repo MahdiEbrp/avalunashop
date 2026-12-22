@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { cities, provinces } from '@/lib/geography'
 import { MAX_TOMAN } from '@/lib/money'
 import prisma from '@/lib/prisma'
@@ -145,7 +146,7 @@ function patchData(input: PatchInput) {
    }
 }
 
-export async function PATCH(req: Request, { params }: Context) {
+async function PATCHImpl(req: Request, { params }: Context) {
    if (!(await isAdmin(req))) return forbidden()
    const { methodId } = await params
 
@@ -196,7 +197,7 @@ export async function PATCH(req: Request, { params }: Context) {
    }
 }
 
-export async function DELETE(req: Request, { params }: Context) {
+async function DELETEImpl(req: Request, { params }: Context) {
    if (!(await isAdmin(req))) return forbidden()
    const { methodId } = await params
 
@@ -224,3 +225,6 @@ export async function DELETE(req: Request, { params }: Context) {
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

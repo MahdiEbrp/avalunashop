@@ -1,4 +1,5 @@
 import { adminOnly } from '@/lib/admin-scope'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { hashPassword, validateNewPassword } from '@/lib/password'
 import prisma from '@/lib/prisma'
 import {
@@ -35,7 +36,7 @@ const schema = z
       confirmation: z.string().max(LIMIT_128),
    })
    .strict()
-export async function POST(req: NextRequest) {
+async function POSTImpl(req: NextRequest) {
    const verdict = await consumeAll([
       {
          key: limitKey(OWNER_RESET_VERIFY, clientIp(req), RESET_2),
@@ -93,3 +94,5 @@ export async function POST(req: NextRequest) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

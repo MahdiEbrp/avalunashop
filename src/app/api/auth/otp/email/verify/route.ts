@@ -1,4 +1,5 @@
 import { rejectAuthPolicy } from '@/lib/auth-policy'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { mergeGuestCart, parseGuestCart } from '@/lib/cart-merge'
 import { digitsOf } from '@/lib/digits'
 import {
@@ -53,7 +54,7 @@ const CHALLENGE_SELECT = {
    isPhoneVerified: true,
 } as const
 
-export async function POST(req: NextRequest) {
+async function POSTImpl(req: NextRequest) {
    try {
       /* The body is attacker-controlled: validate before it touches a query. */
       const { email, OTP, cart } = verifyBody.parse(await req.json())
@@ -135,3 +136,5 @@ export async function POST(req: NextRequest) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

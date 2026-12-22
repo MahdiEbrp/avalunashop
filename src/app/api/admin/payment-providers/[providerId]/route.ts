@@ -8,6 +8,7 @@ import {
    serializeProvider,
    withSandbox,
 } from '@/lib/admin/payment-providers'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
@@ -67,7 +68,7 @@ async function isAdmin(req: Request) {
    )
 }
 
-export async function PATCH(req: Request, { params }: Context) {
+async function PATCHImpl(req: Request, { params }: Context) {
    if (!(await isAdmin(req))) return forbidden()
    const { providerId } = await params
 
@@ -188,7 +189,7 @@ export async function PATCH(req: Request, { params }: Context) {
    }
 }
 
-export async function DELETE(req: Request, { params }: Context) {
+async function DELETEImpl(req: Request, { params }: Context) {
    if (!(await isAdmin(req))) return forbidden()
    const { providerId } = await params
 
@@ -222,3 +223,6 @@ export async function DELETE(req: Request, { params }: Context) {
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

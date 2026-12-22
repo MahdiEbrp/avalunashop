@@ -1,4 +1,5 @@
 import { adminOnly } from '@/lib/admin-scope'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revokeSubjectSessions } from '@/lib/session-store'
@@ -33,7 +34,7 @@ const schema = z
       phone: z.string().trim().max(LIMIT_32).nullable(),
    })
    .strict()
-export async function PATCH(
+async function PATCHImpl(
    req: Request,
    { params }: Readonly<{ params: Promise<{ ownerId: string }> }>
 ) {
@@ -97,3 +98,5 @@ export async function PATCH(
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)

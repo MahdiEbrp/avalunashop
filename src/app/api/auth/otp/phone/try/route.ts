@@ -1,4 +1,5 @@
 import { rejectAuthPolicy } from '@/lib/auth-policy'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { digitsOf } from '@/lib/digits'
 import { deliverNotification } from '@/lib/notifications'
 import { generateOtp, isOtpCoolingDown, otpFields } from '@/lib/otp'
@@ -43,7 +44,7 @@ const tryPhoneSchema = z.object({
    phone: z.preprocess((val) => digitsOf(val), z.string().min(1).max(LIMIT_32)),
 })
 
-export async function POST(req: NextRequest) {
+async function POSTImpl(req: NextRequest) {
    try {
       const parsed = tryPhoneSchema.safeParse(await req.json())
       if (!parsed.success || !isIranianPhoneNumberValid(parsed.data.phone)) {
@@ -146,3 +147,5 @@ export async function POST(req: NextRequest) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

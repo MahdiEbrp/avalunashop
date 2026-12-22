@@ -1,4 +1,5 @@
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { deleteProviderMedia } from '@/lib/media-provider'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -37,7 +38,7 @@ const querySchema = z.object({
 })
 
 /** Permanently remove only soft-deleted assets past the complete 30-day window. */
-export async function POST(request: Request) {
+async function POSTImpl(request: Request) {
    const actor = await requirePermission(
       request,
       CONTRACT_MEDIA,
@@ -110,3 +111,5 @@ export async function POST(request: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

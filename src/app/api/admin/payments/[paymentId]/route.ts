@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { getErrorResponse } from '@/lib/utils'
@@ -52,7 +53,7 @@ export async function GET(req: Request, { params }: RouteContext) {
    }
 }
 
-export async function PATCH(req: Request, _context: RouteContext) {
+async function PATCHImpl(req: Request, _context: RouteContext) {
    if (!(await requirePermission(req, PAYMENTS, READ))) return forbidden()
 
    /* Payment settlement is evidence from the verified gateway callback.
@@ -63,3 +64,5 @@ export async function PATCH(req: Request, _context: RouteContext) {
       { status: 405, headers: { Allow: HTTP_GET_METHOD } }
    )
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)

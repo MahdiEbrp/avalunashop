@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import {
    AlreadyInstalledError,
    completeInstallSchema,
@@ -156,7 +157,7 @@ function failureFromError(error: unknown): Response {
  * e-mail address already existed (there are no administrators to enumerate
  * before the first one).
  */
-export async function POST(req: NextRequest) {
+async function POSTImpl(req: NextRequest) {
    const limited = await installRateLimit(
       req,
       CONTRACT_COMPLETE,
@@ -196,3 +197,5 @@ export async function POST(req: NextRequest) {
       return failureFromError(error)
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

@@ -1,5 +1,6 @@
 import { blogInputSchema, toBlogWriteData } from '@/lib/admin/blog-schema'
 import { isUniqueConflict, revalidateBlogPaths } from '@/lib/admin/blog-utils'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
@@ -27,7 +28,8 @@ export async function GET(req: Request) {
    const rawPage = Number(url.searchParams.get(CURRENT_PAGE_ARIA) ?? 1)
    const page = Number.isSafeInteger(rawPage) && rawPage >= 1 ? rawPage : 1
    const query =
-      url.searchParams.get(Q_HEADER)?.trim().slice(0, MAX_BLOG_SEARCH_LENGTH) ?? ''
+      url.searchParams.get(Q_HEADER)?.trim().slice(0, MAX_BLOG_SEARCH_LENGTH) ??
+      ''
    const where = query
       ? {
            OR: [
@@ -59,7 +61,7 @@ export async function GET(req: Request) {
    })
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    if (!(await requirePermission(req, CONTRACT_BLOGS, WRITE_ACCESS)))
       return forbidden()
    try {
@@ -84,3 +86,5 @@ export async function POST(req: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

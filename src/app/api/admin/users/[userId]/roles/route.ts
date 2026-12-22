@@ -1,4 +1,5 @@
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { verifyPassword } from '@/lib/password'
 import { SYSTEM_ROLE_IDS, isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
@@ -164,7 +165,7 @@ export async function GET(
    })
 }
 
-export async function PATCH(
+async function PATCHImpl(
    req: Request,
    { params }: Readonly<{ params: Promise<{ userId: string }> }>
 ) {
@@ -278,3 +279,5 @@ export async function PATCH(
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)

@@ -1,4 +1,5 @@
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { contentSchema } from '@/lib/content-schema'
 import { isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
@@ -62,7 +63,7 @@ export async function GET(req: Request) {
       )
    }
 }
-export async function PUT(req: Request) {
+async function PUTImpl(req: Request) {
    const actor = await adminActor(req)
    if (!actor || !isPrimaryAdministrator(actor.roles)) return forbidden()
    try {
@@ -158,3 +159,5 @@ export async function PUT(req: Request) {
       )
    }
 }
+
+export const PUT = withBrowserMutationReceipt(PUTImpl)

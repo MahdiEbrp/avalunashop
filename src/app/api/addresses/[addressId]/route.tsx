@@ -1,4 +1,5 @@
 import { addressFieldIssues, addressInputSchema } from '@/lib/address'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
@@ -72,7 +73,7 @@ export async function GET(req: Request, { params }: RouteContext) {
    }
 }
 
-export async function PATCH(req: Request, { params }: RouteContext) {
+async function PATCHImpl(req: Request, { params }: RouteContext) {
    const { addressId } = await params
 
    try {
@@ -125,7 +126,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
    }
 }
 
-export async function DELETE(req: Request, { params }: RouteContext) {
+async function DELETEImpl(req: Request, { params }: RouteContext) {
    const { addressId } = await params
 
    try {
@@ -149,3 +150,6 @@ export async function DELETE(req: Request, { params }: RouteContext) {
       return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

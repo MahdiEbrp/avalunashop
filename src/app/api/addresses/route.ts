@@ -4,6 +4,7 @@ import {
    addressFieldIssues,
    addressInputSchema,
 } from '@/lib/address'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
@@ -66,7 +67,7 @@ async function readAddressInput(
    return parsed.data
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    try {
       const userId = req.headers.get(X_USER_ID)
 
@@ -116,3 +117,5 @@ export async function POST(req: Request) {
       return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

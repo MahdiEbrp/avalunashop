@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { adminActor, forbidden } from '@/lib/require-permission'
@@ -85,7 +86,7 @@ export async function GET(req: Request) {
    }
 }
 
-export async function PUT(req: Request) {
+async function PUTImpl(req: Request) {
    if (!(await isAdminRequest(req))) {
       return forbidden()
    }
@@ -121,3 +122,5 @@ export async function PUT(req: Request) {
       )
    }
 }
+
+export const PUT = withBrowserMutationReceipt(PUTImpl)

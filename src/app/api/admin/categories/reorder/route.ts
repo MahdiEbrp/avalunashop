@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -93,7 +94,7 @@ function findCycle(
  * Persists a batch of reparent/reorder operations in ONE transaction and
  * rejects any move that would make a category its own ancestor.
  */
-export async function PATCH(req: Request) {
+async function PATCHImpl(req: Request) {
    if (!(await requirePermission(req, CONTRACT_CATEGORIES, WRITE_ACCESS)))
       return forbidden()
 
@@ -137,3 +138,5 @@ export async function PATCH(req: Request) {
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)

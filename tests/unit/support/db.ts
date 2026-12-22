@@ -33,6 +33,7 @@ export interface PrismaMock {
    contactInquiry: TableMock
    variantOptionValue: TableMock
    order: TableMock
+   browserMutationReceipt: TableMock
    orderItem: TableMock
    payment: TableMock
    address: TableMock
@@ -89,6 +90,7 @@ const TABLES = [
    'contactInquiry',
    'variantOptionValue',
    'order',
+   'browserMutationReceipt',
    'orderItem',
    'payment',
    'address',

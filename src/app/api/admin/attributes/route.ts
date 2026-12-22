@@ -1,5 +1,6 @@
 import { verifyGroupExists } from '@/lib/attribute-groups'
 import { normalizeAttributeKey } from '@/lib/attributes'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { attributeDefinitionCreateSchema } from '@/lib/catalog-schemas'
 import { resolveEffectiveAttributes } from '@/lib/effective-attributes'
@@ -187,7 +188,7 @@ export async function GET(req: Request) {
    }
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    if (!(await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)))
       return forbidden()
 
@@ -293,3 +294,5 @@ export async function POST(req: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

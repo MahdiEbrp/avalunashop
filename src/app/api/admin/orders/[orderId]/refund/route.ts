@@ -1,4 +1,5 @@
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { notifyRefundDecision } from '@/lib/notifications'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -47,7 +48,7 @@ const refundDecisionSchema = z.discriminatedUnion(ACTION, [
 
 type RouteContext = Readonly<{ params: Promise<{ orderId: string }> }>
 
-export async function PATCH(req: Request, { params }: RouteContext) {
+async function PATCHImpl(req: Request, { params }: RouteContext) {
    const admin = await requirePermission(req, ORDERS, WRITE)
    if (!admin) return forbidden()
 
@@ -219,3 +220,5 @@ export async function PATCH(req: Request, { params }: RouteContext) {
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)
