@@ -262,8 +262,30 @@ jobs:
       - name: Phase-one catalog and cross-process cache acceptance
         env:
           TEST_DISPOSABLE_DB: '1'
-        run: npm run test:phase-one
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:phase-one 2>&1 | tee phase-one-report.txt
 
+      - name: Surface phase-one failure
+        if: failure()
+        run: |
+          {
+            echo '### Phase-one catalog acceptance'
+            echo '```'
+            tail -80 phase-one-report.txt 2>/dev/null || echo 'No phase-one report captured'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Phase-one acceptance report
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: phase-one-acceptance
+          path: |
+            artifacts/phase-one-acceptance.json
+            phase-one-report.txt
+          if-no-files-found: ignore
 
       # The suite already writes throughput, latency percentiles and the RSS
       # curve to tests/stress-report.json, which is gitignored. Uploading it on
