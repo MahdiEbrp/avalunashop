@@ -61,14 +61,20 @@ Run this against staging, with production values only after the sandbox pass is 
 
 ## 4. Scheduling
 
-- [ ] Exactly **one** scheduler owns the pending-payment sweep: the GitHub Actions workflow
-      `.github/workflows/reconcile.yml` every 15 minutes, authenticated with `CRON_SECRET`.
-      `vercel.json` must contain no `crons` entry for that path.
+- [ ] Both documented schedulers are armed: `.github/workflows/reconcile.yml` runs
+      hourly at minute 15, and `vercel.json` runs the same sweep daily at 03:00.
+      The sweep uses a PostgreSQL advisory lock and conditional transitions so
+      overlapping runs do not release stock twice. Do not disable either scheduler
+      solely to satisfy an outdated single-scheduler assumption.
 - [ ] `CRON_SECRET` and `APP_URL` are set as **GitHub repository secrets** as well as Vercel
       environment variables, with identical values (`gh secret list` shows both names). A secret that
       exists only in Vercel leaves the sweep unarmed — see `docs/release-runbook.md` §5.
-- [ ] A manual run of the workflow answers `HTTP 200` with a `reconcile_completed` line, proving the
-      two secrets match and the route is reachable.
+- [ ] An operator inspects the most recent scheduled run for `HTTP 200` and a
+      `reconcile_completed` line. For sandbox testing, call the sandbox route
+      directly with its own secret; the current workflow uses repository-wide
+      `APP_URL`/`CRON_SECRET` and cannot be manually dispatched to staging
+      without repointing them. Do not trigger or repoint production credentials
+      from this checklist without operator approval.
 - [ ] A failed run notifies a human (Actions failure notification, or a monitor on the workflow).
 - [ ] A run that reports `manualReconciliationOrderIds` raises a warning a human actually sees; the
       workflow annotates the run, but the alert has to reach someone.
