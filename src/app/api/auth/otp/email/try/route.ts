@@ -1,6 +1,7 @@
 import config from '@/config/site'
 import Mail from '@/emails/verify'
 import { rejectAuthPolicy } from '@/lib/auth-policy'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { sendMail } from '@/lib/mail'
 import { deliverNotification } from '@/lib/notifications'
 import { generateOtp, isOtpCoolingDown, otpFields } from '@/lib/otp'
@@ -54,7 +55,7 @@ const tryBodySchema = z.object({
    email: z.string().trim().min(1).max(HTTP_OK_STATUS),
 })
 
-export async function POST(req: NextRequest) {
+async function POSTImpl(req: NextRequest) {
    try {
       const parsed = tryBodySchema.safeParse(await req.json())
       if (!parsed.success || !isEmailValid(parsed.data.email)) {
@@ -200,3 +201,5 @@ export async function POST(req: NextRequest) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

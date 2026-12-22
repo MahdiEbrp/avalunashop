@@ -1,4 +1,5 @@
 import { verifyGroupExists } from '@/lib/attribute-groups'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { attributeDefinitionPatchSchema } from '@/lib/catalog-schemas'
 import prisma from '@/lib/prisma'
@@ -151,7 +152,7 @@ async function verifyCategoriesExist(
    )
 }
 
-export async function PATCH(req: Request, context: RouteContext) {
+async function PATCHImpl(req: Request, context: RouteContext) {
    if (!(await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)))
       return forbidden()
 
@@ -220,7 +221,7 @@ export async function PATCH(req: Request, context: RouteContext) {
    }
 }
 
-export async function DELETE(req: Request, context: RouteContext) {
+async function DELETEImpl(req: Request, context: RouteContext) {
    if (!(await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)))
       return forbidden()
 
@@ -270,3 +271,6 @@ export async function DELETE(req: Request, context: RouteContext) {
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

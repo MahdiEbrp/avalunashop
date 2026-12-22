@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { contactInquirySchema } from '@/lib/contact-inquiry-schema'
 import prisma from '@/lib/prisma'
 import { clientIp, consume, limitKey, tooManyRequests } from '@/lib/rate-limit'
@@ -20,7 +21,7 @@ const CONTACT_POLICY = {
    windowMs: DEFAULT_LIMIT_60 * DEFAULT_LIMIT_60000,
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    const contentLength = Number(req.headers.get(CONTENT_LENGTH_HEADER) ?? 0)
    if (Number.isFinite(contentLength) && contentLength > MAX_CONTACT_BODY_BYTES)
       return NextResponse.json(
@@ -70,3 +71,5 @@ export async function POST(req: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

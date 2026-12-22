@@ -1,5 +1,6 @@
 import { contactSchema } from '@/lib/admin/user-contact'
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import {
    ADMIN_WRITE_POLICY,
@@ -103,7 +104,7 @@ async function findTakenContact(
    return null
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    const actor = await requirePermission(req, USERS, WRITE)
    if (!actor) return forbidden()
 
@@ -196,3 +197,5 @@ export async function POST(req: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

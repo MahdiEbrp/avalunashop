@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
@@ -51,7 +52,7 @@ export async function GET(req: Request) {
    }
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    if (!(await isAdmin(req))) return forbidden()
 
    try {
@@ -72,3 +73,5 @@ export async function POST(req: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

@@ -1,4 +1,5 @@
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { hashPassword, verifyPassword } from '@/lib/password'
 import {
    PASSWORD_MIN_LENGTH,
@@ -73,7 +74,7 @@ const PROBLEM_MESSAGE: Record<PasswordProblem, string> = {
    mismatch: 'PASSWORD_MISMATCH',
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    const actor = await requireAdminSelf(req)
    if (!actor) return forbidden()
 
@@ -210,3 +211,5 @@ export async function POST(req: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

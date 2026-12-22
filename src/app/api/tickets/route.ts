@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import {
    CUSTOMER_TICKET_ORDER,
@@ -110,7 +111,7 @@ export async function GET(req: Request) {
    }
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    const customerId = customerIdOf(req)
    if (!customerId)
       return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, UNAUTHORIZED_2)
@@ -178,3 +179,5 @@ export async function POST(req: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

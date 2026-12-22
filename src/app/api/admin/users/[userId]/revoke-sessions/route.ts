@@ -1,4 +1,5 @@
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revokeSubjectSessions } from '@/lib/session-store'
@@ -41,7 +42,7 @@ const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
  * an account ranked above themselves: a `admin` must not be able to knock the
  * `owner` offline.
  */
-export async function POST(
+async function POSTImpl(
    req: Request,
    { params }: Readonly<{ params: Promise<{ userId: string }> }>
 ) {
@@ -109,3 +110,5 @@ export async function POST(
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

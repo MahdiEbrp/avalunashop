@@ -1,5 +1,6 @@
 import { readSecret } from '@/lib/app-secrets'
 import { callbackUrl } from '@/lib/blob-callback-url'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import {
    MAX_UPLOAD_FILE_BYTES,
    UPLOAD_CONTENT_TYPES,
@@ -176,7 +177,7 @@ function replacementIdFromRequest(req: Request): string | null | undefined {
  * a session — it carries a signed token instead — so it is handled first and
  * only ever acknowledges; nothing is written from it.
  */
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    const replacementRouteId = replacementIdFromRequest(req)
    if (replacementRouteId === undefined) {
       return NextResponse.json(
@@ -342,3 +343,5 @@ export async function POST(req: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

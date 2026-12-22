@@ -6,6 +6,7 @@ import { ToastProvider } from '@/providers/toast-provider'
 import { CityProvider } from '@/state/City'
 import { NextIntlClientProvider, createTranslator } from 'next-intl'
 import { Baloo_Bhaijaan_2 } from 'next/font/google'
+import Script from 'next/script'
 
 import './globals.css'
 
@@ -61,6 +62,9 @@ export default function RootLayout({
       `${baloo.variable} font-sans antialiased` as const
    return (
       <html lang="fa" dir="rtl" suppressHydrationWarning>
+         <head>
+            <Script src="/api-mutation-hash.js" strategy="beforeInteractive" />
+         </head>
          <body className={formatBalooVariableFontSansAntialiased}>
             <NextIntlClientProvider locale="fa" messages={messages}>
                <ThemeProvider

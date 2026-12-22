@@ -1,4 +1,5 @@
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revokeSubjectSessions } from '@/lib/session-store'
@@ -57,7 +58,7 @@ const ACTIONS = {
    verify: { field: 'isEmailVerified', value: true, audit: 'USER_UPDATE' },
 } as const
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    const actor = await requirePermission(req, USERS, WRITE)
    if (!actor) return forbidden()
 
@@ -139,3 +140,5 @@ export async function POST(req: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

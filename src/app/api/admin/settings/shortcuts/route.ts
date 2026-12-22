@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { HOME_SHORTCUTS_KEY } from '@/lib/home-shortcut-settings'
 import { shortcutSettingsSchema } from '@/lib/home-shortcuts'
 import { isPrimaryAdministrator } from '@/lib/permissions'
@@ -26,7 +27,7 @@ const runtimeT = createRuntimeTranslator({
    namespace: RUNTIME_MESSAGE_NAMESPACE,
 })
 
-export async function PUT(req: Request) {
+async function PUTImpl(req: Request) {
    const actor = await adminActor(req)
    if (!actor || !isPrimaryAdministrator(actor.roles)) return forbidden()
    try {
@@ -76,3 +77,5 @@ export async function PUT(req: Request) {
       )
    }
 }
+
+export const PUT = withBrowserMutationReceipt(PUTImpl)

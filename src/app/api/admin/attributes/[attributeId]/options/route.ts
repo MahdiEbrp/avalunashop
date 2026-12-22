@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { attributeOptionInputSchema } from '@/lib/catalog-schemas'
 import prisma from '@/lib/prisma'
@@ -45,7 +46,7 @@ interface RouteContext {
  * a value pointing at nothing.
  */
 
-export async function POST(req: Request, context: RouteContext) {
+async function POSTImpl(req: Request, context: RouteContext) {
    if (!(await requirePermission(req, ATTRIBUTES, WRITE))) return forbidden()
 
    try {
@@ -134,7 +135,7 @@ const reorderSchema = z.object({
       ),
 })
 
-export async function PUT(req: Request, context: RouteContext) {
+async function PUTImpl(req: Request, context: RouteContext) {
    if (!(await requirePermission(req, ATTRIBUTES, WRITE))) return forbidden()
 
    try {
@@ -221,3 +222,6 @@ export async function PUT(req: Request, context: RouteContext) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)
+export const PUT = withBrowserMutationReceipt(PUTImpl)

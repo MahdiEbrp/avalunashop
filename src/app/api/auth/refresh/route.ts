@@ -1,4 +1,5 @@
 import { isAdministrator } from '@/lib/admin-scope'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { type SessionRole, verifyJWT } from '@/lib/jwt'
 import prisma from '@/lib/prisma'
 import {
@@ -107,7 +108,7 @@ function chooseRefreshToken(req: NextRequest): {
    return { rawToken: userCookie, fallbackRole: USER }
 }
 
-export async function POST(req: NextRequest) {
+async function POSTImpl(req: NextRequest) {
    const ipVerdict = await withSessionStore(REFRESH_RATE_LIMIT, () =>
       consume(
          limitKey(AUTH_REFRESH, clientIp(req), REFRESH_2),
@@ -169,3 +170,5 @@ export async function POST(req: NextRequest) {
       return clearRefreshCookies(fallbackRole)
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

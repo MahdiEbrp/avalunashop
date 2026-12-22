@@ -1,4 +1,5 @@
 import { adminOnly } from '@/lib/admin-scope'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { digitsOf } from '@/lib/digits'
 import {
    OTP_MAX_ATTEMPTS,
@@ -48,7 +49,7 @@ const OWNER_CHALLENGE_SELECT = {
    otpAttempts: true,
 } as const
 
-export async function POST(req: NextRequest) {
+async function POSTImpl(req: NextRequest) {
    try {
       const { email: rawEmail, OTP } = verifyBody.parse(await req.json())
       const email = rawEmail.toLowerCase()
@@ -117,3 +118,5 @@ export async function POST(req: NextRequest) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

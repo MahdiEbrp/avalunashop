@@ -1,5 +1,6 @@
 import { type AccessChange, accessRefusal } from '@/lib/admin/access-rules'
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revokeSubjectSessions } from '@/lib/session-store'
@@ -126,7 +127,7 @@ export async function GET(req: Request, { params }: RouteContext) {
    }
 }
 
-export async function PATCH(req: Request, { params }: RouteContext) {
+async function PATCHImpl(req: Request, { params }: RouteContext) {
    const actor = await requirePermission(req, USERS, WRITE)
    if (!actor) return forbidden()
 
@@ -308,7 +309,7 @@ async function checkOwnerLockout(
    }
 }
 
-export async function DELETE(req: Request, { params }: RouteContext) {
+async function DELETEImpl(req: Request, { params }: RouteContext) {
    const actor = await requirePermission(req, USERS, WRITE)
    if (!actor) return forbidden()
 
@@ -371,3 +372,6 @@ export async function DELETE(req: Request, { params }: RouteContext) {
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

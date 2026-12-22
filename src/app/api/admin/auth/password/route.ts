@@ -1,4 +1,5 @@
 import { adminOnly } from '@/lib/admin-scope'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { hashPassword, verifyPassword } from '@/lib/password'
 import prisma from '@/lib/prisma'
 import {
@@ -98,10 +99,12 @@ function spendVerificationTime(): Promise<boolean> {
    const formatDummyCryptoRandomUuid = `dummy-${crypto.randomUUID()}` as const
    dummyPasswordHash ??= hashPassword(formatDummyCryptoRandomUuid)
 
-   return dummyPasswordHash.then((digest) => verifyPassword(digest, QUERY_MARKER))
+   return dummyPasswordHash.then((digest) =>
+      verifyPassword(digest, QUERY_MARKER)
+   )
 }
 
-export async function POST(req: NextRequest) {
+async function POSTImpl(req: NextRequest) {
    try {
       const { email: rawEmail, password } = bodySchema.parse(await req.json())
       const email = rawEmail.toLowerCase()
@@ -209,3 +212,5 @@ export async function POST(req: NextRequest) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

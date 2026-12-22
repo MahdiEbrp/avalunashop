@@ -1,4 +1,5 @@
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import {
@@ -125,7 +126,7 @@ export async function GET(req: Request, { params }: Params) {
    }
 }
 
-export async function POST(req: Request, { params }: Params) {
+async function POSTImpl(req: Request, { params }: Params) {
    const actor = await requirePermission(req, TICKETS, WRITE)
    if (!actor) return forbidden()
 
@@ -191,7 +192,7 @@ export async function POST(req: Request, { params }: Params) {
 }
 
 /** Moves a ticket along the transition table, and says why in the trail. */
-export async function PATCH(req: Request, { params }: Params) {
+async function PATCHImpl(req: Request, { params }: Params) {
    const actor = await requirePermission(req, TICKETS, WRITE)
    if (!actor) return forbidden()
 
@@ -281,3 +282,6 @@ export async function PATCH(req: Request, { params }: Params) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)

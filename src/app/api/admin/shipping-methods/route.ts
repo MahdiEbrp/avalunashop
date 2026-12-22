@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { cities, provinces } from '@/lib/geography'
 import { MAX_TOMAN } from '@/lib/money'
 import prisma from '@/lib/prisma'
@@ -170,7 +171,7 @@ export async function GET(req: Request) {
    }
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    if (!(await isAdmin(req))) return forbidden()
 
    try {
@@ -232,3 +233,5 @@ export async function POST(req: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

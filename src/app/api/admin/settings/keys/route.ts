@@ -5,6 +5,7 @@ import {
    secretDefinition,
 } from '@/lib/app-secrets'
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { adminActor, forbidden } from '@/lib/require-permission'
@@ -165,7 +166,7 @@ export async function GET(req: Request) {
    )
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    const actor = await adminActor(req)
    if (!actor || !isPrimaryAdministrator(actor.roles)) return forbidden()
 
@@ -225,7 +226,7 @@ export async function POST(req: Request) {
    }
 }
 
-export async function PATCH(req: Request) {
+async function PATCHImpl(req: Request) {
    const actor = await adminActor(req)
    if (!actor || !isPrimaryAdministrator(actor.roles)) return forbidden()
 
@@ -287,7 +288,7 @@ export async function PATCH(req: Request) {
    }
 }
 
-export async function DELETE(req: Request) {
+async function DELETEImpl(req: Request) {
    const actor = await adminActor(req)
    if (!actor || !isPrimaryAdministrator(actor.roles)) return forbidden()
 
@@ -362,3 +363,7 @@ function handleWriteError(error: unknown, label: string) {
       { status: 500 }
    )
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

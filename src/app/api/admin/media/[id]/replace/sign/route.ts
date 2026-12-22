@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { signCloudinaryUpload } from '@/lib/cloudinary'
 import { UPLOAD_FOLDER } from '@/lib/media-url'
 import prisma from '@/lib/prisma'
@@ -51,7 +52,7 @@ function relativePublicId(pathname: string): string | null {
    return relative
 }
 
-export async function POST(request: Request, context: RouteContext) {
+async function POSTImpl(request: Request, context: RouteContext) {
    const actor = await requirePermission(request, CONTRACT_MEDIA, WRITE_ACCESS)
    if (!actor) return forbidden()
 
@@ -104,3 +105,5 @@ export async function POST(request: Request, context: RouteContext) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

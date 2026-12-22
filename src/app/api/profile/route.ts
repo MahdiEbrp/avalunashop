@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { shapeCartForClient } from '@/lib/cart'
 import prisma from '@/lib/prisma'
 import {
@@ -105,7 +106,7 @@ export async function GET(req: Request) {
    }
 }
 
-export async function PATCH(req: Request) {
+async function PATCHImpl(req: Request) {
    const userId = req.headers.get(X_USER_ID)
    if (!userId) {
       return new NextResponse(UNAUTHORIZED, { status: 401 })
@@ -142,3 +143,5 @@ export async function PATCH(req: Request) {
       return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)

@@ -1,5 +1,6 @@
 import { rolesOf } from '@/lib/admin-scope'
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import {
    ADMIN_WRITE_POLICY,
@@ -32,7 +33,7 @@ const statusSchema = z.object({
    status: z.enum([CONTRACT_OPEN, CODE_IN_PROGRESS, CONTRACT_CLOSED]),
 })
 
-export async function PATCH(
+async function PATCHImpl(
    req: Request,
    context: { params: Promise<{ id: string }> }
 ) {
@@ -91,3 +92,5 @@ export async function PATCH(
       return NextResponse.json({ message: CODE_UPDATE_FAILED }, { status: 500 })
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)

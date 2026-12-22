@@ -1,4 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { carrierCityCode } from '@/lib/carrier-city-code'
 import { resolveLocation } from '@/lib/geography'
 import prisma from '@/lib/prisma'
@@ -20,6 +21,7 @@ import {
 import { rejectBannedUser } from '@/lib/user-guard'
 import { isProductSellable, variantTitleOf } from '@/lib/variants'
 import { NextResponse } from 'next/server'
+import { createHash } from 'node:crypto'
 
 const ONE_OR_MORE_PRODUCTS_NO_LONGER_HAVE_ENOUGH_STOCK =
    'One or more products no longer have enough stock' as const
@@ -55,6 +57,9 @@ const CODE = 'code' as const
 const P2002_2 = 'P2002' as const
 const ORDERS_POST_2 = '[ORDERS_POST]' as const
 const ORDERS_POST_3 = 'orders-post' as const
+const SHA256 = 'sha256' as const
+const HEX = 'hex' as const
+const IDEMPOTENCY_KEY_CONFLICT = 'IDEMPOTENCY_KEY_CONFLICT' as const
 
 type Tx = Prisma.TransactionClient
 
@@ -528,7 +533,8 @@ async function resolveShipping(
 
 interface OrderInput {
    userId: string
-   idempotencyKey: string | null
+   idempotencyKey: string
+   requestHash: string
    addressId: string
    city: string
    discountCode: string
@@ -601,7 +607,8 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
    return tx.order.create({
       data: {
          userId: input.userId,
-         idempotencyKey: input.idempotencyKey ?? undefined,
+         idempotencyKey: input.idempotencyKey,
+         requestHash: input.requestHash,
          status: PENDING_PAYMENT,
          total: costs.total,
          tax: costs.tax,
@@ -743,20 +750,46 @@ function orderErrorResponse(error: unknown): NextResponse {
    return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
 }
 
-function parseIdempotencyKey(body: {
-   idempotencyKey?: unknown
-}): { valid: true; key: string | null } | { valid: false } {
-   if (typeof body.idempotencyKey !== 'string') {
-      return { valid: true, key: null }
-   }
-   return IDEMPOTENCY_KEY_PATTERN.test(body.idempotencyKey)
-      ? { valid: true, key: body.idempotencyKey }
-      : { valid: false }
+function parseIdempotencyKey(body: OrderBody): string | null {
+   return typeof body.idempotencyKey === 'string' &&
+      IDEMPOTENCY_KEY_PATTERN.test(body.idempotencyKey)
+      ? body.idempotencyKey
+      : null
 }
 
-export async function POST(req: Request) {
+/** Only stable client-controlled checkout choices belong in this fingerprint.
+ * The cart, stock, prices, address details and coupon eligibility are mutable
+ * server state: re-reading them on retry would invalidate a committed order.
+ * Canonicalize exactly as loadCheckoutRequest does, before any DB reads, so an
+ * identical retry can be answered even after the cart/address has changed.
+ */
+function checkoutRequestHash(body: OrderBody): string | null {
+   if (typeof body.addressId !== 'string' || !body.addressId) return null
+   const canonical = [
+      body.addressId,
+      typeof body.discountCode === 'string' ? body.discountCode.trim() : '',
+      typeof body.shippingMethodId === 'string' ? body.shippingMethodId : null,
+   ]
+   return createHash(SHA256).update(JSON.stringify(canonical)).digest(HEX)
+}
+
+function replayOrder(
+   existingOrder: { requestHash: string | null },
+   requestHash: string
+): NextResponse {
+   // Legacy rows without a fingerprint cannot be safely verified.
+   if (existingOrder.requestHash !== requestHash)
+      return NextResponse.json(
+         { message: IDEMPOTENCY_KEY_CONFLICT },
+         { status: 409 }
+      )
+   return NextResponse.json(existingOrder, { status: 200 })
+}
+
+async function POSTImpl(req: Request) {
    let requestUserId: string | null = null
    let requestKey: string | null = null
+   let requestHash: string | null = null
    try {
       const userId = req.headers.get(X_USER_ID)
       requestUserId = userId
@@ -774,21 +807,26 @@ export async function POST(req: Request) {
       const body = await readOrderBody(req)
       if (!body) return invalidOrderRequest()
 
-      const parsedKey = parseIdempotencyKey(body)
-      if (!parsedKey.valid) return invalidOrderRequest()
-      const idempotencyKey = parsedKey.key
+      const idempotencyKey = parseIdempotencyKey(body)
+      if (!idempotencyKey) return invalidOrderRequest()
       requestKey = idempotencyKey
-
-      // A retry with the same key returns its original order before reserving
-      // inventory or consuming a discount code again.
-      if (idempotencyKey) {
-         const existingOrder = await findOrderByIdempotencyKey(
-            userId,
-            idempotencyKey
-         )
-         if (existingOrder)
-            return NextResponse.json(existingOrder, { status: 200 })
+      const fingerprint = checkoutRequestHash(body)
+      if (!fingerprint) {
+         return new NextResponse(A_VALID_SHIPPING_ADDRESS_IS_REQUIRED, {
+            status: 400,
+         })
       }
+
+      requestHash = fingerprint
+
+      // A retry must match the original choices before we touch mutable cart,
+      // address, coupon or inventory state. Rate limiting and ban checks still
+      // run first, even for retries.
+      const existingOrder = await findOrderByIdempotencyKey(
+         userId,
+         idempotencyKey
+      )
+      if (existingOrder) return replayOrder(existingOrder, fingerprint)
 
       const checkout = await loadCheckoutRequest(userId, body)
       if (checkout instanceof NextResponse) return checkout
@@ -797,6 +835,7 @@ export async function POST(req: Request) {
          createOrderInTransaction(tx, {
             userId,
             idempotencyKey,
+            requestHash: fingerprint,
             ...checkout,
             now: new Date(),
          })
@@ -809,10 +848,12 @@ export async function POST(req: Request) {
       // passed the initial lookup. The losing transaction rolls back all
       // inventory/coupon changes; return the winner's committed order.
       const raced =
-         requestUserId && requestKey && isUniqueViolation(error)
+         requestUserId && requestKey && requestHash && isUniqueViolation(error)
             ? await findOrderByIdempotencyKey(requestUserId, requestKey)
             : null
-      if (raced) return NextResponse.json(raced, { status: 200 })
+      if (raced && requestHash) return replayOrder(raced, requestHash)
       return orderErrorResponse(error)
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

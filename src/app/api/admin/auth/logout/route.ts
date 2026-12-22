@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { observeRouteHandler } from '@/lib/observability/errors'
 import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { terminateSession } from '@/lib/session'
@@ -12,7 +13,7 @@ const HTTP_POST_METHOD = 'POST' as const
  * Ends the admin session via POST and revokes presented session tokens.
  * GET is explicitly rejected with 405 to prevent cross-site logout CSRF.
  */
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    /* A session-store outage here would otherwise 500 with no line of its
       own; `terminateSession` handles its own known failures. */
    return await observeRouteHandler(() => terminateSession(req, ADMIN_ROLE))
@@ -30,3 +31,5 @@ export function GET() {
       }
    )
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

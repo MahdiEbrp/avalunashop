@@ -45,7 +45,7 @@ try {
          assert.equal(address.status, 200, address.text)
          const invalid = await request('/api/addresses', { city: 'تهران', provinceId: 'forged', address: 'خیابان آزمایشی', phone: '09123456789', postalCode: '1234567890' }, cookie)
          assert.equal(invalid.status, 400)
-         const order = await request('/api/orders', { addressId: address.data.id }, cookie)
+         const order = await request('/api/orders', { addressId: address.data.id, idempotencyKey: crypto.randomUUID() }, cookie)
          assert.equal(order.status, 201, order.text)
          const snapshot = (await db.query(`SELECT "shippingAddressSnapshot" FROM "Order" WHERE id=$1`, [order.data.id])).rows[0].shippingAddressSnapshot
          await db.query(`UPDATE "Address" SET address='نشانی جدید' WHERE id=$1`, [address.data.id])

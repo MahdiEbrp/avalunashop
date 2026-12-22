@@ -4,6 +4,7 @@ import {
    skuConflictResponse,
 } from '@/lib/admin-product-responses'
 import { diffFields, recordAudit, scanAuditableFields } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import {
    attributeValuesSchema,
@@ -483,7 +484,7 @@ function productPatchErrorResponse(error: unknown) {
    )
 }
 
-export async function PATCH(req: Request, context: RouteContext) {
+async function PATCHImpl(req: Request, context: RouteContext) {
    const admin = await requirePermission(req, PRODUCTS, WRITE)
    if (!admin) return forbidden()
 
@@ -577,7 +578,7 @@ export async function PATCH(req: Request, context: RouteContext) {
    }
 }
 
-export async function DELETE(req: Request, context: RouteContext) {
+async function DELETEImpl(req: Request, context: RouteContext) {
    const admin = await requirePermission(req, PRODUCTS, WRITE)
    if (!admin) return forbidden()
 
@@ -612,7 +613,9 @@ export async function DELETE(req: Request, context: RouteContext) {
          }),
       ])
 
-      const permanent = new URL(req.url).searchParams.get(PERMANENT) === PERMANENT_DELETE_QUERY_VALUE
+      const permanent =
+         new URL(req.url).searchParams.get(PERMANENT) ===
+         PERMANENT_DELETE_QUERY_VALUE
       if (permanent && orders > 0) {
          return NextResponse.json(
             { message: PRODUCT_HAS_ORDERS_2 },
@@ -712,3 +715,6 @@ export async function DELETE(req: Request, context: RouteContext) {
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
@@ -7,7 +8,7 @@ const UNAUTHORIZED = 'Unauthorized' as const
 const SUBSCRIPTION_2 = '[SUBSCRIPTION]' as const
 const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    try {
       const userId = req.headers.get(X_USER_ID)
 
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
    }
 }
 
-export async function DELETE(req: Request) {
+async function DELETEImpl(req: Request) {
    try {
       const userId = req.headers.get(X_USER_ID)
 
@@ -74,3 +75,6 @@ export async function DELETE(req: Request) {
       return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { getErrorResponse } from '@/lib/utils'
@@ -31,7 +32,7 @@ const reorderSchema = z.object({
 })
 
 /** Persists banner ordering in one transaction. */
-export async function PATCH(req: Request) {
+async function PATCHImpl(req: Request) {
    if (!(await requirePermission(req, BANNERS, WRITE))) return forbidden()
 
    try {
@@ -76,3 +77,5 @@ export async function PATCH(req: Request) {
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)

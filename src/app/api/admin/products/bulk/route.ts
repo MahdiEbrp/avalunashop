@@ -1,4 +1,5 @@
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -57,7 +58,7 @@ const bulkSchema = z.object({
    action: z.enum([PUBLISH, UNPUBLISH]),
 })
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    const admin = await requirePermission(req, PRODUCTS, WRITE)
    if (!admin) return forbidden()
 
@@ -144,3 +145,5 @@ export async function POST(req: Request) {
       skipped: ids.length - existing.length,
    })
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

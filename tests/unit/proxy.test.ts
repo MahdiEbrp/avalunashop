@@ -3,6 +3,7 @@ import * as sessionStore from '@/lib/session-store'
 import { revokeTokenJti } from '@/lib/session-store'
 import { proxy } from '@/proxy'
 import { NextRequest } from 'next/server'
+import { createHash } from 'node:crypto'
 
 const statusOf = async (pending: Promise<Response>) => {
    const response = await pending
@@ -38,6 +39,50 @@ const redirectTarget = (response: Response) =>
    new URL(response.headers.get('location') ?? 'http://localhost').pathname
 
 describe('proxy — public routes & CSRF guard', () => {
+   it('requires and verifies the page-scoped hash for browser API writes', async () => {
+      const pageId = '123e4567-e89b-42d3-a456-426614174000'
+      const body = JSON.stringify({ action: 'logout' })
+      const path = '/api/auth/logout'
+      const headers = {
+         origin: 'http://localhost:3000',
+         'content-type': 'application/json',
+         'sec-fetch-site': 'same-origin',
+         'X-Page-Operation': pageId,
+      }
+      const missing = await proxy(
+         request(path, { method: 'POST', body, headers })
+      )
+      expect(missing.status).toBe(400)
+      await expect(missing.json()).resolves.toEqual({
+         message: 'REQUEST_HASH_REQUIRED',
+      })
+
+      const wrong = await proxy(
+         request(path, {
+            method: 'POST',
+            body,
+            headers: { ...headers, 'X-Request-Hash': 'a'.repeat(64) },
+         })
+      )
+      expect(wrong.status).toBe(400)
+      await expect(wrong.json()).resolves.toEqual({
+         message: 'REQUEST_HASH_MISMATCH',
+      })
+
+      const hash = createHash('sha256')
+         .update(JSON.stringify([pageId, 'POST', path]) + ':')
+         .update(body)
+         .digest('hex')
+      const accepted = await proxy(
+         request(path, {
+            method: 'POST',
+            body,
+            headers: { ...headers, 'X-Request-Hash': hash },
+         })
+      )
+      expect(accepted.status).toBe(200)
+   })
+
    it.each([
       '/admin/login',
       '/api/auth/otp/email/try',

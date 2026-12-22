@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
@@ -103,7 +104,7 @@ export async function GET(_req: Request, { params }: RouteContext) {
    }
 }
 
-export async function POST(req: Request, { params }: RouteContext) {
+async function POSTImpl(req: Request, { params }: RouteContext) {
    const userId = req.headers.get(X_USER_ID)
    if (!userId) {
       return NextResponse.json({ message: UNAUTHORIZED_2 }, { status: 401 })
@@ -203,7 +204,7 @@ export async function POST(req: Request, { params }: RouteContext) {
    }
 }
 
-export async function DELETE(req: Request, { params }: RouteContext) {
+async function DELETEImpl(req: Request, { params }: RouteContext) {
    const userId = req.headers.get(X_USER_ID)
    if (!userId) {
       return NextResponse.json({ message: UNAUTHORIZED_2 }, { status: 401 })
@@ -237,3 +238,6 @@ export async function DELETE(req: Request, { params }: RouteContext) {
       return NextResponse.json({ message: INTERNAL_ERROR_2 }, { status: 500 })
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)
