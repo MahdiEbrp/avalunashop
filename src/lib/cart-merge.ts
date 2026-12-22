@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { SELLABLE_PRODUCT_STATUS } from '@/lib/variants'
 import { z } from 'zod'
 
 const MAX_PRODUCT_ID_64 = 64
@@ -97,7 +98,11 @@ export async function mergeGuestCart(
    const [availableProducts, availableVariants, existingItems] =
       await Promise.all([
          prisma.product.findMany({
-            where: { id: { in: productIds }, isAvailable: true },
+            where: {
+               id: { in: productIds },
+               status: SELLABLE_PRODUCT_STATUS,
+               isAvailable: true,
+            },
             select: { id: true },
          }),
          variantIds.length > 0

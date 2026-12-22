@@ -372,12 +372,31 @@ pooled URL, never browser-facing localhost URLs.
   Cold work remains O(matching products × category depth); measure representative
   catalog sizes and concurrent distinct filter combinations before release.
   This is bounded-memory processing, **not** a claim of constant-cost queries.
-- Cart consumers share parent state; real login/cart merge acceptance is phase 2.
+- Cart consumers share parent state; the login/cart merge is exercised in phase 2 below.
 - Blog reads at most 25 rows per page, renders 24, stable createdAt/slug ordering.
 - Run application/test typechecks, changed-file lint, unit suite, Tailwind check,
   production build, then isolated browser acceptance. Coverage thresholds stay
   unchanged. Record environmental blockers rather than claiming a green gate.
 
+
+## Phase-two login/cart merge acceptance
+
+The disposable PostgreSQL E2E suite (`npm run test:e2e`, section 16 of
+`tests/e2e.mjs`) exercises real OTP issuance and verification over HTTP after
+logout, not a mocked merge handler. It seeds two units in the account cart,
+sends two guest lines totalling three units and checks that the authenticated
+cart contains five. It also verifies that a rejected OTP cannot merge or issue
+a session, a consumed OTP cannot merge again, and an unknown product, malformed
+quantity and available-but-DRAFT product cannot enter the signed-in cart.
+`tests/unit/ui/login-forms.test.tsx` and `tests/unit/digikala/auth-drawer.test.tsx`
+cover the client-side hand-off and clearing localStorage only on successful
+verification. These unit tests do not replace a real browser test of navigation
+and storage; that remains a separate staging/browser acceptance check.
+
+Run against a **throwaway database only** using the E2E environment documented
+above; the fixture inserts and deletes rows. Do not run this suite on staging
+or production data. A green CI run proves the HTTP/database path, not that a
+real email/SMS arrived or that a device browser navigated correctly.
 
 ## Optional shared cache for self-hosted replicas
 
