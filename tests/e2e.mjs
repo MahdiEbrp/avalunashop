@@ -865,7 +865,7 @@ async function main() {
       line must be ADDED to the guest line, not replaced during verification. */
    check('a registered address is available', Boolean(userEmail), userEmail)
    await dbQuery(
-      'INSERT INTO "Cart" ("userId") VALUES ($1) ON CONFLICT DO NOTHING',
+      'INSERT INTO "Cart" ("userId", "updatedAt") VALUES ($1,now()) ON CONFLICT DO NOTHING',
       [user.id]
    )
    await dbQuery(
