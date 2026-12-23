@@ -61,7 +61,6 @@ describe('profile edit page loader', () => {
    })
 })
 
-
 describe('profile pages for a signed-out visitor', () => {
    it('never fetches the order list', async () => {
       const fetchMock = vi.fn()
@@ -91,7 +90,6 @@ describe('profile pages for a signed-out visitor', () => {
    })
 })
 
-
 describe('image upload without a secure url', () => {
    it('leaves the field alone when the widget reports no url', async () => {
       const { widgetState } = await import('../../stubs/next-cloudinary')
@@ -112,12 +110,8 @@ describe('image upload without a secure url', () => {
          ).toBeInTheDocument()
       )
 
-      act(() => {
-         widgetState.onSuccess?.({ info: {} })
-      })
-      act(() => {
-         widgetState.onSuccess?.()
-      })
+      await act(() => widgetState.onSuccess?.({ info: {} }))
+      await act(() => widgetState.onSuccess?.())
 
       expect(onChange).not.toHaveBeenCalled()
    })

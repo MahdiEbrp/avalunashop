@@ -1,23 +1,27 @@
+import { NumericFacets } from '@/app/(store)/(routes)/products/components/numeric-facets'
 import {
    AvailableToggle,
    BrandsCombobox,
    CategoriesCombobox,
    SortBy,
 } from '@/app/(store)/(routes)/products/components/options'
-import { NumericFacets } from '@/app/(store)/(routes)/products/components/numeric-facets'
-import { DataTable as AdminDataTable } from '@/components/admin/ui/data-table'
 import ImageUpload from '@/app/admin/(dashboard)/components/image-upload'
+import { DataTable as AdminDataTable } from '@/components/admin/ui/data-table'
 import { DataTable } from '@/components/ui/data-table'
 import { useIsClient } from '@/hooks/use-is-client'
-import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import { publishLocalCart, useLocalCart } from '@/hooks/use-local-cart'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import { useAuthenticated } from '@/hooks/useAuthentication'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { NumericFacet } from '@/lib/product-filters'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { widgetState } from '../../stubs/next-cloudinary'
 import { last } from '../support/assert'
+import {
+   installCloudinaryUpload,
+   verifiedCloudinaryResult,
+} from '../support/cloudinary-upload'
 import { setCookie } from '../support/cookies'
 import { routerMock } from '../support/navigation'
 
@@ -101,12 +105,9 @@ describe('catalog filter controls', () => {
       await user().click(screen.getByRole('combobox'))
       await user().click(await screen.findByText('Shoes'))
 
-      expect(routerMock.replace).toHaveBeenCalledWith(
-         '/products?category=c1',
-         {
-            scroll: false,
-         }
-      )
+      expect(routerMock.replace).toHaveBeenCalledWith('/products?category=c1', {
+         scroll: false,
+      })
    })
 
    it('CategoriesCombobox shows the active category title', () => {
@@ -453,40 +454,33 @@ describe('storefront image upload remove', () => {
       expect(widgetState.onSuccess).toBeTypeOf('function')
    })
 
-   it('forwards a safe Cloudinary url from the widget', () => {
+   it('forwards a safe Cloudinary url from the widget', async () => {
       const onChange = vi.fn()
-
-      render(
-         <ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
-      )
-
-      act(() => {
-         widgetState.onSuccess?.({
-            info: {
-               secure_url:
-                  'https://res.cloudinary.com/demo/image/upload/v1/b.png',
-            },
-         })
-      })
-
-      expect(onChange).toHaveBeenCalledWith(
+      installCloudinaryUpload(
          'https://res.cloudinary.com/demo/image/upload/v1/b.png'
       )
+
+      render(<ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
+
+      await act(() => widgetState.onSuccess?.(verifiedCloudinaryResult))
+
+      await waitFor(() => {
+         expect(onChange).toHaveBeenCalledWith(
+            'https://res.cloudinary.com/demo/image/upload/v1/b.png'
+         )
+      })
    })
 
-   it('ignores a widget result without a secure url', () => {
+   it('ignores a widget result without a secure url', async () => {
       const onChange = vi.fn()
-
-      render(
-         <ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />
+      installCloudinaryUpload(
+         'https://res.cloudinary.com/demo/image/upload/v1/unused.png'
       )
 
-      act(() => {
-         widgetState.onSuccess?.({ info: {} })
-      })
-      act(() => {
-         widgetState.onSuccess?.()
-      })
+      render(<ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
+
+      await act(() => widgetState.onSuccess?.({ info: {} }))
+      await act(() => widgetState.onSuccess?.())
 
       expect(onChange).not.toHaveBeenCalled()
    })
@@ -529,7 +523,12 @@ describe('numeric range controls', () => {
       bounds: { min: 128, max: 512 },
       selected: {},
    }
-   const labels = { min: 'از', max: 'تا', apply: 'اعمال بازه', unitHint: 'واحد' }
+   const labels = {
+      min: 'از',
+      max: 'تا',
+      apply: 'اعمال بازه',
+      unitHint: 'واحد',
+   }
 
    it('writes both bounds and drops the page number on submit', async () => {
       resetParams({ 'attr.rang': 'black', page: '3' })
@@ -570,10 +569,9 @@ describe('numeric range controls', () => {
       await user().type(screen.getByLabelText('از حافظه'), '۲۵۶')
       await user().click(screen.getByRole('button', { name: 'اعمال بازه' }))
 
-      expect(routerMock.replace).toHaveBeenCalledWith(
-         '/products?min_ram=256',
-         { scroll: false }
-      )
+      expect(routerMock.replace).toHaveBeenCalledWith('/products?min_ram=256', {
+         scroll: false,
+      })
    })
 
    it('renders the available bounds and unit, and nothing without facets', () => {
@@ -604,11 +602,22 @@ describe('numeric range controls', () => {
    })
 })
 
-
 it('changing category drops stale facet/range parameters but preserves global discovery filters', async () => {
-   resetParams({ q: 'bag', brand: 'Acme', sort: 'featured', page: '3', 'attr.color': 'red', min_weight: '2', max_weight: '5', facets: 'color' })
+   resetParams({
+      q: 'bag',
+      brand: 'Acme',
+      sort: 'featured',
+      page: '3',
+      'attr.color': 'red',
+      min_weight: '2',
+      max_weight: '5',
+      facets: 'color',
+   })
    render(<CategoriesCombobox categories={[{ id: 'c1', title: 'Shoes' }]} />)
    await user().click(screen.getByRole('combobox', { name: 'فیلتر دسته‌بندی' }))
    await user().click(await screen.findByText('Shoes'))
-   expect(routerMock.replace).toHaveBeenCalledWith('/products?q=bag&brand=Acme&sort=featured&category=c1', { scroll: false })
+   expect(routerMock.replace).toHaveBeenCalledWith(
+      '/products?q=bag&brand=Acme&sort=featured&category=c1',
+      { scroll: false }
+   )
 })

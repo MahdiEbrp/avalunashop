@@ -1,4 +1,3 @@
-vi.mock('next/cache', () => import('./unit/support/cache'))
 import { resetRateLimitForTests } from '@/lib/rate-limit'
 import { resetSessionStoreForTests } from '@/lib/session-store'
 import '@testing-library/jest-dom/vitest'
@@ -8,6 +7,8 @@ import { afterEach, vi } from 'vitest'
 import { resetCacheMock } from './unit/support/cache'
 import { resetPrismaMock } from './unit/support/db'
 import { noop } from './unit/support/noop'
+
+vi.mock('next/cache', () => import('./unit/support/cache'))
 
 /* Deterministic environment for every test file. */
 process.env.JWT_SECRET_KEY ??= 'test-secret-key-that-is-at-least-32-chars-long'
@@ -29,6 +30,8 @@ afterEach(() => {
    globalThis.sessionStorage?.clear()
    vi.clearAllMocks()
    vi.restoreAllMocks()
+   vi.unstubAllGlobals()
+   vi.unstubAllEnvs()
    vi.useRealTimers()
 })
 

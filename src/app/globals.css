@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+
 @import 'tw-animate-css';
 
 /* The ESLint config lists shadcn lint allowlist patterns such as `pb-[env(*)]`
@@ -181,10 +182,13 @@
 
    /* Elevation. One soft shadow for a resting card and a slightly larger one
       on hover; the 1px border does the separation work, not the shadow. */
-   --shadow-card: 0 1px 2px 0 rgb(16 24 40 / 0.04), 0 1px 3px 0 rgb(16 24 40 / 0.04);
-   --shadow-card-hover: 0 4px 8px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.06);
+   --shadow-card:
+      0 1px 2px 0 rgb(16 24 40 / 0.04), 0 1px 3px 0 rgb(16 24 40 / 0.04);
+   --shadow-card-hover:
+      0 4px 8px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.06);
    --shadow-lift: 0 4px 16px rgb(0 0 0 / 0.08);
-   --shadow-popover: 0 12px 32px -8px rgb(16 24 40 / 0.16), 0 2px 8px -2px rgb(16 24 40 / 0.08);
+   --shadow-popover:
+      0 12px 32px -8px rgb(16 24 40 / 0.16), 0 2px 8px -2px rgb(16 24 40 / 0.08);
 
    /* One control scale: compact / default / large. Every control in a row
       shares a height because they all read from here. */
@@ -192,19 +196,37 @@
    --spacing-control: 40px;
    --spacing-control-lg: 48px;
 
-
-   --font-sans: var(--font-baloo), 'Yekan Local', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+   --font-sans:
+      var(--font-baloo), 'Yekan Local', ui-sans-serif, system-ui, sans-serif,
+      'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+      'Noto Color Emoji';
    --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
    --animate-accordion-down: accordion-down 0.2s ease-out;
    --animate-accordion-up: accordion-up 0.2s ease-out;
-   @keyframes accordion-down { from { height: 0; } to { height: var(--radix-accordion-content-height); } }
-   @keyframes accordion-up { from { height: var(--radix-accordion-content-height); } to { height: 0; } }
+   @keyframes accordion-down {
+      from {
+         height: 0;
+      }
+      to {
+         height: var(--radix-accordion-content-height);
+      }
+   }
+   @keyframes accordion-up {
+      from {
+         height: var(--radix-accordion-content-height);
+      }
+      to {
+         height: 0;
+      }
+   }
 }
 
 @utility container {
    margin-inline: auto;
    padding-inline: 2rem;
-   @media (width >= 1400px) { max-width: 1400px; }
+   @media (width >= 1400px) {
+      max-width: 1400px;
+   }
 }
 
 /* Brand gradients kept as utilities so class names stay token-driven */
@@ -213,11 +235,19 @@
 }
 
 @utility bg-brand-gradient {
-   background-image: linear-gradient(90deg, var(--color-crimson), var(--color-brand));
+   background-image: linear-gradient(
+      90deg,
+      var(--color-crimson),
+      var(--color-brand)
+   );
 }
 
 @utility bg-offer-gradient {
-   background-image: linear-gradient(140deg, var(--color-offer) 0%, var(--color-crimson) 100%);
+   background-image: linear-gradient(
+      140deg,
+      var(--color-offer) 0%,
+      var(--color-crimson) 100%
+   );
 }
 
 /* How tall a dialog may grow before its own content scrolls. A bottom sheet on
@@ -362,15 +392,21 @@
       --tone-info-text: 212 80% 80%;
    }
 
-   * { @apply border-border; }
+   * {
+      @apply border-border;
+   }
    body {
       @apply bg-background text-foreground;
-      font-feature-settings: 'rlig' 1, 'calt' 1;
+      font-feature-settings:
+         'rlig' 1,
+         'calt' 1;
       letter-spacing: 0;
    }
 
    /* Persian numerals line up column to column only with fixed-width digits. */
-   .tabular-nums { font-variant-numeric: tabular-nums; }
+   .tabular-nums {
+      font-variant-numeric: tabular-nums;
+   }
 
    /* One focus treatment everywhere: a 3px ring at 20% accent plus a darker
       border, so the ring is visible on both a white card and a dark shell. */
@@ -382,7 +418,9 @@
    }
 
    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
+      *,
+      *::before,
+      *::after {
          animation-duration: 0.01ms !important;
          animation-iteration-count: 1 !important;
          transition-duration: 0.01ms !important;
@@ -397,7 +435,8 @@
    --admin-page: 220 35% 98%;
    --admin-field: 220 30% 99%;
    --admin-hover: 220 18% 93%;
-   --admin-page-shadow: 0 14px 34px hsl(222 25% 20% / 0.07), 0 2px 6px hsl(222 25% 20% / 0.035);
+   --admin-page-shadow:
+      0 14px 34px hsl(222 25% 20% / 0.07), 0 2px 6px hsl(222 25% 20% / 0.035);
    background-color: hsl(var(--admin-canvas));
 }
 
@@ -410,17 +449,26 @@
    --admin-page: 222 25% 7%;
    --admin-field: 222 22% 12%;
    --admin-hover: 222 20% 15%;
-   --admin-page-shadow: 0 18px 42px hsl(0 0% 0% / 0.28), 0 2px 8px hsl(0 0% 0% / 0.16);
+   --admin-page-shadow:
+      0 18px 42px hsl(0 0% 0% / 0.28), 0 2px 8px hsl(0 0% 0% / 0.16);
 }
 
 .admin-page-surface--neutral {
    background-color: hsl(var(--admin-page));
 }
 .admin-page-surface--brand {
-   background-color: color-mix(in srgb, hsl(var(--admin-page)) 94%, hsl(var(--brand)) 6%);
+   background-color: color-mix(
+      in srgb,
+      hsl(var(--admin-page)) 94%,
+      hsl(var(--brand)) 6%
+   );
 }
 .admin-page-surface--info {
-   background-color: color-mix(in srgb, hsl(var(--admin-page)) 94%, hsl(var(--tone-info)) 6%);
+   background-color: color-mix(
+      in srgb,
+      hsl(var(--admin-page)) 94%,
+      hsl(var(--tone-info)) 6%
+   );
 }
 
 @layer utilities {
@@ -429,9 +477,19 @@
       rule is right — a colour used more than once belongs on the scale. */
    .login-panel-bg {
       background-image:
-         radial-gradient(ellipse at 20% 0%, hsl(220 30% 16%) 0%, hsl(222 25% 6%) 55%),
-         radial-gradient(circle at 1px 1px, hsl(0 0% 100% / 0.5) 1px, transparent 0);
-      background-size: 100% 100%, 22px 22px;
+         radial-gradient(
+            ellipse at 20% 0%,
+            hsl(220 30% 16%) 0%,
+            hsl(222 25% 6%) 55%
+         ),
+         radial-gradient(
+            circle at 1px 1px,
+            hsl(0 0% 100% / 0.5) 1px,
+            transparent 0
+         );
+      background-size:
+         100% 100%,
+         22px 22px;
    }
 
    .scrollbar-none {
@@ -476,17 +534,29 @@
    .animate-card-in {
       animation: card-in 0.4s cubic-bezier(0.2, 0.7, 0.3, 1) both;
    }
-   .animate-card-in:nth-child(2) { animation-delay: 40ms; }
-   .animate-card-in:nth-child(3) { animation-delay: 80ms; }
-   .animate-card-in:nth-child(4) { animation-delay: 120ms; }
-   .animate-card-in:nth-child(5) { animation-delay: 160ms; }
-   .animate-card-in:nth-child(6) { animation-delay: 200ms; }
+   .animate-card-in:nth-child(2) {
+      animation-delay: 40ms;
+   }
+   .animate-card-in:nth-child(3) {
+      animation-delay: 80ms;
+   }
+   .animate-card-in:nth-child(4) {
+      animation-delay: 120ms;
+   }
+   .animate-card-in:nth-child(5) {
+      animation-delay: 160ms;
+   }
+   .animate-card-in:nth-child(6) {
+      animation-delay: 200ms;
+   }
    @media (prefers-reduced-motion: reduce) {
       .animate-card-in {
          animation: none;
       }
    }
-   .step { counter-increment: step; }
+   .step {
+      counter-increment: step;
+   }
    .step:before {
       @apply bg-muted border-background absolute inline-flex h-9 w-9 items-center justify-center rounded-full border-4 text-center -indent-px font-mono text-base font-medium;
       @apply -mt-1 -ml-12.5;
@@ -495,5 +565,7 @@
 }
 
 @media (max-width: 640px) {
-   .container { @apply px-4; }
+   .container {
+      @apply px-4;
+   }
 }

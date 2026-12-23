@@ -12,6 +12,10 @@ import userEvent from '@testing-library/user-event'
 
 import { widgetState } from '../../stubs/next-cloudinary'
 import { last } from '../support/assert'
+import {
+   installCloudinaryUpload,
+   verifiedCloudinaryResult,
+} from '../support/cloudinary-upload'
 import { setCookie } from '../support/cookies'
 import { rejectWith } from '../support/http'
 import { noop } from '../support/noop'
@@ -36,34 +40,42 @@ const user = () => userEvent.setup({ pointerEventsCheck: 0 })
 
 describe('admin product form image list', () => {
    it('appends an upload and removes it again', async () => {
+      installCloudinaryUpload(
+         'https://res.cloudinary.com/demo/image/upload/v1/first.png'
+      )
       render(
          <ProductForm
             categories={[{ id: 'c1', title: 'Shoes' }] as never}
             brands={[{ id: 'b1', title: 'Acme' }] as never}
-            initialData={
-               {
-                  id: 'p1',
-                  title: 'Shoe',
-                  description: 'Blue',
-                  price: 100,
-                  discount: 0,
-                  /* `stock` is required by the pricing step; without it the
+            initialData={{
+               id: 'p1',
+               title: 'Shoe',
+               description: 'Blue',
+               price: 100,
+               discount: 0,
+               /* `stock` is required by the pricing step; without it the
                      walk stalls there, which is the gate doing its job. */
-                  stock: 3,
-                  images: [],
-                  isFeatured: false,
-                  isAvailable: true,
-                  brandId: 'b1',
-                  categories: [{ id: 'c1', title: 'Shoes' }],
-               } as never
-            }
+               stock: 3,
+               images: [],
+               isFeatured: false,
+               isAvailable: true,
+               brandId: 'b1',
+               categories: [{ id: 'c1', title: 'Shoes' }],
+            }}
          />
       )
 
       /* The upload control lives on the media step. Forward pills are gated
          now, so reach media the way the wizard intends: walk to review, then
          press the media row's «ویرایش». */
-      for (const label of ['تصاویر', 'قیمت و موجودی', 'دسته‌بندی و نمایش', 'مشخصات محصول', 'تنوع‌ها', 'بازبینی و انتشار']) {
+      for (const label of [
+         'تصاویر',
+         'قیمت و موجودی',
+         'دسته‌بندی و نمایش',
+         'مشخصات محصول',
+         'تنوع‌ها',
+         'بازبینی و انتشار',
+      ]) {
          await user().click(screen.getByRole('button', { name: /^بعدی: / }))
          await waitFor(() => {
             expect(screen.getByRole('button', { name: label })).toHaveAttribute(
@@ -75,14 +87,7 @@ describe('admin product form image list', () => {
 
       await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[1])
 
-      act(() => {
-         widgetState.onSuccess?.({
-            info: {
-               secure_url:
-                  'https://res.cloudinary.com/demo/image/upload/v1/first.png',
-            },
-         })
-      })
+      await act(() => widgetState.onSuccess?.(verifiedCloudinaryResult))
 
       /* One thumbnail now exists, with one trash button. (The header's delete
          action moved into the ⋯ menu, so it is no longer a `destructive`
@@ -95,14 +100,7 @@ describe('admin product form image list', () => {
          ).toHaveLength(1)
       })
 
-      act(() => {
-         widgetState.onSuccess?.({
-            info: {
-               secure_url:
-                  'https://res.cloudinary.com/demo/image/upload/v1/second.png',
-            },
-         })
-      })
+      await act(() => widgetState.onSuccess?.(verifiedCloudinaryResult))
 
       await waitFor(() => {
          expect(
@@ -126,20 +124,18 @@ describe('admin product form image list', () => {
          <ProductForm
             categories={[{ id: 'c1', title: 'Shoes' }] as never}
             brands={[] as never}
-            initialData={
-               {
-                  id: 'p1',
-                  title: 'Shoe',
-                  description: 'Blue',
-                  price: 100,
-                  discount: 0,
-                  images: ['https://cdn/a.png'],
-                  isFeatured: false,
-                  isAvailable: true,
-                  brandId: 'b1',
-                  categories: [{ id: 'c1' }],
-               } as never
-            }
+            initialData={{
+               id: 'p1',
+               title: 'Shoe',
+               description: 'Blue',
+               price: 100,
+               discount: 0,
+               images: ['https://cdn/a.png'],
+               isFeatured: false,
+               isAvailable: true,
+               brandId: 'b1',
+               categories: [{ id: 'c1' }],
+            }}
          />
       )
 
@@ -200,9 +196,7 @@ describe('admin product form image list', () => {
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
-      await user().click(
-         screen.getByRole('button', { name: 'ذخیره و انتشار' })
-      )
+      await user().click(screen.getByRole('button', { name: 'ذخیره و انتشار' }))
 
       await waitFor(() => {
          expect(hot.error).toHaveBeenCalledWith(

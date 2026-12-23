@@ -96,8 +96,20 @@ describe('empty admin collections still render their headings', () => {
          'هنوز محصولی ثبت نشده',
          ProductsPage,
       ],
-      ['users', () => prismaMock.user.findMany, 'کاربران (۰)', 'هنوز حسابی ثبت نشده است.', UsersPage],
-      ['orders', () => prismaMock.order.findMany, 'سفارش‌ها (۰)', 'هنوز سفارشی ثبت نشده', OrdersPage],
+      [
+         'users',
+         () => prismaMock.user.findMany,
+         'کاربران (۰)',
+         'هنوز حسابی ثبت نشده است.',
+         UsersPage,
+      ],
+      [
+         'orders',
+         () => prismaMock.order.findMany,
+         'سفارش‌ها (۰)',
+         'هنوز سفارشی ثبت نشده',
+         OrdersPage,
+      ],
       [
          'payments',
          () => prismaMock.payment.findMany,
@@ -134,10 +146,9 @@ describe('empty storefront listings reveal their empty states', () => {
       expect(
          screen.getByRole('heading', { name: 'جزئیات کوچک، زیبایی ماندگار' })
       ).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'مشاهده فروشگاه' })).toHaveAttribute(
-         'href',
-         '/products'
-      )
+      expect(
+         screen.getByRole('link', { name: 'مشاهده فروشگاه' })
+      ).toHaveAttribute('href', '/products')
    })
 
    it('products page falls back to its empty catalogue panel', async () => {
@@ -309,9 +320,11 @@ describe('admin form upload and delete wiring', () => {
    it('banner form clears the image through the upload widget', () => {
       render(
          <BannerForm
-            initialData={
-               { id: 'b1', label: 'Sale', image: 'https://cdn/x.png' } as never
-            }
+            initialData={{
+               id: 'b1',
+               label: 'Sale',
+               image: 'https://cdn/x.png',
+            }}
          />
       )
 
@@ -331,7 +344,10 @@ describe('admin form upload and delete wiring', () => {
          .find((button) => button.className.includes('destructive'))
       expect(removeButton).toBeUndefined()
 
-      await user().type(screen.getByPlaceholderText('مثلاً حراج زمستانه'), 'Sale')
+      await user().type(
+         screen.getByPlaceholderText('مثلاً حراج زمستانه'),
+         'Sale'
+      )
       vi.unstubAllGlobals()
    })
 
@@ -356,9 +372,7 @@ describe('admin form upload and delete wiring', () => {
 
       render(
          <CategoryForm
-            initialData={
-               { id: 'c1', title: 'Shoes', description: 'b1' } as never
-            }
+            initialData={{ id: 'c1', title: 'Shoes', description: 'b1' }}
          />
       )
 
@@ -415,9 +429,8 @@ describe('wishlist heart while the request is in flight', () => {
          vi.fn(() => pending)
       )
 
-      const { WishlistHeart } = await import(
-         '@/components/product/wishlist-heart'
-      )
+      const { WishlistHeart } =
+         await import('@/components/product/wishlist-heart')
       render(<WishlistHeart productId="p1" />)
 
       await waitFor(() => expect(screen.getByRole('button')).toBeDisabled())

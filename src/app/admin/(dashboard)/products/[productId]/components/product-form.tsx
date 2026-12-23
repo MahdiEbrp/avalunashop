@@ -91,6 +91,8 @@ const STEP_LABEL_KEYS = {
 const FORM_STEPS = wizardSteps.length
 
 interface ProductFormProps {
+   // `null` is the create-form state; retain it explicitly for generated Prisma types.
+   // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- generated Prisma type is unavailable to local lint without postinstall
    initialData: ProductWizardData | null
    categories: Category[]
    brands: Brand[]

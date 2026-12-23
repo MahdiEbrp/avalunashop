@@ -9,7 +9,7 @@ import { cache } from 'react'
  * Aggregation stays in PostgreSQL: no unbounded product-id lists in the client.
  * UNION, rather than UNION ALL, also makes malformed cycles terminate.
  */
-async function loadStorefrontCategories(): Promise<StorefrontCategory[]> {
+function loadStorefrontCategories(): Promise<StorefrontCategory[]> {
    return prisma.$queryRaw<StorefrontCategory[]>`
       WITH RECURSIVE visible AS (
          SELECT "id", "title", "image", "parentId", "sortOrder"

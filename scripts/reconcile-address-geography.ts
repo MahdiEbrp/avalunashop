@@ -33,7 +33,7 @@ export async function reconcileAddressGeography() {
             const result = await reconcileOne(address, location, apply)
             if (result.matched) matched++
             else unresolved++
-            updated += result.updated
+            updated = updated + Number(result.updated)
          }
          cursor = batch.at(-1)?.id
       }

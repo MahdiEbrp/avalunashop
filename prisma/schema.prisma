@@ -241,6 +241,16 @@ model MailSetting {
 /// with a reader behind it; an operator may change its value but may not delete
 /// it out from under the module that reads it. Everything else an operator adds
 /// here is theirs to edit and remove.
+/// Internal audit ledger for the additive SQL deploy scripts. Including it in
+/// the Prisma schema prevents `prisma db push` from treating its recorded rows
+/// as an unknown table to drop.
+model SqlMigration {
+  name      String   @id
+  appliedAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("_SqlMigration")
+}
+
 model AppSetting {
    id             String         @id @default(cuid())
    /// Stable lookup name, e.g. `tabapay-merchant-key` or `store-name`.
@@ -502,6 +512,8 @@ model AttributeOption {
   definition AttributeDefinition       @relation(fields: [definitionId], references: [id], onDelete: Cascade)
   values     ProductAttributeValue[]
 
+  /// Required by the composite ProductAttributeValue option/definition FK.
+  @@unique([id, definitionId], map: "AttributeOption_id_definitionId_key")
   @@unique([definitionId, value])
   @@index([definitionId, sortOrder])
 }
@@ -542,7 +554,7 @@ model ProductAttributeValue {
 
   product    Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
   definition AttributeDefinition  @relation(fields: [definitionId], references: [id], onDelete: Cascade)
-  option     AttributeOption?     @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  option     AttributeOption?     @relation(fields: [optionId, definitionId], references: [id, definitionId], onDelete: Cascade, map: "ProductAttributeValue_option_matches_definition")
 
   createdAt DateTime @default(now())
 

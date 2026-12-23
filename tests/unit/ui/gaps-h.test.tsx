@@ -64,9 +64,11 @@ describe('banner form image field', () => {
    it('removes the current image through the upload control', async () => {
       render(
          <BannerForm
-            initialData={
-               { id: 'b1', label: 'Sale', image: 'https://cdn/x.png' } as never
-            }
+            initialData={{
+               id: 'b1',
+               label: 'Sale',
+               image: 'https://cdn/x.png',
+            }}
          />
       )
 
@@ -91,9 +93,11 @@ describe('banner form image field', () => {
    it('closes the delete confirmation without deleting', async () => {
       render(
          <BannerForm
-            initialData={
-               { id: 'b1', label: 'Sale', image: 'https://cdn/x.png' } as never
-            }
+            initialData={{
+               id: 'b1',
+               label: 'Sale',
+               image: 'https://cdn/x.png',
+            }}
          />
       )
 
@@ -128,9 +132,7 @@ describe('category form delete confirmation', () => {
    it('closes the confirmation without deleting', async () => {
       render(
          <CategoryForm
-            initialData={
-               { id: 'c1', title: 'Shoes', description: 'b1' } as never
-            }
+            initialData={{ id: 'c1', title: 'Shoes', description: 'b1' }}
          />
       )
 
@@ -145,9 +147,7 @@ describe('category form delete confirmation', () => {
    it('closes the confirmation without deleting', async () => {
       render(
          <CategoryForm
-            initialData={
-               { id: 'c1', title: 'Shoes', description: 'b1' } as never
-            }
+            initialData={{ id: 'c1', title: 'Shoes', description: 'b1' }}
          />
       )
 
@@ -164,20 +164,18 @@ describe('product form delete confirmation', () => {
          <ProductForm
             categories={[{ id: 'c1', title: 'Shoes' }] as never}
             brands={[] as never}
-            initialData={
-               {
-                  id: 'p1',
-                  title: 'Shoe',
-                  description: 'Blue',
-                  price: 100,
-                  discount: 0,
-                  images: ['https://cdn/a.png'],
-                  isFeatured: false,
-                  isAvailable: true,
-                  brandId: 'b1',
-                  categories: [{ id: 'c1' }],
-               } as never
-            }
+            initialData={{
+               id: 'p1',
+               title: 'Shoe',
+               description: 'Blue',
+               price: 100,
+               discount: 0,
+               images: ['https://cdn/a.png'],
+               isFeatured: false,
+               isAvailable: true,
+               brandId: 'b1',
+               categories: [{ id: 'c1' }],
+            }}
          />
       )
 

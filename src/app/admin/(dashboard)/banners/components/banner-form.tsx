@@ -11,12 +11,6 @@ import {
 } from '@/components/admin/ui/dialog'
 import { Form } from '@/components/admin/ui/form'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
-import type { BannerCategoryOption } from './banner-form-fields'
-import { BannerFormFields } from './banner-form-fields'
-import {
-   type BannerFormValues,
-   bannerFormSchema,
-} from './banner-form-schema'
 import type { BannerWithIncludes } from '@/types/prisma'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash } from 'lucide-react'
@@ -26,7 +20,13 @@ import { useEffect, useState } from 'react'
 import { type Resolver, useForm } from 'react-hook-form'
 import { toast } from 'react-hot-toast'
 
+import type { BannerCategoryOption } from './banner-form-fields'
+import { BannerFormFields } from './banner-form-fields'
+import { type BannerFormValues, bannerFormSchema } from './banner-form-schema'
+
 interface BannerFormProps {
+   // `null` is a meaningful create-form state; Prisma output types are generated during install.
+   // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- generated Prisma type is unavailable to local lint without postinstall
    initialData: BannerWithIncludes | null
    categories?: BannerCategoryOption[]
    /** When true, renders inline (page) instead of inside the dialog. */
@@ -65,7 +65,9 @@ export const BannerForm: React.FC<BannerFormProps> = ({
    const toastMessage = initialData ? t('updatedToast') : t('createdToast')
 
    const form = useForm<BannerFormValues>({
-      resolver: zodResolver(bannerFormSchema) as unknown as Resolver<BannerFormValues>,
+      resolver: zodResolver(
+         bannerFormSchema
+      ) as unknown as Resolver<BannerFormValues>,
       defaultValues: {
          label: initialData?.label ?? '',
          image: initialData?.image ?? '',
@@ -73,7 +75,9 @@ export const BannerForm: React.FC<BannerFormProps> = ({
          linkUrl: initialData?.linkUrl ?? null,
          isActive: initialData?.isActive ?? true,
          sortOrder: initialData?.sortOrder ?? 0,
-         categoryIds: (initialData?.categories ?? []).map((category) => category.id),
+         categoryIds: (initialData?.categories ?? []).map(
+            (category) => category.id
+         ),
       },
    })
    useUnsavedChangesGuard(form.formState.isDirty && !loading && dialogOpen)
@@ -88,7 +92,9 @@ export const BannerForm: React.FC<BannerFormProps> = ({
          linkUrl: initialData?.linkUrl ?? null,
          isActive: initialData?.isActive ?? true,
          sortOrder: initialData?.sortOrder ?? 0,
-         categoryIds: (initialData?.categories ?? []).map((category) => category.id),
+         categoryIds: (initialData?.categories ?? []).map(
+            (category) => category.id
+         ),
       })
       /* eslint-disable-next-line react-hooks/exhaustive-deps -- form.reset keeps a stable identity; re-seed only when the open target changes */
    }, [dialogOpen, initialData])
@@ -209,10 +215,19 @@ export const BannerForm: React.FC<BannerFormProps> = ({
                }}
                className="space-y-6"
             >
-               <BannerFormFields form={form} categories={categories} disabled={loading} />
+               <BannerFormFields
+                  form={form}
+                  categories={categories}
+                  disabled={loading}
+               />
                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
                   {isDialog ? (
-                     <Button type="button" variant="ghost" disabled={loading} onClick={closeDialog}>
+                     <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={loading}
+                        onClick={closeDialog}
+                     >
                         {commonT('cancel')}
                      </Button>
                   ) : null}

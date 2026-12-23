@@ -80,14 +80,19 @@ function paymentNumber(value: string | undefined): number | undefined {
 const TEHRAN_START = 'T00:00:00.000+03:30'
 const TEHRAN_END = 'T23:59:59.999+03:30'
 
-function isoDate(value: string | undefined, endOfDay: boolean): Date | undefined {
+function isoDate(
+   value: string | undefined,
+   endOfDay: boolean
+): Date | undefined {
    if (!value || !ISO_DATE.test(value)) return undefined
    const parsed = new Date(`${value}${endOfDay ? TEHRAN_END : TEHRAN_START}`)
 
    return Number.isNaN(parsed.getTime()) ? undefined : parsed
 }
 
-function statusFilter(value: string | undefined): PaymentStatusFilter | undefined {
+function statusFilter(
+   value: string | undefined
+): PaymentStatusFilter | undefined {
    if (value && STATUSES.has(value as PaymentStatusFilter)) {
       return value as PaymentStatusFilter
    }
@@ -107,9 +112,7 @@ export function parsePaymentsQuery(
    const toInput = isoDate(params.to, true)
    /* A reversed range (from after to) is swapped instead of matching nothing. */
    const swapped = Boolean(
-      fromInput &&
-         toInput &&
-         fromInput.getTime() > toInput.getTime()
+      fromInput && toInput && fromInput.getTime() > toInput.getTime()
    )
    const from = swapped ? isoDate(params.to, false) : fromInput
    const to = swapped ? isoDate(params.from, true) : toInput
@@ -123,7 +126,10 @@ export function parsePaymentsQuery(
       from,
       to,
       sort,
-      page: Number.isFinite(requestedPage) && requestedPage >= 1 ? requestedPage : 1,
+      page:
+         Number.isFinite(requestedPage) && requestedPage >= 1
+            ? requestedPage
+            : 1,
    }
 }
 
@@ -136,7 +142,10 @@ export function getPaymentBy(
    return { createdAt: 'desc' }
 }
 
-function buildPayableFilter(query: PaymentsQuery): Prisma.IntFilter | undefined {
+// eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- generated Prisma type is unavailable to local lint without postinstall
+function buildPayableFilter(
+   query: PaymentsQuery
+): Prisma.IntFilter | undefined {
    const hasMin = query.minAmount !== undefined
    const hasMax = query.maxAmount !== undefined
    if (!hasMin && !hasMax) return undefined
@@ -147,7 +156,9 @@ function buildPayableFilter(query: PaymentsQuery): Prisma.IntFilter | undefined 
    }
 }
 
-export function buildPaymentWhere(query: PaymentsQuery): Prisma.PaymentWhereInput {
+export function buildPaymentWhere(
+   query: PaymentsQuery
+): Prisma.PaymentWhereInput {
    const where: Prisma.PaymentWhereInput = {}
    if (query.q) {
       where.user = { name: { contains: query.q, mode: 'insensitive' } }
@@ -170,18 +181,24 @@ export function buildPaymentWhere(query: PaymentsQuery): Prisma.PaymentWhereInpu
 export const hasActivePaymentFilters = (query: PaymentsQuery): boolean =>
    Boolean(
       query.q ||
-         query.number !== undefined ||
-         query.status ||
-         query.minAmount !== undefined ||
-         query.maxAmount !== undefined ||
-         query.from ||
-         query.to
+      query.number !== undefined ||
+      query.status ||
+      query.minAmount !== undefined ||
+      query.maxAmount !== undefined ||
+      query.from ||
+      query.to
    )
 
 /** Raw-params page URL helper shared by the page footer links. */
-export function buildPaymentsPageUrl(params: PaymentsSearchParams, page: number) {
+export function buildPaymentsPageUrl(
+   params: PaymentsSearchParams,
+   page: number
+) {
    const query = new URLSearchParams()
-   for (const [key, value] of Object.entries({ ...params, page: String(page) })) {
+   for (const [key, value] of Object.entries({
+      ...params,
+      page: String(page),
+   })) {
       if (value) query.set(key, value)
    }
 

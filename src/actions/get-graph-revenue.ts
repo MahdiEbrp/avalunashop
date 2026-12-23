@@ -30,7 +30,7 @@ export const getGraphRevenue = async (): Promise<GraphData[]> => {
    const monthlyRevenue = Array.from({ length: 12 }, () => 0)
 
    for (const order of paidOrders) {
-      monthlyRevenue[getMonth(order.createdAt)] += order.payable
+      monthlyRevenue[getMonth(order.createdAt)] += Number(order.payable)
    }
 
    return eachMonthOfInterval({

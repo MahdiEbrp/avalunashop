@@ -15,6 +15,7 @@
  */
 import { GET } from '@/app/api/admin/users/export/route'
 
+import { prismaMock as db } from '../support/db'
 import {
    ADMIN,
    get,
@@ -22,8 +23,6 @@ import {
    prismaMock,
    silenceConsole,
 } from './helpers'
-
-import { prismaMock as db } from '../support/db'
 
 const consumeAll = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/prisma', () =>

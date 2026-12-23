@@ -3,9 +3,8 @@
  * independent query bundle so sections can fail in isolation (see
  * `src/lib/settle.ts`) — no function here throws on its own.
  */
+import { type DashboardRange, bucketIndexFor } from '@/lib/dashboard-range'
 import prisma from '@/lib/prisma'
-
-import { bucketIndexFor, type DashboardRange } from '@/lib/dashboard-range'
 
 export interface RevenuePoint {
    label: string
@@ -52,18 +51,22 @@ export const getRevenueOverview = async (
       Math.min(Math.max(index, 0), points.length - 1)
 
    for (const order of currentPaid) {
-      points[clamp(bucketIndexFor(range, order.createdAt))].current +=
+      points[clamp(bucketIndexFor(range, order.createdAt))].current += Number(
          order.payable
+      )
    }
    for (const order of previousPaid) {
       points[
          clamp(bucketIndexFor(range, order.createdAt, range.previousFrom))
-      ].previous += order.payable
+      ].previous += Number(order.payable)
    }
 
-   const currentTotal = currentPaid.reduce((sum, order) => sum + order.payable, 0)
+   const currentTotal = currentPaid.reduce(
+      (sum, order) => Number(sum) + Number(order.payable),
+      0
+   )
    const previousTotal = previousPaid.reduce(
-      (sum, order) => sum + order.payable,
+      (sum, order) => Number(sum) + Number(order.payable),
       0
    )
 
@@ -181,24 +184,28 @@ export const getNeedsAttention = async (
       now.getTime() - FAILED_PAYMENT_WINDOW_DAYS * 24 * 60 * 60 * 1000
    )
 
-   const [pendingProcessing, delayedShipments, failedPayments, lowStockProducts] =
-      await Promise.all([
-         prisma.order.count({
-            where: { status: 'Processing', createdAt: { gte: delayedBefore } },
-         }),
-         prisma.order.count({
-            where: { status: 'Processing', createdAt: { lt: delayedBefore } },
-         }),
-         prisma.payment.count({
-            where: {
-               status: { in: ['Failed', 'Denied'] },
-               createdAt: { gte: failedSince },
-            },
-         }),
-         prisma.product.count({
-            where: { isAvailable: true, stock: { lte: LOW_STOCK_THRESHOLD } },
-         }),
-      ])
+   const [
+      pendingProcessing,
+      delayedShipments,
+      failedPayments,
+      lowStockProducts,
+   ] = await Promise.all([
+      prisma.order.count({
+         where: { status: 'Processing', createdAt: { gte: delayedBefore } },
+      }),
+      prisma.order.count({
+         where: { status: 'Processing', createdAt: { lt: delayedBefore } },
+      }),
+      prisma.payment.count({
+         where: {
+            status: { in: ['Failed', 'Denied'] },
+            createdAt: { gte: failedSince },
+         },
+      }),
+      prisma.product.count({
+         where: { isAvailable: true, stock: { lte: LOW_STOCK_THRESHOLD } },
+      }),
+   ])
 
    return {
       pendingProcessing,

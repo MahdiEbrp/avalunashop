@@ -20,7 +20,7 @@ vi.mock('@/lib/media-provider', async (importOriginal) => {
    const actual = await importOriginal<typeof import('@/lib/media-provider')>()
    return {
       ...actual,
-      deleteProviderMedia: vi.fn().mockResolvedValue(),
+      deleteProviderMedia: vi.fn(() => Promise.resolve()),
    }
 })
 

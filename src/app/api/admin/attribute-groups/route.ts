@@ -1,6 +1,6 @@
 import { CATALOG_TAG } from '@/lib/catalog'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -27,7 +27,8 @@ const isUniqueViolation = (error: unknown): boolean =>
    error.code === 'P2002'
 
 export async function GET(req: Request) {
-   if (!(await requirePermission(req, 'attribute-groups', 'read'))) return forbidden()
+   if (!(await requirePermission(req, 'attribute-groups', 'read')))
+      return forbidden()
 
    try {
       const groups = await prisma.attributeGroup.findMany({
@@ -52,7 +53,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-   if (!(await requirePermission(req, 'attribute-groups', 'write'))) return forbidden()
+   if (!(await requirePermission(req, 'attribute-groups', 'write')))
+      return forbidden()
 
    try {
       const input = createSchema.parse(await req.json())
@@ -75,7 +77,7 @@ export async function POST(req: Request) {
          const highest = await prisma.attributeGroup.aggregate({
             _max: { sortOrder: true },
          })
-         sortOrder = (highest._max.sortOrder ?? -1) + 1
+         sortOrder = Number(highest._max.sortOrder ?? -1) + 1
       }
 
       const group = await prisma.attributeGroup.create({

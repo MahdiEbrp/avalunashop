@@ -82,7 +82,10 @@ function orderNumber(value: string | undefined): number | undefined {
 const TEHRAN_START = 'T00:00:00.000+03:30'
 const TEHRAN_END = 'T23:59:59.999+03:30'
 
-function isoDate(value: string | undefined, endOfDay: boolean): Date | undefined {
+function isoDate(
+   value: string | undefined,
+   endOfDay: boolean
+): Date | undefined {
    if (!value || !ISO_DATE.test(value)) return undefined
    const parsed = new Date(`${value}${endOfDay ? TEHRAN_END : TEHRAN_START}`)
 
@@ -107,9 +110,7 @@ export function parseOrdersQuery(params: OrdersSearchParams): OrdersQuery {
    const toInput = isoDate(params.to, true)
    /* A reversed range (from after to) is swapped instead of matching nothing. */
    const swapped = Boolean(
-      fromInput &&
-         toInput &&
-         fromInput.getTime() > toInput.getTime()
+      fromInput && toInput && fromInput.getTime() > toInput.getTime()
    )
    const from = swapped ? isoDate(params.to, false) : fromInput
    const to = swapped ? isoDate(params.from, true) : toInput
@@ -126,18 +127,24 @@ export function parseOrdersQuery(params: OrdersSearchParams): OrdersQuery {
       from,
       to,
       sort,
-      page: Number.isFinite(requestedPage) && requestedPage >= 1 ? requestedPage : 1,
+      page:
+         Number.isFinite(requestedPage) && requestedPage >= 1
+            ? requestedPage
+            : 1,
    }
 }
 
-export function getOrderBy(sort: OrdersQuery['sort']): Prisma.OrderOrderByWithRelationInput {
+export function getOrderBy(
+   sort: OrdersQuery['sort']
+): Prisma.OrderOrderByWithRelationInput {
    if (sort === 'highest_payable') return { payable: 'desc' }
    if (sort === 'lowest_payable') return { payable: 'asc' }
 
    return { createdAt: 'desc' }
 }
 
-function buildPayableFilter(query: OrdersQuery): Prisma.FloatFilter | undefined {
+// eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- generated Prisma type is unavailable to local lint without postinstall
+function buildPayableFilter(query: OrdersQuery): Prisma.IntFilter | undefined {
    const hasMin = query.minPayable !== undefined
    const hasMax = query.maxPayable !== undefined
    if (!hasMin && !hasMax) return undefined
@@ -203,21 +210,24 @@ export function buildOrderWhere(query: OrdersQuery): Prisma.OrderWhereInput {
 export const hasActiveOrderFilters = (query: OrdersQuery): boolean =>
    Boolean(
       query.userId ||
-         query.q ||
-         query.number !== undefined ||
-         query.isPaid !== undefined ||
-         query.brand ||
-         query.category ||
-         query.minPayable !== undefined ||
-         query.maxPayable !== undefined ||
-         query.from ||
-         query.to
+      query.q ||
+      query.number !== undefined ||
+      query.isPaid !== undefined ||
+      query.brand ||
+      query.category ||
+      query.minPayable !== undefined ||
+      query.maxPayable !== undefined ||
+      query.from ||
+      query.to
    )
 
 /** Raw-params page URL helper shared by the page footer links. */
 export function buildOrdersPageUrl(params: OrdersSearchParams, page: number) {
    const query = new URLSearchParams()
-   for (const [key, value] of Object.entries({ ...params, page: String(page) })) {
+   for (const [key, value] of Object.entries({
+      ...params,
+      page: String(page),
+   })) {
       if (value) query.set(key, value)
    }
 

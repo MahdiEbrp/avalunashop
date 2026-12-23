@@ -79,7 +79,7 @@ export const USER_DETAIL_SELECT = {
 /** The order history tab: one page of headers, no line items. */
 export const USER_ORDERS_PAGE_SIZE = 20
 
-export async function loadUser(userId: string) {
+export function loadUser(userId: string) {
    return prisma.user.findUnique({
       where: { id: userId },
       select: USER_DETAIL_SELECT,
@@ -150,7 +150,10 @@ export async function loadRelation(
    | { kind: 'payments'; rows: PaymentRow[] }
    | { kind: 'reviews'; rows: ReviewRow[] }
 > {
-   const newest = { orderBy: { createdAt: 'desc' as const }, take: RELATION_PAGE_SIZE }
+   const newest = {
+      orderBy: { createdAt: 'desc' as const },
+      take: RELATION_PAGE_SIZE,
+   }
 
    switch (tab) {
       case 'addresses': {
