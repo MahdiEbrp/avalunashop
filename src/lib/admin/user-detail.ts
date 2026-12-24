@@ -93,7 +93,7 @@ export const USER_DETAIL_SELECT = {
 /** The order history tab: one page of headers, no line items. */
 export const USER_ORDERS_PAGE_SIZE = 20
 
-export async function loadUser(userId: string) {
+export function loadUser(userId: string) {
    return prisma.user.findUnique({
       where: { id: userId },
       select: USER_DETAIL_SELECT,

@@ -126,7 +126,7 @@ export default async function UsersPage({
                {
                   id: CONTRACT_TOTAL,
                   label: t('statsTotal'),
-                  value: nf.format(totalUsers + totalAdmins),
+                  value: nf.format(Number(totalUsers) + Number(totalAdmins)),
                   icon: UsersIcon,
                },
                {
@@ -167,7 +167,7 @@ export default async function UsersPage({
          <SegmentTabs
             active={query.type ?? CONTRACT_ALL}
             counts={{
-               all: totalUsers + totalAdmins,
+               all: Number(totalUsers) + Number(totalAdmins),
                customers: totalUsers,
                admins: totalAdmins,
                banned,

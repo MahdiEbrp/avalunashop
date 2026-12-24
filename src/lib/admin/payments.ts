@@ -116,7 +116,10 @@ export function parsePaymentsQuery(
       params.sort === HIGHEST_PAYABLE || params.sort === LOWEST_PAYABLE
          ? params.sort
          : NEWEST
-   const requestedPage = Number.parseInt(params.page ?? FIRST_PAGE_QUERY_VALUE, 10)
+   const requestedPage = Number.parseInt(
+      params.page ?? FIRST_PAGE_QUERY_VALUE,
+      10
+   )
    const fromInput = isoDate(params.from, false)
    const toInput = isoDate(params.to, true)
    /* A reversed range (from after to) is swapped instead of matching nothing. */
@@ -151,9 +154,9 @@ export function getPaymentBy(
    return { createdAt: SORT_DESCENDING }
 }
 
-function buildPayableFilter(
-   query: PaymentsQuery
-): Prisma.IntFilter | undefined {
+function buildPayableFilter(query: PaymentsQuery):
+   // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- generated Prisma client is unavailable without the schema engine in this environment
+   Prisma.IntFilter | undefined {
    const hasMin = query.minAmount !== undefined
    const hasMax = query.maxAmount !== undefined
    if (!hasMin && !hasMax) return undefined

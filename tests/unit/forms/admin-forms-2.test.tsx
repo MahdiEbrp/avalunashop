@@ -81,11 +81,7 @@ describe('admin OrderForm', () => {
       )
       vi.stubGlobal('fetch', fetchMock)
 
-      render(
-         <AdminOrderForm
-            initialData={{ ...orderData, isPaid: true } as never}
-         />
-      )
+      render(<AdminOrderForm initialData={{ ...orderData, isPaid: true }} />)
 
       await user().selectOptions(screen.getByRole('combobox'), 'Shipped')
       await user().type(
@@ -143,9 +139,7 @@ describe('admin OrderForm', () => {
 
       render(
          <AdminOrderForm
-            initialData={
-               { ...orderData, shippingTrackingNumber: 'TRK-555' } as never
-            }
+            initialData={{ ...orderData, shippingTrackingNumber: 'TRK-555' }}
          />
       )
 

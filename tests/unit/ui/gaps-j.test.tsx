@@ -25,7 +25,6 @@ vi.mock('react-hot-toast', () => ({
 
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
 
-
 describe('brand form delete failure', () => {
    it('hints about attached products', async () => {
       const { toast } = await import('react-hot-toast')
@@ -86,20 +85,18 @@ describe('product form delete failure', () => {
          <ProductForm
             categories={[{ id: 'c1', title: 'Shoes' }] as never}
             brands={[] as never}
-            initialData={
-               {
-                  id: 'p1',
-                  title: 'Shoe',
-                  description: 'Blue',
-                  price: 100,
-                  discount: 0,
-                  images: ['https://cdn/a.png'],
-                  isFeatured: false,
-                  isAvailable: true,
-                  brandId: 'b1',
-                  categories: [{ id: 'c1' }],
-               } as never
-            }
+            initialData={{
+               id: 'p1',
+               title: 'Shoe',
+               description: 'Blue',
+               price: 100,
+               discount: 0,
+               images: ['https://cdn/a.png'],
+               isFeatured: false,
+               isAvailable: true,
+               brandId: 'b1',
+               categories: [{ id: 'c1' }],
+            }}
          />
       )
 

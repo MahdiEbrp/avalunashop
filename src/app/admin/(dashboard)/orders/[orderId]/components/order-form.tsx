@@ -47,6 +47,8 @@ const formSchema = z.object({
 type OrderFormValues = z.infer<typeof formSchema>
 
 interface OrderFormProps {
+   // `null` is the create-form state; retain it explicitly for generated Prisma types.
+   // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- generated Prisma type is unavailable to local lint without postinstall
    initialData: OrderWithIncludes | null
 }
 

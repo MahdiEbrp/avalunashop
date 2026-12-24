@@ -12,7 +12,7 @@ const STOREFRONT_CATEGORY_TREE_V1 = 'storefront-category-tree-v1' as const
  * Aggregation stays in PostgreSQL: no unbounded product-id lists in the client.
  * UNION, rather than UNION ALL, also makes malformed cycles terminate.
  */
-async function loadStorefrontCategories(): Promise<StorefrontCategory[]> {
+function loadStorefrontCategories(): Promise<StorefrontCategory[]> {
    const storefrontCategorySql = Prisma.sql`
       WITH RECURSIVE visible AS (
          SELECT "id", "title", "image", "parentId", "sortOrder"

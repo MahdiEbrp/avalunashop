@@ -41,25 +41,23 @@ describe('admin product form image list', () => {
    it('appends an upload and removes it again', async () => {
       render(
          <ProductForm
-            categories={[{ id: 'c1', title: 'Shoes' }] as never}
-            brands={[{ id: 'b1', title: 'Acme' }] as never}
-            initialData={
-               {
-                  id: 'p1',
-                  title: 'Shoe',
-                  description: 'Blue',
-                  price: 100,
-                  discount: 0,
-                  /* `stock` is required by the pricing step; without it the
+            categories={[{ id: 'c1', title: 'Shoes' }]}
+            brands={[{ id: 'b1', title: 'Acme' }]}
+            initialData={{
+               id: 'p1',
+               title: 'Shoe',
+               description: 'Blue',
+               price: 100,
+               discount: 0,
+               /* `stock` is required by the pricing step; without it the
                      walk stalls there, which is the gate doing its job. */
-                  stock: 3,
-                  images: [],
-                  isFeatured: false,
-                  isAvailable: true,
-                  brandId: 'b1',
-                  categories: [{ id: 'c1', title: 'Shoes' }],
-               } as never
-            }
+               stock: 3,
+               images: [],
+               isFeatured: false,
+               isAvailable: true,
+               brandId: 'b1',
+               categories: [{ id: 'c1', title: 'Shoes' }],
+            }}
          />
       )
 
@@ -133,22 +131,20 @@ describe('admin product form image list', () => {
 
       render(
          <ProductForm
-            categories={[{ id: 'c1', title: 'Shoes' }] as never}
-            brands={[] as never}
-            initialData={
-               {
-                  id: 'p1',
-                  title: 'Shoe',
-                  description: 'Blue',
-                  price: 100,
-                  discount: 0,
-                  images: ['https://cdn/a.png'],
-                  isFeatured: false,
-                  isAvailable: true,
-                  brandId: 'b1',
-                  categories: [{ id: 'c1' }],
-               } as never
-            }
+            categories={[{ id: 'c1', title: 'Shoes' }]}
+            brands={[]}
+            initialData={{
+               id: 'p1',
+               title: 'Shoe',
+               description: 'Blue',
+               price: 100,
+               discount: 0,
+               images: ['https://cdn/a.png'],
+               isFeatured: false,
+               isAvailable: true,
+               brandId: 'b1',
+               categories: [{ id: 'c1' }],
+            }}
          />
       )
 

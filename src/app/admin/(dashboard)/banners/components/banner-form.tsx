@@ -40,6 +40,8 @@ const DELETE_2 = 'delete' as const
 const CANCEL = 'cancel' as const
 
 interface BannerFormProps {
+   // Prisma's generated type is absent until postinstall in this workspace.
+   // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- null is a meaningful create-form state
    initialData: BannerWithIncludes | null
    categories?: BannerCategoryOption[]
    /** When true, renders inline (page) instead of inside the dialog. */

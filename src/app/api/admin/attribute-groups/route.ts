@@ -97,7 +97,7 @@ async function POSTImpl(req: Request) {
          const highest = await prisma.attributeGroup.aggregate({
             _max: { sortOrder: true },
          })
-         sortOrder = (highest._max.sortOrder ?? -1) + 1
+         sortOrder = Number(highest._max.sortOrder ?? -1) + 1
       }
 
       const group = await prisma.attributeGroup.create({

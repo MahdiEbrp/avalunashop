@@ -116,7 +116,10 @@ export function parseOrdersQuery(params: OrdersSearchParams): OrdersQuery {
       params.sort === HIGHEST_PAYABLE || params.sort === LOWEST_PAYABLE
          ? params.sort
          : NEWEST
-   const requestedPage = Number.parseInt(params.page ?? FIRST_PAGE_QUERY_VALUE, 10)
+   const requestedPage = Number.parseInt(
+      params.page ?? FIRST_PAGE_QUERY_VALUE,
+      10
+   )
    const fromInput = isoDate(params.from, false)
    const toInput = isoDate(params.to, true)
    /* A reversed range (from after to) is swapped instead of matching nothing. */
@@ -154,9 +157,9 @@ export function getOrderBy(
    return { createdAt: SORT_DESCENDING }
 }
 
-function buildPayableFilter(
-   query: OrdersQuery
-): Prisma.FloatFilter | undefined {
+function buildPayableFilter(query: OrdersQuery):
+   // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- generated Prisma client is unavailable without the schema engine in this environment
+   Prisma.FloatFilter | undefined {
    const hasMin = query.minPayable !== undefined
    const hasMax = query.maxPayable !== undefined
    if (!hasMin && !hasMax) return undefined

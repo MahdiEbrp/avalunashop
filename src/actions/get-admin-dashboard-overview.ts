@@ -66,21 +66,22 @@ export const getRevenueOverview = async (
       Math.min(Math.max(index, 0), points.length - 1)
 
    for (const order of currentPaid) {
-      points[clamp(bucketIndexFor(range, order.createdAt))].current +=
+      points[clamp(bucketIndexFor(range, order.createdAt))].current += Number(
          order.payable
+      )
    }
    for (const order of previousPaid) {
       points[
          clamp(bucketIndexFor(range, order.createdAt, range.previousFrom))
-      ].previous += order.payable
+      ].previous += Number(order.payable)
    }
 
    const currentTotal = currentPaid.reduce(
-      (sum, order) => sum + order.payable,
+      (sum, order) => Number(sum) + Number(order.payable),
       0
    )
    const previousTotal = previousPaid.reduce(
-      (sum, order) => sum + order.payable,
+      (sum, order) => Number(sum) + Number(order.payable),
       0
    )
 

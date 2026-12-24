@@ -8,5 +8,8 @@ export const getTotalRevenue = async () => {
       select: { payable: true },
    })
 
-   return paidOrders.reduce((total, order) => total + order.payable, 0)
+   return paidOrders.reduce(
+      (total, order) => Number(total) + Number(order.payable),
+      0
+   )
 }
