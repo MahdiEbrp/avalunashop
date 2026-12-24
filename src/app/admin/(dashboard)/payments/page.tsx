@@ -1,3 +1,4 @@
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import {
@@ -10,6 +11,10 @@ import {
    parsePaymentsQuery,
 } from '@/lib/admin/payments'
 import prisma from '@/lib/prisma'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { format } from 'date-fns-jalali'
 import {
    CheckCircle2Icon,
@@ -24,6 +29,21 @@ import { PaymentFilters } from './components/filters'
 import type { PaymentColumn } from './components/table'
 import { PaymentTable } from './components/table'
 
+const DATE_P_FORMAT = 'P' as const
+const CONTRACT_TOMAN = 'toman' as const
+const CONTRACT_EXPORTCOUNT = 'exportCount' as const
+const CONTRACT_XLSX = 'xlsx' as const
+const CONTRACT_CSV_SEMICOLON = 'csv-semicolon' as const
+const CONTRACT_CSV = 'csv' as const
+const CONTRACT_TOTAL = 'total' as const
+const CONTRACT_SUCCESSFUL = 'successful' as const
+const STATUS_SUCCESS = 'success' as const
+const CONTRACT_FAILED = 'failed' as const
+const STATUS_WARNING = 'warning' as const
+const CONTRACT_REVENUE = 'revenue' as const
+const PREVIOUS_TRANSLATION_KEY = 'previous' as const
+const NEXT_TRANSLATION_KEY = 'next' as const
+
 export const dynamic = 'force-dynamic'
 
 export default async function PaymentsPage({
@@ -34,8 +54,8 @@ export default async function PaymentsPage({
    const params = (await searchParams) ?? {}
    const query = parsePaymentsQuery(params)
    const [t, commonT] = await Promise.all([
-      getTranslations('adminPayments'),
-      getTranslations('common'),
+      getTranslations(MESSAGE_NAMESPACE.adminPayments),
+      getTranslations(MESSAGE_NAMESPACE.common),
    ])
    const where = buildPaymentWhere(query)
 
@@ -71,18 +91,18 @@ export default async function PaymentsPage({
    ])
 
    const totalPages = Math.max(1, Math.ceil(filteredCount / PAYMENTS_PAGE_SIZE))
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    /* Unit doubles default aggregate() to null — treat it as "nothing yet". */
    const successfulAmount = successfulAggregate?._sum?.payable ?? 0
    const formattedPayments: PaymentColumn[] = payments.map((payment) => {
-      const formattedDate = format(payment.createdAt, 'P')
+      const formattedDate = format(payment.createdAt, DATE_P_FORMAT)
 
       return {
          id: payment.id,
          number: t('paymentNumberItem', { number: nf.format(payment.number) }),
          status: payment.status,
          date: formattedDate,
-         payable: commonT('toman', {
+         payable: commonT(CONTRACT_TOMAN, {
             amount: nf.format(Math.round(payment.payable)),
          }),
       }
@@ -93,32 +113,48 @@ export default async function PaymentsPage({
          <AdminPageHeader
             title={t('pageTitle', { count: nf.format(filteredCount) })}
             description={t('pageDescription')}
+            actions={
+               <ExportMenu
+                  count={filteredCount}
+                  endpoint="/api/admin/payments/export"
+                  filename="payments.csv"
+                  label={commonT(CONTRACT_EXPORTCOUNT, {
+                     count: nf.format(filteredCount),
+                  })}
+                  formats={[
+                     CONTRACT_XLSX,
+                     CONTRACT_CSV_SEMICOLON,
+                     CONTRACT_CSV,
+                  ]}
+                  params={params}
+               />
+            }
          />
 
          <AdminStats
             items={[
                {
-                  id: 'total',
+                  id: CONTRACT_TOTAL,
                   label: t('statsTotal'),
                   value: nf.format(totalPayments),
                   icon: CreditCardIcon,
                },
                {
-                  id: 'successful',
+                  id: CONTRACT_SUCCESSFUL,
                   label: t('statsSuccess'),
                   value: nf.format(totalSuccessful),
-                  tone: 'success',
+                  tone: STATUS_SUCCESS,
                   icon: CheckCircle2Icon,
                },
                {
-                  id: 'failed',
+                  id: CONTRACT_FAILED,
                   label: t('statsFailed'),
                   value: nf.format(totalFailed),
-                  tone: 'warning',
+                  tone: STATUS_WARNING,
                   icon: TriangleAlertIcon,
                },
                {
-                  id: 'revenue',
+                  id: CONTRACT_REVENUE,
                   label: t('statsRevenue'),
                   value: nf.format(Math.round(successfulAmount)),
                   icon: WalletIcon,
@@ -146,14 +182,14 @@ export default async function PaymentsPage({
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={buildPaymentsPageUrl(params, query.page - 1)}
                   >
-                     {commonT('previous')}
+                     {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </Link>
                ) : (
                   <span
                      aria-disabled="true"
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
-                     {commonT('previous')}
+                     {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </span>
                )}
                {query.page < totalPages ? (
@@ -161,14 +197,14 @@ export default async function PaymentsPage({
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={buildPaymentsPageUrl(params, query.page + 1)}
                   >
-                     {commonT('next')}
+                     {commonT(NEXT_TRANSLATION_KEY)}
                   </Link>
                ) : (
                   <span
                      aria-disabled="true"
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
-                     {commonT('next')}
+                     {commonT(NEXT_TRANSLATION_KEY)}
                   </span>
                )}
             </div>

@@ -2,25 +2,35 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { ButtonBase } from '@/components/ui/button-base'
 import {
    Popover,
    PopoverContent,
    PopoverTrigger,
 } from '@/components/ui/popover'
 import { attributeErrorKey, readErrorCode } from '@/lib/admin/attribute-errors'
+import {
+   FETCH_CACHE_NO_STORE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import { CheckIcon, ChevronsUpDownIcon, SaveIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import { useMemo, useState } from 'react'
 import { toast } from 'react-hot-toast'
 
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_ATTRIBUTES = 'adminAttributes' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+
 const t = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminAttributes',
+   namespace: ADMIN_ATTRIBUTES,
 })
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 export interface PickableCategory {
    id: string
@@ -79,15 +89,16 @@ export function AttributeCategoriesPicker({
    const save = async () => {
       setSaving(true)
       try {
-         const response = await fetch(
-            `/api/admin/attributes/${attributeId}`,
-            {
-               method: 'PATCH',
-               headers: { 'Content-Type': 'application/json' },
-               body: JSON.stringify({ categoryIds: [...selected] }),
-               cache: 'no-store',
-            }
-         )
+         const formatApiAdminAttributesAttributeId = () => {
+            const formatted = `/api/admin/attributes/${attributeId}` as const
+            return formatted
+         }
+         const response = await fetch(formatApiAdminAttributesAttributeId(), {
+            method: HTTP_PATCH_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
+            body: JSON.stringify({ categoryIds: [...selected] }),
+            cache: FETCH_CACHE_NO_STORE,
+         })
 
          if (!response.ok) {
             const code = await readErrorCode(response)
@@ -136,7 +147,9 @@ export function AttributeCategoriesPicker({
                      value={search}
                      placeholder={t('categorySearchPlaceholder')}
                      className="mb-2"
-                     onChange={(event) => { setSearch(event.target.value); }}
+                     onChange={(event) => {
+                        setSearch(event.target.value)
+                     }}
                   />
                   {/* Bounded height so a long tree scrolls instead of pushing
                       the popover off the viewport. */}
@@ -146,11 +159,13 @@ export function AttributeCategoriesPicker({
 
                         return (
                            <li key={category.id}>
-                              <button
+                              <ButtonBase
                                  type="button"
                                  aria-pressed={isSelected}
                                  className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-xs hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-                                 onClick={() => { toggle(category.id); }}
+                                 onClick={() => {
+                                    toggle(category.id)
+                                 }}
                               >
                                  <span
                                     className="grid size-4 shrink-0 place-items-center rounded-sm border border-border"
@@ -163,7 +178,7 @@ export function AttributeCategoriesPicker({
                                  <span className="min-w-0 truncate">
                                     {category.path}
                                  </span>
-                              </button>
+                              </ButtonBase>
                            </li>
                         )
                      })}

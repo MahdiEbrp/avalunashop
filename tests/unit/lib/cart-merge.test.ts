@@ -170,7 +170,11 @@ describe('mergeGuestCart', () => {
       ).resolves.toBe(1)
 
       expect(prismaMock.product.findMany).toHaveBeenCalledWith({
-         where: { id: { in: ['p1', 'ghost'] }, isAvailable: true },
+         where: {
+            id: { in: ['p1', 'ghost'] },
+            status: 'PUBLISHED',
+            isAvailable: true,
+         },
          select: { id: true },
       })
       expect(prismaMock.cart.upsert).toHaveBeenCalledWith({

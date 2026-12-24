@@ -2,8 +2,18 @@ import { carrierCityCode } from '@/lib/carrier-city-code'
 import { resolveLocation } from '@/lib/geography'
 import prisma from '@/lib/prisma'
 import { resolveShippingCarrierProvider } from '@/lib/providers/shipping-carrier'
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { canOfferCarrierRate, quoteShippingWithCarrier } from '@/lib/shipping'
 import { NextResponse } from 'next/server'
+
+const CITY_HEADER = 'city' as const
+const SORT_ASCENDING = 'asc' as const
+const CITYID_HEADER = 'cityId' as const
+const PROVINCEID_HEADER = 'provinceId' as const
+const CONTRACT_LIVE = 'Live' as const
+const CODE_SHIPPING_METHODS_GET = '[SHIPPING_METHODS_GET]' as const
+const CODE_SHIPPING_METHODS_READ_FAILED =
+   'SHIPPING_METHODS_READ_FAILED' as const
 
 /**
  * The adapter for one carrier row, or `null` when the row is not usable.
@@ -30,10 +40,13 @@ function carrierProviderFor(
 
 export async function GET(req: Request) {
    try {
-      const city = new URL(req.url).searchParams.get('city')?.trim() ?? ''
+      const city = new URL(req.url).searchParams.get(CITY_HEADER)?.trim() ?? ''
       const methods = await prisma.shippingMethod.findMany({
          where: { isActive: true },
-         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+         orderBy: [
+            { sortOrder: SORT_ASCENDING },
+            { createdAt: SORT_ASCENDING },
+         ],
          include: {
             carrier: {
                select: {
@@ -63,12 +76,14 @@ export async function GET(req: Request) {
 
             const location = resolveLocation({
                city,
-               cityId: new URL(req.url).searchParams.get('cityId') || undefined,
+               cityId:
+                  new URL(req.url).searchParams.get(CITYID_HEADER) || undefined,
                provinceId:
-                  new URL(req.url).searchParams.get('provinceId') || undefined,
+                  new URL(req.url).searchParams.get(PROVINCEID_HEADER) ||
+                  undefined,
             })
             const code =
-               row && location && row.mode === 'Live'
+               row && location && row.mode === CONTRACT_LIVE
                   ? await carrierCityCode(row.code, location.cityId)
                   : null
             return quoteShippingWithCarrier(
@@ -77,9 +92,10 @@ export async function GET(req: Request) {
                   carrier,
                   carrierCityCode: code,
                   cityId:
-                     new URL(req.url).searchParams.get('cityId') || undefined,
+                     new URL(req.url).searchParams.get(CITYID_HEADER) ||
+                     undefined,
                   provinceId:
-                     new URL(req.url).searchParams.get('provinceId') ||
+                     new URL(req.url).searchParams.get(PROVINCEID_HEADER) ||
                      undefined,
                },
                city,
@@ -120,12 +136,12 @@ export async function GET(req: Request) {
       })
 
       return NextResponse.json(result, {
-         headers: { 'Cache-Control': 'no-store' },
+         headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch (error) {
-      console.error('[SHIPPING_METHODS_GET]', error)
+      console.error(CODE_SHIPPING_METHODS_GET, error)
       return NextResponse.json(
-         { message: 'SHIPPING_METHODS_READ_FAILED' },
+         { message: CODE_SHIPPING_METHODS_READ_FAILED },
          { status: 500 }
       )
    }

@@ -1,6 +1,11 @@
 import { Badge, type BadgeTone } from '@/components/admin/ui/badge'
 import { cn } from '@/lib/utils'
 
+const NEUTRAL_TONE = 'neutral' as const
+const CONTRACT_BANNED = 'banned' as const
+const CONTRACT_UNVERIFIED = 'unverified' as const
+const CONTRACT_ACTIVE = 'active' as const
+
 /**
  * The five states a thing can be in, rendered the same way everywhere.
  *
@@ -77,12 +82,15 @@ const PAYMENT_STATUS_MAP = {
 } as const satisfies Record<string, Status>
 
 export function orderStatusTone(status: string): Status {
-   return ORDER_STATUS_MAP[status as keyof typeof ORDER_STATUS_MAP] ?? 'neutral'
+   return (
+      ORDER_STATUS_MAP[status as keyof typeof ORDER_STATUS_MAP] ?? NEUTRAL_TONE
+   )
 }
 
 export function paymentStatusTone(status: string): Status {
    return (
-      PAYMENT_STATUS_MAP[status as keyof typeof PAYMENT_STATUS_MAP] ?? 'neutral'
+      PAYMENT_STATUS_MAP[status as keyof typeof PAYMENT_STATUS_MAP] ??
+      NEUTRAL_TONE
    )
 }
 
@@ -106,9 +114,10 @@ export function userStatusTone(user: {
    isEmailVerified: boolean
    isPhoneVerified: boolean
 }): UserStatus {
-   if (user.isBanned) return 'banned'
-   if (!user.isEmailVerified && !user.isPhoneVerified) return 'unverified'
-   return 'active'
+   if (user.isBanned) return CONTRACT_BANNED
+   if (!user.isEmailVerified && !user.isPhoneVerified)
+      return CONTRACT_UNVERIFIED
+   return CONTRACT_ACTIVE
 }
 
 const USER_STATUS_TONE: Record<UserStatus, Status> = {

@@ -121,6 +121,31 @@ describe('SQL migrations reach the production build', () => {
    })
 })
 
+describe('StoreSetting auth policy production schema', () => {
+   it('ships the login policy columns through the Vercel SQL path', async () => {
+      const schema = await readRepoFile(`${ROOT}prisma/schema.prisma`)
+      const files = await listMigrations()
+      const migration = `${SQL_DIR}/2026-12-19-store-setting-auth-policy.sql`
+      expect(files).toContain(migration)
+      const sql = await readRepoFile(`${ROOT}${migration}`)
+      const columns = [
+         'loginEnabled',
+         'signupEnabled',
+         'emailLoginEnabled',
+         'phoneLoginEnabled',
+         'authBlockedMessage',
+      ]
+      for (const column of columns) {
+         expect(scalarColumns(schema, 'StoreSetting')).toContain(column)
+         expect(sql).toContain(
+            `ALTER TABLE "StoreSetting" ADD COLUMN IF NOT EXISTS "${column}"`
+         )
+      }
+      const { splitStatements } = await import('../../../scripts/split-sql.mjs')
+      expect(splitStatements(sql)).toHaveLength(columns.length)
+   })
+})
+
 describe('list-sql entry point', () => {
    it('resolves the repo root from its own location', () => {
       expect(ROOT).toBe(fileURLToPath(new URL('../../../', import.meta.url)))

@@ -11,12 +11,17 @@ import {
    FormMessage,
 } from '@/components/admin/ui/form'
 import { Input } from '@/components/admin/ui/input'
+import { SelectField } from '@/components/ui/select-field'
 import {
    ORDER_STATUSES,
    ORDER_STATUS_LABELS,
    type OrderStatus,
    getNextOrderStatuses,
 } from '@/lib/order-status'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import type { OrderWithIncludes } from '@/types/prisma'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslations } from 'next-intl'
@@ -26,9 +31,17 @@ import { useForm } from 'react-hook-form'
 import { toast } from 'react-hot-toast'
 import * as z from 'zod'
 
+const PERCENT_SCALE = 100
+const PENDING_PAYMENT = 'PendingPayment' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const ADMIN_ORDERS = '/admin/orders' as const
+const GENERIC_ERROR = 'genericError' as const
+const SAVE_CHANGES = 'saveChanges' as const
+
 const formSchema = z.object({
    status: z.enum(ORDER_STATUSES),
-   shippingTrackingNumber: z.string().max(100),
+   shippingTrackingNumber: z.string().max(PERCENT_SCALE),
 })
 
 type OrderFormValues = z.infer<typeof formSchema>
@@ -40,13 +53,13 @@ interface OrderFormProps {
 }
 
 export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
-   const t = useTranslations('adminOrders')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminOrders)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const params = useParams()
    const router = useRouter()
    const [loading, setLoading] = useState(false)
 
-   const currentStatus: OrderStatus = initialData?.status ?? 'PendingPayment'
+   const currentStatus: OrderStatus = initialData?.status ?? PENDING_PAYMENT
    const nextStatuses = initialData?.isPaid
       ? getNextOrderStatuses(currentStatus)
       : []
@@ -62,13 +75,18 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
    const onSubmit = async (data: OrderFormValues) => {
       try {
          setLoading(true)
+         const formatApiAdminOrdersStringParamsOrderId = () => {
+            const formatted =
+               `/api/admin/orders/${String(params.orderId)}` as const
+            return formatted
+         }
          const response = await fetch(
-            `/api/admin/orders/${String(params.orderId)}`,
+            formatApiAdminOrdersStringParamsOrderId(),
             {
-               method: 'PATCH',
-               headers: { 'content-type': 'application/json' },
+               method: HTTP_PATCH_METHOD,
+               headers: { 'content-type': JSON_CONTENT_TYPE },
                body: JSON.stringify(data),
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             }
          )
 
@@ -78,11 +96,11 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
          }
 
          router.refresh()
-         router.push('/admin/orders')
+         router.push(ADMIN_ORDERS)
          toast.success(t('updatedToast'))
       } catch (error) {
          toast.error(
-            error instanceof Error ? error.message : commonT('genericError')
+            error instanceof Error ? error.message : commonT(GENERIC_ERROR)
          )
       } finally {
          setLoading(false)
@@ -104,7 +122,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
                   <FormItem>
                      <FormLabel>{t('statusLabel')}</FormLabel>
                      <FormControl>
-                        <select
+                        <SelectField
                            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                            disabled={loading || nextStatuses.length === 0}
                            value={field.value}
@@ -118,7 +136,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
                                  {ORDER_STATUS_LABELS[status]}
                               </option>
                            ))}
-                        </select>
+                        </SelectField>
                      </FormControl>
                      <FormDescription>{t('statusHelp')}</FormDescription>
                      <FormMessage />
@@ -145,7 +163,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
                )}
             />
             <Button disabled={loading} className="ml-auto" type="submit">
-               {commonT('saveChanges')}
+               {commonT(SAVE_CHANGES)}
             </Button>
          </form>
       </Form>

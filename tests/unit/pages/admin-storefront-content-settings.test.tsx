@@ -26,17 +26,27 @@ it('renders the owner-only settings form with live category options', async () =
    prismaMock.category.findMany.mockResolvedValue([
       { id: 'cat-1', title: 'زیورآلات' },
    ])
-   const page = await StoreContentSettingsPage()
+   const page = await StoreContentSettingsPage({})
    // The async server component returns the known two-child fragment shape.
-   // eslint-disable-next-line unicorn/better-dom-traversing -- Server component fragment children are the intended test seam.
-   expect(page.props.children[1].props.categories).toEqual([
-      { id: 'cat-1', title: 'زیورآلات' },
-   ])
+   expect(
+      // eslint-disable-next-line unicorn/better-dom-traversing -- Inspect server element props without rendering its async layout.
+      page.props.children.props.children[1].props.categories
+   ).toEqual([{ id: 'cat-1', title: 'زیورآلات' }])
+})
+it('selects the requested content tab without changing the document', async () => {
+   gate.actor = { id: 'owner', roles: ['owner'] }
+   prismaMock.appSetting.findUnique.mockResolvedValue(null)
+   prismaMock.category.findMany.mockResolvedValue([])
+   const page = await StoreContentSettingsPage({
+      searchParams: Promise.resolve({ tab: 'footer' }),
+   })
+   // eslint-disable-next-line unicorn/better-dom-traversing -- Inspect server element props without rendering its async layout.
+   expect(page.props.children.props.children[1].props.initialTab).toBe('footer')
 })
 it.each([null, { id: 'staff', roles: ['admin'] }])(
    'hides the configuration page from actors without owner settings access',
    async (actor) => {
       gate.actor = actor
-      await expect(StoreContentSettingsPage()).rejects.toThrow('NOT_FOUND')
+      await expect(StoreContentSettingsPage({})).rejects.toThrow('NOT_FOUND')
    }
 )

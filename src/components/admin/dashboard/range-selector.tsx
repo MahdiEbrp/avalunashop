@@ -1,18 +1,22 @@
 'use client'
 
-import { Button } from '@/components/admin/ui/button'
 import { JalaliRangeCalendar } from '@/components/admin/dashboard/jalali-range-calendar'
+import { Button } from '@/components/admin/ui/button'
+import { ButtonBase } from '@/components/ui/button-base'
 import {
    Popover,
    PopoverContent,
    PopoverTrigger,
 } from '@/components/ui/popover'
 import type { RangeKey } from '@/lib/dashboard-range'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import { CalendarDays, Check, ChevronDown } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+
+const CUSTOM = 'custom' as const
 
 const PRESETS: RangeKey[] = ['today', '7d', '30d']
 
@@ -34,13 +38,12 @@ export const RangeSelector = ({
    /** Preformatted «۱۰ آبان – ۱۵ آبان» label for a custom range. */
    customLabel?: string
 }>) => {
-   const t = useTranslations('adminDashboard.range')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_range)
    const router = useRouter()
    const [open, setOpen] = useState(false)
-   const [customOpen, setCustomOpen] = useState(range === 'custom')
+   const [customOpen, setCustomOpen] = useState(range === CUSTOM)
 
-   const label =
-      range === 'custom' && customLabel ? customLabel : t(range)
+   const label = range === CUSTOM && customLabel ? customLabel : t(range)
 
    const go = (href: string) => {
       setOpen(false)
@@ -61,7 +64,10 @@ export const RangeSelector = ({
                className="gap-2 font-normal tabular-nums"
                aria-label={t('selectRange')}
             >
-               <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden />
+               <CalendarDays
+                  className="h-4 w-4 text-muted-foreground"
+                  aria-hidden
+               />
                <span className="hidden min-[420px]:inline">{label}</span>
                <ChevronDown
                   className="h-4 w-4 text-muted-foreground"
@@ -72,14 +78,16 @@ export const RangeSelector = ({
          <PopoverContent align="end" className="w-auto p-2">
             <div role="menu" className="flex w-48 flex-col">
                {PRESETS.map((preset) => (
-                  <button
+                  <ButtonBase
                      key={preset}
                      type="button"
                      role="menuitemradio"
                      aria-checked={range === preset}
                      onClick={() => {
                         setCustomOpen(false)
-                        go(`/admin?range=${preset}`)
+                        const formatAdminRangePreset =
+                           `/admin?range=${preset}` as const
+                        go(formatAdminRangePreset)
                      }}
                      className={cn(
                         'flex h-10 items-center justify-between rounded-md px-3 text-sm transition-colors duration-150',
@@ -92,12 +100,12 @@ export const RangeSelector = ({
                      {range === preset ? (
                         <Check className="h-4 w-4" aria-hidden />
                      ) : null}
-                  </button>
+                  </ButtonBase>
                ))}
-               <button
+               <ButtonBase
                   type="button"
                   role="menuitemradio"
-                  aria-checked={range === 'custom'}
+                  aria-checked={range === CUSTOM}
                   onClick={() => {
                      setCustomOpen((value) => !value)
                   }}
@@ -109,10 +117,10 @@ export const RangeSelector = ({
                   )}
                >
                   {t('custom')}
-                  {range === 'custom' ? (
+                  {range === CUSTOM ? (
                      <Check className="h-4 w-4" aria-hidden />
                   ) : null}
-               </button>
+               </ButtonBase>
             </div>
             {customOpen ? (
                <div className="mt-2 border-t border-border pt-2">
@@ -120,9 +128,12 @@ export const RangeSelector = ({
                      fromIso={from}
                      toIso={to}
                      onApply={(fromIso, toIso) => {
-                        go(
-                           `/admin?range=custom&from=${fromIso}&to=${toIso}`
-                        )
+                        const formatAdminRangeCustomFromFromIsoToToIso = () => {
+                           const formatted =
+                              `/admin?range=custom&from=${fromIso}&to=${toIso}` as const
+                           return formatted
+                        }
+                        go(formatAdminRangeCustomFromFromIsoToToIso())
                      }}
                   />
                </div>

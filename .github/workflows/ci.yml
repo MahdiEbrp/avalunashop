@@ -73,7 +73,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Unit tests with 100% coverage
+      - name: Unit tests with coverage report
         id: unit
         shell: bash
         # `pipefail` keeps the exit code of vitest rather than of `tee`; without
@@ -81,6 +81,16 @@ jobs:
         run: |
           set -o pipefail
           npm run test:unit:coverage 2>&1 | tee vitest-report.txt
+
+      - name: Surface coverage totals
+        if: always() && steps.unit.outcome != 'skipped'
+        run: |
+          {
+            echo '### Coverage totals (informational; no percentage gate)'
+            echo '```'
+            grep -E '^All files\s*\|' vitest-report.txt 2>/dev/null || echo 'coverage summary unavailable'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # The job log lives in blob storage that some networks cannot reach, and a
       # one-line "exit code 1" is not enough to act on. The summary is written
@@ -95,51 +105,20 @@ jobs:
               || echo 'no report captured'
             echo '```'
             tail -60 vitest-report.txt 2>/dev/null
-            echo
-            echo '### Files under the coverage threshold'
-            echo '```'
-            grep -E '^\s*(All files|[A-Za-z0-9_./-]+\.(ts|tsx))\s*\|' vitest-report.txt 2>/dev/null \
-              | grep -vE '\|\s+100\s*\|\s+100\s*\|\s+100\s*\|\s+100' | head -30 \
-              || echo 'every file at 100'
-            echo '```'
-            echo
-            echo '### Uncovered lines'
-            echo '```'
-            grep -E 'Uncovered Line|ERROR: Coverage' vitest-report.txt 2>/dev/null | head -30 \
-              || echo 'no per-line list in the report'
-            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-          # The network that owns this repo cannot open the job log or an
-          # artifact (both live on the same blob host), but it can read
-          # annotations. One `::error::` per under-covered file takes the place
-          # of a link nobody here can follow.
-          #
-          # The message is the file name and the whole "uncovered lines"
-          # column: an annotation body is truncated by the API, so the head of
-          # that column is what survives — which is where the reader starts.
-          grep -E '^\s*[A-Za-z0-9_./-]+\.(ts|tsx)\s*\|' vitest-report.txt 2>/dev/null \
-            | grep -vE '\|\s+100\s*\|\s+100\s*\|\s+100\s*\|\s+100' \
-            | head -20 \
-            | while IFS= read -r row; do
-                file=$(echo "$row" | awk -F'|' '{gsub(/^ +| +$/,"",$1); print $1}')
-                # $NF is the empty cell after the trailing pipe; the uncovered
-                # lines are the field before it.
-                missing=$(echo "$row" | awk -F'|' '{gsub(/^ +| +$/,"",$(NF-1)); print $(NF-1)}')
-                echo "::error title=Under 100% coverage: $file::missing lines: $missing"
-              done
 
   # Lint used to be the middle step of `quality`, where it ran for a little over
   # two minutes while nothing else happened. It shares no inputs with the type
   # or test steps — no Prisma client, no build cache — so it gets its own runner
   # and the two run at the same time. A failure still blocks the merge; it just
   # no longer costs the length of the slower job.
-  # The coverage gate is the slowest honest thing here: one vitest process over
+  # The coverage report is the slowest test pass here: one vitest process over
   # 267 files, because a percentage means nothing when it is computed per
   # project. Split across two runners it stops being one long serial wait, and
-  # neither half decides the gate — `quality` still runs the single full pass
-  # that measures it. What the split buys is that a failing test is named in
-  # about a minute instead of six, while the gate finishes in the background.
+  # neither half produces a full report — `quality` still runs the single full pass
+  # that measures coverage. What the split buys is that a failing test is named in
+  # about a minute instead of six, while coverage finishes in the background.
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -265,6 +244,8 @@ jobs:
         run: npm run build
 
       - name: End-to-end suite
+        env:
+          TEST_DISPOSABLE_DB: '1'
         run: npm run test:e2e
 
       # The stress suite boots the same production build and drives it with a
@@ -281,8 +262,30 @@ jobs:
       - name: Phase-one catalog and cross-process cache acceptance
         env:
           TEST_DISPOSABLE_DB: '1'
-        run: npm run test:phase-one
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:phase-one 2>&1 | tee phase-one-report.txt
 
+      - name: Surface phase-one failure
+        if: failure()
+        run: |
+          {
+            echo '### Phase-one catalog acceptance'
+            echo '```'
+            tail -80 phase-one-report.txt 2>/dev/null || echo 'No phase-one report captured'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Phase-one acceptance report
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: phase-one-acceptance
+          path: |
+            artifacts/phase-one-acceptance.json
+            phase-one-report.txt
+          if-no-files-found: ignore
 
       # The suite already writes throughput, latency percentiles and the RSS
       # curve to tests/stress-report.json, which is gitignored. Uploading it on

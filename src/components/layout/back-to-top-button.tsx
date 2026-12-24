@@ -1,10 +1,15 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { preferredScrollBehavior } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { ArrowUpIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
+
+const BACK_TO_TOP_NAMESPACE = 'backToTop'
+const SHOW_BUTTON_SCROLL_Y = 400
+const SCROLL_EVENT = 'scroll'
 
 /**
  * Floating «بازگشت به بالا» after 400px of scroll. Bottom offset clears the
@@ -13,24 +18,24 @@ import { useEffect, useState } from 'react'
 export function BackToTopButton({
    className,
 }: Readonly<{ className?: string }>) {
-   const t = useTranslations('backToTop')
+   const t = useTranslations(BACK_TO_TOP_NAMESPACE)
    const [visible, setVisible] = useState(false)
 
    useEffect(() => {
       function onScroll() {
-         setVisible(globalThis.scrollY > 400)
+         setVisible(globalThis.scrollY > SHOW_BUTTON_SCROLL_Y)
       }
       onScroll()
-      globalThis.addEventListener('scroll', onScroll, { passive: true })
+      globalThis.addEventListener(SCROLL_EVENT, onScroll, { passive: true })
       return () => {
-         globalThis.removeEventListener('scroll', onScroll)
+         globalThis.removeEventListener(SCROLL_EVENT, onScroll)
       }
    }, [])
 
    if (!visible) return null
 
    return (
-      <button
+      <ButtonBase
          type="button"
          aria-label={t('label')}
          onClick={() => {
@@ -42,6 +47,6 @@ export function BackToTopButton({
          )}
       >
          <ArrowUpIcon className="h-6 w-6" aria-hidden="true" />
-      </button>
+      </ButtonBase>
    )
 }

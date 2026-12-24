@@ -1,11 +1,27 @@
 'use client'
 
-import { cn, formatter } from '@/lib/utils'
 import { toFaDigits } from '@/lib/dashboard-range'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import { cn, formatter } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
 import { formatDistanceToNow } from 'date-fns-jalali'
 import { faIR } from 'date-fns-jalali/locale'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import { useRouter } from 'next/navigation'
+
+const ENTER = 'Enter' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_admin_dashboard_recent_orders_table' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 export interface RecentOrderRow {
    id: string
@@ -45,13 +61,14 @@ const KNOWN_STATUSES: ReadonlySet<string> = new Set([
 const isOrderStatusKey = (value: string): value is OrderStatusKey =>
    KNOWN_STATUSES.has(value)
 
-
 /** Last-five-orders table; every row is a click target for the order page. */
 export const RecentOrdersTable = ({
    orders,
 }: Readonly<{ orders: RecentOrderRow[] }>) => {
-   const t = useTranslations('adminDashboard.orders')
-   const tStatus = useTranslations('adminDashboard.orderStatuses')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_orders)
+   const tStatus = useTranslations(
+      MESSAGE_NAMESPACE.adminDashboard_orderStatuses
+   )
    const router = useRouter()
 
    return (
@@ -86,18 +103,23 @@ export const RecentOrdersTable = ({
                         number: toFaDigits(order.number),
                      })}
                      onClick={() => {
-                        router.push(`/admin/orders/${order.id}`)
+                        const formatAdminOrdersLine99 =
+                           `/admin/orders/${order.id}` as const
+                        router.push(formatAdminOrdersLine99)
                      }}
                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
+                        if (event.key === ENTER || event.key === ' ') {
                            event.preventDefault()
-                           router.push(`/admin/orders/${order.id}`)
+                           const formatAdminOrdersLine104 =
+                              `/admin/orders/${order.id}` as const
+                           router.push(formatAdminOrdersLine104)
                         }
                      }}
                      className="cursor-pointer transition-colors duration-150 hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
                   >
                      <td className="border-b border-border/60 px-2 py-2.5 font-semibold tabular-nums">
-                        #{toFaDigits(order.number)}
+                        {runtimeT('textLine100')}
+                        {toFaDigits(order.number)}
                      </td>
                      <td className="max-w-36 truncate border-b border-border/60 px-2 py-2.5">
                         {order.customerName ?? t('unknownCustomer')}

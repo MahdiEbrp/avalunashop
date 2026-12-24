@@ -1,8 +1,13 @@
 import { BlogPostCard } from '@/components/native/BlogCard'
 import { Button } from '@/components/ui/button'
 import prisma from '@/lib/prisma'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
+
+const LIMIT_10000 = 10_000
+const SORT_DESCENDING = 'desc' as const
+const SORT_ASCENDING = 'asc' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -15,7 +20,7 @@ export default async function Index({
    const rawPage = params?.page
    const parsed = Number(rawPage)
    const page =
-      Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= 10_000
+      Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= LIMIT_10000
          ? parsed
          : 1
    const pageSize = 24
@@ -25,16 +30,24 @@ export default async function Index({
       OR: [{ publishedAt: null }, { publishedAt: { lte: now } }],
    }
    const [t, blogs] = await Promise.all([
-      getTranslations('blog'),
+      getTranslations(MESSAGE_NAMESPACE.blog),
       prisma.blog.findMany({
          where: publicationFilter,
          include: { author: { select: { name: true } } },
-         orderBy: [{ createdAt: 'desc' }, { slug: 'asc' }],
+         orderBy: [{ createdAt: SORT_DESCENDING }, { slug: SORT_ASCENDING }],
          skip: (page - 1) * pageSize,
          take: pageSize + 1,
       }),
    ])
 
+   const formatBlogPagePage_1 = () => {
+      const formatted = `/blog?page=${page - 1}` as const
+      return formatted
+   }
+   const formatBlogPagePage_1_2 = () => {
+      const formatted = `/blog?page=${page + 1}` as const
+      return formatted
+   }
    return (
       <div className="flex flex-col border-border">
          <h3 className="mb-6 text-2xl font-bold tracking-normal md:text-4xl">
@@ -48,12 +61,12 @@ export default async function Index({
          <nav aria-label={t('pagination')} className="mt-6 flex gap-3">
             {page > 1 && (
                <Button variant="outline" asChild>
-                  <Link href={`/blog?page=${page - 1}`}>{t('previous')}</Link>
+                  <Link href={formatBlogPagePage_1()}>{t('previous')}</Link>
                </Button>
             )}
-            {blogs.length > pageSize && page < 10_000 && (
+            {blogs.length > pageSize && page < LIMIT_10000 && (
                <Button variant="outline" asChild>
-                  <Link href={`/blog?page=${page + 1}`}>{t('next')}</Link>
+                  <Link href={formatBlogPagePage_1_2()}>{t('next')}</Link>
                </Button>
             )}
          </nav>

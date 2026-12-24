@@ -1,5 +1,6 @@
 'use client'
 import { cities } from '@/lib/geography'
+import messages from '@/message/fa.json'
 import {
    createContext,
    useCallback,
@@ -17,7 +18,7 @@ import {
 export const IRANIAN_CITIES = [...new Set(cities.map((city) => city.name))]
 
 const STORAGE_KEY = 'avalunashop:city'
-const DEFAULT_CITY = 'تهران'
+const DEFAULT_CITY = messages.cityModal.defaultCity
 
 /* localStorage is the cross-mount source of truth; useSyncExternalStore reads
    it after hydration (server snapshot stays null so SSR markup matches the

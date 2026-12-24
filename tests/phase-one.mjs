@@ -1,6 +1,7 @@
 /** Destructive acceptance/benchmark. Only an explicitly disposable loopback DB. */
 import assert from 'node:assert/strict'
 import { rehearseCategoryRelease } from './phase-one-release.mjs'
+import { previewSqlFromSource } from './phase-one-preview-sql.mjs'
 import { spawn } from 'node:child_process'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { DATABASE_URL, JWT_SECRET, OTP_PEPPER, PORT, dbQuery, mintToken, req, startServer, stopServer, closeDb } from './harness.mjs'
@@ -30,7 +31,7 @@ try {
    await dbQuery(`INSERT INTO "Product" (id,title,images,keywords,price,stock,"isAvailable","brandId","updatedAt") SELECT $1 || '-' || n, $1 || ' item ' || n, '{}','{}',100000,10,true,$1,now() FROM generate_series(1,$2::int) n`, [prefix, size])
    await dbQuery(`INSERT INTO "_CategoryToProduct" ("A","B") SELECT $1 || '-leaf', id FROM "Product" WHERE "brandId"=$1`, [prefix])
    const source = readFileSync('src/lib/category-preview-products.ts', 'utf8')
-   const previewSql = source.match(/\$queryRaw[^`]*`([^`]+)`/)[1].replace('${ids}', '$1')
+   const previewSql = previewSqlFromSource(source)
    const previewStarted = performance.now()
    const preview = await dbQuery(previewSql, [[`${prefix}-leaf`]])
    report.timingsMs.independentPreview = Math.round(performance.now() - previewStarted)

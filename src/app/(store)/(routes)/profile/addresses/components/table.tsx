@@ -9,6 +9,13 @@ import { EditIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import Link from 'next/link'
 
+const PERSIAN_LOCALE = 'fa' as const
+const PROFILE = 'profile' as const
+const COL_CITY = 'colCity' as const
+const COL_ADDRESS = 'colAddress' as const
+const COL_PHONE = 'colPhone' as const
+const COL_POSTAL = 'colPostal' as const
+
 export interface AddressColumn {
    id: string
    address: string
@@ -18,37 +25,43 @@ export interface AddressColumn {
 }
 
 const profileT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'profile',
+   namespace: PROFILE,
 })
 
 export const columns: ColumnDef<TableFeatures, AddressColumn>[] = [
    {
       accessorKey: 'city',
-      header: profileT('colCity'),
+      header: profileT(COL_CITY),
    },
    {
       accessorKey: 'address',
-      header: profileT('colAddress'),
+      header: profileT(COL_ADDRESS),
    },
    {
       accessorKey: 'phone',
-      header: profileT('colPhone'),
+      header: profileT(COL_PHONE),
    },
    {
       accessorKey: 'postal',
-      header: profileT('colPostal'),
+      header: profileT(COL_POSTAL),
    },
    {
       id: 'actions',
-      cell: ({ row }) => (
-         <Button size="icon" variant="outline" asChild>
-            <Link href={`/profile/addresses/${row.original.id}`}>
-               <EditIcon className="h-4" />
-            </Link>
-         </Button>
-      ),
+      cell: ({ row }) => {
+         const formatProfileAddressesRowOriginalId = () => {
+            const formatted = `/profile/addresses/${row.original.id}` as const
+            return formatted
+         }
+         return (
+            <Button size="icon" variant="outline" asChild>
+               <Link href={formatProfileAddressesRowOriginalId()}>
+                  <EditIcon className="h-4" />
+               </Link>
+            </Button>
+         )
+      },
    },
 ]
 

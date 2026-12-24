@@ -1,3 +1,4 @@
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
@@ -12,6 +13,10 @@ import {
 } from '@/lib/admin/brands'
 import prisma from '@/lib/prisma'
 import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import {
    PackageCheckIcon,
    PackageIcon,
    PackageXIcon,
@@ -24,6 +29,20 @@ import Link from 'next/link'
 import { BrandFilters } from './components/filters'
 import { type BrandColumn, BrandTable } from './components/table'
 
+const CONTRACT_EXPORTCOUNT = 'exportCount' as const
+const CONTRACT_XLSX = 'xlsx' as const
+const CONTRACT_CSV_SEMICOLON = 'csv-semicolon' as const
+const CONTRACT_CSV = 'csv' as const
+const CONTRACT_TOTAL = 'total' as const
+const CONTRACT_WITH_PRODUCTS = 'with-products' as const
+const STATUS_SUCCESS = 'success' as const
+const CONTRACT_WITHOUT_PRODUCTS = 'without-products' as const
+const STATUS_WARNING = 'warning' as const
+const DEFAULT_VARIANT = 'default' as const
+const CONTRACT_PRODUCTS = 'products' as const
+const PREVIOUS_TRANSLATION_KEY = 'previous' as const
+const NEXT_TRANSLATION_KEY = 'next' as const
+
 export const dynamic = 'force-dynamic'
 
 export default async function BrandsPage({
@@ -34,8 +53,8 @@ export default async function BrandsPage({
    const params = (await searchParams) ?? {}
    const query = parseBrandsQuery(params)
    const [t, commonT] = await Promise.all([
-      getTranslations('adminBrands'),
-      getTranslations('common'),
+      getTranslations(MESSAGE_NAMESPACE.adminBrands),
+      getTranslations(MESSAGE_NAMESPACE.common),
    ])
    const where = buildBrandWhere(query)
 
@@ -66,7 +85,7 @@ export default async function BrandsPage({
 
    const totalPages = Math.max(1, Math.ceil(filteredCount / BRANDS_PAGE_SIZE))
    const brandsWithoutProducts = totalBrands - brandsWithProducts
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    const formattedBrands: BrandColumn[] = brands.map((brand) => ({
       id: brand.id,
       title: brand.title,
@@ -79,39 +98,58 @@ export default async function BrandsPage({
             title={t('pageTitle', { count: nf.format(filteredCount) })}
             description={t('pageDescription')}
             actions={
-               <Button type="button" asChild>
-                  <Link href="/admin/brands/new">
-                     <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
-                     {t('addNew')}
-                  </Link>
-               </Button>
+               <>
+                  <ExportMenu
+                     count={filteredCount}
+                     endpoint="/api/admin/brands/export"
+                     filename="brands.csv"
+                     label={commonT(CONTRACT_EXPORTCOUNT, {
+                        count: nf.format(filteredCount),
+                     })}
+                     formats={[
+                        CONTRACT_XLSX,
+                        CONTRACT_CSV_SEMICOLON,
+                        CONTRACT_CSV,
+                     ]}
+                     params={params}
+                  />
+                  <Button type="button" asChild>
+                     <Link href="/admin/brands/new">
+                        <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
+                        {t('addNew')}
+                     </Link>
+                  </Button>
+               </>
             }
          />
 
          <AdminStats
             items={[
                {
-                  id: 'total',
+                  id: CONTRACT_TOTAL,
                   label: t('statsTotal'),
                   value: nf.format(totalBrands),
                   icon: TagIcon,
                },
                {
-                  id: 'with-products',
+                  id: CONTRACT_WITH_PRODUCTS,
                   label: t('statsWithProducts'),
                   value: nf.format(brandsWithProducts),
-                  tone: 'success',
+                  tone: STATUS_SUCCESS,
                   icon: PackageCheckIcon,
                },
                {
-                  id: 'without-products',
+                  id: CONTRACT_WITHOUT_PRODUCTS,
                   label: t('statsWithoutProducts'),
                   value: nf.format(brandsWithoutProducts),
-                  tone: brandsWithoutProducts > 0 ? 'warning' : 'default',
+                  tone:
+                     brandsWithoutProducts > 0
+                        ? STATUS_WARNING
+                        : DEFAULT_VARIANT,
                   icon: PackageXIcon,
                },
                {
-                  id: 'products',
+                  id: CONTRACT_PRODUCTS,
                   label: t('statsProducts'),
                   value: nf.format(totalProducts),
                   icon: PackageIcon,
@@ -139,14 +177,14 @@ export default async function BrandsPage({
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={buildBrandsPageUrl(params, query.page - 1)}
                   >
-                     {commonT('previous')}
+                     {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </Link>
                ) : (
                   <span
                      aria-disabled="true"
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
-                     {commonT('previous')}
+                     {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </span>
                )}
                {query.page < totalPages ? (
@@ -154,14 +192,14 @@ export default async function BrandsPage({
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={buildBrandsPageUrl(params, query.page + 1)}
                   >
-                     {commonT('next')}
+                     {commonT(NEXT_TRANSLATION_KEY)}
                   </Link>
                ) : (
                   <span
                      aria-disabled="true"
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
-                     {commonT('next')}
+                     {commonT(NEXT_TRANSLATION_KEY)}
                   </span>
                )}
             </div>

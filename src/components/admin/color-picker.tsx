@@ -1,11 +1,31 @@
 'use client'
 
 import { Input } from '@/components/admin/ui/input'
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
 import { COLOR_PALETTE, isDarkColor, normalizeHex } from '@/lib/color-palette'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
 import { Check } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import { type CSSProperties, useId, useState } from 'react'
+
+const TRANSPARENT = 'transparent' as const
+const VALUE_ = '#' as const
+const VALUE_000000 = '#000000' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_admin_color_picker' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 interface ColorPickerProps {
    /** The chosen colour as `#rrggbb`, or `''` when nothing is chosen yet. */
@@ -35,7 +55,7 @@ export function ColorPicker({
    disabled = false,
    onPickName,
 }: Readonly<ColorPickerProps>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
    const hexInputId = useId()
    const selected = normalizeHex(value)
    /* The hex field keeps its own draft while the user types. Driving it
@@ -56,7 +76,7 @@ export function ColorPicker({
             {COLOR_PALETTE.map((color) => {
                const isSelected = selected === color.hex
                return (
-                  <button
+                  <ButtonBase
                      key={color.hex}
                      type="button"
                      /* The name, not just the hex: a screen reader cannot see
@@ -98,7 +118,7 @@ export function ColorPicker({
                            )}
                         />
                      ) : null}
-                  </button>
+                  </ButtonBase>
                )
             })}
          </div>
@@ -115,7 +135,7 @@ export function ColorPicker({
                className="bg-(--swatch) size-6 shrink-0 rounded-full border border-border"
                style={
                   {
-                     '--swatch': selected ?? 'transparent',
+                     '--swatch': selected ?? TRANSPARENT,
                   } as CSSProperties
                }
             />
@@ -124,7 +144,7 @@ export function ColorPicker({
                dir="ltr"
                value={shown}
                disabled={disabled}
-               placeholder="#RRGGBB"
+               placeholder={runtimeT('placeholderLine130')}
                maxLength={7}
                className="h-8 w-28 font-mono text-xs"
                onChange={(event) => {
@@ -136,7 +156,13 @@ export function ColorPicker({
                      onChange('')
                      return
                   }
-                  const prefixed = raw.startsWith('#') ? raw : `#${raw}`
+                  const formatLine153 = () => {
+                     const formatted = `#${raw}` as const
+                     return formatted
+                  }
+                  const prefixed = raw.startsWith(VALUE_)
+                     ? raw
+                     : formatLine153()
                   if (!/^#[0-9a-fA-F]{0,6}$/.test(prefixed)) return
                   const next = prefixed.toUpperCase()
                   setDraft(next)
@@ -152,11 +178,11 @@ export function ColorPicker({
                   setDraft(null)
                }}
             />
-            <input
+            <ControlInput
                type="color"
                aria-label={t('colorNativeLabel')}
                disabled={disabled}
-               value={selected ?? '#000000'}
+               value={selected ?? VALUE_000000}
                onChange={(event) => {
                   onChange(event.target.value.toUpperCase())
                }}

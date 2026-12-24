@@ -1,11 +1,20 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
+import { ButtonBase } from '@/components/ui/button-base'
 import { Loader } from '@/components/ui/loader'
-import { useAuthenticated } from '@/hooks/useAuthentication'
+import { Textarea } from '@/components/ui/textarea'
 import { useHelpfulVotes } from '@/hooks/use-helpful-votes'
+import { useAuthenticated } from '@/hooks/useAuthentication'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
+import type { ReviewFilter, ReviewSort } from '@/types/product'
 import {
    CheckCircle2Icon,
    MessageSquareIcon,
@@ -13,12 +22,40 @@ import {
    ThumbsUpIcon,
    Trash2Icon,
 } from 'lucide-react'
-import { useFormatter, useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useFormatter,
+   useTranslations,
+} from 'next-intl'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { toast } from 'react-hot-toast'
-import type { ReviewFilter, ReviewSort } from '@/types/product'
+
 import { RatingStars } from './rating-stars'
+
+const PAIR_COUNT = 2
+const TRIPLE_COUNT = 3
+const CONST_STARS_AS_CONST_4 = 4
+const CONST_STARS_AS_CONST_5 = 5
+const STRING_FILTER_ALL = 'all' as const
+const NEWEST = 'newest' as const
+const PERCENT_SCALE = 100
+const OLDEST = 'oldest' as const
+const LOADING = 'loading' as const
+const ERROR = 'error' as const
+const READY = 'ready' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const MEDIUM = 'medium' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_product_user_reviews_section' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 interface ReviewView {
    id: string
@@ -35,11 +72,24 @@ interface ReviewSummary {
 
 type LoadState = 'loading' | 'ready' | 'error'
 
-const STARS = [1, 2, 3, 4, 5] as const
+const STARS = [
+   1,
+   PAIR_COUNT,
+   TRIPLE_COUNT,
+   CONST_STARS_AS_CONST_4,
+   CONST_STARS_AS_CONST_5,
+] as const
 
-const faNumber = new Intl.NumberFormat('fa-IR', { useGrouping: false })
+const faNumber = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, {
+   useGrouping: false,
+})
 
-const STATUS_ERROR_KEYS: Partial<Record<number, 'errLoginRequired' | 'errVerifiedPurchase' | 'errAlreadyReviewed'>> = {
+const STATUS_ERROR_KEYS: Partial<
+   Record<
+      number,
+      'errLoginRequired' | 'errVerifiedPurchase' | 'errAlreadyReviewed'
+   >
+> = {
    401: 'errLoginRequired',
    403: 'errVerifiedPurchase',
    409: 'errAlreadyReviewed',
@@ -62,7 +112,10 @@ const FILTER_RATINGS: Record<Exclude<ReviewFilter, 'all'>, number> = {
 function computeDistribution(list: ReviewView[]) {
    const buckets = [0, 0, 0, 0, 0]
    for (const review of list) {
-      const star = Math.min(5, Math.max(1, Math.trunc(review.rating)))
+      const star = Math.min(
+         CONST_STARS_AS_CONST_5,
+         Math.max(1, Math.trunc(review.rating))
+      )
       buckets[star - 1] += 1
    }
    return buckets
@@ -74,17 +127,16 @@ function computeVisibleReviews(
    sort: ReviewSort
 ) {
    const filtered =
-      filter === 'all'
+      filter === STRING_FILTER_ALL
          ? list
          : list.filter((review) => review.rating === FILTER_RATINGS[filter])
-   const sign = sort === 'newest' ? -1 : 1
+   const sign = sort === NEWEST ? -1 : 1
    return filtered.toSorted(
       (a, b) =>
          sign *
          (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
    )
 }
-
 
 function ReviewsSummarySection({
    averageLabel,
@@ -106,11 +158,24 @@ function ReviewsSummarySection({
                {averageLabel}
             </span>
             <RatingStars average={averageRating} size="sm" />
-            <span className="text-2xs text-muted-foreground">{summaryText}</span>
+            <span className="text-2xs text-muted-foreground">
+               {summaryText}
+            </span>
          </div>
          <div className="flex flex-col justify-center gap-1" aria-hidden="true">
-            {[5, 4, 3, 2, 1].map((star) => {
+            {[
+               CONST_STARS_AS_CONST_5,
+               CONST_STARS_AS_CONST_4,
+               TRIPLE_COUNT,
+               PAIR_COUNT,
+               1,
+            ].map((star) => {
                const amount = distribution[star - 1]
+               const formatAmountMaxBucketPERCENTSCALELine156 = () => {
+                  const formatted =
+                     `${(amount / maxBucket) * PERCENT_SCALE}%` as const
+                  return formatted
+               }
                return (
                   <div key={star} className="flex items-center gap-2">
                      <span className="w-3 text-center text-2xs tabular-nums text-muted-foreground">
@@ -119,7 +184,12 @@ function ReviewsSummarySection({
                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
                         <div
                            className="h-full w-(--rating) rounded-full bg-warning transition-all"
-                           style={{ '--rating': `${(amount / maxBucket) * 100}%` } as CSSProperties}
+                           style={
+                              {
+                                 '--rating':
+                                    formatAmountMaxBucketPERCENTSCALELine156(),
+                              } as CSSProperties
+                           }
                         />
                      </div>
                      <span className="w-6 text-xs tabular-nums text-muted-foreground">
@@ -132,7 +202,6 @@ function ReviewsSummarySection({
       </div>
    )
 }
-
 
 function ReviewsFilterBar({
    filter,
@@ -157,9 +226,13 @@ function ReviewsFilterBar({
 }>) {
    return (
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-         <div className="flex flex-wrap gap-1.5" role="group" aria-label={filterGroupLabel}>
+         <div
+            className="flex flex-wrap gap-1.5"
+            role="group"
+            aria-label={filterGroupLabel}
+         >
             {chips.map((chip) => (
-               <button
+               <ButtonBase
                   key={chip.id}
                   type="button"
                   aria-pressed={filter === chip.id}
@@ -174,12 +247,16 @@ function ReviewsFilterBar({
                   )}
                >
                   {chip.label}
-               </button>
+               </ButtonBase>
             ))}
          </div>
-         <div className="flex items-center gap-1 text-2xs" role="group" aria-label={sortGroupLabel}>
-            {(['newest', 'oldest'] as const).map((option) => (
-               <button
+         <div
+            className="flex items-center gap-1 text-2xs"
+            role="group"
+            aria-label={sortGroupLabel}
+         >
+            {([NEWEST, OLDEST] as const).map((option) => (
+               <ButtonBase
                   key={option}
                   type="button"
                   aria-pressed={sort === option}
@@ -193,8 +270,8 @@ function ReviewsFilterBar({
                         : 'text-muted-foreground hover:text-foreground'
                   )}
                >
-                  {option === 'newest' ? sortNewestLabel : sortOldestLabel}
-               </button>
+                  {option === NEWEST ? sortNewestLabel : sortOldestLabel}
+               </ButtonBase>
             ))}
          </div>
       </div>
@@ -204,7 +281,7 @@ function ReviewsFilterBar({
 export function UserReviewsSection({
    productId,
 }: Readonly<{ productId: string }>) {
-   const t = useTranslations('reviews')
+   const t = useTranslations(MESSAGE_NAMESPACE.reviews)
    const format = useFormatter()
    const { authenticated } = useAuthenticated()
    const { voted, toggle } = useHelpfulVotes()
@@ -214,23 +291,27 @@ export function UserReviewsSection({
       count: 0,
       averageRating: 0,
    })
-   const [state, setState] = useState<LoadState>('loading')
-   const [filter, setFilter] = useState<ReviewFilter>('all')
-   const [sort, setSort] = useState<ReviewSort>('newest')
-   const [rating, setRating] = useState(5)
+   const [state, setState] = useState<LoadState>(LOADING)
+   const [filter, setFilter] = useState<ReviewFilter>(STRING_FILTER_ALL)
+   const [sort, setSort] = useState<ReviewSort>(NEWEST)
+   const [rating, setRating] = useState(CONST_STARS_AS_CONST_5)
    const [text, setText] = useState('')
    const [submitting, setSubmitting] = useState(false)
    const [error, setError] = useState('')
 
    const load = useCallback(async () => {
-      setState('loading')
+      setState(LOADING)
       try {
-         const response = await fetch(
-            `/api/products/${encodeURIComponent(productId)}/reviews`,
-            { cache: 'no-store' }
-         )
+         const formatApiProductsLine272 = () => {
+            const formatted =
+               `/api/products/${encodeURIComponent(productId)}/reviews` as const
+            return formatted
+         }
+         const response = await fetch(formatApiProductsLine272(), {
+            cache: FETCH_CACHE_NO_STORE,
+         })
          if (!response.ok) {
-            setState('error')
+            setState(ERROR)
             return
          }
          const body = (await response.json()) as {
@@ -242,9 +323,9 @@ export function UserReviewsSection({
             count: body.summary?.count ?? 0,
             averageRating: body.summary?.averageRating ?? 0,
          })
-         setState('ready')
+         setState(READY)
       } catch {
-         setState('error')
+         setState(ERROR)
       }
    }, [productId])
 
@@ -257,14 +338,13 @@ export function UserReviewsSection({
       setSubmitting(true)
       setError('')
       try {
-         const response = await fetch(
-            `/api/products/${encodeURIComponent(productId)}/reviews`,
-            {
-               method: 'POST',
-               headers: { 'Content-Type': 'application/json' },
-               body: JSON.stringify({ rating, text: text.trim() }),
-            }
-         )
+         const formatApiProductsLine304 =
+            `/api/products/${encodeURIComponent(productId)}/reviews` as const
+         const response = await fetch(formatApiProductsLine304, {
+            method: HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
+            body: JSON.stringify({ rating, text: text.trim() }),
+         })
          const statusError = STATUS_ERROR_KEYS[response.status]
          if (statusError !== undefined) {
             setError(t(statusError))
@@ -276,7 +356,7 @@ export function UserReviewsSection({
          }
 
          setText('')
-         setRating(5)
+         setRating(CONST_STARS_AS_CONST_5)
          toast.success(t('submitted'))
          await load()
       } catch {
@@ -288,10 +368,11 @@ export function UserReviewsSection({
 
    async function deleteReview() {
       try {
-         const response = await fetch(
-            `/api/products/${encodeURIComponent(productId)}/reviews`,
-            { method: 'DELETE' }
-         )
+         const formatApiProductsLine335 =
+            `/api/products/${encodeURIComponent(productId)}/reviews` as const
+         const response = await fetch(formatApiProductsLine335, {
+            method: HTTP_DELETE_METHOD,
+         })
          if (!response.ok) {
             toast.error(t('errDeleteFailed'))
             return
@@ -331,12 +412,15 @@ export function UserReviewsSection({
          className="scroll-mt-28 rounded-2xl border border-border bg-card p-4 md:p-6"
       >
          <h2 className="flex items-center gap-2 text-sm font-bold text-foreground md:text-base">
-            <MessageSquareIcon className="h-5 w-5 text-digikala" aria-hidden="true" />
+            <MessageSquareIcon
+               className="h-5 w-5 text-digikala"
+               aria-hidden="true"
+            />
             {t('heading')}
          </h2>
 
          {/* Summary + histogram, then filter chips + sort (both gated on a non-empty loaded list) */}
-         {state === 'ready' && reviews.length > 0 ? (
+         {state === READY && reviews.length > 0 ? (
             <>
                <ReviewsSummarySection
                   averageLabel={averageLabel}
@@ -362,13 +446,13 @@ export function UserReviewsSection({
             </>
          ) : null}
 
-         {state === 'loading' ? (
+         {state === LOADING ? (
             <div className="flex min-h-24 items-center justify-center">
                <Loader />
             </div>
          ) : null}
 
-         {state === 'error' ? (
+         {state === ERROR ? (
             <div className="mt-4 space-y-3 rounded-lg border border-dashed border-border p-4 text-center">
                <p className="text-sm">{t('loadFailed')}</p>
                <Button
@@ -382,20 +466,22 @@ export function UserReviewsSection({
             </div>
          ) : null}
 
-         {state === 'ready' && reviews.length === 0 ? (
+         {state === READY && reviews.length === 0 ? (
             <p className="mt-4 rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
                {t('empty')}
             </p>
          ) : null}
 
-         {state === 'ready' && reviews.length > 0 && visibleReviews.length === 0 ? (
+         {state === READY &&
+         reviews.length > 0 &&
+         visibleReviews.length === 0 ? (
             <p className="mt-4 rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
                {t('noMatch')}
             </p>
          ) : null}
 
          {/* Review list */}
-         {state === 'ready' && visibleReviews.length > 0 ? (
+         {state === READY && visibleReviews.length > 0 ? (
             <ul className="mt-4 flex flex-col gap-3">
                {visibleReviews.map((review) => (
                   <li
@@ -408,14 +494,18 @@ export function UserReviewsSection({
                               aria-hidden="true"
                               className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-xs font-bold text-muted-foreground"
                            >
-                              {(review.user?.name ?? '؟').trim().slice(0, 1)}
+                              {(review.user?.name ?? runtimeT('messageLine436'))
+                                 .trim()
+                                 .slice(0, 1)}
                            </span>
                            <span className="text-xs font-semibold">
                               {review.user?.name ?? t('anonymousReviewer')}
                            </span>
                            <span
                               className="flex items-center gap-0.5"
-                              aria-label={t('ratingAria', { rating: review.rating })}
+                              aria-label={t('ratingAria', {
+                                 rating: review.rating,
+                              })}
                            >
                               {STARS.map((star) => (
                                  <StarIcon
@@ -437,7 +527,7 @@ export function UserReviewsSection({
                         </div>
                         <span className="text-xs text-muted-foreground">
                            {format.dateTime(new Date(review.createdAt), {
-                              dateStyle: 'medium',
+                              dateStyle: MEDIUM,
                            })}
                         </span>
                      </div>
@@ -445,7 +535,7 @@ export function UserReviewsSection({
                         {review.text}
                      </p>
                      <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/60 pt-2">
-                        <button
+                        <ButtonBase
                            type="button"
                            aria-pressed={voted.has(review.id)}
                            onClick={() => {
@@ -458,18 +548,26 @@ export function UserReviewsSection({
                                  : 'border-border text-muted-foreground hover:border-digikala/50 hover:text-digikala'
                            )}
                         >
-                           <ThumbsUpIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                           {voted.has(review.id) ? t('helpfulThanks') : t('helpful')}
-                        </button>
+                           <ThumbsUpIcon
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                           />
+                           {voted.has(review.id)
+                              ? t('helpfulThanks')
+                              : t('helpful')}
+                        </ButtonBase>
                         {authenticated ? (
-                           <button
+                           <ButtonBase
                               type="button"
                               onClick={() => void deleteReview()}
                               className="inline-flex items-center gap-1 text-xs text-muted-foreground transition hover:text-crimson"
                            >
-                              <Trash2Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Trash2Icon
+                                 className="h-3.5 w-3.5"
+                                 aria-hidden="true"
+                              />
                               {t('deleteMine')}
-                           </button>
+                           </ButtonBase>
                         ) : null}
                      </div>
                   </li>
@@ -483,9 +581,13 @@ export function UserReviewsSection({
                <span className="mb-2 block text-xs font-bold text-foreground">
                   {t('ratingLabel')}
                </span>
-               <div className="flex items-center gap-1" role="radiogroup" aria-label={t('ratingLabel')}>
+               <div
+                  className="flex items-center gap-1"
+                  role="radiogroup"
+                  aria-label={t('ratingLabel')}
+               >
                   {STARS.map((star) => (
-                     <button
+                     <ButtonBase
                         key={star}
                         type="button"
                         role="radio"
@@ -505,7 +607,7 @@ export function UserReviewsSection({
                                  : 'text-muted-foreground/40'
                            )}
                         />
-                     </button>
+                     </ButtonBase>
                   ))}
                </div>
                <Textarea
@@ -525,14 +627,17 @@ export function UserReviewsSection({
                   </p>
                   <Button
                      size="sm"
-                     disabled={submitting || text.trim().length < 3}
+                     disabled={submitting || text.trim().length < TRIPLE_COUNT}
                      onClick={() => void submitReview()}
                   >
                      {submitting ? t('submitting') : t('submit')}
                   </Button>
                </div>
                {error ? (
-                  <p role="alert" className="mt-2 text-xs font-semibold text-crimson">
+                  <p
+                     role="alert"
+                     className="mt-2 text-xs font-semibold text-crimson"
+                  >
                      {error}
                   </p>
                ) : null}

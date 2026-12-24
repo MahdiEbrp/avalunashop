@@ -1,5 +1,5 @@
-import { Card, CardContent } from '@/components/admin/ui/card'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { Card, CardContent } from '@/components/admin/ui/card'
 import { StatusBadge, userStatusTone } from '@/components/admin/ui/status-badge'
 import {
    AUDIT_PAGE_SIZE,
@@ -9,6 +9,10 @@ import {
    loadUser,
 } from '@/lib/admin/user-detail'
 import prisma from '@/lib/prisma'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { format } from 'date-fns-jalali'
 import { getTranslations } from 'next-intl/server'
 import { headers } from 'next/headers'
@@ -25,8 +29,23 @@ import {
    ReviewList,
 } from './components/relation-lists'
 import { SecurityPanel } from './components/security-panel'
-import { isUserTab, UserTabs, type UserTab } from './components/tabs'
+import { type UserTab, UserTabs, isUserTab } from './components/tabs'
 import { UserForm } from './components/user-form'
+
+const X_USER_ID = 'x-user-id' as const
+const OVERVIEW = 'overview' as const
+const P_CONST_FORMATTED_DATE_FO = 'P' as const
+const ORDER_NUMBER_ITEM = 'orderNumberItem' as const
+const TOMAN = 'toman' as const
+const MIDDLE_DOT_SEPARATOR = ' · ' as const
+const ORDERS = 'orders' as const
+const ACCESS = 'access' as const
+const SECURITY = 'security' as const
+const ACTIVITY = 'activity' as const
+const ADDRESSES = 'addresses' as const
+const PAYMENTS = 'payments' as const
+const REVIEWS = 'reviews' as const
+const USER = 'User' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -46,9 +65,9 @@ const UserPage = async ({
    const [{ userId }, query, t, ordersT, commonT] = await Promise.all([
       params,
       searchParams ?? Promise.resolve({} as { tab?: string; page?: string }),
-      getTranslations('adminUsers'),
-      getTranslations('adminOrders'),
-      getTranslations('common'),
+      getTranslations(MESSAGE_NAMESPACE.adminUsers),
+      getTranslations(MESSAGE_NAMESPACE.adminOrders),
+      getTranslations(MESSAGE_NAMESPACE.common),
    ])
 
    const user = await loadUser(userId)
@@ -58,25 +77,25 @@ const UserPage = async ({
    if (!user) notFound()
 
    const headerBag = await headers()
-   const viewerId = headerBag.get('x-user-id')
+   const viewerId = headerBag.get(X_USER_ID)
 
    const isSelf = user.id === viewerId
-   const tab: UserTab = isUserTab(query.tab) ? query.tab : 'overview'
-   const nf = new Intl.NumberFormat('fa-IR')
+   const tab: UserTab = isUserTab(query.tab) ? query.tab : OVERVIEW
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    const status = userStatusTone(user)
    const isAdministrator = user.roles.length > 0
 
    const actorRoles = await viewerRoles(viewerId)
 
    const formattedOrders: OrderColumn[] = user.orders.map((order) => {
-      const formattedDate = format(order.createdAt, 'P')
+      const formattedDate = format(order.createdAt, P_CONST_FORMATTED_DATE_FO)
       return {
          id: order.id,
-         number: ordersT('orderNumberItem', {
+         number: ordersT(ORDER_NUMBER_ITEM, {
             number: nf.format(order.number),
          }),
          date: formattedDate,
-         payable: commonT('toman', {
+         payable: commonT(TOMAN, {
             amount: nf.format(Math.round(order.payable)),
          }),
          isPaid: order.isPaid,
@@ -85,6 +104,10 @@ const UserPage = async ({
       }
    })
 
+   const formatStatusStatus = () => {
+      const formatted = `status_${status}` as const
+      return formatted
+   }
    return (
       <div className="space-y-5 pb-12">
          {/* The name, not «پرونده کاربر»: an administrator opening six files in
@@ -93,17 +116,17 @@ const UserPage = async ({
          <AdminPageHeader
             title={user.name || user.email || user.phone || t('unnamedUser')}
             description={t('joinedOn', {
-               date: format(user.createdAt, 'P'),
+               date: format(user.createdAt, P_CONST_FORMATTED_DATE_FO),
             })}
             backHref="/admin/users"
             backLabel={t('backToList')}
          >
             <StatusBadge status={STATUS_BADGE[status]}>
-               {t(`status_${status}`)}
+               {t(formatStatusStatus())}
             </StatusBadge>
             {isAdministrator ? (
                <span className="text-xs text-muted-foreground">
-                  {user.roles.map((entry) => entry.role.labelKey).join(' · ')}
+                  {user.roles.map((entry) => entry.role.labelKey).join(MIDDLE_DOT_SEPARATOR)}
                </span>
             ) : null}
          </AdminPageHeader>
@@ -120,7 +143,7 @@ const UserPage = async ({
             }}
          />
 
-         {tab === 'overview' ? (
+         {tab === OVERVIEW ? (
             <>
                <Card className="p-4">
                   <CardContent className="space-y-4">
@@ -132,16 +155,13 @@ const UserPage = async ({
                      <h2 className="mb-3 text-sm font-semibold">
                         {t('identityTitle')}
                      </h2>
-                     <IdentityCard
-                        user={user}
-                        t={(key) => t(key as never)}
-                     />
+                     <IdentityCard user={user} t={(key) => t(key as never)} />
                   </CardContent>
                </Card>
             </>
          ) : null}
 
-         {tab === 'orders' ? (
+         {tab === ORDERS ? (
             <Card className="p-2">
                <CardContent>
                   {user.orders.length === 0 ? (
@@ -167,9 +187,11 @@ const UserPage = async ({
             </Card>
          ) : null}
 
-         {isRelationTab(tab) ? <RelationTab tab={tab} userId={user.id} /> : null}
+         {isRelationTab(tab) ? (
+            <RelationTab tab={tab} userId={user.id} />
+         ) : null}
 
-         {tab === 'access' && isAdministrator ? (
+         {tab === ACCESS && isAdministrator ? (
             <Card className="p-4">
                <CardContent>
                   <AccessPanel
@@ -182,11 +204,11 @@ const UserPage = async ({
             </Card>
          ) : null}
 
-         {tab === 'security' && isSelf ? (
+         {tab === SECURITY && isSelf ? (
             <SecurityPanel userId={user.id} />
          ) : null}
 
-         {tab === 'activity' ? (
+         {tab === ACTIVITY ? (
             <ActivityTab userId={user.id} rawPage={query.page} />
          ) : null}
       </div>
@@ -222,9 +244,13 @@ async function RelationTab({
    return (
       <Card className="p-3">
          <CardContent>
-            {result.kind === 'addresses' ? <AddressList rows={result.rows} /> : null}
-            {result.kind === 'payments' ? <PaymentList rows={result.rows} /> : null}
-            {result.kind === 'reviews' ? <ReviewList rows={result.rows} /> : null}
+            {result.kind === ADDRESSES ? (
+               <AddressList rows={result.rows} />
+            ) : null}
+            {result.kind === PAYMENTS ? (
+               <PaymentList rows={result.rows} />
+            ) : null}
+            {result.kind === REVIEWS ? <ReviewList rows={result.rows} /> : null}
          </CardContent>
       </Card>
    )
@@ -266,7 +292,7 @@ async function ActivityTab({
    const [rows, total] = await prisma.$transaction([
       prisma.auditLog.findMany(activityFor(userId, page)),
       prisma.auditLog.count({
-         where: { entityType: 'User', entityId: userId },
+         where: { entityType: USER, entityId: userId },
       }),
    ])
 

@@ -8,6 +8,8 @@ import { notFound, permanentRedirect } from 'next/navigation'
 
 import ProductPage from '../../../products/[productId]/product-page'
 
+const PUBLISHED_STATUS = 'PUBLISHED' as const
+
 export { generateMetadata } from '../../../products/[productId]/product-page'
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +22,7 @@ export default async function CanonicalProductPage({
 }>) {
    const { productId, slug } = await params
    const product = await prisma.product.findFirst({
-      where: { id: productId, status: 'PUBLISHED' },
+      where: { id: productId, status: PUBLISHED_STATUS },
       select: { title: true },
    })
    if (!product) notFound()

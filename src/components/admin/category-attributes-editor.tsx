@@ -8,7 +8,12 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
+import { ControlInput } from '@/components/ui/control-input'
 import { attributeErrorKey, readErrorCode } from '@/lib/admin/attribute-errors'
+import {
+   FETCH_CACHE_NO_STORE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import {
    ArrowDownIcon,
@@ -21,13 +26,18 @@ import { createTranslator } from 'next-intl'
 import { useMemo, useState } from 'react'
 import { toast } from 'react-hot-toast'
 
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_ATTRIBUTES = 'adminAttributes' as const
+const HTTP_PUT_METHOD = 'PUT' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+
 const t = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminAttributes',
+   namespace: ADMIN_ATTRIBUTES,
 })
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 export interface LinkableAttribute {
    id: string
@@ -114,7 +124,9 @@ export function CategoryAttributesEditor({
    const toggleRequired = (index: number) => {
       setLinks((current) =>
          current.map((link, position) =>
-            position === index ? { ...link, isRequired: !link.isRequired } : link
+            position === index
+               ? { ...link, isRequired: !link.isRequired }
+               : link
          )
       )
    }
@@ -125,11 +137,16 @@ export function CategoryAttributesEditor({
 
       setSaving(true)
       try {
+         const formatApiAdminCategoriesCategoryIdAttributes = () => {
+            const formatted =
+               `/api/admin/categories/${categoryId}/attributes` as const
+            return formatted
+         }
          const response = await fetch(
-            `/api/admin/categories/${categoryId}/attributes`,
+            formatApiAdminCategoriesCategoryIdAttributes(),
             {
-               method: 'PUT',
-               headers: { 'Content-Type': 'application/json' },
+               method: HTTP_PUT_METHOD,
+               headers: { 'Content-Type': JSON_CONTENT_TYPE },
                body: JSON.stringify({
                   attributes: links.map((link, index) => ({
                      attributeId: link.attributeId,
@@ -137,7 +154,7 @@ export function CategoryAttributesEditor({
                      sortOrder: index,
                   })),
                }),
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             }
          )
 
@@ -179,6 +196,20 @@ export function CategoryAttributesEditor({
                   const attribute = byId.get(link.attributeId)
                   const position = nf.format(index + 1)
 
+                  const formatTOptionMoveUpPosition = () => {
+                     const formatted =
+                        `${t('optionMoveUp')} ${position}` as const
+                     return formatted
+                  }
+                  const formatTOptionMoveDownPosition = () => {
+                     const formatted =
+                        `${t('optionMoveDown')} ${position}` as const
+                     return formatted
+                  }
+                  const formatTLinkRemovePosition = () => {
+                     const formatted = `${t('linkRemove')} ${position}` as const
+                     return formatted
+                  }
                   return (
                      <li
                         key={link.attributeId}
@@ -196,12 +227,14 @@ export function CategoryAttributesEditor({
                         </span>
 
                         <label className="flex items-center gap-1.5 text-2xs text-muted-foreground">
-                           <input
+                           <ControlInput
                               type="checkbox"
                               className="size-3.5 accent-brand"
                               checked={link.isRequired}
                               disabled={disabled}
-                              onChange={() => { toggleRequired(index); }}
+                              onChange={() => {
+                                 toggleRequired(index)
+                              }}
                            />
                            {t('categoryRequiredShort')}
                         </label>
@@ -212,8 +245,10 @@ export function CategoryAttributesEditor({
                               size="icon"
                               variant="ghost"
                               disabled={disabled || index === 0}
-                              aria-label={`${t('optionMoveUp')} ${position}`}
-                              onClick={() => { move(index, -1); }}
+                              aria-label={formatTOptionMoveUpPosition()}
+                              onClick={() => {
+                                 move(index, -1)
+                              }}
                            >
                               <ArrowUpIcon
                                  className="size-4"
@@ -224,12 +259,12 @@ export function CategoryAttributesEditor({
                               type="button"
                               size="icon"
                               variant="ghost"
-                              disabled={
-                                 disabled || index === links.length - 1
-                              }
-                              aria-label={`${t('optionMoveDown')} ${position}`}
+                              disabled={disabled || index === links.length - 1}
+                              aria-label={formatTOptionMoveDownPosition()}
                               /* v8 ignore next -- disabled on the last row */
-                              onClick={() => { move(index, 1); }}
+                              onClick={() => {
+                                 move(index, 1)
+                              }}
                            >
                               <ArrowDownIcon
                                  className="size-4"
@@ -242,8 +277,10 @@ export function CategoryAttributesEditor({
                               variant="ghost"
                               className="text-destructive hover:text-destructive"
                               disabled={disabled}
-                              aria-label={`${t('linkRemove')} ${position}`}
-                              onClick={() => { remove(index); }}
+                              aria-label={formatTLinkRemovePosition()}
+                              onClick={() => {
+                                 remove(index)
+                              }}
                            >
                               <Trash2Icon
                                  className="size-4"

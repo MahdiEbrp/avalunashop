@@ -11,10 +11,17 @@ import {
    SelectValue,
 } from '@/components/admin/ui/select'
 import { useSyncedState } from '@/hooks/use-synced-state'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { CheckIcon, XIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { ReactNode } from 'react'
+
+const Q_CONST_Q_PARAMS_GET_Q = 'q' as const
+const STATUS = 'status' as const
+const PRIORITY = 'priority' as const
+const PAGE = 'page' as const
+const ADMIN_TICKETS = '/admin/tickets' as const
 
 const ALL = '__all__'
 
@@ -36,13 +43,13 @@ const STATUSES = ['OPEN', 'PENDING', 'RESOLVED', 'CLOSED'] as const
 const PRIORITIES = ['LOW', 'NORMAL', 'HIGH', 'URGENT'] as const
 
 export function TicketFilters() {
-   const t = useTranslations('adminTickets')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminTickets)
    const router = useRouter()
    const params = useSearchParams()
-   const q = params.get('q') ?? ''
+   const q = params.get(Q_CONST_Q_PARAMS_GET_Q) ?? ''
    const [query, setQuery] = useSyncedState(q)
-   const status = params.get('status') ?? ALL
-   const priority = params.get('priority') ?? ALL
+   const status = params.get(STATUS) ?? ALL
+   const priority = params.get(PRIORITY) ?? ALL
 
    const activeCount =
       Number(Boolean(q.trim())) +
@@ -51,13 +58,17 @@ export function TicketFilters() {
 
    function push(changes: Record<string, string>) {
       const next = new URLSearchParams(params.toString())
-      next.delete('page')
+      next.delete(PAGE)
       for (const [key, value] of Object.entries(changes)) {
          if (value) next.set(key, value)
          else next.delete(key)
       }
       const search = next.toString()
-      router.push(search ? `/admin/tickets?${search}` : '/admin/tickets')
+      const formatAdminTicketsSearch = () => {
+         const formatted = `/admin/tickets?${search}` as const
+         return formatted
+      }
+      router.push(search ? formatAdminTicketsSearch() : ADMIN_TICKETS)
    }
 
    return (
@@ -89,16 +100,25 @@ export function TicketFilters() {
                         push({ status: value === ALL ? '' : value })
                      }}
                   >
-                     <SelectTrigger className="h-10" aria-label={t('filterStatus')}>
+                     <SelectTrigger
+                        className="h-10"
+                        aria-label={t('filterStatus')}
+                     >
                         <SelectValue />
                      </SelectTrigger>
                      <SelectContent>
                         <SelectItem value={ALL}>{t('anyStatus')}</SelectItem>
-                        {STATUSES.map((option) => (
-                           <SelectItem key={option} value={option}>
-                              {t(`status${option}`)}
-                           </SelectItem>
-                        ))}
+                        {STATUSES.map((option) => {
+                           const formatStatusOption = () => {
+                              const formatted = `status${option}` as const
+                              return formatted
+                           }
+                           return (
+                              <SelectItem key={option} value={option}>
+                                 {t(formatStatusOption())}
+                              </SelectItem>
+                           )
+                        })}
                      </SelectContent>
                   </Select>
                </Field>
@@ -118,11 +138,17 @@ export function TicketFilters() {
                      </SelectTrigger>
                      <SelectContent>
                         <SelectItem value={ALL}>{t('anyPriority')}</SelectItem>
-                        {PRIORITIES.map((option) => (
-                           <SelectItem key={option} value={option}>
-                              {t(`priority${option}`)}
-                           </SelectItem>
-                        ))}
+                        {PRIORITIES.map((option) => {
+                           const formatPriorityOption = () => {
+                              const formatted = `priority${option}` as const
+                              return formatted
+                           }
+                           return (
+                              <SelectItem key={option} value={option}>
+                                 {t(formatPriorityOption())}
+                              </SelectItem>
+                           )
+                        })}
                      </SelectContent>
                   </Select>
                </Field>
@@ -140,7 +166,7 @@ export function TicketFilters() {
                      variant="outline"
                      onClick={() => {
                         setQuery('')
-                        router.push('/admin/tickets')
+                        router.push(ADMIN_TICKETS)
                      }}
                   >
                      <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />

@@ -1,8 +1,11 @@
 'use client'
 
 import { useAuthenticated } from '@/hooks/useAuthentication'
+import { FETCH_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { isVariableValid } from '@/lib/utils'
 import React, { createContext, useContext, useEffect, useState } from 'react'
+
+const PROFILE_API_PATH = '/api/profile'
 
 /* The subset of `GET /api/profile` the client reads. Declared rather than
    inferred from `null`, which made every consumer's `user` type `never`. */
@@ -56,8 +59,8 @@ function UserStateProvider({
       try {
          if (!authenticated) return
 
-         const response = await fetch(`/api/profile`, {
-            cache: 'no-store',
+         const response = await fetch(PROFILE_API_PATH, {
+            cache: FETCH_CACHE_NO_STORE,
          })
 
          const json = await response.json()
@@ -75,8 +78,8 @@ function UserStateProvider({
 
       async function fetchProfile() {
          try {
-            const response = await fetch(`/api/profile`, {
-               cache: 'no-store',
+            const response = await fetch(PROFILE_API_PATH, {
+               cache: FETCH_CACHE_NO_STORE,
             })
 
             const json = await response.json()

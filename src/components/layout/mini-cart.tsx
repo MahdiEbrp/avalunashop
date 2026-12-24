@@ -1,13 +1,27 @@
 import { productPath } from '@/lib/product-url'
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
 import type { MiniCartData } from '@/types/cart'
 import { ArrowLeftIcon, ShoppingBasketIcon, TruckIcon } from 'lucide-react'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import Image from 'next/image'
 import Link from 'next/link'
 
-const toman = new Intl.NumberFormat('fa-IR')
+const TRIPLE_COUNT = 3
 
-const faCount = new Intl.NumberFormat('fa-IR')
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_layout_mini_cart' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
+
+const toman = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
+
+const faCount = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /**
  * The hover popover behind the desktop cart button: up to three lines, the
@@ -48,13 +62,16 @@ export function MiniCart({
          ) : (
             <>
                <ul className="flex flex-col divide-y divide-border">
-                  {data.lines.slice(0, 3).map((line) => (
+                  {data.lines.slice(0, TRIPLE_COUNT).map((line) => (
                      <li
                         key={line.productId}
                         className="flex items-center gap-2 py-2"
                      >
                         <Link
-                           href={productPath(line.productId, line.productTitle ?? line.title)}
+                           href={productPath(
+                              line.productId,
+                              line.productTitle ?? line.title
+                           )}
                            className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-secondary"
                         >
                            {line.image ? (
@@ -69,14 +86,18 @@ export function MiniCart({
                         </Link>
                         <div className="min-w-0 flex-1">
                            <Link
-                              href={productPath(line.productId, line.productTitle ?? line.title)}
+                              href={productPath(
+                                 line.productId,
+                                 line.productTitle ?? line.title
+                              )}
                               className="line-clamp-2 text-2xs font-medium leading-4 text-foreground hover:text-digikala"
                            >
                               {line.title}
                            </Link>
                            <div className="mt-1 flex items-center justify-between gap-1">
                               <span className="text-xs tabular-nums text-muted-foreground">
-                                 {faCount.format(line.quantity)} ×
+                                 {faCount.format(line.quantity)}
+                                 {runtimeT('textLine80')}
                               </span>
                               <span className="text-2xs font-bold tabular-nums text-foreground">
                                  {toman.format(line.lineTotal)}
@@ -86,18 +107,22 @@ export function MiniCart({
                      </li>
                   ))}
                </ul>
-               {data.lines.length > 3 ? (
+               {data.lines.length > TRIPLE_COUNT ? (
                   <p className="mt-1 text-center text-xs text-muted-foreground">
-                     + {faCount.format(data.lines.length - 3)} کالا
+                     {runtimeT('textLine91')}
+                     {faCount.format(data.lines.length - TRIPLE_COUNT)}
+                     {runtimeT('textLine92')}
                   </p>
                ) : null}
 
                <div className="mt-2 flex items-center justify-between gap-2 border-t border-border pt-2">
-                  <span className="text-2xs text-muted-foreground">مجموع</span>
+                  <span className="text-2xs text-muted-foreground">
+                     {runtimeT('textLine97')}
+                  </span>
                   <span className="text-sm font-extrabold tabular-nums text-foreground">
                      {toman.format(data.subtotal)}
                      <span className="ms-1 text-xs font-medium text-muted-foreground">
-                        تومان
+                        {runtimeT('textLine100')}
                      </span>
                   </span>
                </div>

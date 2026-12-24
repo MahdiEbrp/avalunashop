@@ -1,4 +1,16 @@
 import { toLatinDigits } from '@/lib/digits'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
+
+const PERSIAN_REGION_LOCALE = 'fa-IR' as const
+
+const RUNTIME_MESSAGE_NAMESPACE = 'hardcodeMigration.lib_search' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * Persian-aware catalogue search.
@@ -15,11 +27,25 @@ import { toLatinDigits } from '@/lib/digits'
 
 /** Arabic letter → every way Iranians spell the same letter. */
 const LETTER_GROUPS: readonly (readonly string[])[] = [
-   ['ی', 'ي', 'ى'],
-   ['ک', 'ك'],
-   ['ه', 'ة', 'ۀ'],
-   ['ا', 'أ', 'إ', 'آ', 'ٱ'],
-   ['و', 'ؤ'],
+   [
+      runtimeT('messageLine18'),
+      runtimeT('messageLine18_2'),
+      runtimeT('messageLine18_3'),
+   ],
+   [runtimeT('messageLine19'), runtimeT('messageLine19_2')],
+   [
+      runtimeT('messageLine20'),
+      runtimeT('messageLine20_2'),
+      runtimeT('messageLine20_3'),
+   ],
+   [
+      runtimeT('messageLine21'),
+      runtimeT('messageLine21_2'),
+      runtimeT('messageLine21_3'),
+      runtimeT('messageLine21_4'),
+      runtimeT('messageLine21_5'),
+   ],
+   [runtimeT('messageLine22'), runtimeT('messageLine22_2')],
 ]
 
 /** ZWNJ (U+200C) is invisible and typed by half of all Persian keyboards. */
@@ -31,11 +57,11 @@ export const MAX_SEARCH_VARIANTS = 8
 /** Normalize digits, tatweel, whitespace and diacritics without dropping words. */
 export function normalizeSearchInput(raw: string): string {
    return toLatinDigits(raw)
-      .replaceAll('\u0640', '')
+      .replaceAll(runtimeT('toLatinDigits_raw_replaceAllLine34'), '')
       .replaceAll(/[\u064B-\u0652]/g, '')
       .replaceAll(/\s+/g, ' ')
       .trim()
-      .toLocaleLowerCase('fa-IR')
+      .toLocaleLowerCase(PERSIAN_REGION_LOCALE)
 }
 
 /**

@@ -3,6 +3,11 @@
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader } from '@/components/ui/loader'
 import { useAuthenticated } from '@/hooks/useAuthentication'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { format } from 'date-fns-jalali'
 import { useTranslations } from 'next-intl'
 import { usePathname } from 'next/navigation'
@@ -12,6 +17,11 @@ import { UserCombobox } from '../components/switcher'
 import type { OrderColumn } from './components/table'
 import { OrdersTable } from './components/table'
 
+const API_ORDERS = '/api/orders' as const
+const HTTP_GET_METHOD = 'GET' as const
+const PP_CREATED_AT_FORMAT_NEW_DA = 'PP' as const
+const TOMAN = 'toman' as const
+
 interface OrderListItem {
    id: string
    number: number
@@ -20,11 +30,11 @@ interface OrderListItem {
    isPaid: boolean
 }
 
-const money = new Intl.NumberFormat('fa-IR')
+const money = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 export default function UserPage() {
-   const t = useTranslations('profile')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.profile)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const { authenticated } = useAuthenticated()
    const [orders, setOrders] = useState<OrderColumn[] | null>(null)
    const pathname = usePathname()
@@ -32,20 +42,29 @@ export default function UserPage() {
    useEffect(() => {
       async function getOrders() {
          try {
-            const response = await fetch('/api/orders', {
-               method: 'GET',
-               cache: 'no-store',
+            const response = await fetch(API_ORDERS, {
+               method: HTTP_GET_METHOD,
+               cache: FETCH_CACHE_NO_STORE,
             })
             const result = (await response.json()) as OrderListItem[]
-            const formatted: OrderColumn[] = result.map((order) => ({
-               id: order.id,
-               number: `#${money.format(order.number)}`,
-               createdAt: format(new Date(order.createdAt), 'PP'),
-               payable: commonT('toman', {
-                  amount: money.format(Math.round(order.payable)),
-               }),
-               isPaid: order.isPaid,
-            }))
+            const formatted: OrderColumn[] = result.map((order) => {
+               const formatMoneyFormatOrderNumber = () => {
+                  const formatted = `#${money.format(order.number)}` as const
+                  return formatted
+               }
+               return {
+                  id: order.id,
+                  number: formatMoneyFormatOrderNumber(),
+                  createdAt: format(
+                     new Date(order.createdAt),
+                     PP_CREATED_AT_FORMAT_NEW_DA
+                  ),
+                  payable: commonT(TOMAN, {
+                     amount: money.format(Math.round(order.payable)),
+                  }),
+                  isPaid: order.isPaid,
+               }
+            })
             setOrders(formatted)
          } catch (error) {
             console.error({ error })

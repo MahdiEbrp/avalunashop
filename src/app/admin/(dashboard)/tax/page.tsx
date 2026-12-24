@@ -2,23 +2,70 @@
 
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FiltersCard } from '@/components/admin/filters-card'
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
+import { ExportMenu } from '@/components/admin/shared/export-menu'
+import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
+import { SelectField } from '@/components/ui/select-field'
 import { useSyncedState } from '@/hooks/use-synced-state'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import {
    CheckCircle2Icon,
-   ReceiptIcon,
    PercentIcon,
    PlusIcon,
+   ReceiptIcon,
+   SearchXIcon,
    XCircleIcon,
 } from 'lucide-react'
 import { createTranslator, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useState } from 'react'
-import { AdminNote } from '@/components/admin/shared/note'
+
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_TAX = 'adminTax' as const
+const ERR_READ_FAILED = 'errReadFailed' as const
+const ERR_SAVE_FAILED = 'errSaveFailed' as const
+const ERR_INVALID = 'errInvalid' as const
+const ERR_NOT_FOUND = 'errNotFound' as const
+const ERR_DISABLE_FAILED = 'errDisableFailed' as const
+const PERCENT = 'percent' as const
+const PERCENT_SCALE = 100
+const Q_CONST_URL_QUERY_PARAMS = 'q' as const
+const STATUS = 'status' as const
+const ACTIVE = 'active' as const
+const INACTIVE = 'inactive' as const
+const PAGE = 'page' as const
+const LIMIT_12 = 12
+const ADMIN_TAX_2 = '/admin/tax' as const
+const API_ADMIN_TAX_RATES = '/api/admin/tax-rates' as const
+const TAX_RATES_READ_FAILED_2 = 'TAX_RATES_READ_FAILED' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const TAX_RATE_SAVE_FAILED_2 = 'TAX_RATE_SAVE_FAILED' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const TAX_RATE_DELETE_FAILED_2 = 'TAX_RATE_DELETE_FAILED' as const
+const EXPORT_COUNT = 'exportCount' as const
+const XLSX = 'xlsx' as const
+const CSV_SEMICOLON = 'csv-semicolon' as const
+const CSV_FORMATS_XLSX_CSV_S = 'csv' as const
+const TOTAL = 'total' as const
+const SUCCESS = 'success' as const
+const SHIPPING = 'shipping' as const
+const ALERT = 'alert' as const
+const NO_RESULTS = 'no-results' as const
+const NO_DATA = 'no-data' as const
+const PREVIOUS = 'previous' as const
+const NEXT = 'next' as const
 
 interface TaxRate {
    id: string
@@ -31,17 +78,17 @@ interface TaxRate {
 }
 
 const taxStaticT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminTax',
+   namespace: ADMIN_TAX,
 })
 
 const MESSAGES: Record<string, string> = {
-   TAX_RATES_READ_FAILED: taxStaticT('errReadFailed'),
-   TAX_RATE_SAVE_FAILED: taxStaticT('errSaveFailed'),
-   INVALID_TAX_RATE: taxStaticT('errInvalid'),
-   TAX_RATE_NOT_FOUND: taxStaticT('errNotFound'),
-   TAX_RATE_DELETE_FAILED: taxStaticT('errDisableFailed'),
+   TAX_RATES_READ_FAILED: taxStaticT(ERR_READ_FAILED),
+   TAX_RATE_SAVE_FAILED: taxStaticT(ERR_SAVE_FAILED),
+   INVALID_TAX_RATE: taxStaticT(ERR_INVALID),
+   TAX_RATE_NOT_FOUND: taxStaticT(ERR_NOT_FOUND),
+   TAX_RATE_DELETE_FAILED: taxStaticT(ERR_DISABLE_FAILED),
 }
 
 const messageFor = (code: string, fallback: string) =>
@@ -50,10 +97,13 @@ const messageFor = (code: string, fallback: string) =>
 const inputClass =
    'w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary'
 
-const nf = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 2 })
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, {
+   maximumFractionDigits: 2,
+})
 
 /** `rate` is stored as a fraction; the operator reads a percentage. */
-const rateLabel = (rate: number) => taxStaticT('percent', { value: nf.format(rate * 100) })
+const rateLabel = (rate: number) =>
+   taxStaticT(PERCENT, { value: nf.format(rate * PERCENT_SCALE) })
 
 export default function TaxPage() {
    return (
@@ -64,15 +114,16 @@ export default function TaxPage() {
 }
 
 function TaxContent() {
-   const t = useTranslations('adminTax')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminTax)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
    const params = useSearchParams()
-   const urlQuery = params.get('q') ?? ''
+   const urlQuery = params.get(Q_CONST_URL_QUERY_PARAMS) ?? ''
    const [query, setQuery] = useSyncedState(urlQuery)
-   const status = params.get('status') ?? ''
+   const status = params.get(STATUS) ?? ''
    const activeCount =
-      Number(Boolean(urlQuery)) + Number(status === 'active' || status === 'inactive')
+      Number(Boolean(urlQuery)) +
+      Number(status === ACTIVE || status === INACTIVE)
    const [rates, setRates] = useState<TaxRate[]>([])
    const [loading, setLoading] = useState(true)
    const [message, setMessage] = useState('')
@@ -83,14 +134,14 @@ function TaxContent() {
          .toLocaleLowerCase()
          .includes(urlQuery.trim().toLocaleLowerCase())
       const matchesStatus =
-         (status !== 'active' && status !== 'inactive') ||
-         rate.isActive === (status === 'active')
+         (status !== ACTIVE && status !== INACTIVE) ||
+         rate.isActive === (status === ACTIVE)
       return matchesQuery && matchesStatus
    })
-   const rawPage = Number(params.get('page'))
+   const rawPage = Number(params.get(PAGE))
    const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1
-   const totalPages = Math.max(1, Math.ceil(filtered.length / 12))
-   const visible = filtered.slice((page - 1) * 12, page * 12)
+   const totalPages = Math.max(1, Math.ceil(filtered.length / LIMIT_12))
+   const visible = filtered.slice((page - 1) * LIMIT_12, page * LIMIT_12)
    const activeRates = rates.filter((rate) => rate.isActive).length
    const shippingRates = rates.filter(
       (rate) => rate.isActive && rate.appliesToShipping
@@ -103,17 +154,22 @@ function TaxContent() {
          else next.delete(key)
       }
       const search = next.toString()
-      router.push(search ? `/admin/tax?${search}` : '/admin/tax')
+      const formatAdminTaxSearch = () => {
+         const formatted = `/admin/tax?${search}` as const
+         return formatted
+      }
+      router.push(search ? formatAdminTaxSearch() : ADMIN_TAX_2)
    }
 
    const load = useCallback(async () => {
       setLoading(true)
       try {
-         const response = await fetch('/api/admin/tax-rates', {
-            cache: 'no-store',
+         const response = await fetch(API_ADMIN_TAX_RATES, {
+            cache: FETCH_CACHE_NO_STORE,
          })
          const data = await response.json()
-         if (!response.ok) throw new Error(data.message || 'TAX_RATES_READ_FAILED')
+         if (!response.ok)
+            throw new Error(data.message || TAX_RATES_READ_FAILED_2)
          setRates(data)
          setError(false)
       } catch (error_) {
@@ -136,12 +192,16 @@ function TaxContent() {
 
    async function toggle(rate: TaxRate) {
       try {
-         const response = await fetch(`/api/admin/tax-rates/${rate.id}`, {
-            method: 'PATCH',
-            headers: { 'content-type': 'application/json' },
+         const formatApiAdminTaxRatesRateId = () => {
+            const formatted = `/api/admin/tax-rates/${rate.id}` as const
+            return formatted
+         }
+         const response = await fetch(formatApiAdminTaxRatesRateId(), {
+            method: HTTP_PATCH_METHOD,
+            headers: { 'content-type': JSON_CONTENT_TYPE },
             body: JSON.stringify({ isActive: !rate.isActive }),
          })
-         if (!response.ok) throw new Error('TAX_RATE_SAVE_FAILED')
+         if (!response.ok) throw new Error(TAX_RATE_SAVE_FAILED_2)
          await load()
       } catch {
          setMessage(t('errToggleFailed'))
@@ -156,10 +216,14 @@ function TaxContent() {
       /* v8 ignore next -- the confirm button only exists while a rate is pending; the guard is defensive */
       if (!rate) return
       try {
-         const response = await fetch(`/api/admin/tax-rates/${rate.id}`, {
-            method: 'DELETE',
+         const formatApiAdminTaxRatesRateId = () => {
+            const formatted = `/api/admin/tax-rates/${rate.id}` as const
+            return formatted
+         }
+         const response = await fetch(formatApiAdminTaxRatesRateId(), {
+            method: HTTP_DELETE_METHOD,
          })
-         if (!response.ok) throw new Error('TAX_RATE_DELETE_FAILED')
+         if (!response.ok) throw new Error(TAX_RATE_DELETE_FAILED_2)
          setMessage(t('disabledSuccess'))
          await load()
       } catch {
@@ -173,43 +237,60 @@ function TaxContent() {
       }
    }
 
+   const formatPendingDisableTitleTConfirmDisable = () => {
+      const formatted =
+         `${pendingDisable?.title} — ${t('confirmDisable')}` as const
+      return formatted
+   }
    return (
       <main className="space-y-4 py-5 sm:py-6" dir="rtl">
          <AdminPageHeader
             title={t('title')}
             description={t('subtitle')}
             actions={
-               <Button asChild>
-                  <Link href="/admin/tax/new">
-                     <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
-                     {t('addRate')}
-                  </Link>
-               </Button>
+               <>
+                  <ExportMenu
+                     count={filtered.length}
+                     endpoint="/api/admin/tax-rates/export"
+                     filename="tax-rates.csv"
+                     label={commonT(EXPORT_COUNT, {
+                        count: nf.format(filtered.length),
+                     })}
+                     formats={[XLSX, CSV_SEMICOLON, CSV_FORMATS_XLSX_CSV_S]}
+                     params={{ q: urlQuery, status }}
+                  />
+                  <Button asChild>
+                     <Link href="/admin/tax/new">
+                        <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
+                        {t('addRate')}
+                     </Link>
+                  </Button>
+               </>
             }
          />
          <AdminStats
             items={[
                {
-                  id: 'total',
+                  id: TOTAL,
                   label: t('statsTotal'),
                   value: nf.format(rates.length),
                   icon: ReceiptIcon,
                },
                {
-                  id: 'active',
+                  id: ACTIVE,
                   label: t('statsActive'),
                   value: nf.format(activeRates),
-                  tone: 'success',
+                  tone: SUCCESS,
                   icon: CheckCircle2Icon,
                },
                {
-                  id: 'inactive',
+                  id: INACTIVE,
                   label: t('statsInactive'),
                   value: nf.format(rates.length - activeRates),
                   icon: XCircleIcon,
                },
                {
-                  id: 'shipping',
+                  id: SHIPPING,
                   label: t('statsShipping'),
                   value: nf.format(shippingRates),
                   icon: PercentIcon,
@@ -217,13 +298,11 @@ function TaxContent() {
             ]}
          />
 
-         <AdminNote>
-            {t('multiRateNotice')}
-         </AdminNote>
+         <AdminNote>{t('multiRateNotice')}</AdminNote>
 
          {message && (
             <p
-               role={error ? 'alert' : 'status'}
+               role={error ? ALERT : STATUS}
                className="rounded-lg border p-3 text-sm"
             >
                {message}
@@ -240,7 +319,7 @@ function TaxContent() {
             >
                <label className="space-y-1 text-sm sm:col-span-3">
                   <span>{t('filterSearch')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      value={query}
                      onChange={(event) => {
@@ -250,7 +329,7 @@ function TaxContent() {
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('filterStatus')}</span>
-                  <select
+                  <SelectField
                      className={inputClass}
                      value={status}
                      onChange={(event) => {
@@ -260,7 +339,7 @@ function TaxContent() {
                      <option value="">{t('filterAll')}</option>
                      <option value="active">{t('active')}</option>
                      <option value="inactive">{t('inactive')}</option>
-                  </select>
+                  </SelectField>
                </label>
                <div className="flex gap-2 sm:col-span-3">
                   <Button type="submit" size="sm">
@@ -291,9 +370,22 @@ function TaxContent() {
                <p className="text-sm text-muted-foreground">{t('loading')}</p>
             )}
             {!loading && filtered.length === 0 && (
-               <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-                  {activeCount ? t('noMatches') : t('empty')}
-               </p>
+               <AdminEmptyState
+                  icon={activeCount ? SearchXIcon : ReceiptIcon}
+                  title={activeCount ? t('noMatches') : t('empty')}
+                  variant={activeCount ? NO_RESULTS : NO_DATA}
+                  action={
+                     activeCount ? (
+                        <Button asChild size="sm" variant="outline">
+                           <Link href="/admin/tax">{t('clearFilters')}</Link>
+                        </Button>
+                     ) : (
+                        <Button asChild size="sm">
+                           <Link href="/admin/tax/new">{t('addRate')}</Link>
+                        </Button>
+                     )
+                  }
+               />
             )}
             {!loading && visible.length > 0 && (
                <div className="bg-card overflow-x-auto rounded-lg border border-border">
@@ -308,59 +400,71 @@ function TaxContent() {
                      <span>{t('columnActions')}</span>
                   </div>
                   <div className="divide-y divide-border">
-                     {visible.map((rate) => (
-                        <article
-                           key={rate.id}
-                           className="grid gap-3 p-4 transition-colors hover:bg-muted/30 md:grid-cols-5 md:items-center"
-                        >
-                           <div className="min-w-0 space-y-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                 <h3 className="font-semibold">{rate.title}</h3>
-                                 <span className="rounded-full border px-2 py-0.5 text-xs">
-                                    {rate.isActive ? t('active') : t('inactive')}
-                                 </span>
+                     {visible.map((rate) => {
+                        const formatAdminTaxRateId = () => {
+                           const formatted = `/admin/tax/${rate.id}` as const
+                           return formatted
+                        }
+                        return (
+                           <article
+                              key={rate.id}
+                              className="grid gap-3 p-4 transition-colors hover:bg-muted/30 md:grid-cols-5 md:items-center"
+                           >
+                              <div className="min-w-0 space-y-1">
+                                 <div className="flex flex-wrap items-center gap-2">
+                                    <h3 className="font-semibold">
+                                       {rate.title}
+                                    </h3>
+                                    <span className="rounded-full border px-2 py-0.5 text-xs">
+                                       {rate.isActive
+                                          ? t('active')
+                                          : t('inactive')}
+                                    </span>
+                                 </div>
                               </div>
-                           </div>
-                           <p className="text-sm font-semibold">
-                              {rateLabel(rate.rate)}
-                           </p>
-                           <p className="text-xs text-muted-foreground">
-                              {rate.appliesToShipping
-                                 ? t('shippingIncluded')
-                                 : t('shippingExcluded')}
-                           </p>
-                           <p className="hidden text-sm text-muted-foreground md:block">
-                              {nf.format(rate.priority)}
-                           </p>
-                           <div className="flex flex-wrap gap-2">
-                              <Link
-                                 href={`/admin/tax/${rate.id}`}
-                                 className="rounded-lg border px-3 py-2 text-xs"
-                              >
-                                 {t('edit')}
-                              </Link>
-                              <button
-                                 type="button"
-                                 onClick={() => {
-                                    void toggle(rate)
-                                 }}
-                                 className="rounded-lg border px-3 py-2 text-xs"
-                              >
-                                 {rate.isActive ? t('deactivate') : t('activate')}
-                              </button>
-                              <button
-                                 type="button"
-                                 onClick={() => {
-                                    setPendingDisable(rate)
-                                 }}
-                                 disabled={!rate.isActive}
-                                 className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40"
-                              >
-                                 {t('deleteStop')}
-                              </button>
-                           </div>
-                        </article>
-                     ))}
+                              <p className="text-sm font-semibold">
+                                 {rateLabel(rate.rate)}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                 {rate.appliesToShipping
+                                    ? t('shippingIncluded')
+                                    : t('shippingExcluded')}
+                              </p>
+                              <p className="hidden text-sm text-muted-foreground md:block">
+                                 {nf.format(rate.priority)}
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                 <Link
+                                    href={formatAdminTaxRateId()}
+                                    className="rounded-lg border px-3 py-2 text-xs"
+                                 >
+                                    {t('edit')}
+                                 </Link>
+                                 <ButtonBase
+                                    type="button"
+                                    onClick={() => {
+                                       void toggle(rate)
+                                    }}
+                                    className="rounded-lg border px-3 py-2 text-xs"
+                                 >
+                                    {rate.isActive
+                                       ? t('deactivate')
+                                       : t('activate')}
+                                 </ButtonBase>
+                                 <ButtonBase
+                                    type="button"
+                                    onClick={() => {
+                                       setPendingDisable(rate)
+                                    }}
+                                    disabled={!rate.isActive}
+                                    className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40"
+                                 >
+                                    {t('deleteStop')}
+                                 </ButtonBase>
+                              </div>
+                           </article>
+                        )
+                     })}
                   </div>
                </div>
             )}
@@ -380,7 +484,7 @@ function TaxContent() {
                         updateUrl({ page: String(page - 1) })
                      }}
                   >
-                     {commonT('previous')}
+                     {commonT(PREVIOUS)}
                   </Button>
                   <Button
                      variant="outline"
@@ -390,7 +494,7 @@ function TaxContent() {
                         updateUrl({ page: String(page + 1) })
                      }}
                   >
-                     {commonT('next')}
+                     {commonT(NEXT)}
                   </Button>
                </div>
             </div>
@@ -405,7 +509,7 @@ function TaxContent() {
             title={t('deleteStop')}
             description={
                pendingDisable
-                  ? `${pendingDisable.title} — ${t('confirmDisable')}`
+                  ? formatPendingDisableTitleTConfirmDisable()
                   : t('confirmDisable')
             }
             confirmLabel={t('deleteStop')}

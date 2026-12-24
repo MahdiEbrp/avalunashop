@@ -1,9 +1,12 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import prisma from '@/lib/prisma'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 
 import { TicketThread } from './components/thread'
+
+const SORT_ASCENDING = 'asc' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -11,7 +14,7 @@ export default async function AdminTicketPage({
    params,
 }: Readonly<{ params: Promise<{ ticketId: string }> }>) {
    const { ticketId } = await params
-   const t = await getTranslations('adminTickets')
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminTickets)
 
    const ticket = await prisma.ticket.findUnique({
       where: { id: ticketId },
@@ -23,10 +26,12 @@ export default async function AdminTicketPage({
          priority: true,
          createdAt: true,
          lastMessageAt: true,
-         customer: { select: { id: true, name: true, email: true, phone: true } },
+         customer: {
+            select: { id: true, name: true, email: true, phone: true },
+         },
          order: { select: { id: true, number: true } },
          messages: {
-            orderBy: { createdAt: 'asc' },
+            orderBy: { createdAt: SORT_ASCENDING },
             select: {
                id: true,
                body: true,

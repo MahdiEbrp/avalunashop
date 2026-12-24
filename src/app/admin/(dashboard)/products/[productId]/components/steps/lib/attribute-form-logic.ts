@@ -1,5 +1,7 @@
 import type { AttributeDraft, OptionAxisDraft } from '@/lib/product-wizard'
 
+const CONTRACT_X = 'x' as const
+
 /**
  * The pure half of the specs and variants steps.
  *
@@ -11,7 +13,7 @@ import type { AttributeDraft, OptionAxisDraft } from '@/lib/product-wizard'
  */
 
 export function structureKeyOf(axes: readonly OptionAxisDraft[]): string {
-   return axes.map((axis) => axis.values.length).join('x')
+   return axes.map((axis) => axis.values.length).join(CONTRACT_X)
 }
 
 export function applyDraftPatch(

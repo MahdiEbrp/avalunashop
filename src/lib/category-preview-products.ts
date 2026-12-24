@@ -1,3 +1,4 @@
+import { Prisma } from '@/generated/prisma/client'
 import prisma from '@/lib/prisma'
 
 export interface CategoryPreviewProduct {
@@ -13,7 +14,7 @@ export interface CategoryPreviewProduct {
 export function getCategoryPreviewProducts(categoryIds: readonly string[]) {
    const ids = [...new Set(categoryIds)]
    if (ids.length === 0) return []
-   return prisma.$queryRaw<CategoryPreviewProduct[]>`
+   const categoryPreviewSql = Prisma.sql`
       SELECT leaf.id AS "categoryId", product."id", product."title"
       FROM unnest(${ids}::text[]) AS leaf(id)
       CROSS JOIN LATERAL (
@@ -27,4 +28,5 @@ export function getCategoryPreviewProducts(categoryIds: readonly string[]) {
       ) AS product
       ORDER BY leaf.id, product."createdAt" DESC, product."id" ASC
    `
+   return prisma.$queryRaw<CategoryPreviewProduct[]>(categoryPreviewSql)
 }

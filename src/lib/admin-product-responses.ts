@@ -5,6 +5,12 @@ import {
 } from '@/lib/product-catalog-sync'
 import { NextResponse } from 'next/server'
 
+const HTTP_STATUS_409 = 409
+const HTTP_STATUS_400 = 400
+const CONTRACT_CODE = 'code' as const
+const CONTRACT_P2002 = 'P2002' as const
+const CODE_SKU_ALREADY_EXISTS = 'SKU_ALREADY_EXISTS' as const
+
 export const productCatalogInclude = {
    categories: true,
    brand: true,
@@ -31,7 +37,11 @@ export const productCatalogInclude = {
 export function catalogSyncErrorResponse(error: CatalogSyncError) {
    return NextResponse.json(
       { message: error.code },
-      { status: CONFLICT_SYNC_CODES.includes(error.code) ? 409 : 400 }
+      {
+         status: CONFLICT_SYNC_CODES.includes(error.code)
+            ? HTTP_STATUS_409
+            : HTTP_STATUS_400,
+      }
    )
 }
 
@@ -49,12 +59,15 @@ export function isUniqueConstraintViolation(error: unknown): boolean {
    return (
       typeof error === 'object' &&
       error !== null &&
-      'code' in error &&
-      (error as { code?: unknown }).code === 'P2002'
+      CONTRACT_CODE in error &&
+      (error as { code?: unknown }).code === CONTRACT_P2002
    )
 }
 
 /** 409 for a SKU that is already taken, wherever the collision surfaces. */
 export function skuConflictResponse() {
-   return NextResponse.json({ message: 'SKU_ALREADY_EXISTS' }, { status: 409 })
+   return NextResponse.json(
+      { message: CODE_SKU_ALREADY_EXISTS },
+      { status: 409 }
+   )
 }

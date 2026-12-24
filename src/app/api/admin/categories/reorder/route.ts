@@ -1,9 +1,22 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
+
+const MAX_SORT_ORDER_100000 = 100_000
+const MAX_REORDERED_CATEGORIES = 500
+const CODE_DUPLICATE_CATEGORY = 'DUPLICATE_CATEGORY' as const
+const CODE_CATEGORY_NOT_FOUND = 'CATEGORY_NOT_FOUND' as const
+const CODE_PARENT_NOT_FOUND = 'PARENT_NOT_FOUND' as const
+const CONTRACT_CATEGORIES = 'categories' as const
+const WRITE_ACCESS = 'write' as const
+const CODE_CATEGORY_CYCLE = 'CATEGORY_CYCLE' as const
+const CODE_INVALID_REORDER = 'INVALID_REORDER' as const
+const CODE_ADMIN_CATEGORIES_REORDER = '[ADMIN_CATEGORIES_REORDER]' as const
+const CODE_CATEGORY_REORDER_FAILED = 'CATEGORY_REORDER_FAILED' as const
 
 const reorderSchema = z.object({
    /** Every category touched by the drag/reorder operation. */
@@ -12,11 +25,11 @@ const reorderSchema = z.object({
          z.object({
             id: z.string().min(1),
             parentId: z.string().min(1).nullable(),
-            sortOrder: z.number().int().min(0).max(100_000),
+            sortOrder: z.number().int().min(0).max(MAX_SORT_ORDER_100000),
          })
       )
       .min(1)
-      .max(500),
+      .max(MAX_REORDERED_CATEGORIES),
 })
 
 interface ExistingRow {
@@ -24,11 +37,14 @@ interface ExistingRow {
    parentId: string | null
 }
 
-function validateBatch(items: { id: string; parentId: string | null }[], existing: ExistingRow[]) {
+function validateBatch(
+   items: { id: string; parentId: string | null }[],
+   existing: ExistingRow[]
+) {
    const ids = items.map((item) => item.id)
    if (new Set(ids).size !== ids.length) {
       return NextResponse.json(
-         { message: 'DUPLICATE_CATEGORY' },
+         { message: CODE_DUPLICATE_CATEGORY },
          { status: 400 }
       )
    }
@@ -37,7 +53,7 @@ function validateBatch(items: { id: string; parentId: string | null }[], existin
    for (const id of ids) {
       if (!byId.has(id)) {
          return NextResponse.json(
-            { message: 'CATEGORY_NOT_FOUND' },
+            { message: CODE_CATEGORY_NOT_FOUND },
             { status: 404 }
          )
       }
@@ -45,7 +61,7 @@ function validateBatch(items: { id: string; parentId: string | null }[], existin
    for (const item of items) {
       if (item.parentId && !byId.has(item.parentId)) {
          return NextResponse.json(
-            { message: 'PARENT_NOT_FOUND' },
+            { message: CODE_PARENT_NOT_FOUND },
             { status: 400 }
          )
       }
@@ -54,8 +70,13 @@ function validateBatch(items: { id: string; parentId: string | null }[], existin
 }
 
 /** Cycle check on the post-batch parent graph. */
-function findCycle(items: { id: string; parentId: string | null }[], existing: ExistingRow[]) {
-   const nextParent = new Map(existing.map((row) => [row.id, row.parentId ?? null]))
+function findCycle(
+   items: { id: string; parentId: string | null }[],
+   existing: ExistingRow[]
+) {
+   const nextParent = new Map(
+      existing.map((row) => [row.id, row.parentId ?? null])
+   )
    for (const item of items) nextParent.set(item.id, item.parentId)
    for (const item of items) {
       const seen = new Set<string>()
@@ -73,8 +94,9 @@ function findCycle(items: { id: string; parentId: string | null }[], existing: E
  * Persists a batch of reparent/reorder operations in ONE transaction and
  * rejects any move that would make a category its own ancestor.
  */
-export async function PATCH(req: Request) {
-   if (!(await requirePermission(req, 'categories', 'write'))) return forbidden()
+async function PATCHImpl(req: Request) {
+   if (!(await requirePermission(req, CONTRACT_CATEGORIES, WRITE_ACCESS)))
+      return forbidden()
 
    try {
       const { items } = reorderSchema.parse(await req.json())
@@ -86,7 +108,7 @@ export async function PATCH(req: Request) {
       if (validationError) return validationError
       if (findCycle(items, existing)) {
          return NextResponse.json(
-            { message: 'CATEGORY_CYCLE' },
+            { message: CODE_CATEGORY_CYCLE },
             { status: 400 }
          )
       }
@@ -105,14 +127,16 @@ export async function PATCH(req: Request) {
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_REORDER' },
+            { message: CODE_INVALID_REORDER },
             { status: 400 }
          )
       }
-      console.error('[ADMIN_CATEGORIES_REORDER]', error)
+      console.error(CODE_ADMIN_CATEGORIES_REORDER, error)
       return NextResponse.json(
-         { message: 'CATEGORY_REORDER_FAILED' },
+         { message: CODE_CATEGORY_REORDER_FAILED },
          { status: 500 }
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)

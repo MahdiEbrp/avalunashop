@@ -2,7 +2,12 @@
 
 import { CategoryLabel } from '@/components/layout/category-label'
 import { Button } from '@/components/ui/button'
+import { ButtonBase } from '@/components/ui/button-base'
 import { productPath } from '@/lib/product-url'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import {
    type StorefrontCategoryNode,
    categoryHref,
@@ -18,6 +23,17 @@ import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 
+const CONTRACT_ESCAPE = 'Escape' as const
+const CONTRACT_POINTERDOWN = 'pointerdown' as const
+const CONTRACT_KEYDOWN = 'keydown' as const
+const MAX_COLLAPSED_CATEGORIES = 9
+const CONTRACT_ARROWDOWN = 'ArrowDown' as const
+const TRUE_ARIA_VALUE = 'true' as const
+const CONTRACT_LESS = 'less' as const
+const CONTRACT_MORE = 'more' as const
+const CONTRACT_NONE = 'none' as const
+const MAX_VISIBLE_CHILD_CATEGORIES = 7
+
 export interface MegaMenuCategory {
    id: string
    title: string
@@ -30,7 +46,7 @@ export interface MegaMenuCategory {
 }
 
 const HOVER_INTENT_MS = 150
-const faCount = new Intl.NumberFormat('fa-IR')
+const faCount = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /**
  * Desktop category mega menu. Hover-intent (150ms) opens/keeps the panel;
@@ -43,8 +59,8 @@ export function CategoryMegaMenu({
    categories: MegaMenuCategory[]
    className?: string
 }>) {
-   const t = useTranslations('megaMenu')
-   const menuT = useTranslations('adminCategoryMenu')
+   const t = useTranslations(MESSAGE_NAMESPACE.megaMenu)
+   const menuT = useTranslations(MESSAGE_NAMESPACE.adminCategoryMenu)
    const [expanded, setExpanded] = useState(false)
    const [open, setOpen] = useState(false)
    const [activeId, setActiveId] = useState<string | null>(
@@ -79,18 +95,18 @@ export function CategoryMegaMenu({
          }
       }
       function onKey(event: KeyboardEvent) {
-         if (event.key === 'Escape') {
+         if (event.key === CONTRACT_ESCAPE) {
             if (openTimer.current) globalThis.clearTimeout(openTimer.current)
             if (closeTimer.current) globalThis.clearTimeout(closeTimer.current)
             setOpen(false)
             triggerRef.current?.focus()
          }
       }
-      globalThis.addEventListener('pointerdown', onPointerDown)
-      globalThis.addEventListener('keydown', onKey)
+      globalThis.addEventListener(CONTRACT_POINTERDOWN, onPointerDown)
+      globalThis.addEventListener(CONTRACT_KEYDOWN, onKey)
       return () => {
-         globalThis.removeEventListener('pointerdown', onPointerDown)
-         globalThis.removeEventListener('keydown', onKey)
+         globalThis.removeEventListener(CONTRACT_POINTERDOWN, onPointerDown)
+         globalThis.removeEventListener(CONTRACT_KEYDOWN, onKey)
       }
    }, [open])
 
@@ -111,7 +127,9 @@ export function CategoryMegaMenu({
 
    if (categories.length === 0) return null
 
-   const visibleCategories = expanded ? categories : categories.slice(0, 9)
+   const visibleCategories = expanded
+      ? categories
+      : categories.slice(0, MAX_COLLAPSED_CATEGORIES)
    const active =
       visibleCategories.find((category) => category.id === activeId) ??
       categories[0]
@@ -120,11 +138,11 @@ export function CategoryMegaMenu({
       <div
          ref={rootRef}
          role="presentation"
-         className={cn('relative hidden lg:block', className)}
+         className={cn('hidden lg:block', className)}
          onMouseEnter={scheduleOpen}
          onMouseLeave={scheduleClose}
       >
-         <button
+         <ButtonBase
             ref={triggerRef}
             type="button"
             aria-expanded={open}
@@ -134,7 +152,7 @@ export function CategoryMegaMenu({
                setOpen((value) => !value)
             }}
             onKeyDown={(event) => {
-               if (event.key === 'ArrowDown') {
+               if (event.key === CONTRACT_ARROWDOWN) {
                   event.preventDefault()
                   setOpen(true)
                }
@@ -153,18 +171,18 @@ export function CategoryMegaMenu({
                   open && 'rotate-180'
                )}
             />
-         </button>
+         </ButtonBase>
 
          {open ? (
             <div
                id="category-mega-panel"
                role="region"
                aria-label={t('trigger')}
-               className="absolute start-0 top-[calc(100%+0.35rem)] z-40 flex h-104 w-184 overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl"
+               className="category-mega-panel absolute inset-x-0 top-full z-40 mx-auto mt-1.5 flex h-auto overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl"
             >
                {/* Category list (inline-start pane) */}
                <ul
-                  className="w-64 shrink-0 overflow-y-auto border-e border-border bg-secondary/40 p-2"
+                  className="min-h-0 w-60 shrink-0 overflow-y-auto border-e border-border bg-secondary/40 p-2 xl:w-72"
                   aria-label={t('listLabel')}
                >
                   {visibleCategories.map((category) => {
@@ -173,7 +191,9 @@ export function CategoryMegaMenu({
                         <li key={category.id}>
                            <Link
                               href={categoryHref(category.id)}
-                              aria-current={isActive ? 'true' : undefined}
+                              aria-current={
+                                 isActive ? TRUE_ARIA_VALUE : undefined
+                              }
                               onMouseEnter={() => {
                                  setActiveId(category.id)
                               }}
@@ -181,14 +201,14 @@ export function CategoryMegaMenu({
                                  setActiveId(category.id)
                               }}
                               className={cn(
-                                 'flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-medium transition',
+                                 'flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition',
                                  isActive
                                     ? 'bg-card font-bold text-digikala shadow-sm'
                                     : 'text-foreground hover:text-digikala'
                               )}
                            >
                               <CategoryLabel category={category} />
-                              <span className="flex items-center gap-1 text-xs font-normal tabular-nums text-muted-foreground">
+                              <span className="flex items-center gap-1 text-2xs font-normal tabular-nums text-muted-foreground">
                                  {faCount.format(category.productCount)}
                                  <ChevronLeftIcon
                                     className="h-3.5 w-3.5"
@@ -199,7 +219,7 @@ export function CategoryMegaMenu({
                         </li>
                      )
                   })}
-                  {categories.length > 9 && (
+                  {categories.length > MAX_COLLAPSED_CATEGORIES && (
                      <li>
                         <Button
                            variant="ghost"
@@ -209,21 +229,21 @@ export function CategoryMegaMenu({
                               setExpanded((value) => !value)
                            }}
                         >
-                           {menuT(expanded ? 'less' : 'more')}
+                           {menuT(expanded ? CONTRACT_LESS : CONTRACT_MORE)}
                         </Button>
                      </li>
                   )}
                </ul>
 
                {/* Preview pane for the hovered category */}
-               <div className="flex min-w-0 flex-1 flex-col p-4">
+               <div className="@container min-h-0 min-w-0 flex-1 overflow-y-auto p-5">
                   <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
-                     <h2 className="text-sm font-extrabold text-foreground">
+                     <h2 className="line-clamp-2 text-sm font-extrabold text-foreground">
                         {active.title}
                      </h2>
                      <Link
                         href={categoryHref(active.id)}
-                        className="text-2xs font-bold text-digikala hover:underline"
+                        className="text-xs font-bold text-digikala hover:underline"
                      >
                         {t('viewAll')}
                      </Link>
@@ -236,58 +256,72 @@ export function CategoryMegaMenu({
    )
 }
 
-function CategoryBranchLinks({
-   categories,
-   grouped = false,
-}: Readonly<{ categories: StorefrontCategoryNode[]; grouped?: boolean }>) {
+/** One second-level category per column. Deeper descendants are reachable
+ * through the category page rather than nesting endlessly inside the menu. */
+function MegaColumn({ node }: Readonly<{ node: StorefrontCategoryNode }>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.megaMenu)
    return (
-      <ul
-         className={cn(
-            grouped ? 'grid gap-4 md:grid-cols-2 xl:grid-cols-3' : 'space-y-2'
-         )}
-      >
-         {categories.map((category) => (
-            <li
-               key={category.id}
-               className="min-w-0 border-s border-border ps-3"
-            >
-               <Link
-                  href={categoryHref(category.id)}
-                  className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 text-sm hover:bg-secondary hover:text-digikala"
-               >
-                  <CategoryLabel category={category} />
-                  <span className="text-xs tabular-nums text-muted-foreground">
-                     {faCount.format(category.productCount)}
-                  </span>
-               </Link>
-               {category.children.length > 0 ? (
-                  <CategoryBranchLinks categories={category.children} />
+      <li className="min-w-0">
+         <Link
+            href={categoryHref(node.id)}
+            className="block text-sm font-extrabold text-foreground hover:text-digikala"
+         >
+            {node.image ||
+            (node.iconName && node.iconName !== CONTRACT_NONE) ? (
+               <CategoryLabel category={node} />
+            ) : (
+               <span className="line-clamp-2">{node.title}</span>
+            )}
+         </Link>
+         {node.children.length > 0 ? (
+            <ul className="mt-2 space-y-1">
+               {node.children.slice(0, MAX_VISIBLE_CHILD_CATEGORIES).map((child) => (
+                  <li key={child.id}>
+                     <Link
+                        href={categoryHref(child.id)}
+                        className="block py-1 text-xs text-muted-foreground hover:text-digikala"
+                     >
+                        <span className="line-clamp-2">{child.title}</span>
+                     </Link>
+                  </li>
+               ))}
+               {node.children.length > MAX_VISIBLE_CHILD_CATEGORIES ? (
+                  <li>
+                     <Link
+                        href={categoryHref(node.id)}
+                        className="block py-1 text-xs font-semibold text-digikala hover:underline"
+                     >
+                        {t('viewAll')}
+                     </Link>
+                  </li>
                ) : null}
-            </li>
-         ))}
-      </ul>
+            </ul>
+         ) : null}
+      </li>
    )
 }
 
 function CategoryPreview({
    category,
 }: Readonly<{ category: MegaMenuCategory }>) {
-   const t = useTranslations('megaMenu')
+   const t = useTranslations(MESSAGE_NAMESPACE.megaMenu)
    if (category.children && category.children.length > 0)
       return (
-         <div className="mt-3 overflow-y-auto">
-            <CategoryBranchLinks categories={category.children} grouped />
-         </div>
+         <ul className="mt-4 grid gap-x-8 gap-y-6 @md:grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4">
+            {category.children.map((node) => (
+               <MegaColumn key={node.id} node={node} />
+            ))}
+         </ul>
       )
    if ((category.products?.length ?? 0) === 0)
       return <p className="mt-4 text-xs text-muted-foreground">{t('empty')}</p>
    return (
-      <ul className="mt-3 grid flex-1 content-start gap-2 overflow-y-auto">
+      <ul className="mt-4 grid content-start gap-2 @md:grid-cols-2">
          {category.products?.map((product) => (
             <li key={product.id}>
                <Link
                   href={productPath(product.id, product.title)}
-                  className="flex items-center gap-2 rounded-lg px-2 py-2 text-2xs text-foreground transition hover:bg-secondary hover:text-digikala"
+                  className="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-foreground transition hover:bg-secondary hover:text-digikala"
                >
                   <PackageIcon
                      className="h-4 w-4 shrink-0 text-muted-foreground"

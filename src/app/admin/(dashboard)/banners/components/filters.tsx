@@ -11,10 +11,19 @@ import {
    SelectValue,
 } from '@/components/admin/ui/select'
 import { useSyncedState } from '@/hooks/use-synced-state'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { CheckIcon, XIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { ReactNode } from 'react'
+
+const Q_CONST_Q_PARAMS_GET_Q = 'q' as const
+const STATUS = 'status' as const
+const ACTIVE = 'active' as const
+const INACTIVE = 'inactive' as const
+const CATEGORY = 'category' as const
+const PAGE = 'page' as const
+const ADMIN_BANNERS = '/admin/banners' as const
 
 const ALL = '__all__'
 
@@ -35,15 +44,15 @@ function Field({
 export function BannerFilters({
    categories,
 }: Readonly<{ categories: { id: string; title: string }[] }>) {
-   const t = useTranslations('adminBanners')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminBanners)
    const router = useRouter()
    const params = useSearchParams()
-   const q = params.get('q') ?? ''
+   const q = params.get(Q_CONST_Q_PARAMS_GET_Q) ?? ''
    const [query, setQuery] = useSyncedState(q)
-   const rawStatus = params.get('status')
+   const rawStatus = params.get(STATUS)
    const status =
-      rawStatus === 'active' || rawStatus === 'inactive' ? rawStatus : ALL
-   const category = params.get('category')?.trim() || ALL
+      rawStatus === ACTIVE || rawStatus === INACTIVE ? rawStatus : ALL
+   const category = params.get(CATEGORY)?.trim() || ALL
    const activeCount =
       Number(Boolean(q.trim())) +
       Number(status !== ALL) +
@@ -51,13 +60,17 @@ export function BannerFilters({
 
    function push(changes: Record<string, string>) {
       const next = new URLSearchParams(params.toString())
-      next.delete('page')
+      next.delete(PAGE)
       for (const [key, value] of Object.entries(changes)) {
          if (value) next.set(key, value)
          else next.delete(key)
       }
       const search = next.toString()
-      router.push(search ? `/admin/banners?${search}` : '/admin/banners')
+      const formatAdminBannersSearch = () => {
+         const formatted = `/admin/banners?${search}` as const
+         return formatted
+      }
+      router.push(search ? formatAdminBannersSearch() : ADMIN_BANNERS)
    }
 
    return (
@@ -137,7 +150,7 @@ export function BannerFilters({
                   variant="ghost"
                   onClick={() => {
                      setQuery('')
-                     router.push('/admin/banners')
+                     router.push(ADMIN_BANNERS)
                   }}
                >
                   <XIcon className="me-1 h-4 w-4" aria-hidden="true" />

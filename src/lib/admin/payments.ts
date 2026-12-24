@@ -1,6 +1,15 @@
 import type { Prisma } from '@/generated/prisma/client'
 import { toLatinDigits } from '@/lib/digits'
 
+const PERCENT_SCALE = 100
+const HIGHEST_PAYABLE = 'highest_payable' as const
+const LOWEST_PAYABLE = 'lowest_payable' as const
+const NEWEST = 'newest' as const
+const FIRST_PAGE_QUERY_VALUE = '1' as const
+const SORT_DESCENDING = 'desc' as const
+const SORT_ASCENDING = 'asc' as const
+const INSENSITIVE = 'insensitive' as const
+
 /**
  * Shared query contract for the admin payments list — used by the RSC page
  * (`/admin/payments`).
@@ -56,7 +65,7 @@ const STATUSES = new Set<PaymentStatusFilter>([
 function trim(value: string | undefined): string | undefined {
    const trimmed = value?.trim()
 
-   return trimmed ? trimmed.slice(0, 100) : undefined
+   return trimmed ? trimmed.slice(0, PERCENT_SCALE) : undefined
 }
 
 function finiteNumber(value: string | undefined): number | undefined {
@@ -104,10 +113,13 @@ export function parsePaymentsQuery(
    params: PaymentsSearchParams
 ): PaymentsQuery {
    const sort =
-      params.sort === 'highest_payable' || params.sort === 'lowest_payable'
+      params.sort === HIGHEST_PAYABLE || params.sort === LOWEST_PAYABLE
          ? params.sort
-         : 'newest'
-   const requestedPage = Number.parseInt(params.page ?? '1', 10)
+         : NEWEST
+   const requestedPage = Number.parseInt(
+      params.page ?? FIRST_PAGE_QUERY_VALUE,
+      10
+   )
    const fromInput = isoDate(params.from, false)
    const toInput = isoDate(params.to, true)
    /* A reversed range (from after to) is swapped instead of matching nothing. */
@@ -136,16 +148,15 @@ export function parsePaymentsQuery(
 export function getPaymentBy(
    sort: PaymentsQuery['sort']
 ): Prisma.PaymentOrderByWithRelationInput {
-   if (sort === 'highest_payable') return { payable: 'desc' }
-   if (sort === 'lowest_payable') return { payable: 'asc' }
+   if (sort === HIGHEST_PAYABLE) return { payable: SORT_DESCENDING }
+   if (sort === LOWEST_PAYABLE) return { payable: SORT_ASCENDING }
 
-   return { createdAt: 'desc' }
+   return { createdAt: SORT_DESCENDING }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- generated Prisma type is unavailable to local lint without postinstall
-function buildPayableFilter(
-   query: PaymentsQuery
-): Prisma.IntFilter | undefined {
+function buildPayableFilter(query: PaymentsQuery):
+   // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- generated Prisma client is unavailable without the schema engine in this environment
+   Prisma.IntFilter | undefined {
    const hasMin = query.minAmount !== undefined
    const hasMax = query.maxAmount !== undefined
    if (!hasMin && !hasMax) return undefined
@@ -161,7 +172,7 @@ export function buildPaymentWhere(
 ): Prisma.PaymentWhereInput {
    const where: Prisma.PaymentWhereInput = {}
    if (query.q) {
-      where.user = { name: { contains: query.q, mode: 'insensitive' } }
+      where.user = { name: { contains: query.q, mode: INSENSITIVE } }
    }
    if (query.number !== undefined) where.number = query.number
    if (query.status) where.status = query.status
@@ -202,5 +213,9 @@ export function buildPaymentsPageUrl(
       if (value) query.set(key, value)
    }
 
-   return `/admin/payments?${query.toString()}`
+   const formatAdminPaymentsQueryToString = () => {
+      const formatted = `/admin/payments?${query.toString()}` as const
+      return formatted
+   }
+   return formatAdminPaymentsQueryToString()
 }

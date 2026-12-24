@@ -18,9 +18,20 @@ import {
    buildHomeShortcuts,
    shortcutSettingsSchema,
 } from '@/lib/home-shortcuts'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
+
+const API_ADMIN_SETTINGS_SHORTCUTS = '/api/admin/settings/shortcuts' as const
+const HTTP_PUT_METHOD = 'PUT' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const SAVE_FAILED_2 = 'SAVE_FAILED' as const
+const SAVED = 'saved' as const
+const ERROR = 'error' as const
+const AUTO = 'auto' as const
+const ALERT = 'alert' as const
+const STATUS = 'status' as const
 
 interface CategoryChoice {
    id: string
@@ -36,7 +47,7 @@ export function ShortcutSettingsForm({
    categories: CategoryChoice[]
    initialSettings: ShortcutSetting[]
 }>) {
-   const t = useTranslations('adminShortcuts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminShortcuts)
    const router = useRouter()
    const serverEntries = useMemo<ShortcutSetting[]>(
       () =>
@@ -71,9 +82,9 @@ export function ShortcutSettingsForm({
       setSaving(true)
       setResult(null)
       try {
-         const response = await fetch('/api/admin/settings/shortcuts', {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+         const response = await fetch(API_ADMIN_SETTINGS_SHORTCUTS, {
+            method: HTTP_PUT_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify(
                entries.filter(
                   (entry, index) =>
@@ -83,11 +94,11 @@ export function ShortcutSettingsForm({
                )
             ),
          })
-         if (!response.ok) throw new Error('SAVE_FAILED')
-         setResult('saved')
+         if (!response.ok) throw new Error(SAVE_FAILED_2)
+         setResult(SAVED)
          router.refresh()
       } catch {
-         setResult('error')
+         setResult(ERROR)
       } finally {
          setSaving(false)
       }
@@ -103,6 +114,14 @@ export function ShortcutSettingsForm({
                   entries.find(
                      (current) => current.categoryId === category.id
                   ) ?? serverEntries[index]
+               const formatTOrderCategoryTitle = () => {
+                  const formatted = `${t('order')} ${category.title}` as const
+                  return formatted
+               }
+               const formatTIconCategoryTitle = () => {
+                  const formatted = `${t('icon')} ${category.title}` as const
+                  return formatted
+               }
                return (
                   <fieldset
                      key={category.id}
@@ -124,7 +143,7 @@ export function ShortcutSettingsForm({
                      <label className="space-y-2">
                         <span>{t('order')}</span>
                         <Input
-                           aria-label={`${t('order')} ${category.title}`}
+                           aria-label={formatTOrderCategoryTitle()}
                            type="number"
                            min={0}
                            max={100_000}
@@ -139,12 +158,12 @@ export function ShortcutSettingsForm({
                      <div className="space-y-2">
                         <span>{t('icon')}</span>
                         <Select
-                           value={entry.icon ?? 'auto'}
+                           value={entry.icon ?? AUTO}
                            disabled={saving}
                            onValueChange={(value) => {
                               update(category.id, {
                                  icon:
-                                    value === 'auto'
+                                    value === AUTO
                                        ? null
                                        : (value as NonNullable<
                                             ShortcutSetting['icon']
@@ -153,17 +172,23 @@ export function ShortcutSettingsForm({
                            }}
                         >
                            <SelectTrigger
-                              aria-label={`${t('icon')} ${category.title}`}
+                              aria-label={formatTIconCategoryTitle()}
                            >
                               <SelectValue />
                            </SelectTrigger>
                            <SelectContent>
                               <SelectItem value="auto">{t('auto')}</SelectItem>
-                              {SHORTCUT_ICONS.map((icon) => (
-                                 <SelectItem key={icon} value={icon}>
-                                    {t(`icons.${icon}`)}
-                                 </SelectItem>
-                              ))}
+                              {SHORTCUT_ICONS.map((icon) => {
+                                 const formatIconsIcon = () => {
+                                    const formatted = `icons.${icon}` as const
+                                    return formatted
+                                 }
+                                 return (
+                                    <SelectItem key={icon} value={icon}>
+                                       {t(formatIconsIcon())}
+                                    </SelectItem>
+                                 )
+                              })}
                            </SelectContent>
                         </Select>
                      </div>
@@ -194,9 +219,7 @@ export function ShortcutSettingsForm({
                ariaLabel={t('preview')}
             />
          </section>
-         {result && (
-            <p role={result === 'error' ? 'alert' : 'status'}>{t(result)}</p>
-         )}
+         {result && <p role={result === ERROR ? ALERT : STATUS}>{t(result)}</p>}
          <div className="flex flex-wrap gap-3">
             <Button
                type="button"

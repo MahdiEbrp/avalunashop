@@ -1,12 +1,17 @@
 'use client'
 
-import { cn } from '@/lib/utils'
 import {
    Dialog,
    DialogContent,
    DialogDescription,
    DialogTitle,
 } from '@/components/ui/dialog'
+import { cn } from '@/lib/utils'
+
+const DEFAULT_MODAL_SIZE = 'md'
+const FULLSCREEN_MODAL_SIZE = 'fullscreen'
+const LIGHTBOX_VARIANT = 'lightbox'
+const DEFAULT_DIALOG_VARIANT = 'default'
 
 /**
  * Focused dialog primitive for the Digikala shell (address picker, lightbox).
@@ -19,7 +24,7 @@ export function Modal({
    title,
    description,
    children,
-   size = 'md',
+   size = DEFAULT_MODAL_SIZE,
    hideChrome = false,
    className,
 }: Readonly<{
@@ -44,7 +49,11 @@ export function Modal({
          }}
       >
          <DialogContent
-            variant={size === 'fullscreen' ? 'lightbox' : 'default'}
+            variant={
+               size === FULLSCREEN_MODAL_SIZE
+                  ? LIGHTBOX_VARIANT
+                  : DEFAULT_DIALOG_VARIANT
+            }
             className={cn(
                size === 'md' && 'sm:max-w-md',
                size === 'lg' && 'sm:max-w-2xl',

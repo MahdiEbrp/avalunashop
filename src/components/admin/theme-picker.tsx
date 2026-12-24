@@ -1,5 +1,7 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -21,7 +23,7 @@ const OPTIONS = [
  * `theme`, and a duplicate would have carried the same latent bug.
  */
 export function ThemePicker({ className }: Readonly<{ className?: string }>) {
-   const t = useTranslations('adminNav')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
    const { theme, setTheme } = useTheme()
 
    return (
@@ -31,7 +33,7 @@ export function ThemePicker({ className }: Readonly<{ className?: string }>) {
          className={cn('grid grid-cols-3 gap-1 px-1 pb-1', className)}
       >
          {OPTIONS.map(({ key, value, Icon }) => (
-            <button
+            <ButtonBase
                key={value}
                type="button"
                role="menuitemradio"
@@ -53,7 +55,7 @@ export function ThemePicker({ className }: Readonly<{ className?: string }>) {
             >
                <Icon className="size-4 shrink-0" aria-hidden />
                <span className="w-full truncate text-center">{t(key)}</span>
-            </button>
+            </ButtonBase>
          ))}
       </div>
    )

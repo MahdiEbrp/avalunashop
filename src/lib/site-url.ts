@@ -1,3 +1,11 @@
+const SLASH_CODE_POINT = 0x2F
+const HTTPS = 'https:' as const
+const HTTP = 'http:' as const
+const ROOT_PATH = '/' as const
+const MAX_REDIRECT_PATH_LENGTH = 512
+const DOUBLE_SLASH_PREFIX = '//' as const
+const SLASH_BACKSLASH_PREFIX = '/\\' as const
+const NULL_CHARACTER = '\u0000' as const
 /**
  * Canonical site URL.
  *
@@ -17,7 +25,7 @@ function trimTrailingSlashes(value: string): string {
    /* `endsWith`/`slice` instead of a `\/+$` regex: the anchored quantifier can
       backtrack over a long run of slashes, which a deployed URL is not worth. */
    let end = value.length
-   while (end > 0 && value.codePointAt(end - 1) === 0x2F) end -= 1
+   while (end > 0 && value.codePointAt(end - 1) === SLASH_CODE_POINT) end -= 1
 
    return value.slice(0, end)
 }
@@ -38,7 +46,7 @@ export function resolveSiteUrl(env: NodeJS.ProcessEnv = process.env): string {
 
    try {
       const parsed = new URL(candidate)
-      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      if (parsed.protocol !== HTTPS && parsed.protocol !== HTTP) {
          return FALLBACK_SITE_URL
       }
 
@@ -53,7 +61,11 @@ export function resolveSiteUrl(env: NodeJS.ProcessEnv = process.env): string {
 
 /** Absolute URL for an app path, e.g. `absoluteUrl('/terms')`. */
 export function absoluteUrl(path: string, base = resolveSiteUrl()): string {
-   const normalizedPath = path.startsWith('/') ? path : `/${path}`
+   const formatPath = () => {
+      const formatted = `/${path}` as const
+      return formatted
+   }
+   const normalizedPath = path.startsWith(ROOT_PATH) ? path : formatPath()
 
    return `${base}${normalizedPath}`
 }
@@ -65,13 +77,16 @@ export function absoluteUrl(path: string, base = resolveSiteUrl()): string {
  * `https://evil.example` both parse as external and would turn the login page
  * into an open redirect. Anything else falls back to the home page.
  */
-export function safeNextPath(raw: unknown, fallback = '/'): string {
+export function safeNextPath(
+   raw: unknown,
+   fallback: string = ROOT_PATH
+): string {
    if (typeof raw !== 'string' || raw === '') return fallback
-   if (raw.length > 512) return fallback
-   if (!raw.startsWith('/')) return fallback
+   if (raw.length > MAX_REDIRECT_PATH_LENGTH) return fallback
+   if (!raw.startsWith(ROOT_PATH)) return fallback
    /* `//host` and `/\host` are protocol-relative and leave the site. */
-   if (raw.startsWith('//') || raw.startsWith('/\\')) return fallback
-   if (raw.includes('\u0000')) return fallback
+   if (raw.startsWith(DOUBLE_SLASH_PREFIX) || raw.startsWith(SLASH_BACKSLASH_PREFIX)) return fallback
+   if (raw.includes(NULL_CHARACTER)) return fallback
 
    /* Defence in depth: every input that could make `new URL` throw is already
       rejected above, but a future relaxation of those guards must not turn the

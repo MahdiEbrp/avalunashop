@@ -1,6 +1,14 @@
 import { getPriceBreakdown } from '@/lib/price'
 import type { VariantSelection } from '@/types/product'
 
+const VARIANT_LABEL_SEPARATOR = ' / ' as const
+const VARIANT_AXIS_SEPARATOR = ',' as const
+const PUNCTUATION_LOCALE = '|' as const
+const CONTRACT_SHAPE = 'SHAPE' as const
+const CODE_DUPLICATE_COMBINATION = 'DUPLICATE_COMBINATION' as const
+const CODE_COMBINATION_LOCKED = 'COMBINATION_LOCKED' as const
+const CODE_LIMIT_EXCEEDED = 'LIMIT_EXCEEDED' as const
+
 /**
  * Pure variant logic shared by the admin wizard, the admin API and the
  * storefront sales paths.
@@ -73,8 +81,8 @@ export function buildCombinations(
                         options[optionIndex].values[valueIndex].value
                   )
                   .filter(Boolean)
-                  .join(' / '),
-               signature: valueIndexes.join(','),
+                  .join(VARIANT_LABEL_SEPARATOR),
+               signature: valueIndexes.join(VARIANT_AXIS_SEPARATOR),
             })
          }
       }
@@ -282,7 +290,9 @@ export interface VariantPlan {
 }
 
 function signatureOf(keys: readonly string[]): string {
-   return [...keys].toSorted((a, b) => a.localeCompare(b)).join('|')
+   return [...keys]
+      .toSorted((a, b) => a.localeCompare(b))
+      .join(PUNCTUATION_LOCALE)
 }
 
 interface PlanContext {
@@ -299,13 +309,13 @@ function classifyDesired(
    optionCount: number
 ): void {
    if (variant.valueKeys.length !== optionCount) {
-      ctx.plan.errors.push('SHAPE')
+      ctx.plan.errors.push(CONTRACT_SHAPE)
       return
    }
    const signature = signatureOf(variant.valueKeys)
    const clash = ctx.seenSignatures.get(signature)
    if (clash !== undefined) {
-      ctx.plan.errors.push('DUPLICATE_COMBINATION')
+      ctx.plan.errors.push(CODE_DUPLICATE_COMBINATION)
       return
    }
    ctx.seenSignatures.set(signature, variant.id ?? '')
@@ -321,7 +331,7 @@ function classifyDesired(
    if (combinationChanged && current.orderRefCount > 0) {
       /* Historical orders point at this variant; its combination is part of
          the audit trail. Keep the old links, flag the conflict. */
-      ctx.plan.errors.push('COMBINATION_LOCKED')
+      ctx.plan.errors.push(CODE_COMBINATION_LOCKED)
       return
    }
    ctx.plan.updates.push({
@@ -357,7 +367,7 @@ export function planVariantSync(
    }
 
    if (desired.length > MAX_VARIANTS_PER_PRODUCT) {
-      ctx.plan.errors.push('LIMIT_EXCEEDED')
+      ctx.plan.errors.push(CODE_LIMIT_EXCEEDED)
       return ctx.plan
    }
 
@@ -487,7 +497,7 @@ export function variantTitleOf(
    const title = values
       .map((entry) => entry.value)
       .filter(Boolean)
-      .join(' / ')
+      .join(VARIANT_LABEL_SEPARATOR)
    return title || null
 }
 /* ------------------------------------------------------------------ *
@@ -535,11 +545,13 @@ export function rebuildVariantRows(
    /* Keyed by the value strings, not the index signature: renaming a value
       resets its row (the old string no longer exists) while reordering axes
       keeps every override whose combination still matches. */
-   const byValues = new Map(previous.map((row) => [row.values.join('|'), row]))
+   const byValues = new Map(
+      previous.map((row) => [row.values.join(PUNCTUATION_LOCALE), row])
+   )
 
    return buildCombinations(options).map((cell) => {
       const values = cellValueStrings(options, cell)
-      const existing = byValues.get(values.join('|'))
+      const existing = byValues.get(values.join(PUNCTUATION_LOCALE))
       return existing
          ? { ...existing, values }
          : { values, stock: defaultStock, isAvailable: true }

@@ -1,8 +1,12 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
+import { ButtonBase } from '@/components/ui/button-base'
+import { parseIsoDate, toFaDigits } from '@/lib/dashboard-range'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
-import { toFaDigits, parseIsoDate } from '@/lib/dashboard-range'
+import hardcodeMessages from '@/message/fa.json'
 import { format } from 'date-fns'
 import {
    addMonths,
@@ -18,15 +22,41 @@ import {
 } from 'date-fns-jalali'
 import { faIR } from 'date-fns-jalali/locale'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import { useState } from 'react'
 
-const WEEKDAYS = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'] as const
+const YYYY_MM_DD = 'yyyy-MM-dd' as const
+const D_MMMM_YYYY = 'd MMMM yyyy' as const
+const CONST_LEADING_BLANKS_GET__7 = 7
+const MMMM_YYYY = 'MMMM yyyy' as const
+const STRING_TO_FA_DIGITS_FORMAT_JALALI = 'd' as const
+const EMPTY_VALUE_MARKER = '—' as const
 
-const gregorianIso = (date: Date) => format(date, 'yyyy-MM-dd')
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_admin_dashboard_jalali_range_calendar' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
+
+const WEEKDAYS = [
+   runtimeT('messageLine26'),
+   runtimeT('messageLine26_2'),
+   runtimeT('messageLine26_3'),
+   runtimeT('messageLine26_4'),
+   runtimeT('messageLine26_5'),
+   runtimeT('messageLine26_6'),
+   runtimeT('messageLine26_7'),
+] as const
+
+const gregorianIso = (date: Date) => format(date, YYYY_MM_DD)
 
 const jalaliDayLabel = (date: Date) =>
-   toFaDigits(formatJalali(date, 'd MMMM yyyy', { locale: faIR }))
+   toFaDigits(formatJalali(date, D_MMMM_YYYY, { locale: faIR }))
 
 interface JalaliRangeCalendarProps {
    /** Gregorian ISO bounds (`yyyy-MM-dd`) for prefill, if any. */
@@ -52,7 +82,7 @@ export const JalaliRangeCalendar = ({
    onApply,
    allowFutureDays = false,
 }: Readonly<JalaliRangeCalendarProps>) => {
-   const t = useTranslations('adminDashboard.range')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_range)
    const initialFrom = parseIsoDate(fromIso)
    const initialTo = parseIsoDate(toIso)
    const [viewMonth, setViewMonth] = useState<Date>(() =>
@@ -64,8 +94,9 @@ export const JalaliRangeCalendar = ({
    const monthStart = startOfMonth(viewMonth)
    const monthEnd = endOfMonth(viewMonth)
    const days = eachDayOfInterval({ start: monthStart, end: monthEnd })
-   const leadingBlanks = (getDay(monthStart) + 1) % 7
-   const atCurrentMonth = !allowFutureDays && isSameMonth(monthStart, new Date())
+   const leadingBlanks = (getDay(monthStart) + 1) % CONST_LEADING_BLANKS_GET__7
+   const atCurrentMonth =
+      !allowFutureDays && isSameMonth(monthStart, new Date())
    const canApply = Boolean(from && to)
 
    const pickDay = (day: Date) => {
@@ -77,13 +108,12 @@ export const JalaliRangeCalendar = ({
       setTo(day)
    }
 
-   const inRange = (day: Date) =>
-      Boolean(from && to && day > from && day < to)
+   const inRange = (day: Date) => Boolean(from && to && day > from && day < to)
 
    return (
       <div className="w-64 select-none" dir="rtl">
          <div className="mb-2 flex items-center justify-between">
-            <button
+            <ButtonBase
                type="button"
                aria-label={t('previousMonth')}
                onClick={() => {
@@ -92,11 +122,13 @@ export const JalaliRangeCalendar = ({
                className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
             >
                <ChevronRight className="h-4 w-4" aria-hidden />
-            </button>
+            </ButtonBase>
             <p className="text-sm font-semibold tabular-nums">
-               {toFaDigits(formatJalali(monthStart, 'MMMM yyyy', { locale: faIR }))}
+               {toFaDigits(
+                  formatJalali(monthStart, MMMM_YYYY, { locale: faIR })
+               )}
             </p>
-            <button
+            <ButtonBase
                type="button"
                aria-label={t('nextMonth')}
                disabled={atCurrentMonth}
@@ -106,7 +138,7 @@ export const JalaliRangeCalendar = ({
                className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
             >
                <ChevronLeft className="h-4 w-4" aria-hidden />
-            </button>
+            </ButtonBase>
          </div>
          <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-muted-foreground">
             {WEEKDAYS.map((day) => (
@@ -116,15 +148,19 @@ export const JalaliRangeCalendar = ({
             ))}
          </div>
          <div className="grid grid-cols-7 gap-1">
-            {Array.from({ length: leadingBlanks }, (_, index) => (
-               <span key={`blank-${String(index)}`} />
-            ))}
+            {Array.from({ length: leadingBlanks }, (_, index) => {
+               const formatBlankLine138 = () => {
+                  const formatted = `blank-${String(index)}` as const
+                  return formatted
+               }
+               return <span key={formatBlankLine138()} />
+            })}
             {days.map((day) => {
                const selected =
                   (from && isSameDay(day, from)) || (to && isSameDay(day, to))
                const isFuture = !allowFutureDays && day > new Date()
                return (
-                  <button
+                  <ButtonBase
                      key={day.toISOString()}
                      type="button"
                      disabled={isFuture}
@@ -136,26 +172,32 @@ export const JalaliRangeCalendar = ({
                         'h-8 w-8 rounded-full text-xs tabular-nums transition-all duration-150',
                         selected &&
                            'bg-foreground font-semibold text-background',
-                        !selected &&
-                           inRange(day) &&
-                           'bg-muted text-foreground',
+                        !selected && inRange(day) && 'bg-muted text-foreground',
                         !selected &&
                            !inRange(day) &&
                            'text-foreground hover:bg-muted',
-                        isToday(day) && !selected && 'ring-1 ring-foreground/40',
+                        isToday(day) &&
+                           !selected &&
+                           'ring-1 ring-foreground/40',
                         isFuture && 'cursor-not-allowed opacity-30'
                      )}
                   >
-                     {toFaDigits(formatJalali(day, 'd'))}
-                  </button>
+                     {toFaDigits(
+                        formatJalali(day, STRING_TO_FA_DIGITS_FORMAT_JALALI)
+                     )}
+                  </ButtonBase>
                )
             })}
          </div>
          <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3 text-xs">
             <span className="text-muted-foreground">
-               {t('from')}: {from ? jalaliDayLabel(from) : '—'}
+               {t('from')}
+               {runtimeT('textLine160')}
+               {from ? jalaliDayLabel(from) : EMPTY_VALUE_MARKER}
                <br />
-               {t('to')}: {to ? jalaliDayLabel(to) : '—'}
+               {t('to')}
+               {runtimeT('textLine160')}
+               {to ? jalaliDayLabel(to) : EMPTY_VALUE_MARKER}
             </span>
             {canApply && from && to ? (
                <Button

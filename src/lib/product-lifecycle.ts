@@ -1,3 +1,5 @@
+const CODE_REFERENCED_BY_HISTORY = 'REFERENCED_BY_HISTORY' as const
+
 /**
  * What may happen to a product that other rows point at.
  *
@@ -59,5 +61,5 @@ export function archiveReason(references: ProductReferences): {
    reason: 'REFERENCED_BY_HISTORY'
    references: ProductReferences
 } {
-   return { reason: 'REFERENCED_BY_HISTORY', references }
+   return { reason: CODE_REFERENCED_BY_HISTORY, references }
 }

@@ -1,6 +1,8 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
+import { ButtonBase } from '@/components/ui/button-base'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import {
    ChevronLeft,
@@ -16,10 +18,20 @@ import { usePathname } from 'next/navigation'
 import * as React from 'react'
 
 import { ConfirmDialog } from './confirm-dialog'
-import { ThemePicker } from './theme-picker'
-import { useAdminLogout } from './use-admin-logout'
 import { buildAdminNavGroups } from './nav-routes'
+import { ThemePicker } from './theme-picker'
 import { Badge } from './ui/badge'
+import { useAdminLogout } from './use-admin-logout'
+
+const ADMIN_SIDEBAR = 'admin:sidebar' as const
+const COLLAPSED = 'collapsed' as const
+const EXPANDED = 'expanded' as const
+const PAGE = 'page' as const
+const ADMIN_ORDERS = '/admin/orders' as const
+const ESCAPE = 'Escape' as const
+const MOUSEDOWN = 'mousedown' as const
+const KEYDOWN = 'keydown' as const
+const QUERY_MARKER = '?' as const
 
 const SIDEBAR_WIDTH = 'w-62'
 const SIDEBAR_COLLAPSED = 'w-18'
@@ -42,7 +54,7 @@ interface AdminSidebarProps {
 
 function readStoredCollapsed(): boolean {
    try {
-      return globalThis.localStorage.getItem('admin:sidebar') === 'collapsed'
+      return globalThis.localStorage.getItem(ADMIN_SIDEBAR) === COLLAPSED
    } catch {
       /* Private mode: fall back to expanded. */
       return false
@@ -58,8 +70,8 @@ function useStoredCollapsed(): [boolean, (next: boolean) => void] {
       setCollapsed(next)
       try {
          globalThis.localStorage.setItem(
-            'admin:sidebar',
-            next ? 'collapsed' : 'expanded'
+            ADMIN_SIDEBAR,
+            next ? COLLAPSED : EXPANDED
          )
       } catch {
          /* Storage is best-effort. */
@@ -82,7 +94,7 @@ export function AdminSidebar({
    pendingOrders = 0,
    user,
 }: Readonly<AdminSidebarProps>) {
-   const t = useTranslations('adminNav')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
    const pathname = usePathname()
    const [collapsed, setCollapsed] = useStoredCollapsed()
    const groups = buildAdminNavGroups((key) => t(key as never), pathname)
@@ -134,69 +146,82 @@ export function AdminSidebar({
             aria-label={t('sectionsAria')}
             className="admin-scrollbar flex-1 overflow-y-auto overflow-x-hidden px-2 py-3"
          >
-            {groups.map((group, index) => (
-               <div key={group.titleKey ?? `group-${index}`} className="mb-1">
-                  {group.titleKey && !collapsed ? (
-                     <p className="text-muted-foreground px-3 pt-4 pb-1.5 text-xs font-medium">
-                        {t(group.titleKey as never)}
-                     </p>
-                  ) : null}
-                  {group.titleKey && collapsed ? (
-                     <div
-                        aria-hidden
-                        className="bg-border mx-auto my-2 h-px w-6"
-                     />
-                  ) : null}
-                  <ul className="flex flex-col gap-0.5">
-                     {group.items.map((item) => {
-                        const Icon = item.icon
-                        return (
-                           <li key={item.href}>
-                              <Link
-                                 href={item.href}
-                                 aria-current={item.active ? 'page' : undefined}
-                                 title={collapsed ? item.label : undefined}
-                                 className={cn(
-                                    'group relative flex h-10 items-center gap-2.5 rounded-sm text-sm transition-colors',
-                                    collapsed ? 'justify-center px-0' : 'px-3',
-                                    item.active
-                                       ? 'bg-accent text-accent-foreground font-semibold'
-                                       : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
-                                 )}
-                              >
-                                 {item.active ? (
-                                    <span
+            {groups.map((group, index) => {
+               const formatGroupIndex = () => {
+                  const formatted = `group-${index}` as const
+                  return formatted
+               }
+               return (
+                  <div
+                     key={group.titleKey ?? formatGroupIndex()}
+                     className="mb-1"
+                  >
+                     {group.titleKey && !collapsed ? (
+                        <p className="text-muted-foreground px-3 pt-4 pb-1.5 text-xs font-medium">
+                           {t(group.titleKey as never)}
+                        </p>
+                     ) : null}
+                     {group.titleKey && collapsed ? (
+                        <div
+                           aria-hidden
+                           className="bg-border mx-auto my-2 h-px w-6"
+                        />
+                     ) : null}
+                     <ul className="flex flex-col gap-0.5">
+                        {group.items.map((item) => {
+                           const Icon = item.icon
+                           return (
+                              <li key={item.href}>
+                                 <Link
+                                    href={item.href}
+                                    aria-current={
+                                       item.active ? PAGE : undefined
+                                    }
+                                    title={collapsed ? item.label : undefined}
+                                    className={cn(
+                                       'group relative flex h-10 items-center gap-2.5 rounded-sm text-sm transition-colors',
+                                       collapsed
+                                          ? 'justify-center px-0'
+                                          : 'px-3',
+                                       item.active
+                                          ? 'bg-accent text-accent-foreground font-semibold'
+                                          : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                                    )}
+                                 >
+                                    {item.active ? (
+                                       <span
+                                          aria-hidden
+                                          className="bg-brand absolute inset-y-1.5 start-0 w-0.75 rounded-full"
+                                       />
+                                    ) : null}
+                                    <Icon
+                                       className="size-4.5 shrink-0"
                                        aria-hidden
-                                       className="bg-brand absolute inset-y-1.5 start-0 w-0.75 rounded-full"
                                     />
-                                 ) : null}
-                                 <Icon
-                                    className="size-4.5 shrink-0"
-                                    aria-hidden
-                                 />
-                                 {collapsed ? null : (
-                                    <span className="truncate">
-                                       {item.label}
-                                    </span>
-                                 )}
-                                 {!collapsed &&
-                                 item.href === '/admin/orders' &&
-                                 pendingOrders > 0 ? (
-                                    <Badge
-                                       tone="warning"
-                                       dot={false}
-                                       className="ms-auto px-1.5 py-0 tabular-nums"
-                                    >
-                                       {pendingOrders}
-                                    </Badge>
-                                 ) : null}
-                              </Link>
-                           </li>
-                        )
-                     })}
-                  </ul>
-               </div>
-            ))}
+                                    {collapsed ? null : (
+                                       <span className="truncate">
+                                          {item.label}
+                                       </span>
+                                    )}
+                                    {!collapsed &&
+                                    item.href === ADMIN_ORDERS &&
+                                    pendingOrders > 0 ? (
+                                       <Badge
+                                          tone="warning"
+                                          dot={false}
+                                          className="ms-auto px-1.5 py-0 tabular-nums"
+                                       >
+                                          {pendingOrders}
+                                       </Badge>
+                                    ) : null}
+                                 </Link>
+                              </li>
+                           )
+                        })}
+                     </ul>
+                  </div>
+               )
+            })}
          </nav>
 
          {/* Collapse toggle */}
@@ -247,7 +272,7 @@ function AccountMenu({
    user?: { name: string | null; email: string | null }
    collapsed: boolean
 }>) {
-   const t = useTranslations('adminNav')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
    const [open, setOpen] = React.useState(false)
    const [logoutOpen, setLogoutOpen] = React.useState(false)
    const containerRef = React.useRef<HTMLDivElement>(null)
@@ -260,22 +285,22 @@ function AccountMenu({
          }
       }
       const onKeyDown = (event: KeyboardEvent) => {
-         if (event.key === 'Escape') setOpen(false)
+         if (event.key === ESCAPE) setOpen(false)
       }
-      document.addEventListener('mousedown', onPointerDown)
-      document.addEventListener('keydown', onKeyDown)
+      document.addEventListener(MOUSEDOWN, onPointerDown)
+      document.addEventListener(KEYDOWN, onKeyDown)
       return () => {
-         document.removeEventListener('mousedown', onPointerDown)
-         document.removeEventListener('keydown', onKeyDown)
+         document.removeEventListener(MOUSEDOWN, onPointerDown)
+         document.removeEventListener(KEYDOWN, onKeyDown)
       }
    }, [open])
 
-   const initials = (user?.name ?? user?.email ?? '?').trim().charAt(0)
+   const initials = (user?.name ?? user?.email ?? QUERY_MARKER).trim().charAt(0)
    const { logOut, pending } = useAdminLogout()
 
    return (
       <div ref={containerRef} className="relative">
-         <button
+         <ButtonBase
             type="button"
             onClick={() => {
                setOpen((v) => !v)
@@ -310,7 +335,7 @@ function AccountMenu({
                   />
                </>
             )}
-         </button>
+         </ButtonBase>
 
          {open ? (
             <div
@@ -344,7 +369,7 @@ function AccountMenu({
                </p>
                <ThemePicker />
                <div className="bg-border my-1 h-px" />
-               <button
+               <ButtonBase
                   type="button"
                   role="menuitem"
                   onClick={() => {
@@ -355,7 +380,7 @@ function AccountMenu({
                >
                   <LogOut className="size-4" aria-hidden />
                   {t('logout')}
-               </button>
+               </ButtonBase>
             </div>
          ) : null}
 

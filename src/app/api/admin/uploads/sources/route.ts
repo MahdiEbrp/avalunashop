@@ -1,7 +1,12 @@
 import { readSecret } from '@/lib/app-secrets'
 import { isCloudinaryUploadConfigured } from '@/lib/media-url'
 import { forbidden, requirePermission } from '@/lib/require-permission'
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { NextResponse } from 'next/server'
+
+const CONTRACT_MEDIA = 'media' as const
+const WRITE_ACCESS = 'write' as const
+const CONTRACT_BLOB_READ_WRITE_TOKEN = 'blob-read-write-token' as const
 
 /**
  * Which upload destinations this deployment actually has.
@@ -18,9 +23,10 @@ import { NextResponse } from 'next/server'
  * service worker would outlive a token rotation.
  */
 export async function GET(req: Request) {
-   if (!(await requirePermission(req, 'media', 'write'))) return forbidden()
+   if (!(await requirePermission(req, CONTRACT_MEDIA, WRITE_ACCESS)))
+      return forbidden()
    const blobToken =
-      (await readSecret('blob-read-write-token')) ??
+      (await readSecret(CONTRACT_BLOB_READ_WRITE_TOKEN)) ??
       process.env.BLOB_READ_WRITE_TOKEN?.trim()
 
    return NextResponse.json(
@@ -28,6 +34,6 @@ export async function GET(req: Request) {
          blob: Boolean(blobToken),
          cloudinary: isCloudinaryUploadConfigured(),
       },
-      { headers: { 'Cache-Control': 'no-store' } }
+      { headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
    )
 }

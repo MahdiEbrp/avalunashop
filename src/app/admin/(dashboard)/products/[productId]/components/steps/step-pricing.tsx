@@ -12,11 +12,16 @@ import {
 import { Input } from '@/components/admin/ui/input'
 import { parseNumberInput } from '@/lib/attribute-inputs'
 import { getPriceBreakdown } from '@/lib/price'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { formatter } from '@/lib/utils'
 import { useTranslations } from 'next-intl'
 import type { UseFormReturn } from 'react-hook-form'
 
 import type { ProductFormValues } from '../wizard-schema'
+
+const CONTRACT_PRICE = 'price' as const
+const CONTRACT_DISCOUNT = 'discount' as const
+const CONTRACT_STOCK = 'stock' as const
 
 interface StepPricingProps {
    form: UseFormReturn<ProductFormValues>
@@ -24,10 +29,10 @@ interface StepPricingProps {
 }
 
 export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
-   const t = useTranslations('adminProducts')
-   const price = form.watch('price') || 0
-   const discount = form.watch('discount') || 0
-   const stock = form.watch('stock') || 0
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
+   const price = form.watch(CONTRACT_PRICE) || 0
+   const discount = form.watch(CONTRACT_DISCOUNT) || 0
+   const stock = form.watch(CONTRACT_STOCK) || 0
    const breakdown = getPriceBreakdown(price, Math.min(discount, price))
 
    return (

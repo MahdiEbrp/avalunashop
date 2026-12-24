@@ -2,18 +2,24 @@ import type { ActivityItem } from '@/actions/get-admin-dashboard-overview'
 import { DashboardCard } from '@/components/admin/dashboard/dashboard-card'
 import { SectionError } from '@/components/admin/dashboard/section-error'
 import { toFaDigits } from '@/lib/dashboard-range'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import type { Settled } from '@/lib/settle'
 import { formatDistanceToNow } from 'date-fns-jalali'
 import { faIR } from 'date-fns-jalali/locale'
 import {
    Activity,
    CircleX,
+   type LucideIcon,
    ShoppingCart,
    UserPlus,
-   type LucideIcon,
 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
+
+const CONTRACT_SECTION = 'section' as const
+const RETRY_TRANSLATION_KEY = 'retry' as const
+const CONTRACT_ORDER = 'order' as const
+const CONTRACT_CUSTOMER = 'customer' as const
 
 const ACTIVITY_ICONS: Record<ActivityItem['kind'], LucideIcon> = {
    order: ShoppingCart,
@@ -25,15 +31,15 @@ const ACTIVITY_ICONS: Record<ActivityItem['kind'], LucideIcon> = {
 export const RecentActivity = ({
    result,
 }: Readonly<{ result: Settled<ActivityItem[]> }>) => {
-   const t = useTranslations('adminDashboard.activity')
-   const tErrors = useTranslations('adminDashboard.errors')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_activity)
+   const tErrors = useTranslations(MESSAGE_NAMESPACE.adminDashboard_errors)
 
    let body: ReactNode
    if (!result.ok) {
       body = (
          <SectionError
-            title={tErrors('section')}
-            retryLabel={tErrors('retry')}
+            title={tErrors(CONTRACT_SECTION)}
+            retryLabel={tErrors(RETRY_TRANSLATION_KEY)}
          />
       )
    } else if (result.data.length === 0) {
@@ -52,9 +58,9 @@ export const RecentActivity = ({
             {result.data.map((item) => {
                const Icon = ACTIVITY_ICONS[item.kind]
                let text: string
-               if (item.kind === 'order') {
+               if (item.kind === CONTRACT_ORDER) {
                   text = t('order', { number: toFaDigits(item.reference) })
-               } else if (item.kind === 'customer') {
+               } else if (item.kind === CONTRACT_CUSTOMER) {
                   text = t('customer', { name: item.reference })
                } else {
                   text = t('failedPayment', {
@@ -62,31 +68,25 @@ export const RecentActivity = ({
                   })
                }
                return (
-                        <li key={item.id} className="flex items-start gap-3">
-                           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
-                              <Icon className="h-4 w-4" aria-hidden />
-                           </span>
-                           <span className="min-w-0">
-                              <span className="block truncate text-sm">
-                                 {text}
-                              </span>
-                              <span className="mt-0.5 block text-xs text-muted-foreground">
-                                 {formatDistanceToNow(item.at, {
-                                    addSuffix: true,
-                                    locale: faIR,
-                                 })}
-                              </span>
-                           </span>
-                        </li>
+                  <li key={item.id} className="flex items-start gap-3">
+                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                        <Icon className="h-4 w-4" aria-hidden />
+                     </span>
+                     <span className="min-w-0">
+                        <span className="block truncate text-sm">{text}</span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                           {formatDistanceToNow(item.at, {
+                              addSuffix: true,
+                              locale: faIR,
+                           })}
+                        </span>
+                     </span>
+                  </li>
                )
             })}
          </ol>
       )
    }
 
-   return (
-      <DashboardCard title={t('title')}>
-         {body}
-      </DashboardCard>
-   )
+   return <DashboardCard title={t('title')}>{body}</DashboardCard>
 }

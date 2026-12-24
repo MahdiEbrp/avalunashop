@@ -1,10 +1,24 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import { attributeOptionInputSchema } from '@/lib/catalog-schemas'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
+
+const CONTRACT_ATTRIBUTES = 'attributes' as const
+const WRITE_ACCESS = 'write' as const
+const CODE_ATTRIBUTE_ID_REQUIRED = 'ATTRIBUTE_ID_REQUIRED' as const
+const CODE_OPTION_NOT_FOUND = 'OPTION_NOT_FOUND' as const
+const CODE_INVALID_OPTION = 'INVALID_OPTION' as const
+const CODE_ADMIN_ATTRIBUTE_OPTION_PATCH =
+   '[ADMIN_ATTRIBUTE_OPTION_PATCH]' as const
+const CODE_OPTION_UPDATE_FAILED = 'OPTION_UPDATE_FAILED' as const
+const CODE_OPTION_IN_USE = 'OPTION_IN_USE' as const
+const CODE_ADMIN_ATTRIBUTE_OPTION_DELETE =
+   '[ADMIN_ATTRIBUTE_OPTION_DELETE]' as const
+const CODE_OPTION_DELETE_FAILED = 'OPTION_DELETE_FAILED' as const
 
 interface RouteContext {
    params: Promise<{ attributeId: string; optionId: string }>
@@ -19,14 +33,15 @@ interface RouteContext {
  *          with a dangling value.
  */
 
-export async function PATCH(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'attributes', 'write'))) return forbidden()
+async function PATCHImpl(req: Request, context: RouteContext) {
+   if (!(await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)))
+      return forbidden()
 
    try {
       const { attributeId, optionId } = await context.params
       if (!attributeId || !optionId) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_ID_REQUIRED' },
+            { message: CODE_ATTRIBUTE_ID_REQUIRED },
             { status: 400 }
          )
       }
@@ -38,7 +53,7 @@ export async function PATCH(req: Request, context: RouteContext) {
       })
       if (!option) {
          return NextResponse.json(
-            { message: 'OPTION_NOT_FOUND' },
+            { message: CODE_OPTION_NOT_FOUND },
             { status: 404 }
          )
       }
@@ -57,26 +72,27 @@ export async function PATCH(req: Request, context: RouteContext) {
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_OPTION' },
+            { message: CODE_INVALID_OPTION },
             { status: 400 }
          )
       }
-      console.error('[ADMIN_ATTRIBUTE_OPTION_PATCH]', error)
+      console.error(CODE_ADMIN_ATTRIBUTE_OPTION_PATCH, error)
       return NextResponse.json(
-         { message: 'OPTION_UPDATE_FAILED' },
+         { message: CODE_OPTION_UPDATE_FAILED },
          { status: 500 }
       )
    }
 }
 
-export async function DELETE(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'attributes', 'write'))) return forbidden()
+async function DELETEImpl(req: Request, context: RouteContext) {
+   if (!(await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)))
+      return forbidden()
 
    try {
       const { attributeId, optionId } = await context.params
       if (!attributeId || !optionId) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_ID_REQUIRED' },
+            { message: CODE_ATTRIBUTE_ID_REQUIRED },
             { status: 400 }
          )
       }
@@ -86,7 +102,7 @@ export async function DELETE(req: Request, context: RouteContext) {
       })
       if (!option) {
          return NextResponse.json(
-            { message: 'OPTION_NOT_FOUND' },
+            { message: CODE_OPTION_NOT_FOUND },
             { status: 404 }
          )
       }
@@ -96,7 +112,7 @@ export async function DELETE(req: Request, context: RouteContext) {
       })
       if (inUse > 0) {
          return NextResponse.json(
-            { message: 'OPTION_IN_USE' },
+            { message: CODE_OPTION_IN_USE },
             { status: 409 }
          )
       }
@@ -105,10 +121,13 @@ export async function DELETE(req: Request, context: RouteContext) {
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json({ deleted: true })
    } catch (error) {
-      console.error('[ADMIN_ATTRIBUTE_OPTION_DELETE]', error)
+      console.error(CODE_ADMIN_ATTRIBUTE_OPTION_DELETE, error)
       return NextResponse.json(
-         { message: 'OPTION_DELETE_FAILED' },
+         { message: CODE_OPTION_DELETE_FAILED },
          { status: 500 }
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

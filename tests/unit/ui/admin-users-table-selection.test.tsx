@@ -7,7 +7,10 @@
  * administrator row — must not be selectable: a bulk action against it would
  * fail at the route, one row at a time, after the operator has picked forty.
  */
-import { UsersTable, type UserColumn } from '@/app/admin/(dashboard)/users/components/table'
+import {
+   type UserColumn,
+   UsersTable,
+} from '@/app/admin/(dashboard)/users/components/table'
 import { fireEvent, render, screen } from '@testing-library/react'
 
 import { routerMock } from '../support/navigation'
@@ -55,6 +58,12 @@ describe('the selection column', () => {
    it('adds a checkbox per selectable row', () => {
       render(<UsersTable data={[row()]} />)
 
+      expect(
+         screen.getByRole('table').querySelector('thead th:last-child')
+      ).toHaveClass('sticky', 'end-0', 'bg-secondary')
+      expect(
+         screen.getByRole('table').querySelector('tbody td:last-child')
+      ).toHaveClass('sticky', 'end-0', 'bg-card')
       expect(rowBox('Ada')).toBeInTheDocument()
    })
 
@@ -71,7 +80,9 @@ describe('the selection column', () => {
 
       fireEvent.click(box)
       expect(box).toBeChecked()
-      expect(screen.getByRole('region', { name: 'عملیات گروهی' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('region', { name: 'عملیات گروهی' })
+      ).toBeInTheDocument()
 
       fireEvent.click(box)
       expect(box).not.toBeChecked()
@@ -83,7 +94,11 @@ describe('the selection column', () => {
    it('selects every selectable row from the header box', () => {
       render(
          <UsersTable
-            data={[row(), row({ id: 'u2', name: 'Bob' }), row({ id: 'o1', name: 'Own', actions: ['view'] })]}
+            data={[
+               row(),
+               row({ id: 'u2', name: 'Bob' }),
+               row({ id: 'o1', name: 'Own', actions: ['view'] }),
+            ]}
          />
       )
 
@@ -163,11 +178,7 @@ describe('the selection column', () => {
    it('falls back to a dash for every missing field', () => {
       /* Email and phone are nullable; `null` in a cell reads as a broken render
          rather than «this customer gave no address». */
-      render(
-         <UsersTable
-            data={[row({ name: '', email: '', phone: '' })]}
-         />
-      )
+      render(<UsersTable data={[row({ name: '', email: '', phone: '' })]} />)
 
       expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3)
    })
@@ -191,15 +202,21 @@ describe('the selection column', () => {
    it('shows no order link for an administrator', () => {
       /* Administrators do not place orders; a zero link would suggest they could. */
       render(
-         <UsersTable data={[row({ type: 'owner', orders: 0, actions: ['view'] })]} />
+         <UsersTable
+            data={[row({ type: 'owner', orders: 0, actions: ['view'] })]}
+         />
       )
 
-      expect(screen.queryByRole('link', { name: /سفارش/ })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('link', { name: /سفارش/ })
+      ).not.toBeInTheDocument()
    })
 
    it('tones an administrator row as an administrator', () => {
       render(
-         <UsersTable data={[row({ type: 'owner', actions: ['view', 'edit'] })]} />
+         <UsersTable
+            data={[row({ type: 'owner', actions: ['view', 'edit'] })]}
+         />
       )
 
       /* The badge text is the translated type; the tone is the colour. Both rows

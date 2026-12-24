@@ -1,5 +1,19 @@
 import type { LocalCartItem } from '@/lib/cart'
+import {
+   PERSIAN_SEGMENTER_LOCALE,
+   STOREFRONT_MESSAGE_NAMESPACE,
+} from '@/lib/storefront-constants'
+import messages from '@/message/fa.json'
 import type { CartTotals, MiniCartData, MiniCartLine } from '@/types/cart'
+import { createTranslator } from 'next-intl'
+
+const CART_ROUTE = '/cart'
+const VARIANT_TITLE_KEY = 'variantTitle'
+const miniCartT = createTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages,
+   namespace: STOREFRONT_MESSAGE_NAMESPACE.miniCart,
+})
 
 /**
  * Pure cart math shared by the header badge, the mini cart and the cart page.
@@ -36,7 +50,7 @@ export function lineUnitSale(item: {
 
 export function buildMiniCart(
    items: readonly LocalCartItem[],
-   cartHref = '/cart'
+   cartHref = CART_ROUTE
 ): MiniCartData {
    const lines: MiniCartLine[] = []
    let itemsCount = 0
@@ -64,7 +78,10 @@ export function buildMiniCart(
          productTitle: product.title,
          variantId: item.variantId ?? null,
          title: variant?.title
-            ? `${product.title} — ${variant.title}`
+            ? miniCartT(VARIANT_TITLE_KEY, {
+                 title: product.title,
+                 variant: variant.title,
+              })
             : product.title,
          image: variant?.image || product.images?.[0] || null,
          unitPrice,

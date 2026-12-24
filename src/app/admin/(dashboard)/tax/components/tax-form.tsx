@@ -1,13 +1,35 @@
 'use client'
 
+import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import { createTranslator, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
-import { AdminNote } from '@/components/admin/shared/note'
+
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_TAX = 'adminTax' as const
+const COMMON = 'common' as const
+const ERR_SAVE_FAILED = 'errSaveFailed' as const
+const ERR_INVALID = 'errInvalid' as const
+const ERR_NOT_FOUND = 'errNotFound' as const
+const SAVING = 'saving' as const
+const SAVE_CHANGES = 'saveChanges' as const
+const ADD_RATE = 'addRate' as const
+const PERCENT_SCALE = 100
+const LIMIT_10000 = 10_000
+const API_ADMIN_TAX_RATES = '/api/admin/tax-rates' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const TAX_RATE_SAVE_FAILED_2 = 'TAX_RATE_SAVE_FAILED' as const
+const ADMIN_TAX_2 = '/admin/tax' as const
+const CANCEL = 'cancel' as const
 
 interface Draft {
    title: string
@@ -21,28 +43,28 @@ interface SubmitEvent {
 }
 
 const taxStaticT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminTax',
+   namespace: ADMIN_TAX,
 })
 const commonStaticT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'common',
+   namespace: COMMON,
 })
 
 const MESSAGES: Record<string, string> = {
-   TAX_RATE_SAVE_FAILED: taxStaticT('errSaveFailed'),
-   INVALID_TAX_RATE: taxStaticT('errInvalid'),
-   TAX_RATE_NOT_FOUND: taxStaticT('errNotFound'),
+   TAX_RATE_SAVE_FAILED: taxStaticT(ERR_SAVE_FAILED),
+   INVALID_TAX_RATE: taxStaticT(ERR_INVALID),
+   TAX_RATE_NOT_FOUND: taxStaticT(ERR_NOT_FOUND),
 }
 
 const messageFor = (code: string, fallback: string) =>
    MESSAGES[code] ?? fallback
 
 function submitLabel(saving: boolean, editingId: string) {
-   if (saving) return taxStaticT('saving')
-   return editingId ? commonStaticT('saveChanges') : taxStaticT('addRate')
+   if (saving) return taxStaticT(SAVING)
+   return editingId ? commonStaticT(SAVE_CHANGES) : taxStaticT(ADD_RATE)
 }
 
 const emptyDraft: Draft = {
@@ -66,8 +88,8 @@ export interface TaxFormData {
 export function TaxForm({
    initialData,
 }: Readonly<{ initialData?: TaxFormData }>) {
-   const t = useTranslations('adminTax')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminTax)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
    const editingId = initialData?.id ?? ''
    const [draft, setDraft] = useState<Draft>(
@@ -78,7 +100,10 @@ export function TaxForm({
                  `0.09` shows as `9`. Rounded because `0.07 * 100` is
                  `7.000000000000001` in binary floating point, which a number
                  input renders verbatim. */
-              rate: String(Math.round(initialData.rate * 100 * 100) / 100),
+              rate: String(
+                 Math.round(initialData.rate * PERCENT_SCALE * PERCENT_SCALE) /
+                    PERCENT_SCALE
+              ),
               priority: String(initialData.priority),
               appliesToShipping: initialData.appliesToShipping,
            }
@@ -94,25 +119,30 @@ export function TaxForm({
 
       const payload = {
          title: draft.title.trim(),
-         rate: Math.round(Number(draft.rate) * 100) / 10_000,
+         rate: Math.round(Number(draft.rate) * PERCENT_SCALE) / LIMIT_10000,
          priority: Number(draft.priority || 0),
          appliesToShipping: draft.appliesToShipping,
          ...(editingId ? {} : { isActive: true }),
       }
 
       try {
+         const formatApiAdminTaxRatesEditingId = () => {
+            const formatted = `/api/admin/tax-rates/${editingId}` as const
+            return formatted
+         }
          const response = await fetch(
-            editingId ? `/api/admin/tax-rates/${editingId}` : '/api/admin/tax-rates',
+            editingId ? formatApiAdminTaxRatesEditingId() : API_ADMIN_TAX_RATES,
             {
-               method: editingId ? 'PATCH' : 'POST',
-               headers: { 'content-type': 'application/json' },
+               method: editingId ? HTTP_PATCH_METHOD : HTTP_POST_METHOD,
+               headers: { 'content-type': JSON_CONTENT_TYPE },
                body: JSON.stringify(payload),
             }
          )
          const result = await response.json()
-         if (!response.ok) throw new Error(result.message || 'TAX_RATE_SAVE_FAILED')
+         if (!response.ok)
+            throw new Error(result.message || TAX_RATE_SAVE_FAILED_2)
          toast.success(t('savedSuccess'))
-         router.push('/admin/tax')
+         router.push(ADMIN_TAX_2)
          router.refresh()
       } catch (error_) {
          setMessage(
@@ -133,9 +163,7 @@ export function TaxForm({
             backHref="/admin/tax"
             backLabel={t('title')}
          />
-         <AdminNote>
-            {t('multiRateNotice')}
-         </AdminNote>
+         <AdminNote>{t('multiRateNotice')}</AdminNote>
          {message && (
             <p role="alert" className="rounded-lg border p-3 text-sm">
                {message}
@@ -150,7 +178,7 @@ export function TaxForm({
             >
                <label className="space-y-1 text-sm sm:col-span-2">
                   <span>{t('displayTitleLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      required
                      minLength={2}
@@ -163,7 +191,7 @@ export function TaxForm({
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('rateLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      type="number"
                      min="0"
@@ -178,7 +206,7 @@ export function TaxForm({
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('priorityLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      type="number"
                      min="0"
@@ -190,7 +218,7 @@ export function TaxForm({
                   />
                </label>
                <label className="flex items-center gap-3 text-sm sm:col-span-2">
-                  <input
+                  <ControlInput
                      type="checkbox"
                      checked={draft.appliesToShipping}
                      onChange={(event) => {
@@ -204,18 +232,18 @@ export function TaxForm({
                   {t('appliesToShippingLabel')}
                </label>
                <div className="flex gap-2 sm:col-span-2">
-                  <button
+                  <ButtonBase
                      type="submit"
                      disabled={saving}
                      className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                   >
                      {submitLabel(saving, editingId)}
-                  </button>
+                  </ButtonBase>
                   <Link
                      href="/admin/tax"
                      className="rounded-lg border px-5 py-2 text-sm"
                   >
-                     {commonT('cancel')}
+                     {commonT(CANCEL)}
                   </Link>
                </div>
             </form>

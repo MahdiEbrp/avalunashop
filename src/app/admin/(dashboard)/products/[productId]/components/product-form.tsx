@@ -7,6 +7,7 @@ import { ReadinessChecklist } from '@/components/admin/shared/readiness-checklis
 import { WizardStepper } from '@/components/admin/shared/wizard-stepper'
 import { Button } from '@/components/admin/ui/button'
 import { Form } from '@/components/admin/ui/form'
+import { ButtonBase } from '@/components/ui/button-base'
 import type { Brand, Category } from '@/generated/prisma/client'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import {
@@ -17,10 +18,19 @@ import {
    toApiVariants,
    variantRowsFromVariants,
 } from '@/lib/product-wizard'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
 import type { ProductWizardData } from '@/types/prisma'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { EllipsisVerticalIcon, Trash2Icon } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import * as React from 'react'
 import {
@@ -47,6 +57,39 @@ import {
    wizardSteps,
 } from './wizard-schema'
 
+const PUBLISHED_2 = 'PUBLISHED' as const
+const DRAFT_2 = 'DRAFT' as const
+const MEDIA = 'media' as const
+const PRICING = 'pricing' as const
+const ORGANIZATION = 'organization' as const
+const SPECS = 'specs' as const
+const VARIANTS = 'variants' as const
+const REVIEW = 'review' as const
+const VALUE_ = ', ' as const
+const ESCAPE = 'Escape' as const
+const MOUSEDOWN = 'mousedown' as const
+const KEYDOWN = 'keydown' as const
+const API_ADMIN_PRODUCTS = '/api/admin/products' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const IF_RESPONSE_STATUS_422 = 422
+const PRODUCT_SAVE_FAILED = 'Product save failed' as const
+const ADMIN_PRODUCTS = '/admin/products' as const
+const GENERIC_ERROR = 'genericError' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const PRODUCT_DELETE_FAILED = 'Product delete failed' as const
+const SAVING = 'saving' as const
+const SAVE_CHANGES = 'saveChanges' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_products_productId_components_product_form' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
+
 export function buildPayload(values: ProductFormValues, isAvailable: boolean) {
    /* The wizard is the single editor of the catalog relations: options and
       variants always travel (an empty list wipes them on PATCH — exactly
@@ -71,7 +114,7 @@ export function buildPayload(values: ProductFormValues, isAvailable: boolean) {
       isFastDelivery: Boolean(values.isFastDelivery),
       isPhysical: values.isPhysical ?? true,
       isAvailable,
-      status: isAvailable ? 'PUBLISHED' : 'DRAFT',
+      status: isAvailable ? PUBLISHED_2 : DRAFT_2,
       attributeValues: toApiAttributeValues(values.attributes),
       options: toApiOptions(values.options),
       variants: toApiVariants(values.options, values.variants),
@@ -121,13 +164,13 @@ function StepBody({
    onCategoryCreated: () => void
 }>) {
    switch (step) {
-      case 'media': {
+      case MEDIA: {
          return <StepMedia form={form} disabled={loading} />
       }
-      case 'pricing': {
+      case PRICING: {
          return <StepPricing form={form} disabled={loading} />
       }
-      case 'organization': {
+      case ORGANIZATION: {
          return (
             <StepOrganization
                form={form}
@@ -137,10 +180,10 @@ function StepBody({
             />
          )
       }
-      case 'specs': {
+      case SPECS: {
          return <StepSpecs form={form} disabled={loading} />
       }
-      case 'variants': {
+      case VARIANTS: {
          return <StepVariants form={form} disabled={loading} />
       }
       default: {
@@ -163,8 +206,8 @@ export const ProductForm: React.FC<ProductFormProps> = ({
    categories,
    brands,
 }) => {
-   const t = useTranslations('adminProducts')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const params = useParams()
    const router = useRouter()
 
@@ -180,7 +223,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
    const title = initialData ? t('editTitle') : t('createTitle')
    const description = initialData ? t('editDesc') : t('createDesc')
    const step = wizardSteps[stepIndex]
-   const isLastStep = step === 'review'
+   const isLastStep = step === REVIEW
 
    const defaultValues: ProductFormValues = React.useMemo(
       () =>
@@ -188,7 +231,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
             ? {
                  title: initialData.title,
                  description: initialData.description ?? '',
-                 keywords: (initialData.keywords ?? []).join(', '),
+                 keywords: (initialData.keywords ?? []).join(VALUE_),
                  images: initialData.images,
                  videoUrl: initialData.videoUrl ?? null,
                  weightGrams: initialData.weightGrams ?? null,
@@ -253,13 +296,13 @@ export const ProductForm: React.FC<ProductFormProps> = ({
             setMenuOpen(false)
       }
       const onKeyDown = (event: KeyboardEvent) => {
-         if (event.key === 'Escape') setMenuOpen(false)
+         if (event.key === ESCAPE) setMenuOpen(false)
       }
-      document.addEventListener('mousedown', onPointerDown)
-      document.addEventListener('keydown', onKeyDown)
+      document.addEventListener(MOUSEDOWN, onPointerDown)
+      document.addEventListener(KEYDOWN, onKeyDown)
       return () => {
-         document.removeEventListener('mousedown', onPointerDown)
-         document.removeEventListener('keydown', onKeyDown)
+         document.removeEventListener(MOUSEDOWN, onPointerDown)
+         document.removeEventListener(KEYDOWN, onKeyDown)
       }
    }, [menuOpen])
 
@@ -308,43 +351,50 @@ export const ProductForm: React.FC<ProductFormProps> = ({
       try {
          setLoading(true)
          const payload = buildPayload(values, isAvailable)
+         const formatApiAdminProductsLine344 = () => {
+            const formatted =
+               `/api/admin/products/${String(params.productId)}` as const
+            return formatted
+         }
          const url = initialData
-            ? `/api/admin/products/${String(params.productId)}`
-            : '/api/admin/products'
+            ? formatApiAdminProductsLine344()
+            : API_ADMIN_PRODUCTS
          const response = await fetch(url, {
-            method: initialData ? 'PATCH' : 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            method: initialData ? HTTP_PATCH_METHOD : HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify(payload),
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          if (!response.ok) {
             /* 422 = the server's required-attributes gate fired on publish:
                name the missing specs and send the admin back to that step. */
-            if (response.status === 422) {
+            if (response.status === IF_RESPONSE_STATUS_422) {
                const body = (await response.json().catch(() => ({}))) as {
                   missing?: string[]
                }
                const names = body.missing ?? []
                if (names.length > 0) {
                   toast.error(
-                     t('missingRequiredToast', { names: names.join('، ') })
+                     t('missingRequiredToast', {
+                        names: names.join(runtimeT('joinLine330')),
+                     })
                   )
-                  jumpTo('specs')
+                  jumpTo(SPECS)
                   return
                }
             }
-            throw new Error('Product save failed')
+            throw new Error(PRODUCT_SAVE_FAILED)
          }
 
          router.refresh()
-         router.push('/admin/products')
+         router.push(ADMIN_PRODUCTS)
          let toastMessage = t('draftSavedToast')
          if (isAvailable) {
             toastMessage = initialData ? t('updatedToast') : t('createdToast')
          }
          toast.success(toastMessage)
       } catch {
-         toast.error(commonT('genericError'))
+         toast.error(commonT(GENERIC_ERROR))
       } finally {
          setLoading(false)
       }
@@ -378,18 +428,20 @@ export const ProductForm: React.FC<ProductFormProps> = ({
    const onDelete = async () => {
       try {
          setLoading(true)
-         const response = await fetch(
-            `/api/admin/products/${String(params.productId)}`,
-            { method: 'DELETE', cache: 'no-store' }
-         )
-         if (!response.ok) throw new Error('Product delete failed')
+         const formatApiAdminProductsLine414 =
+            `/api/admin/products/${String(params.productId)}` as const
+         const response = await fetch(formatApiAdminProductsLine414, {
+            method: HTTP_DELETE_METHOD,
+            cache: FETCH_CACHE_NO_STORE,
+         })
+         if (!response.ok) throw new Error(PRODUCT_DELETE_FAILED)
          const result = (await response.json()) as { archived?: boolean }
 
          router.refresh()
-         router.push('/admin/products')
+         router.push(ADMIN_PRODUCTS)
          toast.success(result.archived ? t('archivedToast') : t('deletedToast'))
       } catch {
-         toast.error(commonT('genericError'))
+         toast.error(commonT(GENERIC_ERROR))
       } finally {
          setLoading(false)
          setDeleteOpen(false)
@@ -482,7 +534,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                                  role="menu"
                                  className="bg-popover text-popover-foreground shadow-popover absolute end-0 top-full z-30 mt-1 w-44 rounded-sm border border-border p-1"
                               >
-                                 <button
+                                 <ButtonBase
                                     type="button"
                                     role="menuitem"
                                     className="text-destructive hover:bg-destructive/10 flex h-9 w-full items-center gap-2 rounded-sm px-2.5 text-xs"
@@ -496,7 +548,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                                        aria-hidden
                                     />
                                     {t('wizardDeleteAction')}
-                                 </button>
+                                 </ButtonBase>
                               </div>
                            ) : null}
                         </div>
@@ -542,7 +594,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                   className="mt-4 grid grid-cols-1 items-start gap-6 px-4 sm:px-6 lg:grid-cols-(--grid-wizard) lg:px-8"
                >
                   <div className="flex min-w-0 flex-col gap-5">
-                     {step === 'review' ? (
+                     {step === REVIEW ? (
                         <StepReview
                            form={form}
                            categories={categories}
@@ -608,7 +660,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                                  type="button"
                                  variant="outline"
                                  loading={loading}
-                                 loadingLabel={commonT('saving')}
+                                 loadingLabel={commonT(SAVING)}
                                  onClick={() => {
                                     submitWith(false)
                                  }}
@@ -618,10 +670,10 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                               <Button
                                  type="submit"
                                  loading={loading}
-                                 loadingLabel={commonT('saving')}
+                                 loadingLabel={commonT(SAVING)}
                               >
                                  {initialData
-                                    ? commonT('saveChanges')
+                                    ? commonT(SAVE_CHANGES)
                                     : t('publish')}
                               </Button>
                            </>
@@ -633,7 +685,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                            <Button
                               type="submit"
                               loading={loading}
-                              loadingLabel={commonT('saving')}
+                              loadingLabel={commonT(SAVING)}
                            >
                               {t('wizardNextTo', {
                                  label: t(

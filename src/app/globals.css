@@ -569,3 +569,17 @@
       @apply px-4;
    }
 }
+
+/* The desktop category panel is centered against the navigation row, but may
+   never exceed the available viewport or vertical reading space. */
+@layer components {
+   .category-mega-panel {
+      width: min(72rem, calc(100vw - 2rem));
+      max-height: min(34rem, 70vh);
+   }
+}
+
+/* Keep the settings save action above the mobile safe area. */
+@layer components {
+   .settings-save-bar { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+}

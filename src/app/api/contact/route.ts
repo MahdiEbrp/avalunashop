@@ -1,21 +1,36 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { contactInquirySchema } from '@/lib/contact-inquiry-schema'
 import prisma from '@/lib/prisma'
 import { clientIp, consume, limitKey, tooManyRequests } from '@/lib/rate-limit'
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
 
-const CONTACT_POLICY = { limit: 5, windowMs: 60 * 60_000 }
+const DEFAULT_LIMIT_60 = 60
+const DEFAULT_LIMIT_60000 = 60_000
+const CONTENT_LENGTH_HEADER = 'content-length' as const
+const MAX_CONTACT_BODY_BYTES = 64_000
+const CODE_CONTACT_TOO_LARGE = 'CONTACT_TOO_LARGE' as const
+const CONTRACT_CONTACT_INQUIRY = 'contact-inquiry' as const
+const CONTRACT_SUBMISSION = 'submission' as const
+const CONTRACT_WEBSITE = 'website' as const
+const CODE_INVALID_CONTACT_INQUIRY = 'INVALID_CONTACT_INQUIRY' as const
+const CODE_CONTACT_INQUIRY_FAILED = 'CONTACT_INQUIRY_FAILED' as const
 
-export async function POST(req: Request) {
-   const contentLength = Number(req.headers.get('content-length') ?? 0)
-   if (Number.isFinite(contentLength) && contentLength > 64_000)
+const CONTACT_POLICY = {
+   limit: 5,
+   windowMs: DEFAULT_LIMIT_60 * DEFAULT_LIMIT_60000,
+}
+
+async function POSTImpl(req: Request) {
+   const contentLength = Number(req.headers.get(CONTENT_LENGTH_HEADER) ?? 0)
+   if (Number.isFinite(contentLength) && contentLength > MAX_CONTACT_BODY_BYTES)
       return NextResponse.json(
-         { message: 'CONTACT_TOO_LARGE' },
+         { message: CODE_CONTACT_TOO_LARGE },
          { status: 413 }
       )
 
    const verdict = await consume(
-      limitKey('contact-inquiry', clientIp(req), 'submission'),
+      limitKey(CONTRACT_CONTACT_INQUIRY, clientIp(req), CONTRACT_SUBMISSION),
       CONTACT_POLICY
    )
    if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
@@ -26,7 +41,7 @@ export async function POST(req: Request) {
       if (
          typeof payload === 'object' &&
          payload !== null &&
-         'website' in payload &&
+         CONTRACT_WEBSITE in payload &&
          typeof payload.website === 'string' &&
          payload.website.length > 0
       ) {
@@ -47,12 +62,14 @@ export async function POST(req: Request) {
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError)
          return NextResponse.json(
-            { message: 'INVALID_CONTACT_INQUIRY' },
+            { message: CODE_INVALID_CONTACT_INQUIRY },
             { status: 400 }
          )
       return NextResponse.json(
-         { message: 'CONTACT_INQUIRY_FAILED' },
+         { message: CODE_CONTACT_INQUIRY_FAILED },
          { status: 500 }
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

@@ -1,42 +1,32 @@
-import { vi } from 'vitest'
+import { widgetState } from '../../stubs/next-cloudinary'
 
-export const verifiedCloudinaryResult = {
-   info: {
-      public_id: 'avalunashop/test-image',
-      version: 1,
-      signature: 'test-provider-signature',
-   },
-}
-
-/** Mock the server-side source probe and the trusted media registration API. */
-export function installCloudinaryUpload(assetUrl: string) {
+/** Simulate the server's verified Cloudinary registration response, not a trusted widget URL. */
+export function stubSignedImageUpload(url: string) {
    const fetchMock = vi.fn((input: RequestInfo | URL) => {
       let path: string
-      if (typeof input === 'string') {
-         path = input
-      } else if (input instanceof URL) {
-         path = input.href
-      } else {
-         path = input.url
-      }
-
-      if (path.includes('/api/admin/attributes')) {
-         return Promise.resolve(Response.json([]))
-      }
-
-      if (path.endsWith('/api/admin/uploads/sources')) {
+      if (typeof input === 'string') path = input
+      else if (input instanceof URL) path = input.href
+      else path = input.url
+      if (path === '/api/admin/uploads/sources') {
          return Promise.resolve(
             Response.json({ blob: false, cloudinary: true })
          )
       }
-
-      if (path.endsWith('/api/admin/media/register')) {
-         return Promise.resolve(Response.json({ url: assetUrl }))
+      if (path === '/api/admin/media/register') {
+         return Promise.resolve(Response.json({ url }))
       }
-
-      return Promise.resolve(Response.json([]))
+      return Promise.reject(new Error(`Unexpected upload request: ${path}`))
    })
-
    vi.stubGlobal('fetch', fetchMock)
    return fetchMock
+}
+
+export function finishSignedImageUpload(publicId: string) {
+   void widgetState.onSuccess?.({
+      info: {
+         public_id: publicId,
+         version: 1,
+         signature: 'signed-test-fixture',
+      },
+   })
 }

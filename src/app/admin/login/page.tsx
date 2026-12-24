@@ -1,5 +1,6 @@
 import { LoginBrandPanel } from '@/components/admin/login-brand-panel'
 import config from '@/config/site'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import { Metadata } from 'next'
 import { createTranslator, useTranslations } from 'next-intl'
@@ -7,15 +8,22 @@ import Link from 'next/link'
 
 import { UserAuthForm } from './components/user-auth-form'
 
+const PERSIAN_LANGUAGE = 'fa' as const
+const MESSAGE_NAMESPACE_ADMINAUTH = 'adminAuth' as const
+const CONTRACT_METATITLE = 'metaTitle' as const
+const CONTRACT_METADESCRIPTION = 'metaDescription' as const
+const CONTRACT_PRIVACYPREFIX = 'privacyPrefix' as const
+const CONTRACT_PRIVACYLINK = 'privacyLink' as const
+
 const adminAuthMetaT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LANGUAGE,
    messages,
-   namespace: 'adminAuth',
+   namespace: MESSAGE_NAMESPACE_ADMINAUTH,
 })
 
 export const metadata: Metadata = {
-   title: adminAuthMetaT('metaTitle'),
-   description: adminAuthMetaT('metaDescription'),
+   title: adminAuthMetaT(CONTRACT_METATITLE),
+   description: adminAuthMetaT(CONTRACT_METADESCRIPTION),
 }
 
 /**
@@ -30,8 +38,8 @@ export const metadata: Metadata = {
  * the form's bottom edge falls off the screen.
  */
 export default function AuthenticationPage() {
-   const t = useTranslations('adminAuth')
-   const authT = useTranslations('auth')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminAuth)
+   const authT = useTranslations(MESSAGE_NAMESPACE.auth)
 
    return (
       <div className="grid min-h-dvh lg:grid-cols-2">
@@ -47,9 +55,12 @@ export default function AuthenticationPage() {
                </div>
                <UserAuthForm />
                <p className="text-muted-foreground mt-6 text-center text-xs">
-                  {authT('privacyPrefix')}{' '}
-                  <Link href="/privacy" className="text-foreground underline underline-offset-4">
-                     {authT('privacyLink')}
+                  {authT(CONTRACT_PRIVACYPREFIX)}{' '}
+                  <Link
+                     href="/privacy"
+                     className="text-foreground underline underline-offset-4"
+                  >
+                     {authT(CONTRACT_PRIVACYLINK)}
                   </Link>
                </p>
             </div>

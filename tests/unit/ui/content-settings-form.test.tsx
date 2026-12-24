@@ -6,7 +6,14 @@ import {
    reorderHomeSections,
 } from '@/components/content/home-sections-editor'
 import { type ContentDocument, defaultContent } from '@/lib/content-schema'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import {
+   fireEvent,
+   render,
+   screen,
+   waitFor,
+   within,
+} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 vi.mock('@/components/admin/shared/image-upload', () => ({
    default: ({
@@ -41,6 +48,8 @@ const initial: ContentDocument = {
    content: defaultContent,
 }
 const categories = [{ id: 'cat-test', title: 'دسته آزمایشی' }]
+const openTab = (label: string) =>
+   fireEvent.click(screen.getByRole('button', { name: label }))
 describe('owner content settings editing workflow', () => {
    beforeEach(() => {
       globalThis.fetch = vi.fn().mockResolvedValue({
@@ -52,6 +61,126 @@ describe('owner content settings editing workflow', () => {
             }),
       })
    })
+   it('keeps group controls exclusive to footer, adds/reorders/hides groups and saves group IDs', async () => {
+      render(<ContentSettingsForm initialDocument={initial} categories={[]} />)
+      openTab('منوها')
+      const header = screen.getByRole('heading', { name: 'منوی سربرگ' })
+         .parentElement!.parentElement!
+      const drawer = screen.getByRole('heading', { name: 'منوی کشویی موبایل' })
+         .parentElement!.parentElement!
+      const bottom = screen.getByRole('heading', { name: 'نوار پایین موبایل' })
+         .parentElement!.parentElement!
+      for (const region of [header, drawer, bottom]) {
+         expect(
+            within(region).queryByRole('combobox', { name: /گروه پیوند/ })
+         ).not.toBeInTheDocument()
+      }
+      openTab('فوتر')
+      fireEvent.click(screen.getByRole('button', { name: 'افزودن گروه' }))
+      fireEvent.change(screen.getByRole('textbox', { name: 'عنوان گروه 4' }), {
+         target: { value: 'ویژه‌ها' },
+      })
+      fireEvent.click(
+         screen.getByRole('checkbox', { name: 'نمایش گروه ویژه‌ها' })
+      )
+      fireEvent.click(
+         screen.getByRole('button', { name: 'گروه ویژه‌ها به بالا' })
+      )
+      expect(screen.getByRole('textbox', { name: 'عنوان گروه 3' })).toHaveValue(
+         'ویژه‌ها'
+      )
+      const footer = screen.getByRole('heading', { name: 'پیوندهای پابرگ' })
+         .parentElement!.parentElement!
+      const firstLink = within(footer).getByRole('combobox', {
+         name: 'گروه پیوند پرسش‌های متداول',
+      })
+      await userEvent.setup({ pointerEventsCheck: 0 }).click(firstLink)
+      await userEvent
+         .setup({ pointerEventsCheck: 0 })
+         .click(await screen.findByRole('option', { name: 'درباره ما' }))
+      expect(firstLink).toHaveTextContent('درباره ما')
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await waitFor(() => {
+         expect(globalThis.fetch).toHaveBeenCalled()
+      })
+      const request = vi.mocked(globalThis.fetch).mock.calls[0][1]
+      if (typeof request?.body !== 'string')
+         throw new Error('Missing JSON body')
+      const body = JSON.parse(request.body) as ContentDocument
+      expect(
+         body.content.footerGroups.find((group) => group.title === 'ویژه‌ها')
+      ).toMatchObject({ visible: false, sortOrder: 2 })
+      expect(body.content.menus.footer[0].group).toBe('about')
+   })
+
+   it('preserves legacy title-based links when renaming their group', async () => {
+      const legacy: ContentDocument = {
+         ...initial,
+         content: {
+            ...defaultContent,
+            menus: {
+               ...defaultContent.menus,
+               footer: defaultContent.menus.footer.map((item) =>
+                  item.href === '/faq'
+                     ? { ...item, group: 'خدمات مشتریان' }
+                     : item
+               ),
+            },
+         },
+      }
+      render(<ContentSettingsForm initialDocument={legacy} categories={[]} />)
+      openTab('فوتر')
+      fireEvent.change(screen.getByRole('textbox', { name: 'عنوان گروه 1' }), {
+         target: { value: 'پشتیبانی کاربران' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await waitFor(() => {
+         expect(globalThis.fetch).toHaveBeenCalled()
+      })
+      const request = vi.mocked(globalThis.fetch).mock.calls[0][1]
+      if (typeof request?.body !== 'string')
+         throw new Error('Missing JSON body')
+      const saved = JSON.parse(request.body) as ContentDocument
+      expect(saved.content.footerGroups[0].title).toBe('پشتیبانی کاربران')
+      expect(saved.content.menus.footer[0].group).toBe('support')
+   })
+
+   it('detaches deleted footer groups without removing their links and enforces the six-group cap', async () => {
+      render(<ContentSettingsForm initialDocument={initial} categories={[]} />)
+      openTab('فوتر')
+      fireEvent.click(
+         screen.getByRole('button', { name: 'حذف گروه خدمات مشتریان' })
+      )
+      expect(
+         screen.getByRole('combobox', { name: 'گروه پیوند پرسش‌های متداول' })
+      ).toHaveTextContent('بدون گروه (خودکار)')
+      for (let index = 0; index < 4; index++) {
+         fireEvent.click(screen.getByRole('button', { name: 'افزودن گروه' }))
+      }
+      expect(screen.getByRole('button', { name: 'افزودن گروه' })).toBeDisabled()
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await waitFor(() => {
+         expect(globalThis.fetch).toHaveBeenCalled()
+      })
+      const request = vi.mocked(globalThis.fetch).mock.calls[0][1]
+      if (typeof request?.body !== 'string')
+         throw new Error('Missing JSON body')
+      const body = JSON.parse(request.body) as ContentDocument
+      expect(body.content.menus.footer).toHaveLength(
+         defaultContent.menus.footer.length
+      )
+      expect(
+         body.content.menus.footer
+            .filter((item) =>
+               ['/faq', '/profile/orders', '/profile/tickets'].includes(
+                  item.href
+               )
+            )
+            .every((item) => item.group === '')
+      ).toBe(true)
+      expect(body.content.footerGroups).toHaveLength(6)
+   })
+
    it('edits announcement schedule, all menus, contact, social/trust marks and saves without deploying', async () => {
       render(
          <ContentSettingsForm
@@ -81,8 +210,9 @@ describe('owner content settings editing workflow', () => {
       })
       fireEvent.change(dateInputs[0], { target: { value: '' } })
       fireEvent.change(dateInputs[1], { target: { value: '' } })
+      openTab('منوها')
       const headerPreview = screen.getByRole('navigation', {
-         name: 'پیش‌نمایش header',
+         name: 'پیش‌نمایش سربرگ',
       })
       const headerSection = screen.getByRole('heading', { name: 'منوی سربرگ' })
          .parentElement!.parentElement!
@@ -103,9 +233,8 @@ describe('owner content settings editing workflow', () => {
       fireEvent.change(screen.getAllByLabelText('آیکن').at(-1)!, {
          target: { value: 'home' },
       })
-      fireEvent.change(screen.getAllByLabelText('گروه منو').at(-1)!, {
-         target: { value: 'دسته آزمایش' },
-      })
+      expect(screen.queryByLabelText('گروه منو')).not.toBeInTheDocument()
+
       fireEvent.click(
          screen.getAllByRole('button', { name: 'جابجایی به بالا' })[1]
       )
@@ -120,6 +249,7 @@ describe('owner content settings editing workflow', () => {
             .getAllByRole('button', { name: 'جابجایی به پایین' })
             .at(-1)!
       )
+      openTab('فوتر')
       const footerSection = screen.getByRole('heading', {
          name: 'پیوندهای پابرگ',
       }).parentElement!.parentElement!
@@ -127,21 +257,23 @@ describe('owner content settings editing workflow', () => {
          within(footerSection).getAllByRole('button', { name: 'حذف' })[0]
       )
       fireEvent.click(
-         screen.getAllByRole('button', { name: 'افزودن پیوند' })[1]
+         screen.getAllByRole('button', { name: 'افزودن پیوند' })[0]
       )
       fireEvent.click(
-         screen.getAllByRole('button', { name: 'افزودن پیوند' })[2]
+         screen.getAllByRole('button', { name: 'افزودن پیوند' })[0]
       )
       fireEvent.click(
-         screen.getAllByRole('button', { name: 'افزودن پیوند' })[3]
+         screen.getAllByRole('button', { name: 'افزودن پیوند' })[0]
       )
       expect(
          screen.getAllByRole('navigation', { name: /پیش‌نمایش/ })
-      ).toHaveLength(4)
+      ).toHaveLength(1)
+      openTab('منوها')
       expect(screen.getByLabelText('آیکن دسته آزمایشی')).toBeInTheDocument()
       fireEvent.change(screen.getByLabelText('آیکن دسته آزمایشی'), {
          target: { value: 'bag' },
       })
+      openTab('تماس و شبکه‌های اجتماعی')
       fireEvent.change(screen.getByLabelText('ایمیل'), {
          target: { value: 'owner@example.test' },
       })
@@ -281,6 +413,7 @@ describe('owner content settings editing workflow', () => {
             pageDefaults={pageDefaults}
          />
       )
+      openTab('صفحهٔ اصلی')
       fireEvent.change(screen.getByLabelText('عنوان بخش بنر اصلی'), {
          target: { value: 'ویترین تابستانی' },
       })
@@ -309,6 +442,7 @@ describe('owner content settings editing workflow', () => {
          within(shortcutsGroup).getByRole('button', { name: 'پایین' })
       )
 
+      openTab('صفحات متنی')
       fireEvent.change(screen.getByLabelText('عنوان درباره ما'), {
          target: { value: 'داستان ما' },
       })
@@ -425,12 +559,40 @@ describe('owner content settings editing workflow', () => {
             categories={[]}
          />
       )
+      openTab('منوها')
       expect(screen.getAllByText('مورد نمایانی وجود ندارد.')).toHaveLength(1)
       fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       expect(
          await screen.findByText('ذخیره ناموفق: ذخیره انجام نشد')
       ).toBeInTheDocument()
    })
+   it('keeps a single versioned document across tabs and warns before leaving with unsaved changes', async () => {
+      render(<ContentSettingsForm initialDocument={initial} categories={[]} />)
+      expect(screen.queryByText('تغییرات ذخیره‌نشده دارید')).toBeNull()
+      fireEvent.change(screen.getByLabelText('متن اطلاعیه'), {
+         target: { value: 'متن جدید' },
+      })
+      expect(screen.getByText('تغییرات ذخیره‌نشده دارید')).toBeInTheDocument()
+      const leaving = new Event('beforeunload', { cancelable: true })
+      globalThis.dispatchEvent(leaving)
+      expect(leaving.defaultPrevented).toBe(true)
+      openTab('منوها')
+      expect(globalThis.location.search).toContain('tab=menus')
+      expect(screen.queryByLabelText('متن اطلاعیه')).toBeNull()
+      openTab('اطلاعیه')
+      expect(screen.getByLabelText('متن اطلاعیه')).toHaveValue('متن جدید')
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await waitFor(() => {
+         expect(screen.queryByText('تغییرات ذخیره‌نشده دارید')).toBeNull()
+      })
+      const request = vi.mocked(globalThis.fetch).mock.calls[0][1]
+      if (typeof request?.body !== 'string') throw new Error('Missing JSON body')
+      expect(JSON.parse(request.body)).toMatchObject({
+         revision: 'test-revision',
+         content: { announcement: { text: 'متن جدید' } },
+      })
+   })
+
    it('shows API conflicts and keeps the editor usable when save fails', async () => {
       globalThis.fetch = vi.fn().mockResolvedValue({
          ok: false,
@@ -461,6 +623,7 @@ describe('owner content settings editing workflow', () => {
             categories={[]}
          />
       )
+      openTab('منوها')
       expect(
          screen.getAllByRole('button', { name: 'افزودن پیوند' })[0]
       ).toBeDisabled()
@@ -469,6 +632,7 @@ describe('owner content settings editing workflow', () => {
    })
    it('does not permit hiding or removing the cart, category and account actions', () => {
       render(<ContentSettingsForm initialDocument={initial} categories={[]} />)
+      openTab('منوها')
       const bottom = screen.getByRole('heading', { name: 'نوار پایین موبایل' })
          .parentElement?.parentElement
       expect(bottom).toBeTruthy()

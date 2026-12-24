@@ -7,7 +7,36 @@ import { resolveSiteUrl } from '@/lib/site-url'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 
-const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
+const TABAPAY_CREATE_FAILED_2 = 'TABAPAY_CREATE_FAILED' as const
+
+const PERSIAN_LOCALE = 'fa' as const
+const API_CONST_API_T_CREATE_TRANS = 'api' as const
+const TRUE = 'true' as const
+const FALSE = 'false' as const
+const PRODUCTION = 'production' as const
+const TABAPAY_NOT_CONFIGURED_2 = 'TABAPAY_NOT_CONFIGURED' as const
+const PAYMENT_PROVIDER_DISABLED_2 = 'PAYMENT_PROVIDER_DISABLED' as const
+const LIMIT_100000 = 100_000
+const LIMIT_500000000 = 500_000_000
+const HTTP_POST_METHOD = 'POST' as const
+const TABAPAY_HTTP_ERROR_2 = 'TABAPAY_HTTP_ERROR' as const
+const TABAPAY_AMOUNT_OUT_OF_RANGE_2 = 'TABAPAY_AMOUNT_OUT_OF_RANGE' as const
+const TABAPAY_ORDER_DESCRIPTION = 'tabapayOrderDescription' as const
+const FAILED = 'failed' as const
+const SUCCESS = 'success' as const
+const TABAPAY_CREATE_UNCONFIRMED_2 = 'TABAPAY_CREATE_UNCONFIRMED' as const
+const HTTPS = 'https:' as const
+const API_TABAPAY_IR = 'api.tabapay.ir' as const
+const TABAPAY_INVALID_PAYMENT_URL_2 = 'TABAPAY_INVALID_PAYMENT_URL' as const
+const TABAPAY_VERIFICATION_MISMATCH_2 = 'TABAPAY_VERIFICATION_MISMATCH' as const
+const TABAPAY_VERIFICATION_UNCONFIRMED_2 =
+   'TABAPAY_VERIFICATION_UNCONFIRMED' as const
+
+const apiT = createTranslator({
+   locale: PERSIAN_LOCALE,
+   messages,
+   namespace: API_CONST_API_T_CREATE_TRANS,
+})
 
 /* The canonical identity of the gateway row. Title is unique too, but titles
    are display strings and drift ("TabaPay" vs "Tabapay"); `code` is the stable
@@ -45,11 +74,11 @@ export function isSandboxEnabled(
    /* An explicit environment switch wins: it is the only way to select
       sandbox in production, and the way to pin live mode everywhere. */
    const explicit = process.env.TABAPAY_SANDBOX
-   if (explicit === 'true') return true
-   if (explicit === 'false') return false
+   if (explicit === TRUE) return true
+   if (explicit === FALSE) return false
 
    /* Production never falls back to sandbox from a database default. */
-   if (nodeEnv === 'production') return false
+   if (nodeEnv === PRODUCTION) return false
 
    return settings.sandbox === true
 }
@@ -79,10 +108,10 @@ async function getConfig(requireActive = true) {
       select: { isActive: true, settings: true, credentialsEncrypted: true },
    })
 
-   if (!provider) throw new Error('TABAPAY_NOT_CONFIGURED')
+   if (!provider) throw new Error(TABAPAY_NOT_CONFIGURED_2)
    if (requireActive && !provider.isActive)
-      throw new Error('PAYMENT_PROVIDER_DISABLED')
-   if (!provider.credentialsEncrypted) throw new Error('TABAPAY_NOT_CONFIGURED')
+      throw new Error(PAYMENT_PROVIDER_DISABLED_2)
+   if (!provider.credentialsEncrypted) throw new Error(TABAPAY_NOT_CONFIGURED_2)
 
    const merchantKey = decryptSettingSecret(
       provider.credentialsEncrypted,
@@ -94,12 +123,28 @@ async function getConfig(requireActive = true) {
    const appUrl = resolveSiteUrl()
    const api = 'https://api.tabapay.ir/v1'
 
+   const formatApiSandboxCreate = () => {
+      const formatted = `${api}/sandbox/create` as const
+      return formatted
+   }
+   const formatApiCreate = () => {
+      const formatted = `${api}/create` as const
+      return formatted
+   }
+   const formatApiSandboxVerify = () => {
+      const formatted = `${api}/sandbox/verify` as const
+      return formatted
+   }
+   const formatApiVerify = () => {
+      const formatted = `${api}/verify` as const
+      return formatted
+   }
    return {
       merchantKey,
       sandbox,
       appUrl,
-      createUrl: sandbox ? `${api}/sandbox/create` : `${api}/create`,
-      verifyUrl: sandbox ? `${api}/sandbox/verify` : `${api}/verify`,
+      createUrl: sandbox ? formatApiSandboxCreate() : formatApiCreate(),
+      verifyUrl: sandbox ? formatApiSandboxVerify() : formatApiVerify(),
    }
 }
 
@@ -110,8 +155,8 @@ export function validateTabapayConfiguration() {
 export function isTabapayAmountValid(amountRial: number) {
    return (
       Number.isSafeInteger(amountRial) &&
-      amountRial >= 100_000 &&
-      amountRial <= 500_000_000
+      amountRial >= LIMIT_100000 &&
+      amountRial <= LIMIT_500000000
    )
 }
 
@@ -123,16 +168,20 @@ async function postForm(
    const form = new FormData()
    for (const [key, value] of Object.entries(fields)) form.set(key, value)
 
+   const formatBearerMerchantKey = () => {
+      const formatted = `Bearer ${merchantKey}` as const
+      return formatted
+   }
    const response = await fetch(url, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${merchantKey}` },
+      method: HTTP_POST_METHOD,
+      headers: { authorization: formatBearerMerchantKey() },
       body: form,
       /* A gateway that never answers must not hold a checkout request (and its
          reserved stock) open until the platform kills the function. */
       signal: AbortSignal.timeout(TABAPAY_TIMEOUT_MS),
    })
 
-   if (!response.ok) throw new Error('TABAPAY_HTTP_ERROR')
+   if (!response.ok) throw new Error(TABAPAY_HTTP_ERROR_2)
 
    return (await response.json()) as TabapayResponse
 }
@@ -144,13 +193,18 @@ export async function createTabapayPayment(input: {
 }) {
    const config = await getConfig()
    if (!isTabapayAmountValid(input.amountRial)) {
-      throw new Error('TABAPAY_AMOUNT_OUT_OF_RANGE')
+      throw new Error(TABAPAY_AMOUNT_OUT_OF_RANGE_2)
    }
 
+   const formatConfigAppUrlApiPaymentsTabapayCallback = () => {
+      const formatted =
+         `${config.appUrl}/api/payments/tabapay/callback` as const
+      return formatted
+   }
    const result = await postForm(config.createUrl, config.merchantKey, {
       amount: String(input.amountRial),
-      callbackURL: `${config.appUrl}/api/payments/tabapay/callback`,
-      description: apiT('tabapayOrderDescription', {
+      callbackURL: formatConfigAppUrlApiPaymentsTabapayCallback(),
+      description: apiT(TABAPAY_ORDER_DESCRIPTION, {
          orderNumber: String(input.orderNumber),
       }),
       additionalData: JSON.stringify({ orderNumber: input.orderNumber }),
@@ -159,26 +213,29 @@ export async function createTabapayPayment(input: {
          : {}),
    })
 
-   if (result.status === 'failed') {
-      throw new Error(
-         `TABAPAY_CREATE_REJECTED:${result.message || 'TABAPAY_CREATE_FAILED'}`
-      )
+   if (result.status === FAILED) {
+      const formatTabapayCreateRejectedResultMessageTabapayC = () => {
+         const formatted =
+            `TABAPAY_CREATE_REJECTED:${result.message || TABAPAY_CREATE_FAILED_2}` as const
+         return formatted
+      }
+      throw new Error(formatTabapayCreateRejectedResultMessageTabapayC())
    }
    if (
-      result.status !== 'success' ||
+      result.status !== SUCCESS ||
       result.responseCode !== 1 ||
       !result.token ||
       !result.url
    ) {
-      throw new Error('TABAPAY_CREATE_UNCONFIRMED')
+      throw new Error(TABAPAY_CREATE_UNCONFIRMED_2)
    }
 
    const paymentUrl = new URL(result.url)
    if (
-      paymentUrl.protocol !== 'https:' ||
-      paymentUrl.hostname !== 'api.tabapay.ir'
+      paymentUrl.protocol !== HTTPS ||
+      paymentUrl.hostname !== API_TABAPAY_IR
    ) {
-      throw new Error('TABAPAY_INVALID_PAYMENT_URL')
+      throw new Error(TABAPAY_INVALID_PAYMENT_URL_2)
    }
 
    return { token: result.token, paymentUrl: paymentUrl.toString() }
@@ -196,9 +253,9 @@ export async function verifyTabapayPayment(input: {
       amount: String(input.amountRial),
    })
 
-   if (result.status === 'success' && result.responseCode === 1) {
+   if (result.status === SUCCESS && result.responseCode === 1) {
       if (result.token !== input.token || result.amount !== input.amountRial) {
-         throw new Error('TABAPAY_VERIFICATION_MISMATCH')
+         throw new Error(TABAPAY_VERIFICATION_MISMATCH_2)
       }
       return true
    }
@@ -206,9 +263,9 @@ export async function verifyTabapayPayment(input: {
    /* Only a provider response explicitly marked "failed" is definitive.
       "error", missing fields, malformed JSON and transport failures are
       ambiguous and must not release a stock reservation. */
-   if (result.status === 'failed' && typeof result.responseCode === 'number') {
+   if (result.status === FAILED && typeof result.responseCode === 'number') {
       return false
    }
 
-   throw new Error('TABAPAY_VERIFICATION_UNCONFIRMED')
+   throw new Error(TABAPAY_VERIFICATION_UNCONFIRMED_2)
 }

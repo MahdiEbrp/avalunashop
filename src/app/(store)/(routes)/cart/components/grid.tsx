@@ -1,6 +1,7 @@
 'use client'
 
 import { Card, CardContent } from '@/components/ui/card'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { isVariableValid } from '@/lib/utils'
 import { useCartContext } from '@/state/Cart'
 import { useTranslations } from 'next-intl'
@@ -10,8 +11,10 @@ import { Item } from './item'
 import { Receipt } from './receipt'
 import { Skeleton } from './skeleton'
 
+const CART_VARIANT_KEY_SEPARATOR = ':'
+
 export const CartGrid = () => {
-   const t = useTranslations('cart')
+   const t = useTranslations(MESSAGE_NAMESPACE.cart)
    const { cart, loading } = useCartContext()
 
    if (loading || !isVariableValid(cart) || !isVariableValid(cart.items)) {
@@ -66,7 +69,7 @@ export const CartGrid = () => {
                   cartItem={cartItem}
                   /* Two variants of one product are two lines: the React key
                      must carry the variant, not just the product. */
-                  key={`${cartItem.productId}:${cartItem.variantId ?? ''}`}
+                  key={`${cartItem.productId}${CART_VARIANT_KEY_SEPARATOR}${cartItem.variantId ?? ''}`}
                />
             ))}
          </div>

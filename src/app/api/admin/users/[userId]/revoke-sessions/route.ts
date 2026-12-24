@@ -1,9 +1,26 @@
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revokeSubjectSessions } from '@/lib/session-store'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
+
+const USERS = 'users' as const
+const WRITE = 'write' as const
+const HTTP_NOT_FOUND_STATUS = 404
+const USER_NOT_FOUND = 'USER NOT FOUND' as const
+const HTTP_CONFLICT_STATUS = 409
+const NOT_AN_ADMINISTRATOR_2 = 'NOT_AN_ADMINISTRATOR' as const
+const HTTP_FORBIDDEN_STATUS = 403
+const RANK_TOO_HIGH_2 = 'RANK_TOO_HIGH' as const
+const ADMIN = 'admin' as const
+const SESSIONS_REVOKE_2 = 'SESSIONS_REVOKE' as const
+const USER_2 = 'User' as const
+const REVOKED = 'revoked' as const
+const ADMIN_REVOKE_SESSIONS_2 = '[ADMIN_REVOKE_SESSIONS]' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
 
 /**
  * «خروج از همهٔ دستگاه‌ها» for one account.
@@ -25,11 +42,11 @@ import { NextResponse } from 'next/server'
  * an account ranked above themselves: a `admin` must not be able to knock the
  * `owner` offline.
  */
-export async function POST(
+async function POSTImpl(
    req: Request,
    { params }: Readonly<{ params: Promise<{ userId: string }> }>
 ) {
-   const actor = await requirePermission(req, 'users', 'write')
+   const actor = await requirePermission(req, USERS, WRITE)
    if (!actor) return forbidden()
 
    const { userId } = await params
@@ -43,52 +60,55 @@ export async function POST(
             roles: { select: { role: { select: { rank: true } } } },
          },
       })
-      if (!target) return getErrorResponse(404, 'USER NOT FOUND')
+      if (!target)
+         return getErrorResponse(HTTP_NOT_FOUND_STATUS, USER_NOT_FOUND)
 
       /* A customer has no sessions to revoke in the admin namespace — their
          storefront session lives under a different subject role. Answering 409
          rather than silently doing nothing keeps the button honest. */
       if (target.roles.length === 0) {
-         return getErrorResponse(409, 'NOT_AN_ADMINISTRATOR')
+         return getErrorResponse(HTTP_CONFLICT_STATUS, NOT_AN_ADMINISTRATOR_2)
       }
 
       const actorRank = await prisma.userRole.findMany({
          where: { userId: actor.id },
          select: { role: { select: { rank: true } } },
       })
-      const highest = Math.max(
-         0,
-         ...actorRank.map((entry) => entry.role.rank)
-      )
+      const highest = Math.max(0, ...actorRank.map((entry) => entry.role.rank))
       const targetRank = Math.max(
          ...target.roles.map((entry) => entry.role.rank)
       )
       /* Own account is always allowed, even when ranks are equal. */
       if (target.id !== actor.id && targetRank >= highest) {
-         return getErrorResponse(403, 'RANK_TOO_HIGH')
+         return getErrorResponse(HTTP_FORBIDDEN_STATUS, RANK_TOO_HIGH_2)
       }
 
       await prisma.$transaction(async (tx) => {
          await recordAudit(tx, {
             actorId: actor.id,
-            actorRole: 'admin',
-            action: 'SESSIONS_REVOKE',
-            entityType: 'User',
+            actorRole: ADMIN,
+            action: SESSIONS_REVOKE_2,
+            entityType: USER_2,
             entityId: target.id,
             metadata: { self: target.id === actor.id },
          })
       })
 
-      await revokeSubjectSessions('admin', target.id)
+      await revokeSubjectSessions(ADMIN, target.id)
 
       /* The caller's own token is one of the revoked ones; the client is
          expected to send them to the sign-in page next. */
       return NextResponse.json({
-         status: 'revoked',
+         status: REVOKED,
          self: target.id === actor.id,
       })
    } catch (error) {
-      console.error('[ADMIN_REVOKE_SESSIONS]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(ADMIN_REVOKE_SESSIONS_2, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

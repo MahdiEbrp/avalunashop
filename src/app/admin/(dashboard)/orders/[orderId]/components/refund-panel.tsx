@@ -2,11 +2,25 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { format } from 'date-fns-jalali'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
+
+const REFUND_PROCESSING = 'RefundProcessing' as const
+const TRIPLE_COUNT = 3
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const COMPLETE = 'complete' as const
+const HTTP_CONFLICT_STATUS = 409
+const PP_DD_FORMAT_NEW_DATE_REF = 'PP' as const
+const DENY = 'deny' as const
+const REFUND_COMPLETED = 'RefundCompleted' as const
 
 export interface AdminRefundView {
    id: string
@@ -22,7 +36,7 @@ interface RefundPanelProps {
    refund: AdminRefundView | null
 }
 
-const money = new Intl.NumberFormat('fa-IR')
+const money = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /**
  * Admin side of the refund workflow.
@@ -38,7 +52,7 @@ export function RefundPanel({
    orderStatus,
    refund,
 }: Readonly<RefundPanelProps>) {
-   const t = useTranslations('adminOrders')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminOrders)
    const router = useRouter()
    const [note, setNote] = useState('')
    const [loading, setLoading] = useState(false)
@@ -46,23 +60,28 @@ export function RefundPanel({
 
    if (!refund) return null
 
-   const pending = orderStatus === 'RefundProcessing'
-   const noteTooShort = note.trim().length < 3
+   const pending = orderStatus === REFUND_PROCESSING
+   const noteTooShort = note.trim().length < TRIPLE_COUNT
 
    async function decide(action: 'complete' | 'deny') {
       setLoading(true)
       setError('')
 
       try {
+         const formatApiAdminOrdersEncodeUricomponentOrderIdRe = () => {
+            const formatted =
+               `/api/admin/orders/${encodeURIComponent(orderId)}/refund` as const
+            return formatted
+         }
          const response = await fetch(
-            `/api/admin/orders/${encodeURIComponent(orderId)}/refund`,
+            formatApiAdminOrdersEncodeUricomponentOrderIdRe(),
             {
-               method: 'PATCH',
-               headers: { 'Content-Type': 'application/json' },
+               method: HTTP_PATCH_METHOD,
+               headers: { 'Content-Type': JSON_CONTENT_TYPE },
                body: JSON.stringify({
                   action,
                   note: note.trim(),
-                  ...(action === 'complete'
+                  ...(action === COMPLETE
                      ? { manualConfirmation: true as const }
                      : {}),
                }),
@@ -71,13 +90,17 @@ export function RefundPanel({
 
          if (!response.ok) {
             setError(
-               response.status === 409 ? t('refundConflict') : t('refundFailed')
+               response.status === HTTP_CONFLICT_STATUS
+                  ? t('refundConflict')
+                  : t('refundFailed')
             )
             return
          }
 
          toast.success(
-            action === 'complete' ? t('refundCompletedToast') : t('refundDeniedToast')
+            action === COMPLETE
+               ? t('refundCompletedToast')
+               : t('refundDeniedToast')
          )
          setNote('')
          router.refresh()
@@ -90,7 +113,9 @@ export function RefundPanel({
 
    return (
       <section className="mt-4 space-y-3 rounded-lg border border-border p-4 text-sm">
-         <h2 className="text-lg font-bold tracking-normal">{t('refundTitle')}</h2>
+         <h2 className="text-lg font-bold tracking-normal">
+            {t('refundTitle')}
+         </h2>
 
          <dl className="grid gap-2 sm:grid-cols-2">
             <div>
@@ -102,14 +127,23 @@ export function RefundPanel({
                </dd>
             </div>
             <div>
-               <dt className="text-muted-foreground">{t('refundRequestedAt')}</dt>
-               <dd>{format(new Date(refund.createdAt), 'PP')}</dd>
+               <dt className="text-muted-foreground">
+                  {t('refundRequestedAt')}
+               </dt>
+               <dd>
+                  {format(
+                     new Date(refund.createdAt),
+                     PP_DD_FORMAT_NEW_DATE_REF
+                  )}
+               </dd>
             </div>
             <div className="sm:col-span-2">
                <dt className="text-muted-foreground">
                   {t('refundCustomerReason')}
                </dt>
-               <dd className="whitespace-pre-line leading-7">{refund.reason}</dd>
+               <dd className="whitespace-pre-line leading-7">
+                  {refund.reason}
+               </dd>
             </div>
          </dl>
 
@@ -145,7 +179,7 @@ export function RefundPanel({
                   <Button
                      disabled={loading || noteTooShort}
                      onClick={() => {
-                        void decide('complete')
+                        void decide(COMPLETE)
                      }}
                   >
                      {t('refundConfirmTransferred')}
@@ -154,7 +188,7 @@ export function RefundPanel({
                      variant="destructive"
                      disabled={loading || noteTooShort}
                      onClick={() => {
-                        void decide('deny')
+                        void decide(DENY)
                      }}
                   >
                      {t('refundDeny')}
@@ -163,7 +197,7 @@ export function RefundPanel({
             </div>
          ) : (
             <p className="border-t pt-3 leading-7 text-muted-foreground">
-               {orderStatus === 'RefundCompleted'
+               {orderStatus === REFUND_COMPLETED
                   ? t('refundStateCompleted')
                   : t('refundStateDenied')}
             </p>

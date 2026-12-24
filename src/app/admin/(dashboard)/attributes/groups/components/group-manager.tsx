@@ -4,6 +4,10 @@ import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { attributeErrorKey, readErrorCode } from '@/lib/admin/attribute-errors'
+import {
+   FETCH_CACHE_NO_STORE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import {
    ArrowDownIcon,
@@ -18,13 +22,23 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_ATTRIBUTES = 'adminAttributes' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const CREATE = 'create' as const
+const API_ADMIN_ATTRIBUTE_GROUPS = '/api/admin/attribute-groups' as const
+const HTTP_POST_METHOD = 'POST' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const ENTER = 'Enter' as const
+
 const t = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminAttributes',
+   namespace: ADMIN_ATTRIBUTES,
 })
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 export interface GroupRow {
    id: string
@@ -64,9 +78,9 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
       try {
          const response = await fetch(url, {
             method,
-            headers: body ? { 'Content-Type': 'application/json' } : undefined,
+            headers: body ? { 'Content-Type': JSON_CONTENT_TYPE } : undefined,
             body: body ? JSON.stringify(body) : undefined,
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
 
          if (!response.ok) {
@@ -92,9 +106,9 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
       if (!name) return
 
       const created = (await call(
-         'create',
-         '/api/admin/attribute-groups',
-         'POST',
+         CREATE,
+         API_ADMIN_ATTRIBUTE_GROUPS,
+         HTTP_POST_METHOD,
          { name }
       )) as GroupRow | null
       if (!created) return
@@ -116,12 +130,20 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
       /* v8 ignore next -- the save button is disabled until the draft differs */
       if (!name || name === row.name) return
 
-      const updated = (await call(
-         `rename-${row.id}`,
-         `/api/admin/attribute-groups/${row.id}`,
-         'PATCH',
+      const formatRenameRowId = () => {
+         const formatted = `rename-${row.id}` as const
+         return formatted
+      }
+      const formatApiAdminAttributeGroupsRowId = () => {
+         const formatted = `/api/admin/attribute-groups/${row.id}` as const
+         return formatted
+      }
+      const updated = await call(
+         formatRenameRowId(),
+         formatApiAdminAttributeGroupsRowId(),
+         HTTP_PATCH_METHOD,
          { name }
-      ))
+      )
       if (!updated) {
          setNames((current) => ({ ...current, [row.id]: row.name }))
 
@@ -151,14 +173,23 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
          the position it now holds, and sending one row's number would leave
          two rows claiming the same slot. */
       await Promise.all(
-         next.map((row, position) =>
-            call(
-               `order-${row.id}`,
-               `/api/admin/attribute-groups/${row.id}`,
-               'PATCH',
+         next.map((row, position) => {
+            const formatOrderRowId = () => {
+               const formatted = `order-${row.id}` as const
+               return formatted
+            }
+            const formatApiAdminAttributeGroupsRowId = () => {
+               const formatted =
+                  `/api/admin/attribute-groups/${row.id}` as const
+               return formatted
+            }
+            return call(
+               formatOrderRowId(),
+               formatApiAdminAttributeGroupsRowId(),
+               HTTP_PATCH_METHOD,
                { sortOrder: position }
             )
-         )
+         })
       )
       router.refresh()
    }
@@ -167,16 +198,23 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
       /* v8 ignore next -- the dialog only opens from a row */
       if (!deleteTarget) return
 
+      const formatDeleteDeleteTargetId = () => {
+         const formatted = `delete-${deleteTarget.id}` as const
+         return formatted
+      }
+      const formatApiAdminAttributeGroupsDeleteTargetId = () => {
+         const formatted =
+            `/api/admin/attribute-groups/${deleteTarget.id}` as const
+         return formatted
+      }
       const result = await call(
-         `delete-${deleteTarget.id}`,
-         `/api/admin/attribute-groups/${deleteTarget.id}`,
-         'DELETE'
+         formatDeleteDeleteTargetId(),
+         formatApiAdminAttributeGroupsDeleteTargetId(),
+         HTTP_DELETE_METHOD
       )
       if (result === null) return
 
-      setRows((current) =>
-         current.filter((row) => row.id !== deleteTarget.id)
-      )
+      setRows((current) => current.filter((row) => row.id !== deleteTarget.id))
       setDeleteTarget(null)
       toast.success(t('groupDeletedToast'))
       router.refresh()
@@ -194,9 +232,11 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
                      value={newName}
                      maxLength={60}
                      placeholder={t('groupNamePlaceholder')}
-                     onChange={(event) => { setNewName(event.target.value); }}
+                     onChange={(event) => {
+                        setNewName(event.target.value)
+                     }}
                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
+                        if (event.key === ENTER) {
                            event.preventDefault()
                            void create()
                         }
@@ -206,9 +246,9 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
                <Button
                   type="button"
                   onClick={() => void create()}
-                  disabled={busy === 'create' || !newName.trim()}
+                  disabled={busy === CREATE || !newName.trim()}
                >
-                  {busy === 'create' ? (
+                  {busy === CREATE ? (
                      <Loader2Icon
                         className="me-2 size-4 animate-spin"
                         aria-hidden="true"
@@ -233,6 +273,31 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
                   const draft = names[row.id] ?? ''
                   const changed = draft.trim() !== row.name
 
+                  const formatTGroupNameLabelPosition = () => {
+                     const formatted =
+                        `${t('groupNameLabel')} ${position}` as const
+                     return formatted
+                  }
+                  const formatTGroupSaveActionPosition = () => {
+                     const formatted =
+                        `${t('groupSaveAction')} ${position}` as const
+                     return formatted
+                  }
+                  const formatTOptionMoveUpPosition = () => {
+                     const formatted =
+                        `${t('optionMoveUp')} ${position}` as const
+                     return formatted
+                  }
+                  const formatTOptionMoveDownPosition = () => {
+                     const formatted =
+                        `${t('optionMoveDown')} ${position}` as const
+                     return formatted
+                  }
+                  const formatTGroupDeleteActionPosition = () => {
+                     const formatted =
+                        `${t('groupDeleteAction')} ${position}` as const
+                     return formatted
+                  }
                   return (
                      <li
                         key={row.id}
@@ -241,13 +306,14 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
                         <Input
                            value={draft}
                            maxLength={60}
-                           aria-label={`${t('groupNameLabel')} ${position}`}
+                           aria-label={formatTGroupNameLabelPosition()}
                            className="min-w-40 flex-1"
-                           onChange={(event) => { setNames((current) => ({
+                           onChange={(event) => {
+                              setNames((current) => ({
                                  ...current,
                                  [row.id]: event.target.value,
-                              })); }
-                           }
+                              }))
+                           }}
                         />
                         <span className="text-2xs text-muted-foreground">
                            {t('groupCount', {
@@ -260,20 +326,26 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
                               size="icon"
                               variant="ghost"
                               disabled={!changed || busy !== null}
-                              aria-label={`${t('groupSaveAction')} ${position}`}
+                              aria-label={formatTGroupSaveActionPosition()}
                               onClick={() => void rename(row)}
                            >
-                              <CheckIcon className="size-4" aria-hidden="true" />
+                              <CheckIcon
+                                 className="size-4"
+                                 aria-hidden="true"
+                              />
                            </Button>
                            <Button
                               type="button"
                               size="icon"
                               variant="ghost"
                               disabled={index === 0 || busy !== null}
-                              aria-label={`${t('optionMoveUp')} ${position}`}
+                              aria-label={formatTOptionMoveUpPosition()}
                               onClick={() => void move(index, -1)}
                            >
-                              <ArrowUpIcon className="size-4" aria-hidden="true" />
+                              <ArrowUpIcon
+                                 className="size-4"
+                                 aria-hidden="true"
+                              />
                            </Button>
                            <Button
                               type="button"
@@ -282,7 +354,7 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
                               disabled={
                                  index === rows.length - 1 || busy !== null
                               }
-                              aria-label={`${t('optionMoveDown')} ${position}`}
+                              aria-label={formatTOptionMoveDownPosition()}
                               /* v8 ignore next -- disabled on the last row */
                               onClick={() => void move(index, 1)}
                            >
@@ -297,8 +369,10 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
                               variant="ghost"
                               className="text-destructive hover:text-destructive"
                               disabled={busy !== null}
-                              aria-label={`${t('groupDeleteAction')} ${position}`}
-                              onClick={() => { setDeleteTarget(row); }}
+                              aria-label={formatTGroupDeleteActionPosition()}
+                              onClick={() => {
+                                 setDeleteTarget(row)
+                              }}
                            >
                               <Trash2Icon
                                  className="size-4"

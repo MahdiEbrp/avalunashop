@@ -11,8 +11,8 @@ import {
    TableHeader,
    TableRow,
 } from '@/components/admin/ui/table'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { type TableFeatures, avaluaTableFeatures } from '@/lib/table-features'
-import { SearchXIcon } from 'lucide-react'
 import {
    type ColumnDef,
    type ColumnFiltersState,
@@ -20,8 +20,11 @@ import {
    flexRender,
    useTable,
 } from '@tanstack/react-table'
+import { SearchXIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
+
+const SELECTED_STATE = 'selected' as const
 
 interface DataTableProps<TData extends RowData> {
    /* No third type argument: the table renders cells through `flexRender` and
@@ -37,7 +40,7 @@ export function DataTable<TData extends RowData>({
    data,
    searchKey,
 }: Readonly<DataTableProps<TData>>) {
-   const t = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.common)
    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
    const table = useTable({
       features: avaluaTableFeatures,
@@ -92,7 +95,7 @@ export function DataTable<TData extends RowData>({
                            /* Selection is never enabled for these tables,
                               so this always evaluates to false. */
                            /* v8 ignore next */
-                           data-state={row.getIsSelected() && 'selected'}
+                           data-state={row.getIsSelected() && SELECTED_STATE}
                         >
                            {row.getVisibleCells().map((cell) => (
                               <TableCell key={cell.id}>

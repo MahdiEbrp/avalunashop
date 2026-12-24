@@ -19,8 +19,8 @@ import userEvent from '@testing-library/user-event'
 import { widgetState } from '../../stubs/next-cloudinary'
 import { last } from '../support/assert'
 import {
-   installCloudinaryUpload,
-   verifiedCloudinaryResult,
+   finishSignedImageUpload,
+   stubSignedImageUpload,
 } from '../support/cloudinary-upload'
 import { setCookie } from '../support/cookies'
 import { routerMock } from '../support/navigation'
@@ -454,33 +454,37 @@ describe('storefront image upload remove', () => {
       expect(widgetState.onSuccess).toBeTypeOf('function')
    })
 
-   it('forwards a safe Cloudinary url from the widget', async () => {
+   it('forwards only the server-verified Cloudinary URL', async () => {
       const onChange = vi.fn()
-      installCloudinaryUpload(
-         'https://res.cloudinary.com/demo/image/upload/v1/b.png'
-      )
-
+      const url = 'https://res.cloudinary.com/demo/image/upload/v1/b.png'
+      const register = stubSignedImageUpload(url)
       render(<ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
 
-      await act(() => widgetState.onSuccess?.(verifiedCloudinaryResult))
+      act(() => {
+         finishSignedImageUpload('avalunashop/b')
+      })
 
       await waitFor(() => {
-         expect(onChange).toHaveBeenCalledWith(
-            'https://res.cloudinary.com/demo/image/upload/v1/b.png'
-         )
+         expect(onChange).toHaveBeenCalledWith(url)
       })
+      expect(register).toHaveBeenCalledWith(
+         '/api/admin/media/register',
+         expect.objectContaining({ method: 'POST' })
+      )
+      vi.unstubAllGlobals()
    })
 
-   it('ignores a widget result without a secure url', async () => {
+   it('ignores a widget result without a secure url', () => {
       const onChange = vi.fn()
-      installCloudinaryUpload(
-         'https://res.cloudinary.com/demo/image/upload/v1/unused.png'
-      )
 
       render(<ImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
 
-      await act(() => widgetState.onSuccess?.({ info: {} }))
-      await act(() => widgetState.onSuccess?.())
+      act(() => {
+         void widgetState.onSuccess?.({ info: {} })
+      })
+      act(() => {
+         void widgetState.onSuccess?.()
+      })
 
       expect(onChange).not.toHaveBeenCalled()
    })

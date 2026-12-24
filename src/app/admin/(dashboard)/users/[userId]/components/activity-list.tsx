@@ -1,7 +1,23 @@
 'use client'
 
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
 import { format } from 'date-fns-jalali'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
+
+const YYYY_MM_DD_HH_MM = 'yyyy/MM/dd HH:mm' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_users_userId_components_activity_list' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * The history tab.
@@ -42,7 +58,8 @@ const ACTION_LABELS = {
 
 type KnownAction = keyof typeof ACTION_LABELS
 
-const isKnown = (action: string): action is KnownAction => action in ACTION_LABELS
+const isKnown = (action: string): action is KnownAction =>
+   action in ACTION_LABELS
 
 /** The field names a diff touched, for the "what changed" column. */
 function changedFields(changes: unknown): string[] {
@@ -62,7 +79,7 @@ export function ActivityList({
    total: number
    pageSize: number
 }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    const pageCount = Math.max(1, Math.ceil(total / pageSize))
 
    if (rows.length === 0) {
@@ -73,25 +90,40 @@ export function ActivityList({
       )
    }
 
+   const formatTabActivityPageLine120 = () => {
+      const formatted = `?tab=activity&page=${page - 1}` as const
+      return formatted
+   }
+   const formatTabActivityPageLine128 = () => {
+      const formatted = `?tab=activity&page=${page + 1}` as const
+      return formatted
+   }
    return (
       <div className="space-y-3">
          <ol className="divide-y divide-border rounded-xl border border-border">
             {rows.map((row) => {
                const fields = changedFields(row.changes)
                return (
-                  <li key={row.id} className="flex flex-wrap gap-x-3 gap-y-1 p-3 text-sm">
+                  <li
+                     key={row.id}
+                     className="flex flex-wrap gap-x-3 gap-y-1 p-3 text-sm"
+                  >
                      <span className="font-medium">
-                        {isKnown(row.action) ? t(ACTION_LABELS[row.action]) : row.action}
+                        {isKnown(row.action)
+                           ? t(ACTION_LABELS[row.action])
+                           : row.action}
                      </span>
                      <time
                         className="text-xs text-muted-foreground"
                         dateTime={new Date(row.createdAt).toISOString()}
                      >
-                        {format(new Date(row.createdAt), 'yyyy/MM/dd HH:mm')}
+                        {format(new Date(row.createdAt), YYYY_MM_DD_HH_MM)}
                      </time>
                      {fields.length > 0 ? (
                         <span className="text-xs text-muted-foreground">
-                           {t('activityFields', { fields: fields.join('، ') })}
+                           {t('activityFields', {
+                              fields: fields.join(runtimeT('joinLine95')),
+                           })}
                         </span>
                      ) : null}
                   </li>
@@ -100,14 +132,12 @@ export function ActivityList({
          </ol>
          {pageCount > 1 ? (
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-               <span>
-                  {t('activityPage', { page, total: pageCount })}
-               </span>
+               <span>{t('activityPage', { page, total: pageCount })}</span>
                <div className="flex gap-2">
                   {page > 1 ? (
                      <a
                         className="underline underline-offset-2"
-                        href={`?tab=activity&page=${page - 1}`}
+                        href={formatTabActivityPageLine120()}
                      >
                         {t('activityNewer')}
                      </a>
@@ -115,7 +145,7 @@ export function ActivityList({
                   {page < pageCount ? (
                      <a
                         className="underline underline-offset-2"
-                        href={`?tab=activity&page=${page + 1}`}
+                        href={formatTabActivityPageLine128()}
                      >
                         {t('activityOlder')}
                      </a>

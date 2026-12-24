@@ -1,10 +1,12 @@
 'use client'
 
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
 import type { CategorySort } from '@/lib/admin/categories'
 import type { CategoryNode } from '@/lib/category-tree'
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import {
    CircleSlashIcon,
@@ -22,12 +24,35 @@ import { CategoryFilters } from './filters'
 import { QuickEditDialog, type QuickEditTarget } from './quick-edit-dialog'
 import { CategoryTable, type CategoryTreeItem } from './table'
 
+const ROOT = 'root' as const
+
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_CATEGORIES = 'adminCategories' as const
+const PAGE_TITLE = 'pageTitle' as const
+const PAGE_DESCRIPTION = 'pageDescription' as const
+const EXPORT_CSV_COUNT = 'exportCsvCount' as const
+const XLSX = 'xlsx' as const
+const CSV_SEMICOLON = 'csv-semicolon' as const
+const CSV_FORMATS_XLSX_CSV_S = 'csv' as const
+const ADD_NEW = 'addNew' as const
+const TOTAL = 'total' as const
+const STATS_TOTAL = 'statsTotal' as const
+const ROOTS = 'roots' as const
+const STATS_ROOTS = 'statsRoots' as const
+const PRODUCTS = 'products' as const
+const STATS_PRODUCTS = 'statsProducts' as const
+const INACTIVE = 'inactive' as const
+const STATS_INACTIVE = 'statsInactive' as const
+const WARNING = 'warning' as const
+const DEFAULT = 'default' as const
+const CLOSED = 'closed' as const
+
 const categoriesT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminCategories',
+   namespace: ADMIN_CATEGORIES,
 })
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 interface CategoriesManagerProps {
    /** Page-sliced, already-pruned tree — what the user sees. */
@@ -36,6 +61,7 @@ interface CategoriesManagerProps {
    flat: CategoryTreeItem[]
    /** Number of nodes still visible after filtering — the header count. */
    visibleCount: number
+   exportParams: Readonly<object>
    sort: CategorySort
    hasActiveFilters: boolean
 }
@@ -44,6 +70,7 @@ export function CategoriesManager({
    tree,
    flat,
    visibleCount,
+   exportParams,
    sort,
    hasActiveFilters,
 }: Readonly<CategoriesManagerProps>) {
@@ -73,51 +100,67 @@ export function CategoriesManager({
    const inactive = flat.filter((item) => !item.isActive).length
    const rootCount = flat.filter((item) => item.parentId === null).length
 
+   const formatAddOpenAddParentIdRoot = () => {
+      const formatted = `${addOpen}-${addParentId ?? ROOT}` as const
+      return formatted
+   }
    return (
       <>
          <AdminPageHeader
-            title={categoriesT('pageTitle', { count: nf.format(visibleCount) })}
-            description={categoriesT('pageDescription')}
+            title={categoriesT(PAGE_TITLE, { count: nf.format(visibleCount) })}
+            description={categoriesT(PAGE_DESCRIPTION)}
             actions={
-               <Button
-                  type="button"
-                  onClick={() => {
-                     setAddParentId(null)
-                     setAddParentTitle(null)
-                     setAddOpen(true)
-                  }}
-               >
-                  <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
-                  {categoriesT('addNew')}
-               </Button>
+               <>
+                  <ExportMenu
+                     count={visibleCount}
+                     endpoint="/api/admin/categories/export"
+                     filename="categories.csv"
+                     label={categoriesT(EXPORT_CSV_COUNT, {
+                        count: nf.format(visibleCount),
+                     })}
+                     formats={[XLSX, CSV_SEMICOLON, CSV_FORMATS_XLSX_CSV_S]}
+                     params={exportParams}
+                  />
+                  <Button
+                     type="button"
+                     onClick={() => {
+                        setAddParentId(null)
+                        setAddParentTitle(null)
+                        setAddOpen(true)
+                     }}
+                  >
+                     <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
+                     {categoriesT(ADD_NEW)}
+                  </Button>
+               </>
             }
          />
 
          <AdminStats
             items={[
                {
-                  id: 'total',
-                  label: categoriesT('statsTotal'),
+                  id: TOTAL,
+                  label: categoriesT(STATS_TOTAL),
                   value: nf.format(flat.length),
                   icon: FolderTreeIcon,
                },
                {
-                  id: 'roots',
-                  label: categoriesT('statsRoots'),
+                  id: ROOTS,
+                  label: categoriesT(STATS_ROOTS),
                   value: nf.format(rootCount),
                   icon: FolderRootIcon,
                },
                {
-                  id: 'products',
-                  label: categoriesT('statsProducts'),
+                  id: PRODUCTS,
+                  label: categoriesT(STATS_PRODUCTS),
                   value: nf.format(totalProducts),
                   icon: PackageIcon,
                },
                {
-                  id: 'inactive',
-                  label: categoriesT('statsInactive'),
+                  id: INACTIVE,
+                  label: categoriesT(STATS_INACTIVE),
                   value: nf.format(inactive),
-                  tone: inactive > 0 ? 'warning' : 'default',
+                  tone: inactive > 0 ? WARNING : DEFAULT,
                   icon: CircleSlashIcon,
                },
             ]}
@@ -147,7 +190,7 @@ export function CategoriesManager({
          />
 
          <QuickEditDialog
-            key={quickEdit?.id ?? 'closed'}
+            key={quickEdit?.id ?? CLOSED}
             categories={flat}
             target={quickEdit}
             onOpenChange={(open) => {
@@ -157,7 +200,7 @@ export function CategoriesManager({
             onSaved={refresh}
          />
          <AddCategoryDialog
-            key={`${addOpen}-${addParentId ?? 'root'}`}
+            key={formatAddOpenAddParentIdRoot()}
             categories={flat}
             isOpen={addOpen}
             parentId={addParentId}

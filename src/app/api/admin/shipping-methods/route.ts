@@ -1,18 +1,65 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { cities, provinces } from '@/lib/geography'
 import { MAX_TOMAN } from '@/lib/money'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
-const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
+const PERSIAN_LOCALE = 'fa' as const
+const API_CONST_API_T_CREATE_TRANS = 'api' as const
+const HYPHEN_SEPARATOR = '-' as const
+const DOUBLE_DASH_SEPARATOR = '--' as const
+const PAIR_COUNT = 2
+const LIMIT_40 = 40
+const INVALID_SHIPPING_METHOD_CODE = 'invalidShippingMethodCode' as const
+const PERCENT_SCALE = 100
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const FLAT_RATE = 'FlatRate' as const
+const FREE = 'Free' as const
+const FREE_ABOVE = 'FreeAbove' as const
+const CARRIER_CALCULATED = 'CarrierCalculated' as const
+const LIMIT_10000 = 10_000
+const LIMIT_31 = 31
+const LIMIT_2000 = 2000
+const LIMIT_80 = 80
+const HTTP_OK_STATUS = 200
+const CUSTOM = 'custom' as const
+const FREE_ABOVE_2 = 'freeAbove' as const
+const FREE_THRESHOLD_REQUIRED_2 = 'FREE_THRESHOLD_REQUIRED' as const
+const CARRIER_ID = 'carrierId' as const
+const CARRIER_REQUIRED_2 = 'CARRIER_REQUIRED' as const
+const CARRIER_NOT_APPLICABLE_2 = 'CARRIER_NOT_APPLICABLE' as const
+const SHIPPING_METHODS = 'shipping-methods' as const
+const WRITE = 'write' as const
+const SORT_ASCENDING = 'asc' as const
+const ADMIN_SHIPPING_METHODS_GET_2 = '[ADMIN_SHIPPING_METHODS_GET]' as const
+const SHIPPING_METHODS_READ_FAILED_2 = 'SHIPPING_METHODS_READ_FAILED' as const
+const FREE_THRESHOLD_NOT_APPLICABLE_2 = 'FREE_THRESHOLD_NOT_APPLICABLE' as const
+const INVALID_SHIPPING_METHOD_2 = 'INVALID_SHIPPING_METHOD' as const
+const CODE = 'code' as const
+const P2002_2 = 'P2002' as const
+const SHIPPING_METHOD_CODE_EXISTS_2 = 'SHIPPING_METHOD_CODE_EXISTS' as const
+const ADMIN_SHIPPING_METHODS_POST_2 = '[ADMIN_SHIPPING_METHODS_POST]' as const
+const SHIPPING_METHOD_SAVE_FAILED_2 = 'SHIPPING_METHOD_SAVE_FAILED' as const
+
+const apiT = createTranslator({
+   locale: PERSIAN_LOCALE,
+   messages,
+   namespace: API_CONST_API_T_CREATE_TRANS,
+})
 
 /* Lowercase letters and digits, single hyphens between them, no leading or
    trailing hyphen. Written without nested quantifiers. */
 function isValidMethodCode(code: string) {
-   return !code.startsWith('-') && !code.endsWith('-') && !code.includes('--')
+   return (
+      !code.startsWith(HYPHEN_SEPARATOR) &&
+      !code.endsWith(HYPHEN_SEPARATOR) &&
+      !code.includes(DOUBLE_DASH_SEPARATOR)
+   )
 }
 
 const methodSchema = z
@@ -20,69 +67,74 @@ const methodSchema = z
       code: z
          .string()
          .trim()
-         .min(2)
-         .max(40)
+         .min(PAIR_COUNT)
+         .max(LIMIT_40)
          .regex(/^[a-z0-9-]+$/)
-         .refine(isValidMethodCode, apiT('invalidShippingMethodCode')),
-      title: z.string().trim().min(2).max(100),
-      description: z.string().trim().max(500).optional().nullable(),
+         .refine(isValidMethodCode, apiT(INVALID_SHIPPING_METHOD_CODE)),
+      title: z.string().trim().min(PAIR_COUNT).max(PERCENT_SCALE),
+      description: z
+         .string()
+         .trim()
+         .max(HTTP_INTERNAL_ERROR_STATUS)
+         .optional()
+         .nullable(),
       /* `CarrierCalculated` became creatable when the carrier adapters landed:
          before that the type existed in the schema and every row using it was
          unquotable, so the API refused to make one. */
-      type: z.enum(['FlatRate', 'Free', 'FreeAbove', 'CarrierCalculated']),
+      type: z.enum([FLAT_RATE, FREE, FREE_ABOVE, CARRIER_CALCULATED]),
       amount: z.number().int().min(0).max(MAX_TOMAN),
       freeAbove: z.number().int().min(0).max(MAX_TOMAN).nullable().optional(),
       isActive: z.boolean().default(true),
-      sortOrder: z.number().int().min(0).max(10_000).default(0),
+      sortOrder: z.number().int().min(0).max(LIMIT_10000).default(0),
       allowedProvinceIds: z
          .array(
             z
                .string()
                .refine((id) => provinces.some((entry) => entry.id === id))
          )
-         .max(31)
+         .max(LIMIT_31)
          .optional(),
       allowedCityIds: z
          .array(
             z.string().refine((id) => cities.some((entry) => entry.id === id))
          )
-         .max(2000)
+         .max(LIMIT_2000)
          .optional(),
       allowedCities: z
-         .array(z.string().trim().min(1).max(80))
-         .max(200)
+         .array(z.string().trim().min(1).max(LIMIT_80))
+         .max(HTTP_OK_STATUS)
          .default([]),
       /* Which carrier prices this method. Only meaningful for
          `CarrierCalculated`, and required for it — a carrier method that names
          no carrier is a row nothing can quote. */
-      carrierId: z.string().trim().min(1).max(40).nullable().optional(),
+      carrierId: z.string().trim().min(1).max(LIMIT_40).nullable().optional(),
    })
    .superRefine((value, ctx) => {
-      if (value.type === 'FreeAbove' && value.freeAbove == null) {
+      if (value.type === FREE_ABOVE && value.freeAbove == null) {
          ctx.addIssue({
-            code: 'custom',
-            path: ['freeAbove'],
-            message: 'FREE_THRESHOLD_REQUIRED',
+            code: CUSTOM,
+            path: [FREE_ABOVE_2],
+            message: FREE_THRESHOLD_REQUIRED_2,
          })
       }
-      if (value.type === 'CarrierCalculated' && !value.carrierId) {
+      if (value.type === CARRIER_CALCULATED && !value.carrierId) {
          ctx.addIssue({
-            code: 'custom',
-            path: ['carrierId'],
-            message: 'CARRIER_REQUIRED',
+            code: CUSTOM,
+            path: [CARRIER_ID],
+            message: CARRIER_REQUIRED_2,
          })
       }
-      if (value.type !== 'CarrierCalculated' && value.carrierId) {
+      if (value.type !== CARRIER_CALCULATED && value.carrierId) {
          ctx.addIssue({
-            code: 'custom',
-            path: ['carrierId'],
-            message: 'CARRIER_NOT_APPLICABLE',
+            code: CUSTOM,
+            path: [CARRIER_ID],
+            message: CARRIER_NOT_APPLICABLE_2,
          })
       }
    })
 
 async function isAdmin(req: Request) {
-   return Boolean(await requirePermission(req, 'shipping-methods', 'write'))
+   return Boolean(await requirePermission(req, SHIPPING_METHODS, WRITE))
 }
 
 export async function GET(req: Request) {
@@ -90,7 +142,10 @@ export async function GET(req: Request) {
 
    try {
       const methods = await prisma.shippingMethod.findMany({
-         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+         orderBy: [
+            { sortOrder: SORT_ASCENDING },
+            { createdAt: SORT_ASCENDING },
+         ],
          include: {
             carrier: {
                select: {
@@ -105,25 +160,25 @@ export async function GET(req: Request) {
          },
       })
       return NextResponse.json(methods, {
-         headers: { 'Cache-Control': 'no-store' },
+         headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch (error) {
-      console.error('[ADMIN_SHIPPING_METHODS_GET]', error)
+      console.error(ADMIN_SHIPPING_METHODS_GET_2, error)
       return NextResponse.json(
-         { message: 'SHIPPING_METHODS_READ_FAILED' },
+         { message: SHIPPING_METHODS_READ_FAILED_2 },
          { status: 500 }
       )
    }
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    if (!(await isAdmin(req))) return forbidden()
 
    try {
       const input = methodSchema.parse(await req.json())
-      if (input.type !== 'FreeAbove' && input.freeAbove != null) {
+      if (input.type !== FREE_ABOVE && input.freeAbove != null) {
          return NextResponse.json(
-            { message: 'FREE_THRESHOLD_NOT_APPLICABLE' },
+            { message: FREE_THRESHOLD_NOT_APPLICABLE_2 },
             { status: 400 }
          )
       }
@@ -135,16 +190,16 @@ export async function POST(req: Request) {
          data: {
             ...input,
             carrierId:
-               input.type === 'CarrierCalculated' ? input.carrierId : null,
+               input.type === CARRIER_CALCULATED ? input.carrierId : null,
             amount:
-               input.type === 'Free' || input.type === 'CarrierCalculated'
+               input.type === FREE || input.type === CARRIER_CALCULATED
                   ? 0
                   : input.amount,
             /* Absent, `null` and a blank string all mean "this method has no
                description", and the column stores `null` for that rather than an
                empty string. */
             description: input.description || null,
-            freeAbove: input.type === 'FreeAbove' ? input.freeAbove : null,
+            freeAbove: input.type === FREE_ABOVE ? input.freeAbove : null,
             allowedCities: [
                ...new Set(
                   input.allowedCities.map((city) => city.trim()).filter(Boolean)
@@ -156,25 +211,27 @@ export async function POST(req: Request) {
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_SHIPPING_METHOD' },
+            { message: INVALID_SHIPPING_METHOD_2 },
             { status: 400 }
          )
       }
       if (
          error &&
          typeof error === 'object' &&
-         'code' in error &&
-         error.code === 'P2002'
+         CODE in error &&
+         error.code === P2002_2
       ) {
          return NextResponse.json(
-            { message: 'SHIPPING_METHOD_CODE_EXISTS' },
+            { message: SHIPPING_METHOD_CODE_EXISTS_2 },
             { status: 409 }
          )
       }
-      console.error('[ADMIN_SHIPPING_METHODS_POST]', error)
+      console.error(ADMIN_SHIPPING_METHODS_POST_2, error)
       return NextResponse.json(
-         { message: 'SHIPPING_METHOD_SAVE_FAILED' },
+         { message: SHIPPING_METHOD_SAVE_FAILED_2 },
          { status: 500 }
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

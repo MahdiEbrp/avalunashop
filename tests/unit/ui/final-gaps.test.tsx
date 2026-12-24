@@ -257,7 +257,7 @@ describe('admin forms request failures', () => {
 
       render(
          <CategoryForm
-            initialData={{ id: 'c1', title: 'Shoes', description: 'b1' }}
+            initialData={{ id: 'c1', title: 'Shoes', description: 'b1' } as never}
          />
       )
 
@@ -308,7 +308,7 @@ describe('admin forms request failures', () => {
                brandId: null,
                isAvailable: true,
                isFeatured: false,
-            }}
+            } as never}
          />
       )
 

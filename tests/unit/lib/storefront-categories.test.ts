@@ -1,3 +1,4 @@
+import type { Prisma } from '@/generated/prisma/client'
 import { getStorefrontCategories } from '@/lib/storefront-categories'
 import {
    categoryHref,
@@ -32,12 +33,10 @@ it('executes the production category SQL: unique subtree counts, active ancestry
          UPDATE "Category" SET "image" = '/categories/samsung.webp' WHERE "id" = 'samsung';
       `)
       // Execute the SQL template passed by the actual loader, not a transcription.
-      prismaMock.$queryRaw.mockImplementation(
-         async (strings: TemplateStringsArray) => {
-            const result = await db.query(strings.join(''))
-            return result.rows
-         }
-      )
+      prismaMock.$queryRaw.mockImplementation(async (statement: Prisma.Sql) => {
+         const result = await db.query(statement.sql, statement.values)
+         return result.rows
+      })
       const categories = await getStorefrontCategories()
       expect(categories).toHaveLength(14)
       for (const id of ['electronics', 'mobile', 'samsung']) {
@@ -95,12 +94,10 @@ it('Samsung A15 linked only to Samsung is counted and found through both ancesto
          INSERT INTO "Product" VALUES ('Samsung A15','PUBLISHED');
          INSERT INTO "_CategoryToProduct" VALUES ('samsung','Samsung A15');
       `)
-      prismaMock.$queryRaw.mockImplementation(
-         async (strings: TemplateStringsArray) => {
-            const result = await db.query(strings.join(''))
-            return result.rows
-         }
-      )
+      prismaMock.$queryRaw.mockImplementation(async (statement: Prisma.Sql) => {
+         const result = await db.query(statement.sql, statement.values)
+         return result.rows
+      })
       const categories = await getStorefrontCategories()
       expect(
          categories.map(({ id, productCount }) => ({ id, productCount }))
@@ -128,7 +125,9 @@ it('Samsung A15 linked only to Samsung is counted and found through both ancesto
 
 it('shares category reads across requests and reloads after catalog invalidation', async () => {
    const { revalidateTag } = await import('next/cache')
-   prismaMock.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'new-root' }])
+   prismaMock.$queryRaw
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 'new-root' }])
    expect(await getStorefrontCategories()).toEqual([])
    expect(await getStorefrontCategories()).toEqual([])
    expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(1)

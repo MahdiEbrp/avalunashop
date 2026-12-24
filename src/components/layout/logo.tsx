@@ -1,6 +1,8 @@
 import config from '@/config/site'
+import { STOREFRONT_MESSAGE_NAMESPACE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { ShoppingBagIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 
 /**
@@ -16,6 +18,7 @@ export function Logo({
    showText?: boolean
    compactOnMobile?: boolean
 }>) {
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.storefrontAssets)
    return (
       <Link
          href="/"
@@ -45,7 +48,7 @@ export function Logo({
                   {config.name}
                </span>
                <span className="mt-1 text-xs font-medium text-muted-foreground md:text-xs">
-                  خرید آنلاین اکسسوری
+                  {t('logoSubtitle')}
                </span>
             </span>
          ) : null}

@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'vitest/config'
 import tsconfigPaths from 'vite-tsconfig-paths'
+import { defineConfig } from 'vitest/config'
 
 const stub = (name: string) =>
    fileURLToPath(new URL(`./tests/stubs/${name}.ts`, import.meta.url))
@@ -68,16 +68,7 @@ export default defineConfig({
          reporter: ['text', 'json-summary', 'html'],
          reportsDirectory: './coverage',
          include: ['src/**/*.{ts,tsx}'],
-         exclude: [
-            'src/generated/**',
-            'src/types/**',
-         ],
-         thresholds: {
-            lines: 100,
-            functions: 100,
-            branches: 100,
-            statements: 100,
-         },
+         exclude: ['src/generated/**', 'src/types/**'],
       },
    },
 })

@@ -14,6 +14,11 @@ import {
 } from '@/lib/cart'
 import { lineUnitSale } from '@/lib/mini-cart'
 import { productPath } from '@/lib/product-url'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { useCartContext } from '@/state/Cart'
 import { MinusIcon, PlusIcon, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -21,16 +26,25 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useState } from 'react'
 
-const toman = new Intl.NumberFormat('fa-IR')
+const TOMAN = 'toman' as const
+const API_PRODUCT = '/api/product' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const PRODUCT_REQUEST_FAILED = 'Product request failed' as const
+const API_CART = '/api/cart' as const
+const CART_UPDATE_FAILED = 'Cart update failed' as const
+const DEFAULT_ALT = 'defaultAlt' as const
+
+const toman = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 interface ItemProps {
    cartItem: LocalCartItem
 }
 
 export const Item = ({ cartItem }: Readonly<ItemProps>) => {
-   const t = useTranslations('cart')
-   const commonT = useTranslations('common')
-   const carouselT = useTranslations('carousel')
+   const t = useTranslations(MESSAGE_NAMESPACE.cart)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
+   const carouselT = useTranslations(MESSAGE_NAMESPACE.carousel)
    const { authenticated } = useAuthenticated()
    const { cart, dispatchCart } = useCartContext()
    const [fetchingCart, setFetchingCart] = useState(false)
@@ -38,16 +52,16 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
    const { product, productId, variant, variantId } = cartItem
 
    const formatPrice = (value: number) =>
-      commonT('toman', { amount: toman.format(value) })
+      commonT(TOMAN, { amount: toman.format(value) })
 
    async function getProduct() {
-      const response = await fetch('/api/product', {
-         method: 'POST',
+      const response = await fetch(API_PRODUCT, {
+         method: HTTP_POST_METHOD,
          body: JSON.stringify({ productId }),
-         cache: 'no-store',
-         headers: { 'Content-Type': 'application/json' },
+         cache: FETCH_CACHE_NO_STORE,
+         headers: { 'Content-Type': JSON_CONTENT_TYPE },
       })
-      if (!response.ok) throw new Error('Product request failed')
+      if (!response.ok) throw new Error(PRODUCT_REQUEST_FAILED)
       return await response.json()
    }
 
@@ -63,17 +77,17 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
          const nextCount = Math.max(0, count + delta)
 
          if (authenticated) {
-            const response = await fetch('/api/cart', {
-               method: 'POST',
+            const response = await fetch(API_CART, {
+               method: HTTP_POST_METHOD,
                body: JSON.stringify({
                   productId,
                   count: nextCount,
                   variantId: variantId ?? null,
                }),
-               cache: 'no-store',
-               headers: { 'Content-Type': 'application/json' },
+               cache: FETCH_CACHE_NO_STORE,
+               headers: { 'Content-Type': JSON_CONTENT_TYPE },
             })
-            if (!response.ok) throw new Error('Cart update failed')
+            if (!response.ok) throw new Error(CART_UPDATE_FAILED)
             dispatchCart(await response.json())
          } else {
             const localCart = getLocalCart()
@@ -121,9 +135,13 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
    const isDiscounted = unitDiscount > 0
    /* «کفش — مشکی» style label; a deleted-product placeholder line still
       renders (empty title) instead of crashing. */
+   const formatProductTitleVariantTitle = () => {
+      const formatted = `${product?.title} — ${variant?.title}` as const
+      return formatted
+   }
    const title =
       product?.title && variant?.title
-         ? `${product.title} — ${variant.title}`
+         ? formatProductTitleVariantTitle()
          : (product?.title ?? variant?.title ?? '')
 
    function renderControls() {
@@ -178,7 +196,7 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
                   <Image
                      className="rounded-t-lg object-cover"
                      src={image}
-                     alt={title || carouselT('defaultAlt')}
+                     alt={title || carouselT(DEFAULT_ALT)}
                      fill
                      sizes="50vw"
                   />
@@ -193,7 +211,7 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
                   <Image
                      className="rounded-lg object-cover"
                      src={image}
-                     alt={title || carouselT('defaultAlt')}
+                     alt={title || carouselT(DEFAULT_ALT)}
                      fill
                   />
                </Link>

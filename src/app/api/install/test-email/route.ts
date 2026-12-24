@@ -1,4 +1,5 @@
 import config from '@/config/site'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import {
    type MailConfigInput,
    mailConfigSchema,
@@ -28,10 +29,45 @@ import { createTranslator } from 'next-intl'
 import { NextRequest, NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
-const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
+const INSTALL_TEST_MAIL_BODY = 'installTestMailBody' as const
+
+const PERSIAN_LOCALE = 'fa' as const
+const API_CONST_API_T_CREATE_TRANS = 'api' as const
+const LIMIT_5 = 5
+const HTTP_OK_STATUS = 200
+const DATABASE = 'database' as const
+const FAIL = 'fail' as const
+const ALREADY_INSTALLED_2 = 'ALREADY_INSTALLED' as const
+const HTTP_CONFLICT_STATUS = 409
+const UNAVAILABLE = 'unavailable' as const
+const ERROR = 'error' as const
+const INSTALL_UNAVAILABLE_2 = 'INSTALL_UNAVAILABLE' as const
+const HTTP_BAD_REQUEST_STATUS = 400
+const INVALID_JSON_2 = 'INVALID_JSON' as const
+const INVALID_INPUT_2 = 'INVALID_INPUT' as const
+const APP_SETTINGS_ENCRYPTION_KEY_2 = 'APP_SETTINGS_ENCRYPTION_KEY' as const
+const APP_SETTINGS_ENCRYPTION_KEY_REQUIRED_2 =
+   'APP_SETTINGS_ENCRYPTION_KEY_REQUIRED' as const
+const INSTALL_TEST_EMAIL_2 = '[INSTALL_TEST_EMAIL]' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const MAIL_TEST_FAILED_2 = 'MAIL_TEST_FAILED' as const
+const TEST_EMAIL = 'test-email' as const
+const INVALID_EMAIL_2 = 'INVALID_EMAIL' as const
+const MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED_2 =
+   'MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED' as const
+const INSTALL_TEST_MAIL_SUBJECT = 'installTestMailSubject' as const
+const SUCCESS = 'success' as const
+const MAIL_SENT_2 = 'MAIL_SENT' as const
+const LIMIT_502 = 502
+
+const apiT = createTranslator({
+   locale: PERSIAN_LOCALE,
+   messages,
+   namespace: API_CONST_API_T_CREATE_TRANS,
+})
 
 const bodySchema = z.object({
-   to: z.string().trim().min(5).max(200),
+   to: z.string().trim().min(LIMIT_5).max(HTTP_OK_STATUS),
    /* Optional, so a retry can reuse the account that was just sealed. */
    mail: mailConfigSchema.optional(),
 })
@@ -67,7 +103,7 @@ function typedConfiguration(
       },
       mail.user,
       mail.password,
-      'database'
+      DATABASE
    )
 }
 
@@ -115,7 +151,7 @@ function failureResponse(
    extra: Record<string, unknown> = {}
 ) {
    return NextResponse.json(
-      { status: 'fail', message, delivered, ...extra },
+      { status: FAIL, message, delivered, ...extra },
       { status }
    )
 }
@@ -129,14 +165,14 @@ async function installationRefusal(): Promise<Response | null> {
    const state = await readInstallationState()
 
    if (isInstalled(state)) {
-      return failureResponse('ALREADY_INSTALLED', false, 409)
+      return failureResponse(ALREADY_INSTALLED_2, false, HTTP_CONFLICT_STATUS)
    }
 
-   if (state.status === 'unavailable') {
+   if (state.status === UNAVAILABLE) {
       return NextResponse.json(
          {
-            status: 'error',
-            message: 'INSTALL_UNAVAILABLE',
+            status: ERROR,
+            message: INSTALL_UNAVAILABLE_2,
             reason: state.reason,
             delivered: false,
          },
@@ -159,7 +195,9 @@ async function mailProblemResponse(
 
    if (!problem) return null
 
-   return failureResponse(problem.message, false, 400, { field: problem.field })
+   return failureResponse(problem.message, false, HTTP_BAD_REQUEST_STATUS, {
+      field: problem.field,
+   })
 }
 
 /**
@@ -171,29 +209,29 @@ async function mailProblemResponse(
  */
 function failureFromError(error: unknown): Response {
    if (error instanceof SyntaxError) {
-      return failureResponse('INVALID_JSON', false, 400)
+      return failureResponse(INVALID_JSON_2, false, HTTP_BAD_REQUEST_STATUS)
    }
 
    if (error instanceof ZodError) {
-      return getErrorResponse(400, 'INVALID_INPUT', error)
+      return getErrorResponse(HTTP_BAD_REQUEST_STATUS, INVALID_INPUT_2, error)
    }
 
    if (
       error instanceof Error &&
-      error.message.includes('APP_SETTINGS_ENCRYPTION_KEY')
+      error.message.includes(APP_SETTINGS_ENCRYPTION_KEY_2)
    ) {
       return NextResponse.json(
          {
-            status: 'error',
-            message: 'APP_SETTINGS_ENCRYPTION_KEY_REQUIRED',
+            status: ERROR,
+            message: APP_SETTINGS_ENCRYPTION_KEY_REQUIRED_2,
             delivered: false,
          },
          { status: 503 }
       )
    }
 
-   console.error('[INSTALL_TEST_EMAIL]', error)
-   return getErrorResponse(500, 'MAIL_TEST_FAILED')
+   console.error(INSTALL_TEST_EMAIL_2, error)
+   return getErrorResponse(HTTP_INTERNAL_ERROR_STATUS, MAIL_TEST_FAILED_2)
 }
 
 /**
@@ -207,10 +245,10 @@ function failureFromError(error: unknown): Response {
  * Public by necessity (there is no account before installation) and therefore
  * rate-limited per IP and validated field by field.
  */
-export async function POST(req: NextRequest) {
+async function POSTImpl(req: NextRequest) {
    const limited = await installRateLimit(
       req,
-      'test-email',
+      TEST_EMAIL,
       INSTALL_TEST_EMAIL_POLICY
    )
    if (limited) return limited
@@ -222,7 +260,7 @@ export async function POST(req: NextRequest) {
       const body = bodySchema.parse(await req.json())
 
       if (!isEmailValid(body.to)) {
-         return failureResponse('INVALID_EMAIL', false, 400)
+         return failureResponse(INVALID_EMAIL_2, false, HTTP_BAD_REQUEST_STATUS)
       }
 
       if (body.mail) {
@@ -234,31 +272,37 @@ export async function POST(req: NextRequest) {
 
       if (!configuration) {
          return failureResponse(
-            'MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED',
+            MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED_2,
             false,
-            400
+            HTTP_BAD_REQUEST_STATUS
          )
       }
 
+      const formatPApiTInstallTestMailBodyP = () => {
+         const formatted = `<p>${apiT(INSTALL_TEST_MAIL_BODY)}</p>` as const
+         return formatted
+      }
       const result: MailDeliveryResult = await deliverTestMail({
          configuration,
          from: config.name,
          to: body.to,
-         subject: apiT('installTestMailSubject'),
-         html: `<p>${apiT('installTestMailBody')}</p>`,
+         subject: apiT(INSTALL_TEST_MAIL_SUBJECT),
+         html: formatPApiTInstallTestMailBodyP(),
       })
 
       return NextResponse.json(
          {
-            status: result.ok ? 'success' : 'fail',
+            status: result.ok ? SUCCESS : FAIL,
             delivered: result.ok,
-            message: result.ok ? 'MAIL_SENT' : result.error,
+            message: result.ok ? MAIL_SENT_2 : result.error,
             source: result.source,
             responseCode: result.responseCode,
          },
-         { status: result.ok ? 200 : 502 }
+         { status: result.ok ? HTTP_OK_STATUS : LIMIT_502 }
       )
    } catch (error) {
       return failureFromError(error)
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

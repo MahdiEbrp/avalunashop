@@ -1,5 +1,12 @@
+import { ButtonBase } from '@/components/ui/button-base'
+import {
+   QUERY_PLACEHOLDER,
+   SEARCH_MIN_QUERY_LENGTH,
+   STOREFRONT_MESSAGE_NAMESPACE,
+} from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { ArrowLeftIcon, Loader2Icon, SearchIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 
 export interface SuggestProduct {
@@ -54,6 +61,7 @@ export function SearchSuggestions({
    /** false renders in normal flow (mobile overlay) instead of absolute. */
    anchored?: boolean
 }>) {
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.storefrontAssets)
    const { products, suggestions } = results
    const showAllIndex = products.length
    const trimmed = query.trim()
@@ -76,7 +84,7 @@ export function SearchSuggestions({
                   className="h-4 w-4 animate-spin"
                   aria-hidden="true"
                />
-               در حال جستجو…
+               {t('searching')}
             </div>
          ) : null}
 
@@ -93,7 +101,7 @@ export function SearchSuggestions({
                   aria-hidden="true"
                />
                {suggestions.map((suggestion) => (
-                  <button
+                  <ButtonBase
                      key={suggestion}
                      type="button"
                      onMouseDown={(event) => {
@@ -105,7 +113,7 @@ export function SearchSuggestions({
                      className="rounded-full bg-secondary px-2.5 py-1 text-2xs font-medium text-foreground transition hover:bg-digikala-soft hover:text-digikala"
                   >
                      {suggestion}
-                  </button>
+                  </ButtonBase>
                ))}
             </div>
          ) : null}
@@ -113,7 +121,7 @@ export function SearchSuggestions({
          {products.map((product, index) => {
             const isActive = activeIndex === index
             return (
-               <button
+               <ButtonBase
                   key={product.id}
                   id={optionId(index)}
                   role="option"
@@ -154,12 +162,12 @@ export function SearchSuggestions({
                         </span>
                      ) : null}
                   </span>
-               </button>
+               </ButtonBase>
             )
          })}
 
-         {!loading && trimmed.length >= 2 ? (
-            <button
+         {!loading && trimmed.length >= SEARCH_MIN_QUERY_LENGTH ? (
+            <ButtonBase
                onClick={() => {
                   onSelectQuery()
                }}
@@ -181,10 +189,10 @@ export function SearchSuggestions({
                )}
             >
                <span className="line-clamp-1">
-                  {showAllLabel.replace('{query}', trimmed)}
+                  {showAllLabel.replace(QUERY_PLACEHOLDER, trimmed)}
                </span>
                <ArrowLeftIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-            </button>
+            </ButtonBase>
          ) : null}
       </div>
    )

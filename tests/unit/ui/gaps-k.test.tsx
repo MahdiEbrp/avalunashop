@@ -10,11 +10,10 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { widgetState } from '../../stubs/next-cloudinary'
 import { last } from '../support/assert'
 import {
-   installCloudinaryUpload,
-   verifiedCloudinaryResult,
+   finishSignedImageUpload,
+   stubSignedImageUpload,
 } from '../support/cloudinary-upload'
 import { setCookie } from '../support/cookies'
 import { rejectWith } from '../support/http'
@@ -40,13 +39,10 @@ const user = () => userEvent.setup({ pointerEventsCheck: 0 })
 
 describe('admin product form image list', () => {
    it('appends an upload and removes it again', async () => {
-      installCloudinaryUpload(
-         'https://res.cloudinary.com/demo/image/upload/v1/first.png'
-      )
       render(
          <ProductForm
-            categories={[{ id: 'c1', title: 'Shoes' }] as never}
-            brands={[{ id: 'b1', title: 'Acme' }] as never}
+            categories={[{ id: 'c1', title: 'Shoes' }]}
+            brands={[{ id: 'b1', title: 'Acme' }]}
             initialData={{
                id: 'p1',
                title: 'Shoe',
@@ -87,7 +83,12 @@ describe('admin product form image list', () => {
 
       await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[1])
 
-      await act(() => widgetState.onSuccess?.(verifiedCloudinaryResult))
+      const register = stubSignedImageUpload(
+         'https://res.cloudinary.com/demo/image/upload/v1/first.png'
+      )
+      act(() => {
+         finishSignedImageUpload('avalunashop/first')
+      })
 
       /* One thumbnail now exists, with one trash button. (The header's delete
          action moved into the ⋯ menu, so it is no longer a `destructive`
@@ -100,7 +101,14 @@ describe('admin product form image list', () => {
          ).toHaveLength(1)
       })
 
-      await act(() => widgetState.onSuccess?.(verifiedCloudinaryResult))
+      register.mockResolvedValueOnce(
+         Response.json({
+            url: 'https://res.cloudinary.com/demo/image/upload/v1/second.png',
+         })
+      )
+      act(() => {
+         finishSignedImageUpload('avalunashop/second')
+      })
 
       await waitFor(() => {
          expect(
@@ -109,6 +117,7 @@ describe('admin product form image list', () => {
                .filter((b) => b.className.includes('destructive'))
          ).toHaveLength(2)
       })
+      vi.unstubAllGlobals()
    })
 
    it('reports a failed delete with the generic message', async () => {
@@ -122,8 +131,8 @@ describe('admin product form image list', () => {
 
       render(
          <ProductForm
-            categories={[{ id: 'c1', title: 'Shoes' }] as never}
-            brands={[] as never}
+            categories={[{ id: 'c1', title: 'Shoes' }]}
+            brands={[]}
             initialData={{
                id: 'p1',
                title: 'Shoe',

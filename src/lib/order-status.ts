@@ -1,6 +1,19 @@
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 
+const PERSIAN_LANGUAGE = 'fa' as const
+const MESSAGE_NAMESPACE_ORDERSTATUS = 'orderStatus' as const
+const CONTRACT_PENDINGPAYMENT = 'PendingPayment' as const
+const CONTRACT_PROCESSING = 'Processing' as const
+const CONTRACT_SHIPPED = 'Shipped' as const
+const CONTRACT_DELIVERED = 'Delivered' as const
+const CONTRACT_RETURNPROCESSING = 'ReturnProcessing' as const
+const CONTRACT_RETURNCOMPLETED = 'ReturnCompleted' as const
+const CONTRACT_CANCELLED = 'Cancelled' as const
+const CONTRACT_REFUNDPROCESSING = 'RefundProcessing' as const
+const CONTRACT_REFUNDCOMPLETED = 'RefundCompleted' as const
+const CONTRACT_DENIED = 'Denied' as const
+
 export const ORDER_STATUSES = [
    'PendingPayment',
    'Processing',
@@ -17,22 +30,22 @@ export const ORDER_STATUSES = [
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 
 const statusT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LANGUAGE,
    messages,
-   namespace: 'orderStatus',
+   namespace: MESSAGE_NAMESPACE_ORDERSTATUS,
 })
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
-   PendingPayment: statusT('PendingPayment'),
-   Processing: statusT('Processing'),
-   Shipped: statusT('Shipped'),
-   Delivered: statusT('Delivered'),
-   ReturnProcessing: statusT('ReturnProcessing'),
-   ReturnCompleted: statusT('ReturnCompleted'),
-   Cancelled: statusT('Cancelled'),
-   RefundProcessing: statusT('RefundProcessing'),
-   RefundCompleted: statusT('RefundCompleted'),
-   Denied: statusT('Denied'),
+   PendingPayment: statusT(CONTRACT_PENDINGPAYMENT),
+   Processing: statusT(CONTRACT_PROCESSING),
+   Shipped: statusT(CONTRACT_SHIPPED),
+   Delivered: statusT(CONTRACT_DELIVERED),
+   ReturnProcessing: statusT(CONTRACT_RETURNPROCESSING),
+   ReturnCompleted: statusT(CONTRACT_RETURNCOMPLETED),
+   Cancelled: statusT(CONTRACT_CANCELLED),
+   RefundProcessing: statusT(CONTRACT_REFUNDPROCESSING),
+   RefundCompleted: statusT(CONTRACT_REFUNDCOMPLETED),
+   Denied: statusT(CONTRACT_DENIED),
 }
 
 /**
@@ -41,11 +54,11 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
  */
 export function getNextOrderStatuses(status: string): OrderStatus[] {
    switch (status) {
-      case 'Processing': {
-         return ['Shipped']
+      case CONTRACT_PROCESSING: {
+         return [CONTRACT_SHIPPED]
       }
-      case 'Shipped': {
-         return ['Delivered']
+      case CONTRACT_SHIPPED: {
+         return [CONTRACT_DELIVERED]
       }
       default: {
          return []

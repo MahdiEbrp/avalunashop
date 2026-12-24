@@ -1,13 +1,26 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSyncedState } from '@/hooks/use-synced-state'
 import type { CategoryMenuSetting } from '@/lib/category-menu'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
+
+const API_ADMIN_SETTINGS_CATEGORY_MENU_PATH =
+   '/api/admin/settings/category-menu' as const
+const CONTRACT_PUT = 'PUT' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const CODE_SAVE_FAILED = 'SAVE_FAILED' as const
+const CONTRACT_SAVED = 'saved' as const
+const STATUS_ERROR = 'error' as const
+const CONTRACT_ALERT = 'alert' as const
+const CONTRACT_STATUS = 'status' as const
+const CONTRACT_SAVING = 'saving' as const
+const CONTRACT_SAVE = 'save' as const
 
 export function CategoryMenuForm({
    categories,
@@ -16,7 +29,7 @@ export function CategoryMenuForm({
    categories: { id: string; title: string; sortOrder: number }[]
    initialSettings: CategoryMenuSetting[]
 }>) {
-   const t = useTranslations('adminCategoryMenu')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminCategoryMenu)
    const router = useRouter()
    const source = useMemo(
       () =>
@@ -52,16 +65,16 @@ export function CategoryMenuForm({
                   categories.find((category) => category.id === row.categoryId)
                      ?.sortOrder
          )
-         const response = await fetch('/api/admin/settings/category-menu', {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+         const response = await fetch(API_ADMIN_SETTINGS_CATEGORY_MENU_PATH, {
+            method: CONTRACT_PUT,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify(overrides),
          })
-         if (!response.ok) throw new Error('SAVE_FAILED')
-         setResult('saved')
+         if (!response.ok) throw new Error(CODE_SAVE_FAILED)
+         setResult(CONTRACT_SAVED)
          router.refresh()
       } catch {
-         setResult('error')
+         setResult(STATUS_ERROR)
       } finally {
          setSaving(false)
       }
@@ -88,8 +101,9 @@ export function CategoryMenuForm({
                   <label className="flex items-center gap-2">
                      <Checkbox
                         checked={entry.showInMenu}
-                        onCheckedChange={(value) => { change(category.id, { showInMenu: value === true }); }
-                        }
+                        onCheckedChange={(value) => {
+                           change(category.id, { showInMenu: value === true })
+                        }}
                      />
                      {t('visible')}
                   </label>
@@ -101,21 +115,26 @@ export function CategoryMenuForm({
                         max={100_000}
                         step={1}
                         value={entry.sortOrder}
-                        onChange={(event) => { change(category.id, {
+                        onChange={(event) => {
+                           change(category.id, {
                               sortOrder: Number(event.target.value),
-                           }); }
-                        }
+                           })
+                        }}
                      />
                   </label>
                </fieldset>
             )
          })}
          {result && (
-            <p role={result === 'error' ? 'alert' : 'status'}>{t(result)}</p>
+            <p
+               role={result === STATUS_ERROR ? CONTRACT_ALERT : CONTRACT_STATUS}
+            >
+               {t(result)}
+            </p>
          )}
          <div className="flex flex-wrap gap-3">
             <Button type="submit" disabled={saving}>
-               {t(saving ? 'saving' : 'save')}
+               {t(saving ? CONTRACT_SAVING : CONTRACT_SAVE)}
             </Button>
             <Button
                type="button"

@@ -1,5 +1,7 @@
 import { cn } from '@/lib/utils'
 
+const NEUTRAL_TONE = 'neutral' as const
+
 export type AdminPageTone = 'neutral' | 'brand' | 'info'
 
 const toneClasses: Record<AdminPageTone, string> = {
@@ -12,7 +14,7 @@ const toneClasses: Record<AdminPageTone, string> = {
 export function AdminPageSurface({
    children,
    className,
-   tone = 'neutral',
+   tone = NEUTRAL_TONE,
 }: Readonly<{
    children: React.ReactNode
    className?: string

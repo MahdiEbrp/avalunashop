@@ -24,7 +24,7 @@
 | ۷ — Performance (ایندکس جست‌وجو و لیست)                | ✅ انجام شد                                  | #۱۰۶ |
 | ۸ — شکاف‌های بازبینی (قیمت، PATCH جزئی، SKU، تصویر)    | ✅ انجام شد                                  | —    |
 | ۹ — Migration Ledger و Stress در CI                    | ✅ انجام شد                                  | —    |
-| ۱۰ — P-11 مدیریت فایل‌ها (`/admin/media`)              | 🟡 PR 1 (schema/permissions/SQL reference) انجام شد؛ مراحل بعد باز است | —    |
+| ۱۰ — P-11 مدیریت فایل‌ها (`/admin/media`)              | 🟡 API و UI و جایگزینی/خروجی پیاده‌اند؛ QA ریسپانسیو/دسترس‌پذیری و پذیرش سراسری باز است | —    |
 
 ---
 
@@ -839,15 +839,35 @@ date-picker نیاز دارد که هیچ‌جای دیگر فروشگاه از 
 
 ## ۱۱. P-11 — مدیریت فایل‌ها (`/admin/media`)
 
-این مورد به فهرست اضافه شده و مشخصات اجرایی کامل آن در
-[`docs/implementation/admin-media-management-fa.md`](implementation/admin-media-management-fa.md)
-ثبت شده است. **وضعیت فعلی: PR 1 از 7** (مدل، مجوزها و SQL انتشار) پیاده‌سازی شده؛ endpointها و UI و باقی معیارهای پذیرش هنوز باز هستند.
+این مورد به فهرست اضافه شده است. **وضعیت فعلی:** مدل، مجوزها، endpointها و صفحهٔ مدیریت رسانه پیاده‌اند؛
+بررسی واقعی در عرض‌های هدف، ممیزی دسترس‌پذیری در مرورگر و پذیرش نهایی هنوز باز است.
+در مرحلهٔ فعلی کنترل‌های انتخاب/حذف گروهی با مجوز هماهنگ، حالت‌های خالی/فیلترشده قابل اقدام
+و Sheet جزئیات به Dialog قابل بستن با Escape و بازگشت فوکوس تبدیل شده است؛
+این تست‌های کامپوننت به‌تنهایی جای بررسی مرورگر واقعی را نمی‌گیرند.
 
 تصمیم‌های ثبت‌شده برای جلوگیری از توقف برنامه‌ریزی:
 
 - هر دو provider موجود، Vercel Blob و Cloudinary، باید پشتیبانی شوند.
 - نسخهٔ اول نام/alt/پوشه و جایگزینی را دارد؛ کراپ/تغییر اندازه خارج از محدوده است.
 - soft-delete به‌مدت ۳۰ روز نگه داشته می‌شود؛ purge فقط پس از این مهلت و توسط مدیر اصلی مجاز است.
-- اجرا به هفت PR مستقل شکسته شده؛ ترتیب و وابستگی‌ها در سند مشخصات آمده است.
+- اجرا در هفت PR مستقل پیش رفته است.
 
-**معیار بستن P-11:** همهٔ ۸ معیار پذیرش سند مشخصات پیاده‌سازی و تست شوند؛ پوشش صرفاً مستنداتی یا تست‌های mock به‌تنهایی برای تیک نهایی کافی نیستند.
+**معیار بستن P-11:** همهٔ جریان‌های آپلود، ویرایش، مصرف، حذف، مجوزها و ریسپانسیو با محیط آزمایشی مستقل پیاده‌سازی و تست شوند؛ پوشش صرفاً مستنداتی یا تست‌های mock به‌تنهایی برای تیک نهایی کافی نیستند.
+
+## ۱۲. قراردادهای UI ادمین — T1 تا T7
+
+هر سطر سه بخش پیاده‌سازی ← اثبات ← مستند دارد. تست واحد و مرورگر محلی جای تأیید
+staging یا رفع هشدارهای ممیزی وابستگی را نمی‌گیرد.
+
+| قابلیت | پیاده‌سازی | اثبات | مستند |
+| --- | --- | --- | --- |
+| حالت‌های خالی مشترک | `src/components/admin/shared/empty-state.tsx` و جدول‌های T1 | `tests/unit/lib/admin-architecture.test.ts` و `tests/unit/architecture/admin-ui-contract.test.tsx` | `docs/admin-ui-contract.md` |
+| خروجی سه‌فرمتی | `src/lib/admin/export.ts`، `src/lib/csv.ts`، `ExportMenu` و routeهای `/export` | `tests/unit/lib/admin-export.test.ts` و آزمون معماری routeها | `docs/export-guide.md` |
+| جدول‌های پاسخ‌گوی ادمین | جدول/کارت‌های لیست‌های ادمین | `tests/unit/ui/admin-tickets-responsive.test.tsx`؛ پذیرش تمام صفحات در staging هنوز باز است | `docs/admin-ui-contract.md` |
+| گروه‌های فوتر | `src/lib/footer-groups.ts` و سند `storefront-content-v1` | `tests/unit/lib/footer-groups.test.ts` و آزمون سازگاری سند قدیمی در `tests/unit/lib/storefront-content.test.ts` | قرارداد سند در `docs/admin-ui-contract.md` |
+| مگامنوی دسته‌بندی | `src/components/layout/category-mega-menu.tsx` | `tests/unit/digikala/category-tree-navigation.test.tsx` و `tests/storefront-mega-browser-acceptance.mjs` با پایگاه‌دادهٔ محلی | قرارداد چیدمان در `docs/admin-ui-contract.md` |
+| هاب تنظیمات | `src/lib/admin/settings-nav.ts`، `SettingsLayout`، صفحات auth/advanced/content | `tests/unit/lib/settings-nav.test.ts` و تست‌های صفحه/فرم محتوا؛ Chromium محلی در ۳۲۰ و ۱۴۴۰، روشن/تیره | `docs/admin-ui-contract.md` |
+
+تست معماری T7 فایل‌های legacy دارای کنترل خام را با allowlist نام فایل محافظت می‌کند:
+افزودن فایل جدید ممنوع است، حذف کنترل خام از فایل‌های فعلی آزاد است. تا زمان مهاجرت
+کامل، وجود فایل‌های allowlist به معنی انطباق کامل کنترل‌های قدیمی نیست.

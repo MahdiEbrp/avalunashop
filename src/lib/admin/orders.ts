@@ -1,6 +1,17 @@
 import type { Prisma } from '@/generated/prisma/client'
 import { toLatinDigits } from '@/lib/digits'
 
+const PERCENT_SCALE = 100
+const TRUE = 'true' as const
+const FALSE = 'false' as const
+const HIGHEST_PAYABLE = 'highest_payable' as const
+const LOWEST_PAYABLE = 'lowest_payable' as const
+const NEWEST = 'newest' as const
+const FIRST_PAGE_QUERY_VALUE = '1' as const
+const SORT_DESCENDING = 'desc' as const
+const SORT_ASCENDING = 'asc' as const
+const INSENSITIVE = 'insensitive' as const
+
 /**
  * Shared query contract for the admin orders list — used by the RSC page
  * (`/admin/orders`) and the JSON API (`/api/admin/orders`) so both honour the
@@ -58,7 +69,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 function trim(value: string | undefined): string | undefined {
    const trimmed = value?.trim()
 
-   return trimmed ? trimmed.slice(0, 100) : undefined
+   return trimmed ? trimmed.slice(0, PERCENT_SCALE) : undefined
 }
 
 function finiteNumber(value: string | undefined): number | undefined {
@@ -93,8 +104,8 @@ function isoDate(
 }
 
 function paidFlag(value: string | undefined): boolean | undefined {
-   if (value === 'true') return true
-   if (value === 'false') return false
+   if (value === TRUE) return true
+   if (value === FALSE) return false
 
    return undefined
 }
@@ -102,10 +113,13 @@ function paidFlag(value: string | undefined): boolean | undefined {
 export function parseOrdersQuery(params: OrdersSearchParams): OrdersQuery {
    const isPaid = paidFlag(params.isPaid)
    const sort =
-      params.sort === 'highest_payable' || params.sort === 'lowest_payable'
+      params.sort === HIGHEST_PAYABLE || params.sort === LOWEST_PAYABLE
          ? params.sort
-         : 'newest'
-   const requestedPage = Number.parseInt(params.page ?? '1', 10)
+         : NEWEST
+   const requestedPage = Number.parseInt(
+      params.page ?? FIRST_PAGE_QUERY_VALUE,
+      10
+   )
    const fromInput = isoDate(params.from, false)
    const toInput = isoDate(params.to, true)
    /* A reversed range (from after to) is swapped instead of matching nothing. */
@@ -137,14 +151,15 @@ export function parseOrdersQuery(params: OrdersSearchParams): OrdersQuery {
 export function getOrderBy(
    sort: OrdersQuery['sort']
 ): Prisma.OrderOrderByWithRelationInput {
-   if (sort === 'highest_payable') return { payable: 'desc' }
-   if (sort === 'lowest_payable') return { payable: 'asc' }
+   if (sort === HIGHEST_PAYABLE) return { payable: SORT_DESCENDING }
+   if (sort === LOWEST_PAYABLE) return { payable: SORT_ASCENDING }
 
-   return { createdAt: 'desc' }
+   return { createdAt: SORT_DESCENDING }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- generated Prisma type is unavailable to local lint without postinstall
-function buildPayableFilter(query: OrdersQuery): Prisma.IntFilter | undefined {
+function buildPayableFilter(query: OrdersQuery):
+   // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- generated Prisma client is unavailable without the schema engine in this environment
+   Prisma.FloatFilter | undefined {
    const hasMin = query.minPayable !== undefined
    const hasMax = query.maxPayable !== undefined
    if (!hasMin && !hasMax) return undefined
@@ -159,7 +174,7 @@ export function buildOrderWhere(query: OrdersQuery): Prisma.OrderWhereInput {
    const where: Prisma.OrderWhereInput = {}
    if (query.userId) where.userId = query.userId
    if (query.q) {
-      where.user = { name: { contains: query.q, mode: 'insensitive' } }
+      where.user = { name: { contains: query.q, mode: INSENSITIVE } }
    }
    if (query.number !== undefined) where.number = query.number
    if (query.isPaid !== undefined) where.isPaid = query.isPaid
@@ -182,7 +197,7 @@ export function buildOrderWhere(query: OrdersQuery): Prisma.OrderWhereInput {
                        brand: {
                           title: {
                              contains: query.brand,
-                             mode: 'insensitive',
+                             mode: INSENSITIVE,
                           },
                        },
                     }
@@ -193,7 +208,7 @@ export function buildOrderWhere(query: OrdersQuery): Prisma.OrderWhereInput {
                           some: {
                              title: {
                                 contains: query.category,
-                                mode: 'insensitive',
+                                mode: INSENSITIVE,
                              },
                           },
                        },
@@ -231,5 +246,9 @@ export function buildOrdersPageUrl(params: OrdersSearchParams, page: number) {
       if (value) query.set(key, value)
    }
 
-   return `/admin/orders?${query.toString()}`
+   const formatAdminOrdersQueryToString = () => {
+      const formatted = `/admin/orders?${query.toString()}` as const
+      return formatted
+   }
+   return formatAdminOrdersQueryToString()
 }

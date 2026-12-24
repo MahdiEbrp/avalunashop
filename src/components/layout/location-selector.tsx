@@ -1,5 +1,7 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
+import { STOREFRONT_MESSAGE_NAMESPACE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { useCity } from '@/state/City'
 import { MapPinIcon } from 'lucide-react'
@@ -12,13 +14,13 @@ import { AddressModal } from './address-modal'
 export function LocationSelector({
    className,
 }: Readonly<{ className?: string }>) {
-   const t = useTranslations('cityModal')
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.cityModal)
    const { city } = useCity()
    const [open, setOpen] = useState(false)
 
    return (
       <>
-         <button
+         <ButtonBase
             type="button"
             onClick={() => {
                setOpen(true)
@@ -38,7 +40,7 @@ export function LocationSelector({
                   {city}
                </span>
             </span>
-         </button>
+         </ButtonBase>
          <AddressModal
             isOpen={open}
             onClose={() => {

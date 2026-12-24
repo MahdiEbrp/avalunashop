@@ -1,3 +1,6 @@
+const PERSIAN_LANGUAGE = 'fa' as const
+const CATEGORY_BREADCRUMB_SEPARATOR = ' / ' as const
+
 export interface CategoryNode {
    id: string
    title: string
@@ -40,7 +43,9 @@ export function buildCategoryTree(flat: FlatCategory[]): CategoryNode[] {
 
    const sortSiblings = (nodes: CategoryNode[]) => {
       nodes.sort(
-         (a, b) => a.sortOrder - b.sortOrder || a.title.localeCompare(b.title, 'fa')
+         (a, b) =>
+            a.sortOrder - b.sortOrder ||
+            a.title.localeCompare(b.title, PERSIAN_LANGUAGE)
       )
       for (const node of nodes) sortSiblings(node.children)
    }
@@ -97,7 +102,8 @@ export function buildCategoryPaths(
    for (const category of categories) {
       const segments: string[] = []
       const seen = new Set<string>()
-      let current: { id: string; title: string; parentId: string | null } | undefined =
+      let current:
+         { id: string; title: string; parentId: string | null } | undefined =
          category
 
       while (current && !seen.has(current.id)) {
@@ -106,7 +112,7 @@ export function buildCategoryPaths(
          current = current.parentId ? byId.get(current.parentId) : undefined
       }
 
-      paths.set(category.id, segments.join(' / '))
+      paths.set(category.id, segments.join(CATEGORY_BREADCRUMB_SEPARATOR))
    }
 
    return paths

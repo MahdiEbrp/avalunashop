@@ -2,6 +2,10 @@ import prisma from '@/lib/prisma'
 import { forbidden, requireAdminSelf } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
 
+const STATUS_MISSING = 'missing' as const
+const CODE_ADMIN_CREDENTIAL_STATE = '[ADMIN_CREDENTIAL_STATE]' as const
+const STATUS_ERROR = 'error' as const
+
 /**
  * The credential state of the caller's own account.
  *
@@ -26,7 +30,7 @@ export async function GET(req: Request) {
          select: { passwordHash: true, recoveryCodesCreatedAt: true },
       })
       if (!account)
-         return NextResponse.json({ status: 'missing' }, { status: 404 })
+         return NextResponse.json({ status: STATUS_MISSING }, { status: 404 })
 
       return NextResponse.json({
          hasPassword: Boolean(account.passwordHash),
@@ -36,8 +40,8 @@ export async function GET(req: Request) {
             account.recoveryCodesCreatedAt?.toISOString() ?? null,
       })
    } catch (error) {
-      console.error('[ADMIN_CREDENTIAL_STATE]', error)
+      console.error(CODE_ADMIN_CREDENTIAL_STATE, error)
 
-      return NextResponse.json({ status: 'error' }, { status: 500 })
+      return NextResponse.json({ status: STATUS_ERROR }, { status: 500 })
    }
 }

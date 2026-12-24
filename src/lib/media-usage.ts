@@ -1,6 +1,15 @@
 import { UPLOAD_FOLDER } from '@/lib/media-url'
 import prisma from '@/lib/prisma'
 
+const PRODUCT = 'product' as const
+const VARIANT = 'variant' as const
+const CATEGORY = 'category' as const
+const BRAND = 'brand' as const
+const BLOG = 'blog' as const
+const SETTINGS_AWAITED_RETURN_T_6 = 6
+const CONTENT = 'content' as const
+const ADMIN_SETTINGS_CONTENT = '/admin/settings/content' as const
+
 export interface MediaUsage {
    kind:
       | 'product'
@@ -133,36 +142,56 @@ function appendEntityUsage(
 ) {
    for (const row of products) {
       for (const image of row.images) {
+         const formatAdminProductsLine149 = () => {
+            const formatted =
+               `/admin/products/${encodeURIComponent(row.id)}` as const
+            return formatted
+         }
          appendUsage(result, idsByUrl, image, {
-            kind: 'product',
+            kind: PRODUCT,
             id: row.id,
             label: row.title,
-            href: `/admin/products/${encodeURIComponent(row.id)}`,
+            href: formatAdminProductsLine149(),
          })
       }
    }
    for (const row of variants) {
+      const formatAdminProductsLine158 = () => {
+         const formatted =
+            `/admin/products/${encodeURIComponent(row.productId)}` as const
+         return formatted
+      }
       appendUsage(result, idsByUrl, row.image, {
-         kind: 'variant',
+         kind: VARIANT,
          id: row.id,
          label: row.product.title,
-         href: `/admin/products/${encodeURIComponent(row.productId)}`,
+         href: formatAdminProductsLine158(),
       })
    }
    for (const row of categories) {
+      const formatAdminCategoriesLine166 = () => {
+         const formatted =
+            `/admin/categories/${encodeURIComponent(row.id)}` as const
+         return formatted
+      }
       appendUsage(result, idsByUrl, row.image, {
-         kind: 'category',
+         kind: CATEGORY,
          id: row.id,
          label: row.title,
-         href: `/admin/categories/${encodeURIComponent(row.id)}`,
+         href: formatAdminCategoriesLine166(),
       })
    }
    for (const row of brands) {
+      const formatAdminBrandsLine174 = () => {
+         const formatted =
+            `/admin/brands/${encodeURIComponent(row.id)}` as const
+         return formatted
+      }
       appendUsage(result, idsByUrl, row.logo, {
-         kind: 'brand',
+         kind: BRAND,
          id: row.id,
          label: row.title,
-         href: `/admin/brands/${encodeURIComponent(row.id)}`,
+         href: formatAdminBrandsLine174(),
       })
    }
    for (const row of banners) {
@@ -176,11 +205,16 @@ function appendEntityUsage(
       appendUsage(result, idsByUrl, row.mobileImage, usage)
    }
    for (const row of blogs) {
+      const formatAdminBlogsLine192 = () => {
+         const formatted =
+            `/admin/blogs/${encodeURIComponent(row.slug)}` as const
+         return formatted
+      }
       appendUsage(result, idsByUrl, row.image, {
-         kind: 'blog',
+         kind: BLOG,
          id: row.slug,
          label: row.title,
-         href: `/admin/blogs/${encodeURIComponent(row.slug)}`,
+         href: formatAdminBlogsLine192(),
       })
    }
 }
@@ -188,17 +222,19 @@ function appendEntityUsage(
 function appendContentUsage(
    result: Map<string, MediaUsage[]>,
    candidates: Map<string, Set<string>>,
-   settings: Awaited<ReturnType<typeof loadUsageRows>>[6]
+   settings: Awaited<
+      ReturnType<typeof loadUsageRows>
+   >[typeof SETTINGS_AWAITED_RETURN_T_6]
 ) {
    for (const row of settings) {
       if (!row.value) continue
       for (const [id, values] of candidates) {
          if (!containsMediaUrl(row.value, values)) continue
          result.get(id)?.push({
-            kind: 'content',
+            kind: CONTENT,
             id: row.key,
             label: row.label ?? row.key,
-            href: '/admin/settings/content',
+            href: ADMIN_SETTINGS_CONTENT,
          })
       }
    }
@@ -230,7 +266,11 @@ export async function findMediaUsageForAssets(
    const urls = [...new Set(assets.map(({ url }) => url))]
    const rows = await loadUsageRows(urls)
    appendEntityUsage(indexes.result, indexes.idsByUrl, rows)
-   appendContentUsage(indexes.result, indexes.candidates, rows[6])
+   appendContentUsage(
+      indexes.result,
+      indexes.candidates,
+      rows[SETTINGS_AWAITED_RETURN_T_6]
+   )
    return deduplicateUsage(indexes.result)
 }
 

@@ -1,6 +1,6 @@
 import {
-   AttributeTable,
    type AttributeColumn,
+   AttributeTable,
 } from '@/app/admin/(dashboard)/attributes/components/table'
 import { render, screen, within } from '@testing-library/react'
 
@@ -62,9 +62,7 @@ describe('AttributeTable', () => {
          label map knew about it must still render something, not «undefined». */
       render(
          <AttributeTable
-            data={[
-               { ...attributes[0], id: 'a3', type: 'RICH_TEXT' },
-            ]}
+            data={[{ ...attributes[0], id: 'a3', type: 'RICH_TEXT' }]}
          />
       )
 
@@ -74,24 +72,49 @@ describe('AttributeTable', () => {
    it('marks an ungrouped attribute as «بدون بخش»', () => {
       render(<AttributeTable data={attributes} />)
 
-      expect(screen.getByText('بدون بخش')).toBeInTheDocument()
+      expect(
+         within(screen.getByRole('table')).getByText('بدون بخش')
+      ).toBeInTheDocument()
    })
 
    it('shows status and required badges', () => {
       render(<AttributeTable data={attributes} />)
 
-      expect(screen.getByText('فعال')).toBeInTheDocument()
-      expect(screen.getByText('بایگانی')).toBeInTheDocument()
-      expect(screen.getByText('الزامی')).toBeInTheDocument()
+      expect(
+         within(screen.getByRole('table')).getByText('فعال')
+      ).toBeInTheDocument()
+      expect(
+         within(screen.getByRole('table')).getByText('بایگانی')
+      ).toBeInTheDocument()
+      expect(
+         within(screen.getByRole('table')).getByText('الزامی')
+      ).toBeInTheDocument()
    })
 
    it('links each row to its edit page', () => {
       render(<AttributeTable data={attributes} />)
 
-      const links = screen.getAllByRole('link', { name: 'ویرایش' })
+      const links = within(screen.getByRole('table')).getAllByRole('link', {
+         name: /^ویرایش/,
+      })
 
       expect(links[0]).toHaveAttribute('href', '/admin/attributes/a1')
       expect(links[1]).toHaveAttribute('href', '/admin/attributes/a2')
+   })
+
+   it('renders a hidden desktop table and mobile cards with functional edit links', () => {
+      const { container } = render(<AttributeTable data={attributes} />)
+      expect(
+         screen.getByRole('table').parentElement?.parentElement
+      ).toHaveClass('hidden', 'md:block')
+      const cards = container.querySelector('ul[class~="md:hidden"]')
+      expect(cards?.children).toHaveLength(2)
+      expect(
+         within(cards as HTMLElement).getByRole('link', { name: 'رنگ' })
+      ).toHaveAttribute('href', '/admin/attributes/a2')
+      expect(
+         within(cards as HTMLElement).getByRole('link', { name: /ویرایش رنگ/ })
+      ).toHaveClass('max-md:min-h-11')
    })
 
    it('offers a create action when the catalogue is empty', () => {
@@ -112,9 +135,8 @@ describe('AttributeTable', () => {
       expect(
          screen.getByText('ویژگی‌ای با این فیلترها پیدا نشد')
       ).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'پاک کردن فیلترها' })).toHaveAttribute(
-         'href',
-         '/admin/attributes'
-      )
+      expect(
+         screen.getByRole('link', { name: 'پاک کردن فیلترها' })
+      ).toHaveAttribute('href', '/admin/attributes')
    })
 })

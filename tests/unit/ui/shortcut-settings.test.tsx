@@ -22,6 +22,11 @@ vi.mock('@/lib/prisma', () =>
 vi.mock('@/lib/require-permission', () => ({
    adminActor: () => Promise.resolve(permission.actor),
 }))
+vi.mock('@/components/admin/shared/settings-layout', () => ({
+   SettingsLayout: ({ children }: { children: React.ReactNode }) => (
+      <>{children}</>
+   ),
+}))
 vi.mock('next/navigation', () => import('../support/navigation'))
 vi.mock('next/headers', () => ({
    headers: () => Promise.resolve(new Headers()),
@@ -78,7 +83,10 @@ it('edits visibility, order and explicit icons, previews changes and saves only 
    vi.stubGlobal('fetch', fetchMock)
    render(
       <ShortcutSettingsForm
-         categories={categories.map((category) => ({ ...category, image: null }))}
+         categories={categories.map((category) => ({
+            ...category,
+            image: null,
+         }))}
          initialSettings={[]}
       />
    )

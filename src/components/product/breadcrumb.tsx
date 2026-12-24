@@ -1,3 +1,8 @@
+import {
+   BREADCRUMB_KEY_SEPARATOR,
+   CURRENT_PAGE_ARIA_VALUE,
+   STOREFRONT_MESSAGE_NAMESPACE,
+} from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { ChevronLeftIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -19,23 +24,34 @@ export function Breadcrumb({
    items: BreadcrumbItem[]
    className?: string
 }>) {
-   const t = useTranslations('productDetail')
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.productDetail)
 
    if (items.length === 0) return null
 
    return (
-      <nav aria-label={t('breadcrumbAria')} className={cn('text-muted-foreground', className)}>
+      <nav
+         aria-label={t('breadcrumbAria')}
+         className={cn('text-muted-foreground', className)}
+      >
          <ol className="inline-flex flex-wrap items-center gap-1.5">
             {items.map((item, index) => {
                const isLast = index === items.length - 1
                return (
-                  <li key={`${item.label}-${index}`} className="flex items-center gap-1.5">
+                  <li
+                     key={`${item.label}${BREADCRUMB_KEY_SEPARATOR}${index}`}
+                     className="flex items-center gap-1.5"
+                  >
                      {index > 0 ? (
-                        <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
+                        <ChevronLeftIcon
+                           className="h-4 w-4"
+                           aria-hidden="true"
+                        />
                      ) : null}
                      {isLast || !item.href ? (
                         <span
-                           aria-current={isLast ? 'page' : undefined}
+                           aria-current={
+                              isLast ? CURRENT_PAGE_ARIA_VALUE : undefined
+                           }
                            className="max-w-[55vw] truncate text-xs font-medium text-foreground md:max-w-96 md:text-sm"
                         >
                            {item.label}

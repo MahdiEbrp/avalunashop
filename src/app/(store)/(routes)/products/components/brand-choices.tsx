@@ -5,8 +5,26 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSyncedState } from '@/hooks/use-synced-state'
 import { parseBrandSelection } from '@/lib/brand-selection'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
+
+const MORE_MATCHING_MATCHING_SL_8 = 8
+const NEW_SET_IDS_BRAND_ID_SLIC_20 = 20
+const COMMA_SEPARATOR = ',' as const
+const BRAND = 'brand' as const
+const PAGE = 'page' as const
+const PERSIAN_REGION_LOCALE = 'fa-IR' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_store_routes_products_components_brand_choices' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 export function BrandChoices({
    brands,
@@ -26,27 +44,38 @@ export function BrandChoices({
    return (
       <div className="space-y-3">
          <Input
-            aria-label="جست‌وجوی برند"
+            aria-label={runtimeT('aria_labelLine29')}
             value={query}
             onChange={(event) => {
                setQuery(event.target.value)
             }}
          />
-         {(more ? matching : matching.slice(0, 8)).map((brand) => (
+         {(more
+            ? matching
+            : matching.slice(0, MORE_MATCHING_MATCHING_SL_8)
+         ).map((brand) => (
             <label key={brand.id} className="flex min-h-10 items-center gap-2">
                <Checkbox
                   checked={ids.includes(brand.id)}
                   onCheckedChange={(checked) => {
                      const next = checked
-                        ? [...new Set([...ids, brand.id])].slice(0, 20)
+                        ? [...new Set([...ids, brand.id])].slice(
+                             0,
+                             NEW_SET_IDS_BRAND_ID_SLIC_20
+                          )
                         : ids.filter((id) => id !== brand.id)
-                     setValue(next.join(','))
+                     setValue(next.join(COMMA_SEPARATOR))
                      const url = new URLSearchParams(params.toString())
-                     url.delete('brand')
-                     if (next.length > 0) url.set('brand', next.join(','))
-                     url.delete('page')
+                     url.delete(BRAND)
+                     if (next.length > 0)
+                        url.set(BRAND, next.join(COMMA_SEPARATOR))
+                     url.delete(PAGE)
+                     const formatPathnameUrlLine63 = () => {
+                        const formatted = `${pathname}?${url}` as const
+                        return formatted
+                     }
                      router.replace(
-                        url.size > 0 ? `${pathname}?${url}` : pathname,
+                        url.size > 0 ? formatPathnameUrlLine63() : pathname,
                         { scroll: false }
                      )
                   }}
@@ -54,12 +83,12 @@ export function BrandChoices({
                <span>{brand.title}</span>
                {brand.productCount !== undefined && (
                   <span className="ms-auto text-xs tabular-nums text-muted-foreground">
-                     {brand.productCount.toLocaleString('fa-IR')}
+                     {brand.productCount.toLocaleString(PERSIAN_REGION_LOCALE)}
                   </span>
                )}
             </label>
          ))}
-         {matching.length > 8 && (
+         {matching.length > MORE_MATCHING_MATCHING_SL_8 && (
             <Button
                variant="ghost"
                type="button"
@@ -68,7 +97,7 @@ export function BrandChoices({
                   setMore((current) => !current)
                }}
             >
-               {more ? 'نمایش کمتر' : 'بیشتر…'}
+               {more ? runtimeT('messageLine71') : runtimeT('messageLine71_2')}
             </Button>
          )}
       </div>

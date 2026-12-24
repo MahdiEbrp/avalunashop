@@ -1,14 +1,17 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { Drawer } from '@/components/ui/drawer'
 import { useRef, useState, useSyncExternalStore } from 'react'
+
+const CONTRACT_CHANGE = 'change' as const
 
 const mobileQuery = '(max-width: 63.999rem)'
 function subscribe(onChange: () => void) {
    const media = globalThis.matchMedia(mobileQuery)
-   media.addEventListener('change', onChange)
+   media.addEventListener(CONTRACT_CHANGE, onChange)
    return () => {
-      media.removeEventListener('change', onChange)
+      media.removeEventListener(CONTRACT_CHANGE, onChange)
    }
 }
 const mobileSnapshot = () => globalThis.matchMedia(mobileQuery).matches
@@ -38,7 +41,7 @@ export function ResponsiveFilters({
       )
    return (
       <div className="mb-5">
-         <button
+         <ButtonBase
             ref={trigger}
             type="button"
             aria-haspopup="dialog"
@@ -49,7 +52,7 @@ export function ResponsiveFilters({
             className="min-h-11 w-full rounded-xl border border-border bg-card px-4 text-sm font-semibold"
          >
             {title}
-         </button>
+         </ButtonBase>
          <Drawer
             isOpen={open}
             onClose={() => {

@@ -1,8 +1,15 @@
 'use client'
 
 import { AlertModal } from '@/components/admin/modals/alert-modal'
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Button } from '@/components/admin/ui/button'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
 import type { BannerWithIncludes } from '@/types/prisma'
 import { format } from 'date-fns-jalali'
 import {
@@ -15,12 +22,36 @@ import {
    TrashIcon,
    XIcon,
 } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
+
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const API_ADMIN_BANNERS_REORDER = '/api/admin/banners/reorder' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const REORDER_FAILED = 'reorder failed' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const DELETE_FAILED = 'delete failed' as const
+const NO_RESULTS = 'no-results' as const
+const NO_DATA = 'no-data' as const
+const STRING_FORMAT_BANNER_CREATED_AT = 'P' as const
+const EDIT = 'edit' as const
+const DELETE_2 = 'delete' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_banners_components_table' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 interface OrderEntry {
    id: string
@@ -28,7 +59,7 @@ interface OrderEntry {
 }
 
 function StatusCell({ isActive }: Readonly<{ isActive: boolean }>) {
-   const t = useTranslations('adminBanners')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminBanners)
    return (
       <span
          className={cn(
@@ -57,11 +88,11 @@ export function BannersTable({
    order: OrderEntry[]
    hasActiveFilters: boolean
 }>) {
-   const t = useTranslations('adminBanners')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminBanners)
    const router = useRouter()
    const [busy, setBusy] = useState(false)
    const [target, setTarget] = useState<string | null>(null)
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
    async function move(index: number, offset: number) {
       const items = [...order]
@@ -73,7 +104,7 @@ export function BannersTable({
          { id: next.id, sortOrder: current.sortOrder },
       ]
       if (current.sortOrder === next.sortOrder) {
-         if (items.length > 500) {
+         if (items.length > HTTP_INTERNAL_ERROR_STATUS) {
             toast.error(t('reorderFailedToast'))
             return
          }
@@ -86,12 +117,12 @@ export function BannersTable({
       }
       setBusy(true)
       try {
-         const response = await fetch('/api/admin/banners/reorder', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+         const response = await fetch(API_ADMIN_BANNERS_REORDER, {
+            method: HTTP_PATCH_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({ items: payload }),
          })
-         if (!response.ok) throw new Error('reorder failed')
+         if (!response.ok) throw new Error(REORDER_FAILED)
          router.refresh()
       } catch {
          toast.error(t('reorderFailedToast'))
@@ -102,10 +133,14 @@ export function BannersTable({
    async function remove(id: string) {
       setBusy(true)
       try {
-         const response = await fetch(`/api/admin/banners/${id}`, {
-            method: 'DELETE',
+         const formatApiAdminBannersLine127 = () => {
+            const formatted = `/api/admin/banners/${id}` as const
+            return formatted
+         }
+         const response = await fetch(formatApiAdminBannersLine127(), {
+            method: HTTP_DELETE_METHOD,
          })
-         if (!response.ok) throw new Error('delete failed')
+         if (!response.ok) throw new Error(DELETE_FAILED)
          toast.success(t('deletedToast'))
          router.refresh()
       } catch {
@@ -117,26 +152,25 @@ export function BannersTable({
    }
    if (banners.length === 0)
       return (
-         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
-               {hasActiveFilters ? (
-                  <SearchXIcon className="h-7 w-7" aria-hidden="true" />
+         <AdminEmptyState
+            icon={hasActiveFilters ? SearchXIcon : ImageIcon}
+            title={hasActiveFilters ? t('noMatches') : t('emptyState')}
+            variant={hasActiveFilters ? NO_RESULTS : NO_DATA}
+            action={
+               hasActiveFilters ? (
+                  <Button asChild size="sm" variant="outline">
+                     <Link href="/admin/banners">
+                        <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
+                        {t('filterClear')}
+                     </Link>
+                  </Button>
                ) : (
-                  <ImageIcon className="h-7 w-7" aria-hidden="true" />
-               )}
-            </span>
-            <p className="text-base font-semibold tracking-normal">
-               {hasActiveFilters ? t('noMatches') : t('emptyState')}
-            </p>
-            {hasActiveFilters ? (
-               <Button asChild size="sm" variant="outline" className="mt-1">
-                  <Link href="/admin/banners">
-                     <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
-                     {t('filterClear')}
-                  </Link>
-               </Button>
-            ) : null}
-         </div>
+                  <Button asChild size="sm">
+                     <Link href="/admin/banners/new">{t('addNew')}</Link>
+                  </Button>
+               )
+            }
+         />
       )
    return (
       <>
@@ -155,7 +189,11 @@ export function BannersTable({
                         <th
                            key={heading}
                            scope="col"
-                           className="px-3 py-2.5 text-start"
+                           className={
+                              heading === t('columnActions')
+                                 ? 'sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-secondary px-3 py-2.5 text-start'
+                                 : 'px-3 py-2.5 text-start'
+                           }
                         >
                            {heading}
                         </th>
@@ -170,7 +208,7 @@ export function BannersTable({
                      return (
                         <tr
                            key={banner.id}
-                           className="align-middle transition-colors hover:bg-muted/40"
+                           className="group align-middle transition-colors hover:bg-muted/40"
                         >
                            <td className="px-3 py-2">
                               <div className="flex items-center gap-3">
@@ -192,15 +230,22 @@ export function BannersTable({
                            <td className="px-3 py-2 text-muted-foreground">
                               {banner.categories
                                  .map((category) => category.title)
-                                 .join('، ') || t('noCategory')}
+                                 .join(
+                                    runtimeT(
+                                       'categories_map_category_cateLine200'
+                                    )
+                                 ) || t('noCategory')}
                            </td>
                            <td className="px-3 py-2">
-                              {format(banner.createdAt, 'P')}
+                              {format(
+                                 banner.createdAt,
+                                 STRING_FORMAT_BANNER_CREATED_AT
+                              )}
                            </td>
                            <td className="px-3 py-2">
                               {nf.format(banner.sortOrder)}
                            </td>
-                           <td className="px-3 py-2">
+                           <td className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-card group-hover:bg-secondary px-3 py-2">
                               <Actions
                                  id={banner.id}
                                  index={index}
@@ -238,13 +283,20 @@ export function BannersTable({
                                  {banner.label}
                               </span>
                               <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">
-                                 {format(banner.createdAt, 'P')}
+                                 {format(
+                                    banner.createdAt,
+                                    STRING_FORMAT_BANNER_CREATED_AT
+                                 )}
                               </span>
                            </div>
                            <p className="mt-1 truncate text-2xs text-muted-foreground">
                               {banner.categories
                                  .map((category) => category.title)
-                                 .join('، ') || t('noCategory')}
+                                 .join(
+                                    runtimeT(
+                                       'categories_map_category_cateLine200'
+                                    )
+                                 ) || t('noCategory')}
                            </p>
                         </div>
                      </div>
@@ -252,7 +304,9 @@ export function BannersTable({
                         <div className="flex flex-wrap items-center gap-2">
                            <StatusCell isActive={banner.isActive} />
                            <span className="text-2xs tabular-nums text-muted-foreground">
-                              {t('colSort')}: {nf.format(banner.sortOrder)}
+                              {t('colSort')}
+                              {runtimeT('textLine260')}
+                              {nf.format(banner.sortOrder)}
                            </span>
                         </div>
                         <Actions
@@ -299,8 +353,12 @@ function Actions({
    onMove: (index: number, offset: number) => Promise<void>
    onDelete: (id: string) => void
 }>) {
-   const t = useTranslations('adminBanners')
-   const common = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminBanners)
+   const common = useTranslations(MESSAGE_NAMESPACE.common)
+   const formatAdminBannersLine359 = () => {
+      const formatted = `/admin/banners/${id}` as const
+      return formatted
+   }
    return (
       <div className="flex items-center gap-1">
          <Button
@@ -331,9 +389,9 @@ function Actions({
          </Button>
          <Button asChild size="icon" variant="ghost">
             <Link
-               href={`/admin/banners/${id}`}
-               aria-label={common('edit')}
-               title={common('edit')}
+               href={formatAdminBannersLine359()}
+               aria-label={common(EDIT)}
+               title={common(EDIT)}
             >
                <EditIcon className="h-4 w-4" />
             </Link>
@@ -343,8 +401,8 @@ function Actions({
             size="icon"
             variant="ghost"
             disabled={busy}
-            aria-label={common('delete')}
-            title={common('delete')}
+            aria-label={common(DELETE_2)}
+            title={common(DELETE_2)}
             onClick={() => {
                onDelete(id)
             }}

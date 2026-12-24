@@ -1,7 +1,11 @@
 import { getPriceBreakdown } from '@/lib/price'
 import { productPath } from '@/lib/product-url'
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
 import type { ProductSummary } from '@/types/product'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import Image from 'next/image'
 import Link from 'next/link'
 
@@ -11,7 +15,17 @@ import { PriceTag } from './price-tag'
 import { RatingStars } from './rating-stars'
 import { WishlistHeart } from './wishlist-heart'
 
-const faDigits = new Intl.NumberFormat('fa-IR')
+const CONST_LOW_STOCK_IN_STOCK__5 = 5
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_product_product_card' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
+
+const faDigits = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /**
  * Digikala-style product card. The whole surface is a link to the PDP; the
@@ -31,8 +45,13 @@ export function ProductCard({
    const breakdown = getPriceBreakdown(product.price, product.discount)
    const image = product.images[0] ?? null
    const inStock = product.isAvailable && product.stock > 0
-   const lowStock = inStock && product.stock <= 5
+   const lowStock = inStock && product.stock <= CONST_LOW_STOCK_IN_STOCK__5
 
+   const formatProductsBrandLine93 = () => {
+      const formatted =
+         `/products?brand=${encodeURIComponent(product.brand?.title ?? '')}` as const
+      return formatted
+   }
    return (
       <div
          className={cn(
@@ -56,7 +75,7 @@ export function ProductCard({
                />
             ) : (
                <span className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-                  بدون تصویر
+                  {runtimeT('textLine59')}
                </span>
             )}
             {inStock && breakdown.discountPercent > 0 ? (
@@ -82,7 +101,7 @@ export function ProductCard({
          <div className="flex flex-1 flex-col gap-1 p-2 md:p-3">
             {product.brand?.title ? (
                <Link
-                  href={`/products?brand=${encodeURIComponent(product.brand.title)}`}
+                  href={formatProductsBrandLine93()}
                   className="w-fit text-2xs font-medium text-muted-foreground transition-colors hover:text-digikala"
                >
                   {product.brand.title}
@@ -113,12 +132,14 @@ export function ProductCard({
                   />
                ) : (
                   <span className="text-xs font-semibold text-muted-foreground">
-                     ناموجود
+                     {runtimeT('textLine116')}
                   </span>
                )}
                {lowStock ? (
                   <p className="mt-1 text-xs font-semibold text-crimson">
-                     فقط {faDigits.format(product.stock)} عدد باقی مانده
+                     {runtimeT('textLine121')}
+                     {faDigits.format(product.stock)}
+                     {runtimeT('textLine122')}
                   </p>
                ) : null}
             </div>

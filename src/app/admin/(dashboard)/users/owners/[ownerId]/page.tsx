@@ -1,11 +1,16 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { adminOnly } from '@/lib/admin-scope'
 import prisma from '@/lib/prisma'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { getTranslations } from 'next-intl/server'
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 
 import { OwnerForm } from './owner-form'
+
+const USER_ID_HEADER = 'x-user-id' as const
+const USER_ROLE_HEADER = 'x-user-role' as const
+const ADMIN_ROLE = 'admin' as const
 
 export const dynamic = 'force-dynamic'
 export default async function OwnerPage({
@@ -14,8 +19,8 @@ export default async function OwnerPage({
    const { ownerId } = await params
    const requestHeaders = await headers()
    if (
-      requestHeaders.get('x-user-id') !== ownerId ||
-      requestHeaders.get('x-user-role') !== 'admin'
+      requestHeaders.get(USER_ID_HEADER) !== ownerId ||
+      requestHeaders.get(USER_ROLE_HEADER) !== ADMIN_ROLE
    )
       notFound()
    const owner = await prisma.user.findFirst({
@@ -23,7 +28,7 @@ export default async function OwnerPage({
       select: { id: true, name: true, email: true, phone: true },
    })
    if (!owner) notFound()
-   const t = await getTranslations('adminUsers')
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminUsers)
    return (
       <main className="space-y-4 py-5 sm:py-6" dir="rtl">
          <AdminPageHeader

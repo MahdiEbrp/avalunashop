@@ -24,13 +24,22 @@ is installed once by `AdminShell`, so individual routes do not opt in.
 - `MediaField` and `MediaPicker` are shared admin primitives. The picker browses
   paginated, allowlisted image files in configured Blob/Cloudinary storage; it
   does not delete files or persist a new media record.
-- `ExportMenu`: the shared localized action for server-generated CSV exports.
-  `SettingsLayout` remains planned for a later phase.
+- `ExportMenu`: the shared localized action for three server-generated formats:
+  comma CSV (UTF-8 BOM), semicolon CSV, and XLSX. Use `createExportRoute` from
+  `src/lib/admin/export.ts` for permission checks, rate limits, row caps,
+  serialization, and sensitive-export auditing. Never add secrets to columns.
+- `SettingsLayout`: grouped, permission-filtered links on desktop and a scrollable
+  mobile strip; it does not authorize requests. Each destination retains its guard.
 
-Raw controls in legacy pages are not removed by the visual foundation. Product,
-category, banner, blog, and content image fields now share the media controls;
-the variant image URL remains available beside its library picker. Phase 5 will
-standardize the remaining action layouts.
+Every new admin empty/list state uses `AdminEmptyState`; page-specific wrappers
+may supply translations/actions but must not duplicate its markup. Do not add
+raw `<input>` or `<button>` to admin or content files: use the shared controls.
+`tests/unit/lib/admin-architecture.test.ts` baselines existing legacy files so
+new raw controls fail while migrations away from them remain possible.
+
+Product, category, banner, blog, content, and variant image editors use shared
+media controls. The variant editor uses `MediaField` with `showGallery={false}`
+in its own matrix cell; there is no separate raw image URL editor.
 
 ## Regression checks
 

@@ -7,6 +7,9 @@ import { type VariantProps, cva } from 'class-variance-authority'
 import { useTranslations } from 'next-intl'
 import * as React from 'react'
 
+const DEFAULT_SHEET_SIDE = 'right'
+const COMMON_NAMESPACE = 'common'
+
 const Sheet = SheetPrimitive.Root
 
 const SheetTrigger = SheetPrimitive.Trigger
@@ -56,8 +59,8 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
    React.ComponentRef<typeof SheetPrimitive.Content>,
    SheetContentProps
->(({ side = 'right', className, children, ...props }, ref) => {
-   const t = useTranslations('common')
+>(({ side = DEFAULT_SHEET_SIDE, className, children, ...props }, ref) => {
+   const t = useTranslations(COMMON_NAMESPACE)
 
    return (
       <SheetPortal>

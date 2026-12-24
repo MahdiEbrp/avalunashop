@@ -1,14 +1,35 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { categoryMenuSchema } from '@/lib/category-menu'
 import { CATEGORY_MENU_KEY } from '@/lib/category-menu-settings'
 import { isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { adminActor, forbidden } from '@/lib/require-permission'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { getErrorResponse } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
 
-export async function PUT(req: Request) {
+const INVALID_MENU_CATEGORIES_2 = 'INVALID_MENU_CATEGORIES' as const
+const CATEGORY_MENU = 'category-menu' as const
+const ROOT_PATH = '/' as const
+const LAYOUT = 'layout' as const
+const ADMIN_SETTINGS_CATEGORY_MENU = '/admin/settings/category-menu' as const
+const INVALID_MENU_SETTINGS_2 = 'INVALID_MENU_SETTINGS' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const MENU_SETTINGS_SAVE_FAILED_2 = 'MENU_SETTINGS_SAVE_FAILED' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_api_admin_settings_category_menu_route' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
+
+async function PUTImpl(req: Request) {
    const actor = await adminActor(req)
    if (!actor || !isPrimaryAdministrator(actor.roles)) return forbidden()
    try {
@@ -22,7 +43,7 @@ export async function PUT(req: Request) {
          })
          if (categories.length !== entries.length)
             return NextResponse.json(
-               { message: 'INVALID_MENU_CATEGORIES' },
+               { message: INVALID_MENU_CATEGORIES_2 },
                { status: 400 }
             )
       }
@@ -30,7 +51,7 @@ export async function PUT(req: Request) {
          value: JSON.stringify(entries),
          kind: 'Setting' as const,
          group: 'storefront',
-         label: 'نمایش و ترتیب دسته‌ها در منو',
+         label: runtimeT('labelLine33'),
          isActive: true,
          isSystem: true,
          valueUpdatedAt: new Date(),
@@ -41,16 +62,21 @@ export async function PUT(req: Request) {
          create: { key: CATEGORY_MENU_KEY, ...data },
          update: data,
       })
-      revalidateTag('category-menu', { expire: 0 })
-      revalidatePath('/', 'layout')
-      revalidatePath('/admin/settings/category-menu')
+      revalidateTag(CATEGORY_MENU, { expire: 0 })
+      revalidatePath(ROOT_PATH, LAYOUT)
+      revalidatePath(ADMIN_SETTINGS_CATEGORY_MENU)
       return NextResponse.json({ saved: true })
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError)
          return NextResponse.json(
-            { message: 'INVALID_MENU_SETTINGS' },
+            { message: INVALID_MENU_SETTINGS_2 },
             { status: 400 }
          )
-      return getErrorResponse(500, 'MENU_SETTINGS_SAVE_FAILED')
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         MENU_SETTINGS_SAVE_FAILED_2
+      )
    }
 }
+
+export const PUT = withBrowserMutationReceipt(PUTImpl)

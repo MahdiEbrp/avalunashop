@@ -1,3 +1,8 @@
+const CODE_NEGATIVE_AMOUNT = 'NEGATIVE_AMOUNT' as const
+const CODE_DISCOUNT_EXCEEDS_PRICE = 'DISCOUNT_EXCEEDS_PRICE' as const
+const CODE_INVALID_TOMAN_AMOUNT = 'INVALID_TOMAN_AMOUNT' as const
+const CONTRACT_INVALIDTOMANAMOUNTERROR = 'InvalidTomanAmountError' as const
+
 /**
  * Money in this shop is always an exact **integer number of Toman** (`IRT`).
  *
@@ -46,16 +51,16 @@ export function findPriceRuleViolation(
    price: number,
    discount: number
 ): PriceRuleViolation | null {
-   if (price < 0 || discount < 0) return 'NEGATIVE_AMOUNT'
-   if (discount > price) return 'DISCOUNT_EXCEEDS_PRICE'
+   if (price < 0 || discount < 0) return CODE_NEGATIVE_AMOUNT
+   if (discount > price) return CODE_DISCOUNT_EXCEEDS_PRICE
    return null
 }
 
 /** Thrown for values that can never be a valid price (NaN, fractions, negatives). */
 export class InvalidTomanAmountError extends Error {
    constructor(readonly value: unknown) {
-      super('INVALID_TOMAN_AMOUNT')
-      this.name = 'InvalidTomanAmountError'
+      super(CODE_INVALID_TOMAN_AMOUNT)
+      this.name = CONTRACT_INVALIDTOMANAMOUNTERROR
    }
 }
 
@@ -103,4 +108,3 @@ export function tomanToRial(toman: number): number {
 
    return rial
 }
-

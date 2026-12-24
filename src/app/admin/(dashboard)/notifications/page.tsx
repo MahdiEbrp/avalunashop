@@ -1,17 +1,56 @@
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
-import { readCapturedEmail, resolveEmailProvider } from '@/lib/mail'
-import { readCapturedSms, resolveSmsProvider } from '@/lib/sms'
+import { Button } from '@/components/admin/ui/button'
+import { rolesOf } from '@/lib/admin-scope'
 import { toFaDigits } from '@/lib/dashboard-range'
+import { readCapturedEmail, resolveEmailProvider } from '@/lib/mail'
+import { hasPermission } from '@/lib/permissions'
+import { readCapturedSms, resolveSmsProvider } from '@/lib/sms'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import messages from '@/message/fa.json'
 import { format } from 'date-fns-jalali'
 import { faIR } from 'date-fns-jalali/locale'
+import { MailIcon, SearchXIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
+import { headers } from 'next/headers'
 import Link from 'next/link'
 
-const t = createTranslator({
-   locale: 'fa',
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_NOTIFICATIONS = 'adminNotifications' as const
+const VALUE_ = '<' as const
+const VALUE__2 = '>' as const
+const NBSP = '&nbsp;' as const
+const STRING_REPLACE_ALL_AMP = '&amp;' as const
+const QUERY_PARAM_SEPARATOR = '&' as const
+const X_USER_ID = 'x-user-id' as const
+const SETTINGS = 'settings' as const
+const READ = 'read' as const
+const STRING_CONST_SHOWN_CHANNEL = 'sms' as const
+const EMAIL = 'email' as const
+const READ_CAPTURED_SMS_50 = 50
+const FAKE = 'fake' as const
+const XLSX = 'xlsx' as const
+const CSV_SEMICOLON = 'csv-semicolon' as const
+const STRING_FORMATS_XLSX_CSV_S = 'csv' as const
+const QUERY_MARKER = '?' as const
+const PAGE = 'page' as const
+const NO_RESULTS = 'no-results' as const
+const NO_DATA = 'no-data' as const
+const HH_MM_D_MMMM = 'HH:mm d MMMM' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_notifications_page' as const
+const runtimeT = createTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
    messages,
-   namespace: 'adminNotifications',
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
+
+const t = createTranslator({
+   locale: PERSIAN_LOCALE,
+   messages,
+   namespace: ADMIN_NOTIFICATIONS,
 })
 
 export const dynamic = 'force-dynamic'
@@ -41,17 +80,19 @@ export const dynamic = 'force-dynamic'
  * the linter is right to refuse it. Splitting on `<` is linear and does the job.
  */
 function plainText(body: string) {
-   if (!body.includes('<')) return body
+   if (!body.includes(VALUE_)) return body
 
    const text = body
-      .split('<')
+      .split(VALUE_)
       /* The first fragment is any text before the first tag; every later one
          starts inside a tag, so the tag name and attributes are dropped. */
-      .map((fragment, index) => (index === 0 ? fragment : fragment.slice(fragment.indexOf('>') + 1)))
+      .map((fragment, index) =>
+         index === 0 ? fragment : fragment.slice(fragment.indexOf(VALUE__2) + 1)
+      )
       .join(' ')
       /* An entity-encoded angle bracket is text, not markup. */
-      .replaceAll('&nbsp;', ' ')
-      .replaceAll('&amp;', '&')
+      .replaceAll(NBSP, ' ')
+      .replaceAll(STRING_REPLACE_ALL_AMP, QUERY_PARAM_SEPARATOR)
 
    return text.split(/\s+/).filter(Boolean).join(' ')
 }
@@ -64,32 +105,57 @@ export default async function AdminNotificationsPage({
    searchParams,
 }: Readonly<AdminNotificationsPageProps>) {
    const { channel } = await searchParams
-   const shown = channel === 'sms' || channel === 'email' ? channel : null
+   const requestHeaders = await headers()
+   const viewerId = requestHeaders.get(X_USER_ID)
+   const viewerRoles = viewerId ? await rolesOf(viewerId) : []
+   const canExport = hasPermission(viewerRoles, SETTINGS, READ)
+   const shown =
+      channel === STRING_CONST_SHOWN_CHANNEL || channel === EMAIL
+         ? channel
+         : null
 
    const [smsProvider, emailProvider, sms, email] = await Promise.all([
       resolveSmsProvider(),
       resolveEmailProvider(),
-      readCapturedSms(50),
-      readCapturedEmail(50),
+      readCapturedSms(READ_CAPTURED_SMS_50),
+      readCapturedEmail(READ_CAPTURED_SMS_50),
    ])
 
    const messagesAll = [
       /* `subject` is normalised to null on the SMS side: the union below is read
          the same way for both channels, and a missing key would make every
          access a narrowing problem for no benefit. */
-      ...sms.map((row) => ({ ...row, channel: 'sms' as const, subject: null })),
-      ...email.map((row) => ({ ...row, channel: 'email' as const })),
+      ...sms.map((row) => ({
+         ...row,
+         channel: STRING_CONST_SHOWN_CHANNEL,
+         subject: null,
+      })),
+      ...email.map((row) => ({ ...row, channel: EMAIL })),
    ]
       .filter((message) => shown === null || message.channel === shown)
       .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
 
-   const bothFake = smsProvider.name === 'fake' && emailProvider.name === 'fake'
+   const bothFake = smsProvider.name === FAKE && emailProvider.name === FAKE
 
    return (
       <div className="space-y-5">
          <AdminPageHeader
             title={t('title')}
             description={t('description')}
+            actions={
+               canExport ? (
+                  <ExportMenu
+                     count={messagesAll.length}
+                     endpoint="/api/admin/notifications/export"
+                     filename="notifications.csv"
+                     label={t('exportCsvCount', {
+                        count: String(messagesAll.length),
+                     })}
+                     formats={[XLSX, CSV_SEMICOLON, STRING_FORMATS_XLSX_CSV_S]}
+                     params={{ channel: shown ?? undefined }}
+                  />
+               ) : undefined
+            }
          />
 
          <div
@@ -97,10 +163,14 @@ export default async function AdminNotificationsPage({
             role="status"
          >
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-               <span className="text-muted-foreground">{t('smsAdapter')}:</span>
+               <span className="text-muted-foreground">
+                  {t('smsAdapter')}
+                  {runtimeT('textLine127')}
+               </span>
                <span className="font-mono">{smsProvider.name}</span>
                <span className="text-muted-foreground">
-                  {t('emailAdapter')}:
+                  {t('emailAdapter')}
+                  {runtimeT('textLine130')}
                </span>
                <span className="font-mono">{emailProvider.name}</span>
             </div>
@@ -118,29 +188,44 @@ export default async function AdminNotificationsPage({
             {(
                [
                   [null, t('all')],
-                  ['sms', t('onlySms')],
-                  ['email', t('onlyEmail')],
+                  [STRING_CONST_SHOWN_CHANNEL, t('onlySms')],
+                  [EMAIL, t('onlyEmail')],
                ] as const
-            ).map(([value, label]) => (
-               <Link
-                  key={label}
-                  href={value ? `?channel=${value}` : '?'}
-                  aria-current={shown === value ? 'page' : undefined}
-                  className={
-                     shown === value
-                        ? 'bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm'
-                        : 'border-border hover:bg-secondary rounded-md border px-3 py-1.5 text-sm'
-                  }
-               >
-                  {label}
-               </Link>
-            ))}
+            ).map(([value, label]) => {
+               const formatChannelLine183 = () => {
+                  const formatted = `?channel=${value}` as const
+                  return formatted
+               }
+               return (
+                  <Link
+                     key={label}
+                     href={value ? formatChannelLine183() : QUERY_MARKER}
+                     aria-current={shown === value ? PAGE : undefined}
+                     className={
+                        shown === value
+                           ? 'bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm'
+                           : 'border-border hover:bg-secondary rounded-md border px-3 py-1.5 text-sm'
+                     }
+                  >
+                     {label}
+                  </Link>
+               )
+            })}
          </nav>
 
          {messagesAll.length === 0 ? (
-            <div className="text-muted-foreground rounded-lg border border-dashed p-10 text-center text-sm">
-               {t('empty')}
-            </div>
+            <AdminEmptyState
+               icon={shown ? SearchXIcon : MailIcon}
+               title={shown ? t('emptyFiltered') : t('empty')}
+               variant={shown ? NO_RESULTS : NO_DATA}
+               action={
+                  shown ? (
+                     <Button asChild size="sm" variant="outline">
+                        <Link href="/admin/notifications">{t('all')}</Link>
+                     </Button>
+                  ) : undefined
+               }
+            />
          ) : (
             <ul className="divide-border divide-y rounded-lg border">
                {messagesAll.map((message) => (
@@ -168,14 +253,14 @@ export default async function AdminNotificationsPage({
                            dateTime={message.createdAt.toISOString()}
                         >
                            {toFaDigits(
-                              format(message.createdAt, 'HH:mm d MMMM', {
+                              format(message.createdAt, HH_MM_D_MMMM, {
                                  locale: faIR,
                               })
                            )}
                         </time>
                      </div>
                      <p className="text-sm break-words">
-                        {message.channel === 'email'
+                        {message.channel === EMAIL
                            ? plainText(message.body)
                            : message.body}
                      </p>

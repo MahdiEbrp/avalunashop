@@ -10,22 +10,40 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
+import { ControlInput } from '@/components/ui/control-input'
 import { attributeErrorKey, readErrorCode } from '@/lib/admin/attribute-errors'
 import { hasOptions } from '@/lib/admin/attributes'
 import { ATTRIBUTE_TYPES } from '@/lib/attributes'
-
 import {
-   deriveOptionValue,
-   type OptionDraft,
-   OptionEditor,
-} from './option-editor'
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { Loader2Icon, SaveIcon, Trash2Icon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 
-const nf = new Intl.NumberFormat('fa-IR')
+import {
+   type OptionDraft,
+   OptionEditor,
+   deriveOptionValue,
+} from './option-editor'
+
+const TEXT_TYPE_TEXT = 'TEXT' as const
+const NUMBER_2 = 'NUMBER' as const
+const API_ADMIN_ATTRIBUTES = '/api/admin/attributes' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const HTTP_PUT_METHOD = 'PUT' as const
+const ADMIN_ATTRIBUTES = '/admin/attributes' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const SCREEN_SIZE = 'screen_size' as const
+const NONE = '__none__' as const
+
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 const TYPE_KEYS = {
    TEXT: 'typeTEXT',
@@ -76,13 +94,15 @@ function Checkbox({
          htmlFor={id}
          className="flex cursor-pointer items-start gap-2.5 rounded-sm border border-border p-2.5"
       >
-         <input
+         <ControlInput
             id={id}
             type="checkbox"
             className="mt-0.5 size-4 accent-brand"
             checked={checked}
             disabled={disabled}
-            onChange={(event) => { onChange(event.target.checked); }}
+            onChange={(event) => {
+               onChange(event.target.checked)
+            }}
          />
          <span className="min-w-0 block text-xs font-medium text-foreground">
             {label}
@@ -104,7 +124,7 @@ export function AttributeForm({
    initialData,
    groups,
 }: Readonly<AttributeFormProps>) {
-   const t = useTranslations('adminAttributes')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminAttributes)
    const router = useRouter()
 
    const [form, setForm] = useState<AttributeFormValue>(
@@ -112,7 +132,7 @@ export function AttributeForm({
          id: null,
          name: '',
          key: '',
-         type: 'TEXT',
+         type: TEXT_TYPE_TEXT,
          unit: '',
          groupId: null,
          isFilterable: false,
@@ -129,7 +149,7 @@ export function AttributeForm({
    const isEdit = form.id !== null
    const typeLocked = form.usage > 0
    const showOptions = hasOptions(form.type)
-   const showUnit = form.type === 'NUMBER'
+   const showUnit = form.type === NUMBER_2
 
    const patch = (values: Partial<AttributeFormValue>) => {
       setForm((current) => ({ ...current, ...values }))
@@ -148,15 +168,20 @@ export function AttributeForm({
             showOnProductPage: form.showOnProductPage,
          }
 
+         const formatApiAdminAttributesStringFormId = () => {
+            const formatted =
+               `/api/admin/attributes/${String(form.id)}` as const
+            return formatted
+         }
          const response = await fetch(
             isEdit
-               ? `/api/admin/attributes/${String(form.id)}`
-               : '/api/admin/attributes',
+               ? formatApiAdminAttributesStringFormId()
+               : API_ADMIN_ATTRIBUTES,
             {
-               method: isEdit ? 'PATCH' : 'POST',
-               headers: { 'Content-Type': 'application/json' },
+               method: isEdit ? HTTP_PATCH_METHOD : HTTP_POST_METHOD,
+               headers: { 'Content-Type': JSON_CONTENT_TYPE },
                body: JSON.stringify(payload),
-               cache: 'no-store',
+               cache: FETCH_CACHE_NO_STORE,
             }
          )
 
@@ -173,11 +198,16 @@ export function AttributeForm({
             them, but sending them here as well would make this one save two
             writes that can disagree. One list, one transaction. */
          if (showOptions) {
+            const formatApiAdminAttributesSavedIdOptions = () => {
+               const formatted =
+                  `/api/admin/attributes/${saved.id}/options` as const
+               return formatted
+            }
             const optionsResponse = await fetch(
-               `/api/admin/attributes/${saved.id}/options`,
+               formatApiAdminAttributesSavedIdOptions(),
                {
-                  method: 'PUT',
-                  headers: { 'Content-Type': 'application/json' },
+                  method: HTTP_PUT_METHOD,
+                  headers: { 'Content-Type': JSON_CONTENT_TYPE },
                   body: JSON.stringify({
                      options: form.options
                         .filter(
@@ -191,7 +221,7 @@ export function AttributeForm({
                            colorCode: option.colorCode,
                         })),
                   }),
-                  cache: 'no-store',
+                  cache: FETCH_CACHE_NO_STORE,
                }
             )
 
@@ -205,7 +235,7 @@ export function AttributeForm({
 
          toast.success(isEdit ? t('updatedToast') : t('createdToast'))
          router.refresh()
-         router.push('/admin/attributes')
+         router.push(ADMIN_ATTRIBUTES)
       } catch {
          toast.error(t('errGeneric'))
       } finally {
@@ -216,9 +246,11 @@ export function AttributeForm({
    const remove = async () => {
       setSaving(true)
       try {
-         const response = await fetch(`/api/admin/attributes/${String(form.id)}`, {
-            method: 'DELETE',
-            cache: 'no-store',
+         const formatApiAdminAttributesStringFormId =
+            `/api/admin/attributes/${String(form.id)}` as const
+         const response = await fetch(formatApiAdminAttributesStringFormId, {
+            method: HTTP_DELETE_METHOD,
+            cache: FETCH_CACHE_NO_STORE,
          })
 
          if (!response.ok) {
@@ -236,7 +268,7 @@ export function AttributeForm({
             reading the body. */
          toast.success(body.archived ? t('archivedToast') : t('deletedToast'))
          router.refresh()
-         router.push('/admin/attributes')
+         router.push(ADMIN_ATTRIBUTES)
       } catch {
          toast.error(t('errGeneric'))
       } finally {
@@ -256,7 +288,9 @@ export function AttributeForm({
                      value={form.name}
                      maxLength={100}
                      placeholder={t('namePlaceholder')}
-                     onChange={(event) => { patch({ name: event.target.value }); }}
+                     onChange={(event) => {
+                        patch({ name: event.target.value })
+                     }}
                   />
                   <span className="mt-1 block text-2xs text-muted-foreground">
                      {t('nameHint')}
@@ -272,8 +306,10 @@ export function AttributeForm({
                      value={form.key}
                      maxLength={60}
                      disabled={isEdit}
-                     placeholder={deriveOptionValue(form.name) || 'screen_size'}
-                     onChange={(event) => { patch({ key: event.target.value }); }}
+                     placeholder={deriveOptionValue(form.name) || SCREEN_SIZE}
+                     onChange={(event) => {
+                        patch({ key: event.target.value })
+                     }}
                   />
                   <span className="mt-1 block text-2xs text-muted-foreground">
                      {t('keyHint')}
@@ -287,7 +323,9 @@ export function AttributeForm({
                   <Select
                      value={form.type}
                      disabled={typeLocked}
-                     onValueChange={(value) => { patch({ type: value }); }}
+                     onValueChange={(value) => {
+                        patch({ type: value })
+                     }}
                   >
                      <SelectTrigger>
                         <SelectValue />
@@ -312,15 +350,18 @@ export function AttributeForm({
                      {t('groupLabel')}
                   </span>
                   <Select
-                     value={form.groupId ?? '__none__'}
-                     onValueChange={(value) => { patch({ groupId: value === '__none__' ? null : value }); }
-                     }
+                     value={form.groupId ?? NONE}
+                     onValueChange={(value) => {
+                        patch({ groupId: value === NONE ? null : value })
+                     }}
                   >
                      <SelectTrigger>
                         <SelectValue />
                      </SelectTrigger>
                      <SelectContent>
-                        <SelectItem value="__none__">{t('groupNone')}</SelectItem>
+                        <SelectItem value="__none__">
+                           {t('groupNone')}
+                        </SelectItem>
                         {groups.map((group) => (
                            <SelectItem key={group.id} value={group.id}>
                               {group.name}
@@ -342,7 +383,9 @@ export function AttributeForm({
                         value={form.unit}
                         maxLength={30}
                         placeholder={t('unitPlaceholder')}
-                        onChange={(event) => { patch({ unit: event.target.value }); }}
+                        onChange={(event) => {
+                           patch({ unit: event.target.value })
+                        }}
                      />
                      <span className="mt-1 block text-2xs text-muted-foreground">
                         {t('unitHint')}
@@ -355,19 +398,25 @@ export function AttributeForm({
                <Checkbox
                   id="attr-filterable"
                   checked={form.isFilterable}
-                  onChange={(isFilterable) => { patch({ isFilterable }); }}
+                  onChange={(isFilterable) => {
+                     patch({ isFilterable })
+                  }}
                   label={t('isFilterableLabel')}
                />
                <Checkbox
                   id="attr-required"
                   checked={form.isRequired}
-                  onChange={(isRequired) => { patch({ isRequired }); }}
+                  onChange={(isRequired) => {
+                     patch({ isRequired })
+                  }}
                   label={t('isRequiredLabel')}
                />
                <Checkbox
                   id="attr-visible"
                   checked={form.showOnProductPage}
-                  onChange={(showOnProductPage) => { patch({ showOnProductPage }); }}
+                  onChange={(showOnProductPage) => {
+                     patch({ showOnProductPage })
+                  }}
                   label={t('showOnProductPageLabel')}
                />
             </div>
@@ -378,14 +427,20 @@ export function AttributeForm({
                <OptionEditor
                   options={form.options}
                   attributeType={form.type}
-                  onChange={(options) => { patch({ options }); }}
+                  onChange={(options) => {
+                     patch({ options })
+                  }}
                />
             </div>
          ) : null}
 
          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex gap-2">
-               <Button type="button" onClick={() => void save()} disabled={saving}>
+               <Button
+                  type="button"
+                  onClick={() => void save()}
+                  disabled={saving}
+               >
                   {saving ? (
                      <Loader2Icon
                         className="me-2 size-4 animate-spin"
@@ -399,7 +454,9 @@ export function AttributeForm({
                <Button
                   type="button"
                   variant="outline"
-                  onClick={() => { router.push('/admin/attributes'); }}
+                  onClick={() => {
+                     router.push(ADMIN_ATTRIBUTES)
+                  }}
                >
                   {t('backToAttributes')}
                </Button>
@@ -410,7 +467,9 @@ export function AttributeForm({
                   type="button"
                   variant="ghost"
                   className="text-destructive hover:text-destructive"
-                  onClick={() => { setDeleteOpen(true); }}
+                  onClick={() => {
+                     setDeleteOpen(true)
+                  }}
                >
                   <Trash2Icon className="me-2 size-4" aria-hidden="true" />
                   {t('actionsDelete')}

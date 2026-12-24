@@ -1,5 +1,7 @@
 import type { OfferCandidate, OfferSource } from '@/lib/amazing-offers'
 
+const DEFAULT_LIMIT_12 = 12
+
 /** Rank the bounded homepage candidate pool using the card's resolved sale.
  * Base-column discounts alone miss variant-only offers and can advertise an
  * overridden discount that no longer exists. Do not change checkout pricing.
@@ -7,7 +9,7 @@ import type { OfferCandidate, OfferSource } from '@/lib/amazing-offers'
  */
 export function selectHomeDiscounts<T extends OfferSource>(
    candidates: readonly OfferCandidate<T>[],
-   limit = 12
+   limit = DEFAULT_LIMIT_12
 ): OfferCandidate<T>[] {
    return candidates
       .filter(

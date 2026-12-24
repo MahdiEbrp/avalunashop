@@ -1,15 +1,21 @@
 'use client'
 
 import { buildMiniCart } from '@/lib/mini-cart'
-import { CartContextProvider, useCartContext } from '@/state/Cart'
-import { useTranslations } from 'next-intl'
-import { ShoppingBasketIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import {
+   CART_POPOVER_CLOSE_DELAY_MS,
+   STOREFRONT_MESSAGE_NAMESPACE,
+   STORE_LOCALE,
+} from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import { CartContextProvider, useCartContext } from '@/state/Cart'
+import { ShoppingBasketIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import Link from 'next/link'
+import { useEffect, useRef, useState } from 'react'
+
 import { MiniCart } from './mini-cart'
 
-const faCount = new Intl.NumberFormat('fa-IR')
+const faCount = new Intl.NumberFormat(STORE_LOCALE)
 
 /**
  * Cart trigger for the header. Desktop: hover/focus popover with the mini
@@ -25,11 +31,13 @@ export function CartButton({ className }: Readonly<{ className?: string }>) {
 }
 
 function CartButtonInner({ className }: Readonly<{ className?: string }>) {
-   const t = useTranslations('miniCart')
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.miniCart)
    const { cart } = useCartContext()
    const data = buildMiniCart(cart?.items ?? [])
    const [open, setOpen] = useState(false)
-   const closeTimer = useRef<ReturnType<typeof globalThis.setTimeout> | null>(null)
+   const closeTimer = useRef<ReturnType<typeof globalThis.setTimeout> | null>(
+      null
+   )
 
    useEffect(
       () => () => {
@@ -46,7 +54,7 @@ function CartButtonInner({ className }: Readonly<{ className?: string }>) {
       if (closeTimer.current) globalThis.clearTimeout(closeTimer.current)
       closeTimer.current = globalThis.setTimeout(() => {
          setOpen(false)
-      }, 120)
+      }, CART_POPOVER_CLOSE_DELAY_MS)
    }
 
    return (

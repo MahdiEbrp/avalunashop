@@ -6,10 +6,13 @@ import { ImageIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import Image from 'next/image'
 
+const PERSIAN_LANGUAGE = 'fa' as const
+const MESSAGE_NAMESPACE_ADMINPRODUCTS = 'adminProducts' as const
+
 const t = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LANGUAGE,
    messages,
-   namespace: 'adminProducts',
+   namespace: MESSAGE_NAMESPACE_ADMINPRODUCTS,
 })
 
 export interface ProductPreviewCardProps {
@@ -45,7 +48,10 @@ export function ProductPreviewCard({
    const cover = images[0]
 
    return (
-      <section aria-labelledby="preview-heading" className="flex flex-col gap-2">
+      <section
+         aria-labelledby="preview-heading"
+         className="flex flex-col gap-2"
+      >
          <div className="flex items-baseline justify-between gap-2">
             <h2
                id="preview-heading"

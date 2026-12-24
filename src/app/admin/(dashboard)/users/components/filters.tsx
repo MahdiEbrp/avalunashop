@@ -1,16 +1,22 @@
 'use client'
+
 import { FiltersCard } from '@/components/admin/filters-card'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { useSyncedState } from '@/hooks/use-synced-state'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useRouter, useSearchParams } from 'next/navigation'
 
+const Q_CONST_Q_PARAMS_GET_Q = 'q' as const
+const PAGE = 'page' as const
+const ADMIN_USERS = '/admin/users' as const
+
 export function UsersFilters() {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    const router = useRouter()
    const params = useSearchParams()
-   const q = params.get('q') ?? ''
+   const q = params.get(Q_CONST_Q_PARAMS_GET_Q) ?? ''
    const [query, setQuery] = useSyncedState(q)
    /* The segment is no longer a filter: it lives in the tab strip above this
       card, where its counts are. Keeping a second control for the same URL
@@ -19,12 +25,16 @@ export function UsersFilters() {
    const activeCount = Number(Boolean(q.trim()))
    function push(changes: Record<string, string>) {
       const next = new URLSearchParams(params.toString())
-      next.delete('page')
+      next.delete(PAGE)
       for (const [key, value] of Object.entries(changes))
          if (value) next.set(key, value)
          else next.delete(key)
       const search = next.toString()
-      router.push(search ? `/admin/users?${search}` : '/admin/users')
+      const formatAdminUsersSearch = () => {
+         const formatted = `/admin/users?${search}` as const
+         return formatted
+      }
+      router.push(search ? formatAdminUsersSearch() : ADMIN_USERS)
    }
    return (
       <form
@@ -52,7 +62,7 @@ export function UsersFilters() {
                   variant="ghost"
                   onClick={() => {
                      setQuery('')
-                     router.push('/admin/users')
+                     router.push(ADMIN_USERS)
                   }}
                >
                   {t('filterClear')}

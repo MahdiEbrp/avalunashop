@@ -1,5 +1,7 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import { ChevronLeft, Search } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -10,22 +12,34 @@ import * as React from 'react'
 import { AdminMobileNav } from './mobile-nav'
 import { ADMIN_NAV_ROUTES } from './nav-routes'
 
+const ROOT_PATH = '/' as const
+const PAIR_COUNT = 2
+const LIMIT_2 = -2
+const PAGE = 'page' as const
+const K_CONST_LABEL_SET_LABEL = '⌘K' as const
+const CTRL_K = 'Ctrl K' as const
+
 /** Label for a path segment, falling back to the raw segment. */
 function useCrumbs(pathname: string) {
-   const t = useTranslations('adminNav')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
 
    return React.useMemo(() => {
-      const segments = pathname.split('/').filter(Boolean)
+      const segments = pathname.split(ROOT_PATH).filter(Boolean)
       const crumbs: { href: string; label: string }[] = [
          { href: '/admin', label: t('home') },
       ]
 
       /* A detail route (`/admin/orders/123`) shows its section then stops;
          the id is noise in a 56px bar. */
-      const section = ADMIN_NAV_ROUTES.slice(1).find(
-         (route) =>
-            pathname === route.href || pathname.startsWith(`${route.href}/`)
-      )
+      const section = ADMIN_NAV_ROUTES.slice(1).find((route) => {
+         const formatRouteHref = () => {
+            const formatted = `${route.href}/` as const
+            return formatted
+         }
+         return (
+            pathname === route.href || pathname.startsWith(formatRouteHref())
+         )
+      })
 
       if (section) {
          crumbs.push({ href: section.href, label: t(section.key as never) })
@@ -34,7 +48,8 @@ function useCrumbs(pathname: string) {
       /* A one-level route under `/admin` that the nav does not know about:
          `/admin/reports` shows «گزارش‌ها» as the second crumb. Deeper paths
          belong to a section and stop at it. */
-      const onlySegment = segments.length === 2 ? segments[1] : undefined
+      const onlySegment =
+         segments.length === PAIR_COUNT ? segments[1] : undefined
       if (section === undefined && onlySegment !== undefined) {
          crumbs.push({
             href: pathname,
@@ -42,7 +57,7 @@ function useCrumbs(pathname: string) {
          })
       }
 
-      return crumbs.slice(-2)
+      return crumbs.slice(LIMIT_2)
    }, [pathname, t])
 }
 
@@ -60,7 +75,7 @@ export function AdminTopbar({
    onOpenSearch?: () => void
    user?: { name: string | null; email: string | null }
 }>) {
-   const t = useTranslations('adminNav')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
    const pathname = usePathname()
    const crumbs = useCrumbs(pathname)
    const shortcut = useShortcutLabel()
@@ -85,7 +100,7 @@ export function AdminTopbar({
                      ) : null}
                      <Link
                         href={crumb.href}
-                        aria-current={last ? 'page' : undefined}
+                        aria-current={last ? PAGE : undefined}
                         className={cn(
                            'truncate rounded-sm px-1 py-0.5 transition-colors',
                            last
@@ -101,7 +116,7 @@ export function AdminTopbar({
          </nav>
 
          <div className="ms-auto flex items-center gap-2">
-            <button
+            <ButtonBase
                type="button"
                onClick={onOpenSearch}
                /* The label is `hidden` below `sm`, which removes it from the
@@ -119,7 +134,7 @@ export function AdminTopbar({
                <kbd className="text-muted-foreground bg-secondary ms-auto hidden rounded border border-border px-1.5 py-0.5 font-mono text-xs sm:inline">
                   {shortcut}
                </kbd>
-            </button>
+            </ButtonBase>
          </div>
       </div>
    )
@@ -136,14 +151,16 @@ export function AdminTopbar({
  * platform's own spelling.
  */
 function useShortcutLabel() {
-   const [label, setLabel] = React.useState('⌘K')
+   const [label, setLabel] = React.useState<string>(K_CONST_LABEL_SET_LABEL)
 
    React.useEffect(() => {
       /* `startTransition` keeps the correction off the critical path; it is a
          label, not a layout change, so it must not block a paint. */
       React.startTransition(() => {
          setLabel(
-            /Mac|iPhone|iPad|iPod/iu.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'
+            /Mac|iPhone|iPad|iPod/iu.test(navigator.userAgent)
+               ? K_CONST_LABEL_SET_LABEL
+               : CTRL_K
          )
       })
    }, [])

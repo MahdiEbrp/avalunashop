@@ -9,10 +9,18 @@ import {
 } from '@/lib/admin/categories'
 import { type FlatCategory, buildCategoryTree } from '@/lib/category-tree'
 import prisma from '@/lib/prisma'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
 import { CategoriesManager } from './components/categories-manager'
+
+const SORT_ASCENDING = 'asc' as const
+const PREVIOUS_TRANSLATION_KEY = 'previous' as const
+const NEXT_TRANSLATION_KEY = 'next' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -24,8 +32,8 @@ export default async function CategoriesPage({
    const params = (await searchParams) ?? {}
    const query = parseCategoriesQuery(params)
    const [t, commonT] = await Promise.all([
-      getTranslations('adminCategories'),
-      getTranslations('common'),
+      getTranslations(MESSAGE_NAMESPACE.adminCategories),
+      getTranslations(MESSAGE_NAMESPACE.common),
    ])
    const categories = await prisma.category.findMany({
       select: {
@@ -38,7 +46,7 @@ export default async function CategoriesPage({
          isActive: true,
          _count: { select: { products: true } },
       },
-      orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
+      orderBy: [{ sortOrder: SORT_ASCENDING }, { title: SORT_ASCENDING }],
    })
 
    const flat: FlatCategory[] = categories.map((category) => ({
@@ -64,7 +72,7 @@ export default async function CategoriesPage({
       (query.page - 1) * CATEGORIES_PAGE_SIZE,
       query.page * CATEGORIES_PAGE_SIZE
    )
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
    return (
       <div className="space-y-4 py-5 sm:py-6">
@@ -72,6 +80,7 @@ export default async function CategoriesPage({
             tree={pageTree}
             flat={flat}
             visibleCount={visibleCount}
+            exportParams={params}
             sort={query.sort}
             hasActiveFilters={hasActiveCategoryFilters(query)}
          />
@@ -89,14 +98,14 @@ export default async function CategoriesPage({
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={buildCategoriesPageUrl(params, query.page - 1)}
                   >
-                     {commonT('previous')}
+                     {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </Link>
                ) : (
                   <span
                      aria-disabled="true"
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
-                     {commonT('previous')}
+                     {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </span>
                )}
                {query.page < totalPages ? (
@@ -104,14 +113,14 @@ export default async function CategoriesPage({
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={buildCategoriesPageUrl(params, query.page + 1)}
                   >
-                     {commonT('next')}
+                     {commonT(NEXT_TRANSLATION_KEY)}
                   </Link>
                ) : (
                   <span
                      aria-disabled="true"
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
-                     {commonT('next')}
+                     {commonT(NEXT_TRANSLATION_KEY)}
                   </span>
                )}
             </div>

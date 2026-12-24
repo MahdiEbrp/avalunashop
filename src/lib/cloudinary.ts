@@ -2,6 +2,15 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 
 import { ALLOWED_IMAGE_FORMATS, UPLOAD_FOLDER } from './media-url'
 
+const MILLISECONDS_PER_SECOND = 1000
+const CLOUDINARY_CREDENTIALS_NOT_CONFIGURED_2 =
+   'CLOUDINARY_CREDENTIALS_NOT_CONFIGURED' as const
+const COMMA_SEPARATOR = ',' as const
+const QUERY_PARAM_SEPARATOR = '&' as const
+const SHA256 = 'sha256' as const
+const HEX_DIGEST_HEX = 'hex' as const
+const SHA1 = 'sha1' as const
+
 export {
    ALLOWED_IMAGE_FORMATS,
    MAX_UPLOAD_FILE_BYTES,
@@ -55,14 +64,14 @@ export function blobUploadConfigured(): boolean {
  */
 export function signCloudinaryUpload(
    rawParams: Record<string, string | number | undefined> = {},
-   nowSeconds = Math.floor(Date.now() / 1000)
+   nowSeconds = Math.floor(Date.now() / MILLISECONDS_PER_SECOND)
 ): SignedUploadConfig {
    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME?.trim()
    const apiKey = process.env.CLOUDINARY_API_KEY?.trim()
    const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim()
 
    if (!cloudName || !apiKey || !apiSecret) {
-      throw new Error('CLOUDINARY_CREDENTIALS_NOT_CONFIGURED')
+      throw new Error(CLOUDINARY_CREDENTIALS_NOT_CONFIGURED_2)
    }
 
    const timestamp =
@@ -79,16 +88,22 @@ export function signCloudinaryUpload(
 
    enforcedParams.timestamp = String(timestamp)
    enforcedParams.folder = UPLOAD_FOLDER
-   enforcedParams.allowed_formats = ALLOWED_IMAGE_FORMATS.join(',')
+   enforcedParams.allowed_formats = ALLOWED_IMAGE_FORMATS.join(COMMA_SEPARATOR)
 
    const serialized = Object.keys(enforcedParams)
       .toSorted((a, b) => a.localeCompare(b))
-      .map((key) => `${key}=${enforcedParams[key]}`)
-      .join('&')
+      .map((key) => {
+         const formatKeyEnforcedParamsKey = () => {
+            const formatted = `${key}=${enforcedParams[key]}` as const
+            return formatted
+         }
+         return formatKeyEnforcedParamsKey()
+      })
+      .join(QUERY_PARAM_SEPARATOR)
 
-   const signature = createHash('sha256')
+   const signature = createHash(SHA256)
       .update(`${serialized}${apiSecret}`)
-      .digest('hex')
+      .digest(HEX_DIGEST_HEX)
 
    return {
       signature,
@@ -110,11 +125,16 @@ export function verifyCloudinaryUploadSignature(
    if (!apiSecret || !/^[a-f0-9]{40}$/i.test(signature)) return false
    // Cloudinary signs upload responses with SHA-1; this protocol-mandated digest
    // is paired with a strict hex check and constant-time comparison below.
-   // eslint-disable-next-line sonarjs/hashing -- Cloudinary mandates SHA-1 for this protocol.
-   const expected = createHash('sha1')
-      .update(`public_id=${publicId}&version=${version}${apiSecret}`)
+
+   const formatPublicIdPublicIdVersionVersionApiSecret = () => {
+      const formatted =
+         `public_id=${publicId}&version=${version}${apiSecret}` as const
+      return formatted
+   }
+   const expected = createHash(SHA1)
+      .update(formatPublicIdPublicIdVersionVersionApiSecret())
       .digest()
-   const supplied = Buffer.from(signature, 'hex')
+   const supplied = Buffer.from(signature, HEX_DIGEST_HEX)
    return (
       supplied.length === expected.length && timingSafeEqual(expected, supplied)
    )

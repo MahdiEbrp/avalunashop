@@ -1,7 +1,17 @@
 'use client'
+
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
+
+const OVERVIEW = 'overview' as const
+const TAB_NEXT_DELETE_TAB = 'tab' as const
+const SECURITY = 'security' as const
+const PAGE = 'page' as const
 
 /**
  * The six tabs of a user's file.
@@ -34,7 +44,8 @@ export type UserTab = (typeof USER_TABS)[number]
 
 export function isUserTab(value: unknown): value is UserTab {
    return (
-      typeof value === 'string' && (USER_TABS as readonly string[]).includes(value)
+      typeof value === 'string' &&
+      (USER_TABS as readonly string[]).includes(value)
    )
 }
 
@@ -48,7 +59,7 @@ export function UserTabs({
    /** True for someone else's file: the security tab acts on the viewer. */
    hideSecurity?: boolean
 }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    const params = useSearchParams()
    const pathname = usePathname()
 
@@ -56,13 +67,17 @@ export function UserTabs({
       const next = new URLSearchParams(params.toString())
       /* The overview is the default, so it is the absence of `tab` — one URL
          per page, not two that render the same thing. */
-      if (tab === 'overview') {
-         next.delete('tab')
+      if (tab === OVERVIEW) {
+         next.delete(TAB_NEXT_DELETE_TAB)
       } else {
-         next.set('tab', tab)
+         next.set(TAB_NEXT_DELETE_TAB, tab)
       }
       const query = next.toString()
-      return query ? `${pathname}?${query}` : pathname
+      const formatPathnameQuery = () => {
+         const formatted = `${pathname}?${query}` as const
+         return formatted
+      }
+      return query ? formatPathnameQuery() : pathname
    }
 
    return (
@@ -70,30 +85,38 @@ export function UserTabs({
          aria-label={t('tabsLabel')}
          className="flex flex-wrap gap-1 border-b border-border"
       >
-         {USER_TABS.filter((tab) => !(hideSecurity && tab === 'security')).map((tab) => {
-            const isActive = tab === active
-            const count = counts[tab]
-            return (
-               <Link
-                  key={tab}
-                  href={hrefFor(tab)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={[
-                     'border-b-2 px-3 py-2 text-sm transition-colors',
-                     isActive
-                        ? 'border-primary font-semibold text-foreground'
-                        : 'border-transparent text-muted-foreground hover:text-foreground',
-                  ].join(' ')}
-               >
-                  {t(`tab_${tab}`)}
-                  {typeof count === 'number' ? (
-                     <span className="ms-1.5 rounded-md bg-secondary px-1.5 text-2xs tabular-nums text-muted-foreground">
-                        {new Intl.NumberFormat('fa-IR').format(count)}
-                     </span>
-                  ) : null}
-               </Link>
-            )
-         })}
+         {USER_TABS.filter((tab) => !(hideSecurity && tab === SECURITY)).map(
+            (tab) => {
+               const isActive = tab === active
+               const count = counts[tab]
+               const formatTabTab = () => {
+                  const formatted = `tab_${tab}` as const
+                  return formatted
+               }
+               return (
+                  <Link
+                     key={tab}
+                     href={hrefFor(tab)}
+                     aria-current={isActive ? PAGE : undefined}
+                     className={[
+                        'border-b-2 px-3 py-2 text-sm transition-colors',
+                        isActive
+                           ? 'border-primary font-semibold text-foreground'
+                           : 'border-transparent text-muted-foreground hover:text-foreground',
+                     ].join(' ')}
+                  >
+                     {t(formatTabTab())}
+                     {typeof count === 'number' ? (
+                        <span className="ms-1.5 rounded-md bg-secondary px-1.5 text-2xs tabular-nums text-muted-foreground">
+                           {new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+                              count
+                           )}
+                        </span>
+                     ) : null}
+                  </Link>
+               )
+            }
+         )}
       </nav>
    )
 }

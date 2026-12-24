@@ -1,4 +1,5 @@
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { hashPassword, verifyPassword } from '@/lib/password'
 import {
    PASSWORD_MIN_LENGTH,
@@ -19,6 +20,25 @@ import { revokeSubjectSessions } from '@/lib/session-store'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
+
+const HTTP_OK_STATUS = 200
+const ADMIN_CHANGE_PASSWORD_2 = 'admin-change-password' as const
+const FAIL = 'fail' as const
+const HTTP_NOT_FOUND_STATUS = 404
+const USER_NOT_FOUND = 'USER NOT FOUND' as const
+const HTTP_FORBIDDEN_STATUS = 403
+const CURRENT_PASSWORD_WRONG_2 = 'CURRENT_PASSWORD_WRONG' as const
+const HTTP_BAD_REQUEST_STATUS = 400
+const PASSWORD_UNCHANGED_2 = 'PASSWORD_UNCHANGED' as const
+const ADMIN = 'admin' as const
+const USER_UPDATE_2 = 'USER_UPDATE' as const
+const USER_2 = 'User' as const
+const REDACTED = '[redacted]' as const
+const CHANGED = 'changed' as const
+const INVALID_PASSWORD_CHANGE_2 = 'INVALID_PASSWORD_CHANGE' as const
+const ADMIN_CHANGE_PASSWORD_3 = '[ADMIN_CHANGE_PASSWORD]' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
 
 /**
  * Change your own password, from the security tab.
@@ -43,9 +63,9 @@ import { ZodError, z } from 'zod'
 const bodySchema = z.object({
    /* Empty or absent on an account that has no password yet: there is nothing
       to prove, and the session is the only credential that exists. */
-   currentPassword: z.string().max(200).optional(),
-   newPassword: z.string().min(1).max(200),
-   confirmation: z.string().min(1).max(200),
+   currentPassword: z.string().max(HTTP_OK_STATUS).optional(),
+   newPassword: z.string().min(1).max(HTTP_OK_STATUS),
+   confirmation: z.string().min(1).max(HTTP_OK_STATUS),
 })
 
 const PROBLEM_MESSAGE: Record<PasswordProblem, string> = {
@@ -54,13 +74,13 @@ const PROBLEM_MESSAGE: Record<PasswordProblem, string> = {
    mismatch: 'PASSWORD_MISMATCH',
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    const actor = await requireAdminSelf(req)
    if (!actor) return forbidden()
 
    const limit = await consumeAll([
       {
-         key: limitKey('admin-change-password', clientIp(req), actor.id),
+         key: limitKey(ADMIN_CHANGE_PASSWORD_2, clientIp(req), actor.id),
          policy: ADMIN_WRITE_POLICY,
       },
    ])
@@ -73,7 +93,7 @@ export async function POST(req: Request) {
       if (problem) {
          return NextResponse.json(
             {
-               status: 'fail',
+               status: FAIL,
                message: PROBLEM_MESSAGE[problem],
                /* The form shows the rule rather than making the operator guess
                   what "too short" meant. */
@@ -87,7 +107,8 @@ export async function POST(req: Request) {
          where: { id: actor.id },
          select: { id: true, passwordHash: true },
       })
-      if (!account) return getErrorResponse(404, 'USER NOT FOUND')
+      if (!account)
+         return getErrorResponse(HTTP_NOT_FOUND_STATUS, USER_NOT_FOUND)
 
       if (account.passwordHash) {
          /* A replacement: the caller must prove the old secret. A stolen
@@ -99,7 +120,11 @@ export async function POST(req: Request) {
             input.currentPassword ?? '',
             account.passwordHash
          )
-         if (!valid) return getErrorResponse(403, 'CURRENT_PASSWORD_WRONG')
+         if (!valid)
+            return getErrorResponse(
+               HTTP_FORBIDDEN_STATUS,
+               CURRENT_PASSWORD_WRONG_2
+            )
 
          /* A password that equals the current one is not an error, but it is
             worth refusing: the UI offered this because the operator thinks it
@@ -108,12 +133,19 @@ export async function POST(req: Request) {
             input.newPassword,
             account.passwordHash
          )
-         if (same) return getErrorResponse(400, 'PASSWORD_UNCHANGED')
+         if (same)
+            return getErrorResponse(
+               HTTP_BAD_REQUEST_STATUS,
+               PASSWORD_UNCHANGED_2
+            )
       } else if (input.currentPassword) {
          /* No password to compare against, but one was supplied — a stale form
             or a client that ignored the "first password" state. Refusing keeps
             the two shapes from silently diverging. */
-         return getErrorResponse(403, 'CURRENT_PASSWORD_WRONG')
+         return getErrorResponse(
+            HTTP_FORBIDDEN_STATUS,
+            CURRENT_PASSWORD_WRONG_2
+         )
       }
 
       const passwordHash = await hashPassword(input.newPassword)
@@ -140,32 +172,44 @@ export async function POST(req: Request) {
 
          await recordAudit(tx, {
             actorId: actor.id,
-            actorRole: 'admin',
-            action: 'USER_UPDATE',
-            entityType: 'User',
+            actorRole: ADMIN,
+            action: USER_UPDATE_2,
+            entityType: USER_2,
             entityId: account.id,
-            changes: { passwordHash: { from: '[redacted]', to: '[redacted]' } },
+            changes: { passwordHash: { from: REDACTED, to: REDACTED } },
          })
       })
 
-      await revokeSubjectSessions('admin', account.id)
+      await revokeSubjectSessions(ADMIN, account.id)
 
       /* The only moment these exist. Nothing can regenerate them, and the row
          holds only digests — losing them here means the mailed reset link is
          the sole remaining way back in. */
       return NextResponse.json({
-         status: 'changed',
+         status: CHANGED,
          sessionsRevoked: true,
          recoveryCodes,
       })
    } catch (error) {
       if (error instanceof ZodError) {
-         return getErrorResponse(400, 'INVALID_PASSWORD_CHANGE', error)
+         return getErrorResponse(
+            HTTP_BAD_REQUEST_STATUS,
+            INVALID_PASSWORD_CHANGE_2,
+            error
+         )
       }
       if (error instanceof SyntaxError) {
-         return getErrorResponse(400, 'INVALID_PASSWORD_CHANGE')
+         return getErrorResponse(
+            HTTP_BAD_REQUEST_STATUS,
+            INVALID_PASSWORD_CHANGE_2
+         )
       }
-      console.error('[ADMIN_CHANGE_PASSWORD]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(ADMIN_CHANGE_PASSWORD_3, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

@@ -5,6 +5,7 @@ import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { supportsOptionColor } from '@/lib/admin/attributes'
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import {
    ArrowDownIcon,
@@ -16,13 +17,18 @@ import {
 import { createTranslator } from 'next-intl'
 import { useId } from 'react'
 
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_ATTRIBUTES = 'adminAttributes' as const
+const UNDERSCORE_SEPARATOR = '_' as const
+const PERCENT_SCALE = 100
+
 const t = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminAttributes',
+   namespace: ADMIN_ATTRIBUTES,
 })
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /** One row of the option list, as the editor holds it. */
 export interface OptionDraft {
@@ -65,10 +71,14 @@ export function deriveOptionValue(label: string): string {
       splits it into UTF-16 units and can produce two. */
    let folded = ''
    for (const char of label.trim().toLowerCase()) {
-      folded += OPTION_VALUE_CHAR.test(char) ? char : '_'
+      folded += OPTION_VALUE_CHAR.test(char) ? char : UNDERSCORE_SEPARATOR
    }
 
-   return folded.split('_').filter(Boolean).join('_').slice(0, 100)
+   return folded
+      .split(UNDERSCORE_SEPARATOR)
+      .filter(Boolean)
+      .join(UNDERSCORE_SEPARATOR)
+      .slice(0, PERCENT_SCALE)
 }
 
 interface OptionEditorProps {
@@ -128,9 +138,7 @@ export function OptionEditor({
             <p className="text-xs font-medium text-foreground">
                {t('optionsLabel')}
             </p>
-            <p className="text-2xs text-muted-foreground">
-               {t('optionsHint')}
-            </p>
+            <p className="text-2xs text-muted-foreground">{t('optionsHint')}</p>
          </div>
 
          {options.length === 0 ? (
@@ -144,9 +152,28 @@ export function OptionEditor({
                   const valueId = `${baseId}-value-${String(index)}`
                   const position = nf.format(index + 1)
 
+                  const formatNewStringIndex = () => {
+                     const formatted = `new-${String(index)}` as const
+                     return formatted
+                  }
+                  const formatTOptionMoveUpPosition = () => {
+                     const formatted =
+                        `${t('optionMoveUp')} ${position}` as const
+                     return formatted
+                  }
+                  const formatTOptionMoveDownPosition = () => {
+                     const formatted =
+                        `${t('optionMoveDown')} ${position}` as const
+                     return formatted
+                  }
+                  const formatTOptionRemovePosition = () => {
+                     const formatted =
+                        `${t('optionRemove')} ${position}` as const
+                     return formatted
+                  }
                   return (
                      <li
-                        key={option.id ?? `new-${String(index)}`}
+                        key={option.id ?? formatNewStringIndex()}
                         className="rounded-sm border border-border bg-card p-2.5"
                      >
                         <div className="flex items-start gap-2">
@@ -200,10 +227,11 @@ export function OptionEditor({
                                     value={option.value}
                                     disabled={disabled}
                                     maxLength={100}
-                                    onChange={(event) => { update(index, {
+                                    onChange={(event) => {
+                                       update(index, {
                                           value: event.target.value,
-                                       }); }
-                                    }
+                                       })
+                                    }}
                                  />
                               </div>
                            </div>
@@ -214,18 +242,27 @@ export function OptionEditor({
                                  size="icon"
                                  variant="ghost"
                                  disabled={disabled || index === 0}
-                                 aria-label={`${t('optionMoveUp')} ${position}`}
-                                 onClick={() => { move(index, -1); }}
+                                 aria-label={formatTOptionMoveUpPosition()}
+                                 onClick={() => {
+                                    move(index, -1)
+                                 }}
                               >
-                                 <ArrowUpIcon className="size-4" aria-hidden="true" />
+                                 <ArrowUpIcon
+                                    className="size-4"
+                                    aria-hidden="true"
+                                 />
                               </Button>
                               <Button
                                  type="button"
                                  size="icon"
                                  variant="ghost"
-                                 disabled={disabled || index === options.length - 1}
-                                 aria-label={`${t('optionMoveDown')} ${position}`}
-                                 onClick={() => { move(index, 1); }}
+                                 disabled={
+                                    disabled || index === options.length - 1
+                                 }
+                                 aria-label={formatTOptionMoveDownPosition()}
+                                 onClick={() => {
+                                    move(index, 1)
+                                 }}
                               >
                                  <ArrowDownIcon
                                     className="size-4"
@@ -238,10 +275,15 @@ export function OptionEditor({
                                  variant="ghost"
                                  className="text-destructive hover:text-destructive"
                                  disabled={disabled}
-                                 aria-label={`${t('optionRemove')} ${position}`}
-                                 onClick={() => { remove(index); }}
+                                 aria-label={formatTOptionRemovePosition()}
+                                 onClick={() => {
+                                    remove(index)
+                                 }}
                               >
-                                 <Trash2Icon className="size-4" aria-hidden="true" />
+                                 <Trash2Icon
+                                    className="size-4"
+                                    aria-hidden="true"
+                                 />
                               </Button>
                            </div>
                         </div>
@@ -262,8 +304,9 @@ export function OptionEditor({
                               <ColorPicker
                                  value={option.colorCode ?? ''}
                                  disabled={disabled}
-                                 onChange={(hex: string) => { update(index, { colorCode: hex || null }); }
-                                 }
+                                 onChange={(hex: string) => {
+                                    update(index, { colorCode: hex || null })
+                                 }}
                               />
                            </div>
                         ) : null}
@@ -278,7 +321,9 @@ export function OptionEditor({
             size="sm"
             variant="outline"
             disabled={disabled}
-            onClick={() => { onChange([...options, emptyOption()]); }}
+            onClick={() => {
+               onChange([...options, emptyOption()])
+            }}
          >
             <PlusIcon className="me-1.5 size-4" aria-hidden="true" />
             {t('optionAdd')}

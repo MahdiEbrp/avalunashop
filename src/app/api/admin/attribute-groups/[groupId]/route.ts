@@ -1,9 +1,31 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
+
+const PAIR_COUNT = 2
+const LIMIT_60 = 60
+const MILLISECONDS_PER_SECOND = 1000
+const AT_LEAST_ONE_FIELD_IS_REQUIRED = 'At least one field is required' as const
+const CODE = 'code' as const
+const P2002_2 = 'P2002' as const
+const P2025_2 = 'P2025' as const
+const ATTRIBUTE_GROUPS = 'attribute-groups' as const
+const READ = 'read' as const
+const ATTRIBUTE_GROUP_NOT_FOUND_2 = 'ATTRIBUTE_GROUP_NOT_FOUND' as const
+const SORT_ASCENDING = 'asc' as const
+const ADMIN_ATTRIBUTE_GROUP_GET_2 = '[ADMIN_ATTRIBUTE_GROUP_GET]' as const
+const ATTRIBUTE_GROUP_READ_FAILED_2 = 'ATTRIBUTE_GROUP_READ_FAILED' as const
+const WRITE = 'write' as const
+const INVALID_ATTRIBUTE_GROUP_2 = 'INVALID_ATTRIBUTE_GROUP' as const
+const ATTRIBUTE_GROUP_NAME_EXISTS_2 = 'ATTRIBUTE_GROUP_NAME_EXISTS' as const
+const ADMIN_ATTRIBUTE_GROUP_PATCH_2 = '[ADMIN_ATTRIBUTE_GROUP_PATCH]' as const
+const ATTRIBUTE_GROUP_UPDATE_FAILED_2 = 'ATTRIBUTE_GROUP_UPDATE_FAILED' as const
+const ADMIN_ATTRIBUTE_GROUP_DELETE_2 = '[ADMIN_ATTRIBUTE_GROUP_DELETE]' as const
+const ATTRIBUTE_GROUP_DELETE_FAILED_2 = 'ATTRIBUTE_GROUP_DELETE_FAILED' as const
 
 /**
  * `/api/admin/attribute-groups/[groupId]`
@@ -17,36 +39,44 @@ import { ZodError, z } from 'zod'
 
 const patchSchema = z
    .object({
-      name: z.string().trim().min(2).max(60).optional(),
-      sortOrder: z.number().int().min(0).max(1000).optional(),
+      name: z.string().trim().min(PAIR_COUNT).max(LIMIT_60).optional(),
+      sortOrder: z
+         .number()
+         .int()
+         .min(0)
+         .max(MILLISECONDS_PER_SECOND)
+         .optional(),
       isActive: z.boolean().optional(),
    })
    .refine((value) => Object.keys(value).length > 0, {
-      message: 'At least one field is required',
+      message: AT_LEAST_ONE_FIELD_IS_REQUIRED,
    })
 
 const isUniqueViolation = (error: unknown): boolean =>
    typeof error === 'object' &&
    error !== null &&
-   'code' in error &&
-   error.code === 'P2002'
+   CODE in error &&
+   error.code === P2002_2
 
 const isNotFound = (error: unknown): boolean =>
    typeof error === 'object' &&
    error !== null &&
-   'code' in error &&
-   error.code === 'P2025'
+   CODE in error &&
+   error.code === P2025_2
 
-interface RouteContext { params: Promise<{ groupId?: string }> }
+interface RouteContext {
+   params: Promise<{ groupId?: string }>
+}
 
 export async function GET(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'attribute-groups', 'read'))) return forbidden()
+   if (!(await requirePermission(req, ATTRIBUTE_GROUPS, READ)))
+      return forbidden()
 
    try {
       const { groupId } = await context.params
       if (!groupId) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_GROUP_NOT_FOUND' },
+            { message: ATTRIBUTE_GROUP_NOT_FOUND_2 },
             { status: 400 }
          )
       }
@@ -66,36 +96,37 @@ export async function GET(req: Request, context: RouteContext) {
                   type: true,
                   _count: { select: { values: true } },
                },
-               orderBy: { name: 'asc' },
+               orderBy: { name: SORT_ASCENDING },
             },
          },
       })
 
       if (!group) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_GROUP_NOT_FOUND' },
+            { message: ATTRIBUTE_GROUP_NOT_FOUND_2 },
             { status: 404 }
          )
       }
 
       return NextResponse.json(group)
    } catch (error) {
-      console.error('[ADMIN_ATTRIBUTE_GROUP_GET]', error)
+      console.error(ADMIN_ATTRIBUTE_GROUP_GET_2, error)
       return NextResponse.json(
-         { message: 'ATTRIBUTE_GROUP_READ_FAILED' },
+         { message: ATTRIBUTE_GROUP_READ_FAILED_2 },
          { status: 500 }
       )
    }
 }
 
-export async function PATCH(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'attribute-groups', 'write'))) return forbidden()
+async function PATCHImpl(req: Request, context: RouteContext) {
+   if (!(await requirePermission(req, ATTRIBUTE_GROUPS, WRITE)))
+      return forbidden()
 
    try {
       const { groupId } = await context.params
       if (!groupId) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_GROUP_NOT_FOUND' },
+            { message: ATTRIBUTE_GROUP_NOT_FOUND_2 },
             { status: 400 }
          )
       }
@@ -114,38 +145,39 @@ export async function PATCH(req: Request, context: RouteContext) {
    } catch (error) {
       if (error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_ATTRIBUTE_GROUP' },
+            { message: INVALID_ATTRIBUTE_GROUP_2 },
             { status: 422 }
          )
       }
       if (isUniqueViolation(error)) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_GROUP_NAME_EXISTS' },
+            { message: ATTRIBUTE_GROUP_NAME_EXISTS_2 },
             { status: 409 }
          )
       }
       if (isNotFound(error)) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_GROUP_NOT_FOUND' },
+            { message: ATTRIBUTE_GROUP_NOT_FOUND_2 },
             { status: 404 }
          )
       }
-      console.error('[ADMIN_ATTRIBUTE_GROUP_PATCH]', error)
+      console.error(ADMIN_ATTRIBUTE_GROUP_PATCH_2, error)
       return NextResponse.json(
-         { message: 'ATTRIBUTE_GROUP_UPDATE_FAILED' },
+         { message: ATTRIBUTE_GROUP_UPDATE_FAILED_2 },
          { status: 500 }
       )
    }
 }
 
-export async function DELETE(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'attribute-groups', 'write'))) return forbidden()
+async function DELETEImpl(req: Request, context: RouteContext) {
+   if (!(await requirePermission(req, ATTRIBUTE_GROUPS, WRITE)))
+      return forbidden()
 
    try {
       const { groupId } = await context.params
       if (!groupId) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_GROUP_NOT_FOUND' },
+            { message: ATTRIBUTE_GROUP_NOT_FOUND_2 },
             { status: 400 }
          )
       }
@@ -170,14 +202,17 @@ export async function DELETE(req: Request, context: RouteContext) {
    } catch (error) {
       if (isNotFound(error)) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_GROUP_NOT_FOUND' },
+            { message: ATTRIBUTE_GROUP_NOT_FOUND_2 },
             { status: 404 }
          )
       }
-      console.error('[ADMIN_ATTRIBUTE_GROUP_DELETE]', error)
+      console.error(ADMIN_ATTRIBUTE_GROUP_DELETE_2, error)
       return NextResponse.json(
-         { message: 'ATTRIBUTE_GROUP_DELETE_FAILED' },
+         { message: ATTRIBUTE_GROUP_DELETE_FAILED_2 },
          { status: 500 }
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

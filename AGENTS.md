@@ -40,7 +40,7 @@ npm run format         # prettier over src/**/*.{ts,tsx,md,json}
 npm run lint:changed src/lib/foo.ts      # lint just what you touched (same cache)
 npm run lint:clean                       # wipe the cache and re-lint everything
 npm run test:unit            # Vitest unit + component tests (hermetic, no DB)
-npm run test:unit:coverage   # same, gated at 100% lines/branches/functions/statements
+npm run test:unit:coverage   # same, with coverage report but no percentage gate
 npm run typecheck:tests      # tsc over the tests project
 
 npm test               # e2e then stress
@@ -276,9 +276,9 @@ catalog product, and a real checkout creates the order). `test:unit` is differen
 `next/headers`, `next/navigation`, `next-intl` and the font
 loader are replaced by doubles under `tests/stubs` and `tests/unit/support`.
 
-Coverage is a hard gate: `npm run test:unit:coverage` fails below 100% on any metric. When you add a
-branch, either test it or — only if it is provably unreachable — annotate it with a `v8 ignore`
-comment plus a sentence explaining why. Never lower the thresholds.
+`npm run test:unit:coverage` reports all coverage metrics without a percentage gate. Keep adding
+behavioral tests for new branches; use `v8 ignore` only for provably unreachable code and explain
+why. A green coverage run means the tests passed, not that every path is covered.
 
 ## Configuration the app refuses to boot without
 

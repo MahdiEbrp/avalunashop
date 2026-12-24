@@ -8,6 +8,8 @@ import {
    startOfYear,
 } from 'date-fns-jalali'
 
+const DATE_LLLL_FORMAT = 'LLLL' as const
+
 interface GraphData {
    name: string
    total: number
@@ -37,7 +39,7 @@ export const getGraphRevenue = async (): Promise<GraphData[]> => {
       start: yearStart,
       end: endOfYear(now),
    }).map((month, index) => ({
-      name: format(month, 'LLLL'),
+      name: format(month, DATE_LLLL_FORMAT),
       total: monthlyRevenue[index],
    }))
 }

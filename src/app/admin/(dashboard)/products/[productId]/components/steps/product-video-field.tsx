@@ -10,6 +10,7 @@ import {
    FormMessage,
 } from '@/components/admin/ui/form'
 import { Input } from '@/components/admin/ui/input'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import {
    MAX_VIDEO_BYTES,
    VIDEO_CONTENT_TYPES,
@@ -22,11 +23,21 @@ import type { UseFormReturn } from 'react-hook-form'
 
 import type { ProductFormValues } from '../wizard-schema'
 
+const VIDEO_URL = 'videoUrl' as const
+const UPLOADING = 'uploading' as const
+const VIDEO_MP4 = 'video/mp4' as const
+const MP4_FILE_TYPE_VIDEO_MP4 = 'mp4' as const
+const WEBM = 'webm' as const
+const HYPHEN_SEPARATOR = '-' as const
+const PUBLIC = 'public' as const
+const API_ADMIN_UPLOADS_BLOB = '/api/admin/uploads/blob' as const
+const UNSAFE_VIDEO_URL_2 = 'UNSAFE_VIDEO_URL' as const
+
 export function ProductVideoField({
    form,
    disabled,
 }: Readonly<{ form: UseFormReturn<ProductFormValues>; disabled: boolean }>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
    const [uploading, setUploading] = useState(false)
    return (
       <FormField
@@ -53,36 +64,45 @@ export function ProductVideoField({
                            ) ||
                            !/\.(?:mp4|webm)$/i.test(file.name)
                         ) {
-                           form.setError('videoUrl', {
+                           form.setError(VIDEO_URL, {
                               message: t('videoFailed'),
                            })
                            return
                         }
                         void (async () => {
                            const previousUrl = field.value
-                           field.onChange('uploading')
+                           field.onChange(UPLOADING)
                            setUploading(true)
-                           form.clearErrors('videoUrl')
+                           form.clearErrors(VIDEO_URL)
                            try {
                               const extension =
-                                 file.type === 'video/mp4' ? 'mp4' : 'webm'
-                              const id = crypto.randomUUID().replaceAll('-', '')
+                                 file.type === VIDEO_MP4
+                                    ? MP4_FILE_TYPE_VIDEO_MP4
+                                    : WEBM
+                              const id = crypto
+                                 .randomUUID()
+                                 .replaceAll(HYPHEN_SEPARATOR, '')
+                              const formatAvalunashopVideosIdExtension = () => {
+                                 const formatted =
+                                    `avalunashop/videos/${id}.${extension}` as const
+                                 return formatted
+                              }
                               const result = await upload(
-                                 `avalunashop/videos/${id}.${extension}`,
+                                 formatAvalunashopVideosIdExtension(),
                                  file,
                                  {
-                                    access: 'public',
-                                    handleUploadUrl: '/api/admin/uploads/blob',
+                                    access: PUBLIC,
+                                    handleUploadUrl: API_ADMIN_UPLOADS_BLOB,
                                     contentType: file.type,
                                     multipart: true,
                                  }
                               )
                               if (!isSafeVideoUrl(result.url))
-                                 throw new Error('UNSAFE_VIDEO_URL')
+                                 throw new Error(UNSAFE_VIDEO_URL_2)
                               field.onChange(result.url)
                            } catch {
                               field.onChange(previousUrl)
-                              form.setError('videoUrl', {
+                              form.setError(VIDEO_URL, {
                                  message: t('videoFailed'),
                               })
                            } finally {
@@ -114,7 +134,7 @@ export function ProductVideoField({
                         disabled={disabled || uploading}
                         onClick={() => {
                            field.onChange(null)
-                           form.clearErrors('videoUrl')
+                           form.clearErrors(VIDEO_URL)
                         }}
                      >
                         {t('videoRemove')}

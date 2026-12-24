@@ -3,8 +3,13 @@
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { Modal } from '@/components/admin/ui/modal'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
+
+const CONTRACT_ENTER = 'Enter' as const
+const CONTRACT_CANCEL = 'cancel' as const
+const CONTRACT_CREATE = 'create' as const
 
 interface QuickCreateModalProps {
    title: string
@@ -40,8 +45,8 @@ export function QuickCreateModal({
    submitLabel,
    minLength = 1,
 }: Readonly<QuickCreateModalProps>) {
-   const t = useTranslations('adminProducts')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const [value, setValue] = useState('')
    const [submitting, setSubmitting] = useState(false)
 
@@ -73,19 +78,24 @@ export function QuickCreateModal({
       >
          <div className="space-y-4">
             <div className="space-y-1.5">
-               <label className="text-sm font-medium" htmlFor="quick-create-title">
+               <label
+                  className="text-sm font-medium"
+                  htmlFor="quick-create-title"
+               >
                   {fieldLabel ?? t('quickCreateTitleLabel')}
                </label>
                <Input
                   id="quick-create-title"
                   value={value}
                   disabled={submitting}
-                  placeholder={fieldPlaceholder ?? t('quickCreateTitlePlaceholder')}
+                  placeholder={
+                     fieldPlaceholder ?? t('quickCreateTitlePlaceholder')
+                  }
                   onChange={(event) => {
                      setValue(event.target.value)
                   }}
                   onKeyDown={(event) => {
-                     if (event.key === 'Enter') {
+                     if (event.key === CONTRACT_ENTER) {
                         event.preventDefault()
                         void handleSubmit()
                      }
@@ -99,7 +109,7 @@ export function QuickCreateModal({
                   disabled={submitting}
                   onClick={handleClose}
                >
-                  {commonT('cancel')}
+                  {commonT(CONTRACT_CANCEL)}
                </Button>
                <Button
                   type="button"
@@ -108,7 +118,7 @@ export function QuickCreateModal({
                      void handleSubmit()
                   }}
                >
-                  {submitLabel ?? commonT('create')}
+                  {submitLabel ?? commonT(CONTRACT_CREATE)}
                </Button>
             </div>
          </div>

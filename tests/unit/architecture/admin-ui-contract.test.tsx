@@ -68,6 +68,27 @@ describe('admin UI architecture contract', () => {
       }
    })
 
+   it('uses the shared accessible empty state for the nine remaining admin lists', () => {
+      const lists = [
+         'gateways/page.tsx',
+         'shipping/page.tsx',
+         'tax/page.tsx',
+         'notifications/page.tsx',
+         'blogs/page.tsx',
+         'contact-inquiries/page.tsx',
+         'tickets/components/table.tsx',
+         'banners/components/table.tsx',
+         'users/components/table.tsx',
+      ]
+      for (const file of lists) {
+         const source = readRepoFile(`src/app/admin/(dashboard)/${file}`)
+         expect(source).toContain('AdminEmptyState')
+         expect(source).toContain('<AdminEmptyState')
+         expect(source).not.toMatch(/function\s+EmptyState\s*\(/)
+         expect(source).not.toContain('border border-dashed')
+      }
+   })
+
    it('routes media through the shared picker and keeps the library in navigation and command search', () => {
       const mediaForms = [
          'src/app/admin/(dashboard)/banners/components/banner-form-fields.tsx',
@@ -98,9 +119,10 @@ describe('admin UI architecture contract', () => {
       expect(library).toContain('endpoint="/api/admin/media/export"')
       expect(library).toContain('filename="media-library.csv"')
       expect(library).toContain('params={exportParams}')
-      expect(library).toContain("unused: unused ? '1' : undefined")
+      expect(library).toContain('unused: unused ? VALUE_1 : undefined')
+      expect(library).toContain("const VALUE_1 = '1'")
       expect(library).toContain(
-         'minBytes: large ? String(1024 * 1024) : undefined'
+         'String(BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE)'
       )
    })
 })

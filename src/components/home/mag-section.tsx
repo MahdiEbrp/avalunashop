@@ -1,14 +1,23 @@
 import { SectionHeader } from '@/components/ui/section-header'
+import {
+   ARTICLE_FEATURED_SIZES,
+   ARTICLE_STANDARD_SIZES,
+   DATE_MONTH_LONG,
+   DATE_PART_NUMERIC,
+   STOREFRONT_MESSAGE_NAMESPACE,
+   STORE_LOCALE,
+} from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import type { MagArticle } from '@/types/home'
 import { ArrowLeftIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import Link from 'next/link'
 
-const jalaliDate = new Intl.DateTimeFormat('fa-IR', {
-   year: 'numeric',
-   month: 'long',
-   day: 'numeric',
+const jalaliDate = new Intl.DateTimeFormat(STORE_LOCALE, {
+   year: DATE_PART_NUMERIC,
+   month: DATE_MONTH_LONG,
+   day: DATE_PART_NUMERIC,
 })
 
 /** «آی‌والا مگ»-style magazine rail — fed by the published `Blog` table. */
@@ -27,6 +36,7 @@ export function MagSection({
    ariaLabel: string
    className?: string
 }>) {
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.storefrontAssets)
    if (articles.length === 0) return null
 
    return (
@@ -58,8 +68,8 @@ export function MagSection({
                         fill
                         sizes={
                            index === 0
-                              ? '(min-width: 1024px) 50vw, 100vw'
-                              : '(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw'
+                              ? ARTICLE_FEATURED_SIZES
+                              : ARTICLE_STANDARD_SIZES
                         }
                         className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
                      />
@@ -87,7 +97,7 @@ export function MagSection({
                         </span>
                      ) : null}
                      <span className="mt-auto inline-flex items-center gap-1 pt-1 text-xs font-semibold text-digikala">
-                        ادامه مطلب
+                        {t('readMore')}
                         <ArrowLeftIcon className="h-3 w-3" aria-hidden="true" />
                      </span>
                   </span>

@@ -28,6 +28,7 @@ import {
    call,
    json,
    mockUserReads,
+   orderJson,
    prismaMock,
    silenceConsole,
    statusOf,
@@ -516,7 +517,7 @@ describe('health rate limit, admin user session revocation, and banned-user guar
          statusOf(cartPOST(json({ productId: 'p1', count: 1 }, USER)))
       ).resolves.toBe(403)
       await expect(
-         statusOf(ordersPOST(json({ addressId: 'ad1' }, USER)))
+         statusOf(ordersPOST(orderJson({ addressId: 'ad1' }, USER)))
       ).resolves.toBe(403)
       await expect(
          statusOf(tabapayPOST(json({ orderId: 'ord1' }, USER)))
@@ -551,10 +552,10 @@ describe('health rate limit, admin user session revocation, and banned-user guar
 
       /* Exhaust CHECKOUT_POLICY (10/min) on ordersPOST and tabapayPOST */
       for (let i = 0; i < 9; i += 1) {
-         await ordersPOST(json({ addressId: 'ad1' }, USER))
+         await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
       }
       await expect(
-         statusOf(ordersPOST(json({ addressId: 'ad1' }, USER)))
+         statusOf(ordersPOST(orderJson({ addressId: 'ad1' }, USER)))
       ).resolves.toBe(429)
 
       for (let i = 0; i < 9; i += 1) {

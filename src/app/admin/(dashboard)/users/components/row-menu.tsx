@@ -1,4 +1,5 @@
 'use client'
+
 import { Button } from '@/components/admin/ui/button'
 import {
    DropdownMenu,
@@ -7,6 +8,7 @@ import {
    DropdownMenuSeparator,
    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import {
    BanIcon,
    EyeIcon,
@@ -17,6 +19,19 @@ import {
 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
+
+const UNBAN_2 = 'unban' as const
+const BAN_CONST_FORMAT_DETAIL_HREF_TA = 'ban' as const
+
+const OWNER = 'owner' as const
+const VIEW = 'view' as const
+const EDIT = 'edit' as const
+const RESEND = 'resend' as const
+const ERASE = 'erase' as const
+const BAN_ACTIONS_INCLUDES_BAN = 'ban' as const
+const UNBAN = 'unban' as const
+const ACTION_UNBAN = 'actionUnban' as const
+const ACTION_BAN = 'actionBan' as const
 
 /**
  * What can be done to one row.
@@ -33,12 +48,7 @@ import Link from 'next/link'
  * may do, not what exists.
  */
 export type UserRowAction =
-   | 'view'
-   | 'edit'
-   | 'ban'
-   | 'unban'
-   | 'resend'
-   | 'erase'
+   'view' | 'edit' | 'ban' | 'unban' | 'resend' | 'erase'
 
 export function UserRowMenu({
    id,
@@ -51,14 +61,39 @@ export function UserRowMenu({
    isBanned: boolean
    actions: UserRowAction[]
 }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    if (actions.length === 0) return null
 
+   const formatAdminUsersOwnersEncodeUricomponentId = () => {
+      const formatted = `/admin/users/owners/${encodeURIComponent(id)}` as const
+      return formatted
+   }
+   const formatAdminUsersEncodeUricomponentId = () => {
+      const formatted = `/admin/users/${encodeURIComponent(id)}` as const
+      return formatted
+   }
    const detailHref =
-      type === 'owner'
-         ? `/admin/users/owners/${encodeURIComponent(id)}`
-         : `/admin/users/${encodeURIComponent(id)}`
+      type === OWNER
+         ? formatAdminUsersOwnersEncodeUricomponentId()
+         : formatAdminUsersEncodeUricomponentId()
 
+   const formatDetailHrefTabAccess = () => {
+      const formatted = `${detailHref}?tab=access` as const
+      return formatted
+   }
+   const formatDetailHrefTabSecurity = () => {
+      const formatted = `${detailHref}?tab=security` as const
+      return formatted
+   }
+   const formatDetailHrefTabAccessIntentErase = () => {
+      const formatted = `${detailHref}?tab=access&intent=erase` as const
+      return formatted
+   }
+   const formatDetailHrefTabAccessIntentIsBannedUnbanBa = () => {
+      const formatted =
+         `${detailHref}?tab=access&intent=${isBanned ? UNBAN_2 : BAN_CONST_FORMAT_DETAIL_HREF_TA}` as const
+      return formatted
+   }
    return (
       <DropdownMenu>
          <DropdownMenuTrigger asChild>
@@ -72,7 +107,7 @@ export function UserRowMenu({
             </Button>
          </DropdownMenuTrigger>
          <DropdownMenuContent align="end" className="w-48">
-            {actions.includes('view') ? (
+            {actions.includes(VIEW) ? (
                <DropdownMenuItem asChild>
                   <Link href={detailHref}>
                      <EyeIcon className="size-4" />
@@ -80,28 +115,28 @@ export function UserRowMenu({
                   </Link>
                </DropdownMenuItem>
             ) : null}
-            {actions.includes('edit') ? (
+            {actions.includes(EDIT) ? (
                <DropdownMenuItem asChild>
-                  <Link href={`${detailHref}?tab=access`}>
+                  <Link href={formatDetailHrefTabAccess()}>
                      <ShieldCheckIcon className="size-4" />
                      {t('actionEdit')}
                   </Link>
                </DropdownMenuItem>
             ) : null}
-            {actions.includes('resend') ? (
+            {actions.includes(RESEND) ? (
                <DropdownMenuItem asChild>
-                  <Link href={`${detailHref}?tab=security`}>
+                  <Link href={formatDetailHrefTabSecurity()}>
                      <SendIcon className="size-4" />
                      {t('actionResend')}
                   </Link>
                </DropdownMenuItem>
             ) : null}
-            {actions.includes('erase') ? (
+            {actions.includes(ERASE) ? (
                <>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
                      <Link
-                        href={`${detailHref}?tab=access&intent=erase`}
+                        href={formatDetailHrefTabAccessIntentErase()}
                         className="text-destructive"
                      >
                         <Trash2Icon className="size-4" />
@@ -110,18 +145,17 @@ export function UserRowMenu({
                   </DropdownMenuItem>
                </>
             ) : null}
-            {actions.includes('ban') || actions.includes('unban') ? (
+            {actions.includes(BAN_ACTIONS_INCLUDES_BAN) ||
+            actions.includes(UNBAN) ? (
                <>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
                      <Link
-                        href={`${detailHref}?tab=access&intent=${isBanned ? 'unban' : 'ban'}`}
-                        className={
-                           isBanned ? undefined : 'text-destructive'
-                        }
+                        href={formatDetailHrefTabAccessIntentIsBannedUnbanBa()}
+                        className={isBanned ? undefined : 'text-destructive'}
                      >
                         <BanIcon className="size-4" />
-                        {t(isBanned ? 'actionUnban' : 'actionBan')}
+                        {t(isBanned ? ACTION_UNBAN : ACTION_BAN)}
                      </Link>
                   </DropdownMenuItem>
                </>

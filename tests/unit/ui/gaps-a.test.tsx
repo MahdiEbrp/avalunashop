@@ -4,11 +4,10 @@ import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/compon
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { widgetState } from '../../stubs/next-cloudinary'
 import { last } from '../support/assert'
 import {
-   installCloudinaryUpload,
-   verifiedCloudinaryResult,
+   finishSignedImageUpload,
+   stubSignedImageUpload,
 } from '../support/cloudinary-upload'
 import { routerMock } from '../support/navigation'
 import { noop } from '../support/noop'
@@ -305,15 +304,24 @@ describe('product form image field', () => {
    }
 
    it('appends an uploaded image and removes it', async () => {
-      installCloudinaryUpload(
-         'https://res.cloudinary.com/demo/image/upload/v1/new.png'
-      )
       await openStepViaReview(1)
 
-      await act(() => widgetState.onSuccess?.(verifiedCloudinaryResult))
+      const register = stubSignedImageUpload(
+         'https://res.cloudinary.com/demo/image/upload/v1/new.png'
+      )
+      act(() => {
+         finishSignedImageUpload('avalunashop/new')
+      })
+      await waitFor(() => {
+         expect(register).toHaveBeenCalledWith(
+            '/api/admin/media/register',
+            expect.objectContaining({ method: 'POST' })
+         )
+      })
 
       const remove = await screen.findByRole('button', { name: 'حذف تصویر' })
       fireEvent.click(remove)
+      vi.unstubAllGlobals()
 
       expect(
          screen.getByRole('heading', { name: 'ویرایش محصول' })

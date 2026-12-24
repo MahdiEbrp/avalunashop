@@ -1,9 +1,14 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import type { VariantOption, VariantSelection } from '@/types/product'
 import { CheckIcon } from 'lucide-react'
 import type { CSSProperties } from 'react'
+
+const CONTRACT_RADIOGROUP = 'radiogroup' as const
+const CONTRACT_ARROWLEFT = 'ArrowLeft' as const
+const CONTRACT_ARROWRIGHT = 'ArrowRight' as const
 
 /**
  * Controlled variant picker (رنگ/سایز/…). Rendered only when a product
@@ -36,7 +41,7 @@ export function VariantSelector({
             return (
                <fieldset
                   key={option.id}
-                  role={isColor ? undefined : 'radiogroup'}
+                  role={isColor ? undefined : CONTRACT_RADIOGROUP}
                   aria-label={option.label}
                   className="flex flex-col gap-2"
                >
@@ -61,11 +66,11 @@ export function VariantSelector({
                            (entry) => entry.id === selected
                         )
                         let nextIndex: number | null = null
-                        if (event.key === 'ArrowLeft') {
+                        if (event.key === CONTRACT_ARROWLEFT) {
                            nextIndex =
                               (currentIndex - 1 + available.length) %
                               available.length
-                        } else if (event.key === 'ArrowRight') {
+                        } else if (event.key === CONTRACT_ARROWRIGHT) {
                            nextIndex = (currentIndex + 1) % available.length
                         }
                         if (nextIndex === null) return
@@ -85,7 +90,7 @@ export function VariantSelector({
 
                         if (isColor) {
                            return (
-                              <button
+                              <ButtonBase
                                  key={entry.id}
                                  type="button"
                                  role="radio"
@@ -95,7 +100,10 @@ export function VariantSelector({
                                  title={entry.label}
                                  disabled={!entry.available}
                                  onClick={() => {
-                                    onChange({ ...value, [option.id]: entry.id })
+                                    onChange({
+                                       ...value,
+                                       [option.id]: entry.id,
+                                    })
                                  }}
                                  className={cn(
                                     common,
@@ -103,7 +111,9 @@ export function VariantSelector({
                                     isSelected &&
                                        'ring-2 ring-digikala ring-offset-2 ring-offset-card'
                                  )}
-                                 style={{ '--swatch': entry.hex } as CSSProperties}
+                                 style={
+                                    { '--swatch': entry.hex } as CSSProperties
+                                 }
                               >
                                  {isSelected ? (
                                     <CheckIcon
@@ -111,12 +121,12 @@ export function VariantSelector({
                                        className="h-4 w-4 text-white drop-shadow"
                                     />
                                  ) : null}
-                              </button>
+                              </ButtonBase>
                            )
                         }
 
                         return (
-                           <button
+                           <ButtonBase
                               key={entry.id}
                               type="button"
                               role="radio"
@@ -137,7 +147,7 @@ export function VariantSelector({
                               )}
                            >
                               {entry.label}
-                           </button>
+                           </ButtonBase>
                         )
                      })}
                   </div>

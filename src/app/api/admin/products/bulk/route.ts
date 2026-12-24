@@ -1,10 +1,33 @@
 import { recordAudit } from '@/lib/audit'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+
+const PERSIAN_REGION_LOCALE = 'fa-IR' as const
+const PUBLISH = 'publish' as const
+const UNPUBLISH = 'unpublish' as const
+const PRODUCTS = 'products' as const
+const WRITE = 'write' as const
+const ADMIN = 'admin' as const
+const PRODUCT_PUBLISH_2 = 'PRODUCT_PUBLISH' as const
+const PRODUCT_UNPUBLISH_2 = 'PRODUCT_UNPUBLISH' as const
+const PRODUCT = 'Product' as const
+const BULK = 'bulk' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_api_admin_products_bulk_route' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * Bulk state changes for the products table.
@@ -25,16 +48,18 @@ const BULK_LIMIT = 200
 const bulkSchema = z.object({
    ids: z
       .array(z.string().min(1))
-      .min(1, 'حداقل یک محصول باید انتخاب شود')
+      .min(1, runtimeT('z_min_1_minLine28'))
       .max(
          BULK_LIMIT,
-         `حداکثر ${BULK_LIMIT.toLocaleString('fa-IR')} محصول در هر عملیات`
+         runtimeT('z_min_1_min_1_maxLine31', {
+            value0: BULK_LIMIT.toLocaleString(PERSIAN_REGION_LOCALE),
+         })
       ),
-   action: z.enum(['publish', 'unpublish']),
+   action: z.enum([PUBLISH, UNPUBLISH]),
 })
 
-export async function POST(req: Request) {
-   const admin = await requirePermission(req, 'products', 'write')
+async function POSTImpl(req: Request) {
+   const admin = await requirePermission(req, PRODUCTS, WRITE)
    if (!admin) return forbidden()
 
    let body: unknown
@@ -42,7 +67,7 @@ export async function POST(req: Request) {
       body = await req.json()
    } catch {
       return NextResponse.json(
-         { error: 'بدنهٔ درخواست معتبر نیست' },
+         { error: runtimeT('errorLine45') },
          { status: 400 }
       )
    }
@@ -63,7 +88,7 @@ export async function POST(req: Request) {
    }
 
    const { ids, action } = parsed.data
-   const nextAvailable = action === 'publish'
+   const nextAvailable = action === PUBLISH
 
    /* Read the rows we are about to touch. Two reasons this is not a single
       `updateMany`: the ids may include a product deleted between the click and
@@ -97,14 +122,14 @@ export async function POST(req: Request) {
       for (const row of changing) {
          await recordAudit(tx, {
             actorId: admin.id,
-            actorRole: 'admin',
-            action: nextAvailable ? 'PRODUCT_PUBLISH' : 'PRODUCT_UNPUBLISH',
-            entityType: 'Product',
+            actorRole: ADMIN,
+            action: nextAvailable ? PRODUCT_PUBLISH_2 : PRODUCT_UNPUBLISH_2,
+            entityType: PRODUCT,
             entityId: row.id,
             changes: {
                isAvailable: { from: row.isAvailable, to: nextAvailable },
             },
-            metadata: { via: 'bulk' },
+            metadata: { via: BULK },
          })
       }
    })
@@ -120,3 +145,5 @@ export async function POST(req: Request) {
       skipped: ids.length - existing.length,
    })
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

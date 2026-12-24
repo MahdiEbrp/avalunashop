@@ -8,22 +8,54 @@ import {
    serializeProvider,
    withSandbox,
 } from '@/lib/admin/payment-providers'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
-import { requirePermission, forbidden } from '@/lib/require-permission'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const MIN_TITLE_2 = 2
+const MAX_TITLE_80 = 80
+const MAX_DESCRIPTION_500 = 500
+const MAX_WEBSITE_URL_300 = 300
+const CODE_EMPTY_PATCH = 'EMPTY_PATCH' as const
+const CONTRACT_PAYMENT_PROVIDERS = 'payment-providers' as const
+const WRITE_ACCESS = 'write' as const
+const CODE_PAYMENT_PROVIDER_NOT_FOUND = 'PAYMENT_PROVIDER_NOT_FOUND' as const
+const CONTRACT_LIVE = 'Live' as const
+const CONTRACT_PROCESSING = 'Processing' as const
+const CODE_GATEWAY_HAS_PENDING_TRANSACTIONS =
+   'GATEWAY_HAS_PENDING_TRANSACTIONS' as const
+const CODE_INVALID_PAYMENT_PROVIDER = 'INVALID_PAYMENT_PROVIDER' as const
+const CONTRACT_CODE = 'code' as const
+const CONTRACT_P2002 = 'P2002' as const
+const CODE_PAYMENT_PROVIDER_TITLE_EXISTS =
+   'PAYMENT_PROVIDER_TITLE_EXISTS' as const
+const CODE_ADMIN_PAYMENT_PROVIDER_PATCH =
+   '[ADMIN_PAYMENT_PROVIDER_PATCH]' as const
+const CODE_PAYMENT_PROVIDER_SAVE_FAILED =
+   'PAYMENT_PROVIDER_SAVE_FAILED' as const
+const CODE_ADMIN_PAYMENT_PROVIDER_DELETE =
+   '[ADMIN_PAYMENT_PROVIDER_DELETE]' as const
+const CODE_PAYMENT_PROVIDER_DELETE_FAILED =
+   'PAYMENT_PROVIDER_DELETE_FAILED' as const
+
 const patchSchema = z
    .object({
-      title: z.string().trim().min(2).max(80).optional(),
-      description: z.string().trim().max(500).nullable().optional(),
-      websiteUrl: z.url().max(300).nullable().optional(),
+      title: z.string().trim().min(MIN_TITLE_2).max(MAX_TITLE_80).optional(),
+      description: z
+         .string()
+         .trim()
+         .max(MAX_DESCRIPTION_500)
+         .nullable()
+         .optional(),
+      websiteUrl: z.url().max(MAX_WEBSITE_URL_300).nullable().optional(),
       isActive: z.boolean().optional(),
       sandbox: z.boolean().optional(),
-      merchantKey: z.string().trim().max(500).optional(),
+      merchantKey: z.string().trim().max(MAX_DESCRIPTION_500).optional(),
    })
    .refine((value) => Object.keys(value).length > 0, {
-      message: 'EMPTY_PATCH',
+      message: CODE_EMPTY_PATCH,
    })
 
 interface Context {
@@ -31,12 +63,13 @@ interface Context {
 }
 
 async function isAdmin(req: Request) {
-   return Boolean(await requirePermission(req, 'payment-providers', 'write'))
+   return Boolean(
+      await requirePermission(req, CONTRACT_PAYMENT_PROVIDERS, WRITE_ACCESS)
+   )
 }
 
-export async function PATCH(req: Request, { params }: Context) {
-   if (!(await isAdmin(req)))
-      return forbidden()
+async function PATCHImpl(req: Request, { params }: Context) {
+   if (!(await isAdmin(req))) return forbidden()
    const { providerId } = await params
 
    try {
@@ -48,7 +81,7 @@ export async function PATCH(req: Request, { params }: Context) {
       })
       if (!existing)
          return NextResponse.json(
-            { message: 'PAYMENT_PROVIDER_NOT_FOUND' },
+            { message: CODE_PAYMENT_PROVIDER_NOT_FOUND },
             { status: 404 }
          )
 
@@ -67,7 +100,7 @@ export async function PATCH(req: Request, { params }: Context) {
          the local gateway cannot be switched on at all. */
       if (
          nextActive &&
-         existing.mode === 'Live' &&
+         existing.mode === CONTRACT_LIVE &&
          !credentialsReadable(credentialsEncrypted)
       ) {
          return credentialRejection()
@@ -86,7 +119,7 @@ export async function PATCH(req: Request, { params }: Context) {
             const pending = await tx.payment.count({
                where: {
                   providerId: existing.id,
-                  status: 'Processing',
+                  status: CONTRACT_PROCESSING,
                   createdAt: {
                      gte: new Date(Date.now() - PENDING_PAYMENT_WINDOW_MS),
                   },
@@ -103,14 +136,14 @@ export async function PATCH(req: Request, { params }: Context) {
             ...(input.websiteUrl === undefined
                ? {}
                : { websiteUrl: input.websiteUrl }),
-            ...(input.isActive === undefined ? {} : { isActive: input.isActive }),
+            ...(input.isActive === undefined
+               ? {}
+               : { isActive: input.isActive }),
             ...(input.sandbox === undefined
                ? {}
                : { settings: withSandbox(existing.settings, input.sandbox) }),
             credentialsEncrypted,
-            ...(input.merchantKey
-               ? { credentialsUpdatedAt: new Date() }
-               : {}),
+            ...(input.merchantKey ? { credentialsUpdatedAt: new Date() } : {}),
          }
 
          return tx.paymentProvider.update({
@@ -127,38 +160,37 @@ export async function PATCH(req: Request, { params }: Context) {
    } catch (error) {
       if (error instanceof PendingPaymentsError) {
          return NextResponse.json(
-            { message: 'GATEWAY_HAS_PENDING_TRANSACTIONS' },
+            { message: CODE_GATEWAY_HAS_PENDING_TRANSACTIONS },
             { status: 409 }
          )
       }
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_PAYMENT_PROVIDER' },
+            { message: CODE_INVALID_PAYMENT_PROVIDER },
             { status: 400 }
          )
       }
       if (
          error &&
          typeof error === 'object' &&
-         'code' in error &&
-         error.code === 'P2002'
+         CONTRACT_CODE in error &&
+         error.code === CONTRACT_P2002
       ) {
          return NextResponse.json(
-            { message: 'PAYMENT_PROVIDER_TITLE_EXISTS' },
+            { message: CODE_PAYMENT_PROVIDER_TITLE_EXISTS },
             { status: 409 }
          )
       }
-      console.error('[ADMIN_PAYMENT_PROVIDER_PATCH]', error)
+      console.error(CODE_ADMIN_PAYMENT_PROVIDER_PATCH, error)
       return NextResponse.json(
-         { message: 'PAYMENT_PROVIDER_SAVE_FAILED' },
+         { message: CODE_PAYMENT_PROVIDER_SAVE_FAILED },
          { status: 500 }
       )
    }
 }
 
-export async function DELETE(req: Request, { params }: Context) {
-   if (!(await isAdmin(req)))
-      return forbidden()
+async function DELETEImpl(req: Request, { params }: Context) {
+   if (!(await isAdmin(req))) return forbidden()
    const { providerId } = await params
 
    try {
@@ -168,7 +200,7 @@ export async function DELETE(req: Request, { params }: Context) {
       })
       if (!existing)
          return NextResponse.json(
-            { message: 'PAYMENT_PROVIDER_NOT_FOUND' },
+            { message: CODE_PAYMENT_PROVIDER_NOT_FOUND },
             { status: 404 }
          )
 
@@ -184,10 +216,13 @@ export async function DELETE(req: Request, { params }: Context) {
          provider: serializeProvider(provider),
       })
    } catch (error) {
-      console.error('[ADMIN_PAYMENT_PROVIDER_DELETE]', error)
+      console.error(CODE_ADMIN_PAYMENT_PROVIDER_DELETE, error)
       return NextResponse.json(
-         { message: 'PAYMENT_PROVIDER_DELETE_FAILED' },
+         { message: CODE_PAYMENT_PROVIDER_DELETE_FAILED },
          { status: 500 }
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

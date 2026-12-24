@@ -12,6 +12,9 @@ import { render, screen } from '@testing-library/react'
  * code is visible, that an HTML body does not land in the list as markup, and that
  * the screen tells the truth about which adapters are active.
  */
+vi.mock('next/headers', () => ({
+   headers: () => Promise.resolve(new Headers()),
+}))
 vi.mock('@/lib/sms', () => ({
    resolveSmsProvider: vi.fn(),
    readCapturedSms: vi.fn(),

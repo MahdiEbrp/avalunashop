@@ -2,11 +2,24 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { ControlInput } from '@/components/ui/control-input'
 import { ROLE_RANK, SYSTEM_ROLE_IDS } from '@/lib/permissions'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
 import { toast } from 'react-hot-toast'
+
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const SELF_ROLE_CHANGE_2 = 'SELF_ROLE_CHANGE' as const
+const PRIMARY_OWNER_IMMUTABLE_2 = 'PRIMARY_OWNER_IMMUTABLE' as const
+const OWNER_ONLY_2 = 'OWNER_ONLY' as const
+const RANK_TOO_HIGH_2 = 'RANK_TOO_HIGH' as const
+const REAUTH_PASSWORD_REQUIRED_2 = 'REAUTH_PASSWORD_REQUIRED' as const
+const REAUTH_FAILED_2 = 'REAUTH_FAILED' as const
+const ROLES_UNCHANGED_2 = 'ROLES_UNCHANGED' as const
+const INVALID_ROLES_2 = 'INVALID_ROLES' as const
 
 /**
  * The access tab: which roles an administrator holds.
@@ -34,8 +47,6 @@ const ROLE_LABELS = {
 
 type SystemRole = keyof typeof ROLE_LABELS
 
-
-
 /** The sections each role can reach, for the preview under its checkbox. */
 const ROLE_SECTIONS = {
    owner: 'accessSectionsOwner',
@@ -60,7 +71,7 @@ export function AccessPanel({
    /** True when the file belongs to the viewer; the route refuses either way. */
    isSelf: boolean
 }>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    const router = useRouter()
    const [selected, setSelected] = React.useState<string[]>(initialRoleIds)
    const [password, setPassword] = React.useState('')
@@ -72,7 +83,10 @@ export function AccessPanel({
       release. Such an id grants nothing, so it must not raise the ceiling;
       `Math.max(0, NaN)` is `NaN`, and every `rank > NaN` is false, which would
       silently allow everything. */
-   const actorRank = Math.max(0, ...actorRoleIds.map((id) => ROLE_RANK[id] ?? 0))
+   const actorRank = Math.max(
+      0,
+      ...actorRoleIds.map((id) => ROLE_RANK[id] ?? 0)
+   )
 
    const toggle = (roleId: string) => {
       setSelected((current) =>
@@ -87,11 +101,16 @@ export function AccessPanel({
       event.preventDefault()
       setPending(true)
       try {
+         const formatApiAdminUsersEncodeUricomponentUserIdRole = () => {
+            const formatted =
+               `/api/admin/users/${encodeURIComponent(userId)}/roles` as const
+            return formatted
+         }
          const response = await fetch(
-            `/api/admin/users/${encodeURIComponent(userId)}/roles`,
+            formatApiAdminUsersEncodeUricomponentUserIdRole(),
             {
-               method: 'PATCH',
-               headers: { 'content-type': 'application/json' },
+               method: HTTP_PATCH_METHOD,
+               headers: { 'content-type': JSON_CONTENT_TYPE },
                body: JSON.stringify({ roleIds: selected, password }),
             }
          )
@@ -117,7 +136,9 @@ export function AccessPanel({
    return (
       <form className="space-y-4" onSubmit={(event) => void submit(event)}>
          <fieldset className="space-y-2">
-            <legend className="text-sm font-semibold">{t('accessRolesTitle')}</legend>
+            <legend className="text-sm font-semibold">
+               {t('accessRolesTitle')}
+            </legend>
             {SYSTEM_ROLE_IDS.map((roleId) => {
                /* Total by construction: `SYSTEM_ROLE_IDS` is the key set of
                   `ROLE_MATRIX`, and `ROLE_RANK` carries the same five ids. */
@@ -134,7 +155,7 @@ export function AccessPanel({
                      key={roleId}
                      className="flex items-start gap-3 rounded-lg border border-border p-3"
                   >
-                     <input
+                     <ControlInput
                         type="checkbox"
                         className="mt-1"
                         checked={checked}
@@ -186,7 +207,9 @@ export function AccessPanel({
             {t('accessSave')}
          </Button>
          {isSelf ? (
-            <p className="text-xs text-muted-foreground">{t('accessSelfNotice')}</p>
+            <p className="text-xs text-muted-foreground">
+               {t('accessSelfNotice')}
+            </p>
          ) : null}
       </form>
    )
@@ -195,28 +218,28 @@ export function AccessPanel({
 /** Every refusal the route can answer, in the operator's own words. */
 function messageFor(t: Translator, message: string): string {
    switch (message) {
-      case 'SELF_ROLE_CHANGE': {
+      case SELF_ROLE_CHANGE_2: {
          return t('accessSelfNotice')
       }
-      case 'PRIMARY_OWNER_IMMUTABLE': {
+      case PRIMARY_OWNER_IMMUTABLE_2: {
          return t('accessPrimaryOwner')
       }
-      case 'OWNER_ONLY': {
+      case OWNER_ONLY_2: {
          return t('accessOwnerOnly')
       }
-      case 'RANK_TOO_HIGH': {
+      case RANK_TOO_HIGH_2: {
          return t('accessRankTooHigh')
       }
-      case 'REAUTH_PASSWORD_REQUIRED': {
+      case REAUTH_PASSWORD_REQUIRED_2: {
          return t('accessNoPassword')
       }
-      case 'REAUTH_FAILED': {
+      case REAUTH_FAILED_2: {
          return t('accessPasswordWrong')
       }
-      case 'ROLES_UNCHANGED': {
+      case ROLES_UNCHANGED_2: {
          return t('accessUnchanged')
       }
-      case 'INVALID_ROLES': {
+      case INVALID_ROLES_2: {
          return t('accessInvalid')
       }
       default: {

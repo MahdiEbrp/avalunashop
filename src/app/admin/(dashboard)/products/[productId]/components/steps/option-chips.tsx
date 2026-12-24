@@ -1,11 +1,31 @@
 'use client'
 
 import { Input } from '@/components/admin/ui/input'
-import type { AdminAttributeDefinition } from '@/lib/product-wizard'
-import { cn } from '@/lib/utils'
+import { ButtonBase } from '@/components/ui/button-base'
 import { toAsciiDigits } from '@/lib/attribute-inputs'
-import { useTranslations } from 'next-intl'
+import type { AdminAttributeDefinition } from '@/lib/product-wizard'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import { cn } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import { type CSSProperties, useMemo, useState } from 'react'
+
+const MULTI_SELECT_2 = 'MULTI_SELECT' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_products_productId_components_steps_option_chips' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /** Above this many options a chip cloud stops being scannable. */
 export const OPTION_SEARCH_THRESHOLD = 12
@@ -22,15 +42,15 @@ export const OPTION_SEARCH_THRESHOLD = 12
  * otherwise be two different lists that only match one query each.
  */
 const FOLD: Record<string, string> = {
-   'ك': 'ک',
-   'ي': 'ی',
-   'ى': 'ی',
-   'ۀ': 'ه',
-   'ة': 'ه',
-   'أ': 'ا',
-   'إ': 'ا',
-   'آ': 'ا',
-   'ء': '',
+   ك: runtimeT('textLine27'),
+   ي: runtimeT('textLine28'),
+   ى: runtimeT('textLine28'),
+   ۀ: runtimeT('textLine30'),
+   ة: runtimeT('textLine30'),
+   أ: runtimeT('textLine32'),
+   إ: runtimeT('textLine32'),
+   آ: runtimeT('textLine32'),
+   ء: '',
    '\u200C': '', // zero-width non-joiner, which no one types on purpose
    '\u200F': '',
    '\u200E': '',
@@ -55,9 +75,7 @@ export function filterOptions<T extends { label: string }>(
 
    if (needle === '') return options
 
-   return options.filter((option) =>
-      foldPersian(option.label).includes(needle)
-   )
+   return options.filter((option) => foldPersian(option.label).includes(needle))
 }
 
 interface OptionChipsProps {
@@ -81,11 +99,14 @@ export function OptionChips({
    disabled,
    onSelect,
 }: Readonly<OptionChipsProps>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
    const [term, setTerm] = useState('')
    const wantsSearch = definition.options.length > OPTION_SEARCH_THRESHOLD
    const visible = useMemo(
-      () => (wantsSearch ? filterOptions(definition.options, term) : definition.options),
+      () =>
+         wantsSearch
+            ? filterOptions(definition.options, term)
+            : definition.options,
       [definition.options, term, wantsSearch]
    )
 
@@ -109,10 +130,10 @@ export function OptionChips({
                <span className="text-xs text-muted-foreground tabular-nums">
                   {t('optionSearchCount', {
                      /* Persian digits, like every other count in the panel. */
-                     shown: new Intl.NumberFormat('fa-IR').format(
+                     shown: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
                         visible.length
                      ),
-                     total: new Intl.NumberFormat('fa-IR').format(
+                     total: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
                         definition.options.length
                      ),
                   })}
@@ -125,7 +146,7 @@ export function OptionChips({
                const isSelected = selected.includes(option.id)
 
                return (
-                  <button
+                  <ButtonBase
                      key={option.id}
                      type="button"
                      aria-label={option.label}
@@ -141,7 +162,7 @@ export function OptionChips({
                         /* Single-select replaced its own subtraction with
                            `toggleSingleOption`; multi toggles one id and keeps
                            the order they were picked in. */
-                        if (definition.type === 'MULTI_SELECT') {
+                        if (definition.type === MULTI_SELECT_2) {
                            onSelect(
                               isSelected
                                  ? selected.filter((id) => id !== option.id)
@@ -163,7 +184,7 @@ export function OptionChips({
                         />
                      ) : null}
                      {option.label}
-                  </button>
+                  </ButtonBase>
                )
             })}
          </span>

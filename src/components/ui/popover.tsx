@@ -2,8 +2,11 @@
 
 import { cn } from '@/lib/utils'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
-import { cva, type VariantProps } from 'class-variance-authority'
+import { type VariantProps, cva } from 'class-variance-authority'
 import * as React from 'react'
+
+const DEFAULT_POPOVER_ALIGN = 'center'
+const DEFAULT_POPOVER_OFFSET = 4
 
 const Popover = PopoverPrimitive.Root
 
@@ -32,17 +35,28 @@ const PopoverContent = React.forwardRef<
    React.ComponentRef<typeof PopoverPrimitive.Content>,
    React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content> &
       VariantProps<typeof popoverVariants>
->(({ className, align = 'center', sideOffset = 4, tone, ...props }, ref) => (
-   <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Content
-         ref={ref}
-         align={align}
-         sideOffset={sideOffset}
-         className={cn(popoverVariants({ tone }), className)}
-         {...props}
-      />
-   </PopoverPrimitive.Portal>
-))
+>(
+   (
+      {
+         className,
+         align = DEFAULT_POPOVER_ALIGN,
+         sideOffset = DEFAULT_POPOVER_OFFSET,
+         tone,
+         ...props
+      },
+      ref
+   ) => (
+      <PopoverPrimitive.Portal>
+         <PopoverPrimitive.Content
+            ref={ref}
+            align={align}
+            sideOffset={sideOffset}
+            className={cn(popoverVariants({ tone }), className)}
+            {...props}
+         />
+      </PopoverPrimitive.Portal>
+   )
+)
 PopoverContent.displayName = PopoverPrimitive.Content.displayName
 
 export { Popover, PopoverTrigger, PopoverContent, popoverVariants }

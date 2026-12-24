@@ -11,6 +11,26 @@ import { CreditCardIcon, EyeIcon, SearchXIcon, XIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import Link from 'next/link'
 
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_PAYMENTS = 'adminPayments' as const
+const STATUS_PAID = 'statusPaid' as const
+const STATUS_PROCESSING = 'statusProcessing' as const
+const STATUS_FAILED = 'statusFailed' as const
+const STATUS_DENIED = 'statusDenied' as const
+const VIEW_ACTION = 'viewAction' as const
+const PAYMENTS_EMPTY_TITLE = 'paymentsEmptyTitle' as const
+const PAYMENTS_FRESH_TITLE = 'paymentsFreshTitle' as const
+const PAYMENTS_EMPTY_DESCRIPTION = 'paymentsEmptyDescription' as const
+const PAYMENTS_FRESH_DESCRIPTION = 'paymentsFreshDescription' as const
+const NO_RESULTS = 'no-results' as const
+const NO_DATA = 'no-data' as const
+const PAYMENTS_EMPTY_CLEAR = 'paymentsEmptyClear' as const
+const COL_NUMBER = 'colNumber' as const
+const COL_DATE = 'colDate' as const
+const COL_AMOUNT = 'colAmount' as const
+const COL_STATUS = 'colStatus' as const
+const COL_ACTIONS = 'colActions' as const
+
 export type PaymentStatus = 'Processing' | 'Paid' | 'Failed' | 'Denied'
 
 export interface PaymentColumn {
@@ -22,9 +42,9 @@ export interface PaymentColumn {
 }
 
 const paymentsT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminPayments',
+   namespace: ADMIN_PAYMENTS,
 })
 
 interface PaymentTableProps {
@@ -37,10 +57,10 @@ interface PaymentTableProps {
 }
 
 const STATUS_LABELS: Record<string, string> = {
-   Paid: paymentsT('statusPaid'),
-   Processing: paymentsT('statusProcessing'),
-   Failed: paymentsT('statusFailed'),
-   Denied: paymentsT('statusDenied'),
+   Paid: paymentsT(STATUS_PAID),
+   Processing: paymentsT(STATUS_PROCESSING),
+   Failed: paymentsT(STATUS_FAILED),
+   Denied: paymentsT(STATUS_DENIED),
 }
 
 /**
@@ -58,6 +78,10 @@ function StatusCell({ status }: Readonly<{ status: string }>) {
 }
 
 function RowActions({ id }: Readonly<{ id: string }>) {
+   const formatAdminPaymentsId = () => {
+      const formatted = `/admin/payments/${id}` as const
+      return formatted
+   }
    return (
       <Button
          size="icon"
@@ -66,9 +90,9 @@ function RowActions({ id }: Readonly<{ id: string }>) {
          asChild
       >
          <Link
-            href={`/admin/payments/${id}`}
-            aria-label={paymentsT('viewAction')}
-            title={paymentsT('viewAction')}
+            href={formatAdminPaymentsId()}
+            aria-label={paymentsT(VIEW_ACTION)}
+            title={paymentsT(VIEW_ACTION)}
          >
             <EyeIcon className="h-4 w-4" aria-hidden="true" />
          </Link>
@@ -84,21 +108,21 @@ function AdminTableEmptyState({
          icon={hasActiveFilters ? SearchXIcon : CreditCardIcon}
          title={
             hasActiveFilters
-               ? paymentsT('paymentsEmptyTitle')
-               : paymentsT('paymentsFreshTitle')
+               ? paymentsT(PAYMENTS_EMPTY_TITLE)
+               : paymentsT(PAYMENTS_FRESH_TITLE)
          }
          description={
             hasActiveFilters
-               ? paymentsT('paymentsEmptyDescription')
-               : paymentsT('paymentsFreshDescription')
+               ? paymentsT(PAYMENTS_EMPTY_DESCRIPTION)
+               : paymentsT(PAYMENTS_FRESH_DESCRIPTION)
          }
-         variant={hasActiveFilters ? 'no-results' : 'no-data'}
+         variant={hasActiveFilters ? NO_RESULTS : NO_DATA}
          action={
             hasActiveFilters ? (
                <Button size="sm" variant="outline" asChild>
                   <Link href="/admin/payments">
                      <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
-                     {paymentsT('paymentsEmptyClear')}
+                     {paymentsT(PAYMENTS_EMPTY_CLEAR)}
                   </Link>
                </Button>
             ) : undefined
@@ -126,31 +150,31 @@ export function PaymentTable({
                         scope="col"
                         className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {paymentsT('colNumber')}
+                        {paymentsT(COL_NUMBER)}
                      </th>
                      <th
                         scope="col"
                         className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {paymentsT('colDate')}
+                        {paymentsT(COL_DATE)}
                      </th>
                      <th
                         scope="col"
                         className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {paymentsT('colAmount')}
+                        {paymentsT(COL_AMOUNT)}
                      </th>
                      <th
                         scope="col"
                         className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {paymentsT('colStatus')}
+                        {paymentsT(COL_STATUS)}
                      </th>
                      <th
                         scope="col"
-                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                        className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-secondary px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {paymentsT('colActions')}
+                        {paymentsT(COL_ACTIONS)}
                      </th>
                   </tr>
                </thead>
@@ -158,7 +182,7 @@ export function PaymentTable({
                   {data.map((item) => (
                      <tr
                         key={item.id}
-                        className="align-middle transition-colors hover:bg-muted/40"
+                        className="group align-middle transition-colors hover:bg-muted/40"
                      >
                         <td className="px-3 py-2 font-semibold">
                            {item.number}
@@ -172,7 +196,7 @@ export function PaymentTable({
                         <td className="px-3 py-2">
                            <StatusCell status={item.status} />
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-card group-hover:bg-secondary px-3 py-2">
                            <RowActions id={item.id} />
                         </td>
                      </tr>

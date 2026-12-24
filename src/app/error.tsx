@@ -1,8 +1,12 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { RotateCcwIcon, TriangleAlertIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+
+const CONTRACT_UNKNOWN = 'unknown' as const
+const RETRY_TRANSLATION_KEY = 'retry' as const
 
 /**
  * Storefront error boundary.
@@ -15,8 +19,8 @@ export default function StorefrontError({
    error,
    reset,
 }: Readonly<{ error: Error & { digest?: string }; reset: () => void }>) {
-   const t = useTranslations('error')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.error)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
 
    return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
@@ -30,12 +34,12 @@ export default function StorefrontError({
          <p className="max-w-md text-sm text-foreground/70">
             {t('storeDescription')}{' '}
             <span className="font-mono">
-               {error.digest ?? commonT('unknown')}
+               {error.digest ?? commonT(CONTRACT_UNKNOWN)}
             </span>
          </p>
          <Button onClick={reset} className="flex gap-2">
             <RotateCcwIcon className="h-4" aria-hidden />
-            {commonT('retry')}
+            {commonT(RETRY_TRANSLATION_KEY)}
          </Button>
       </div>
    )

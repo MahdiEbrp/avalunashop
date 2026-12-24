@@ -2,19 +2,31 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
-import type {
-   AdminAttributeDefinition,
-   AttributeDraft,
-} from '@/lib/product-wizard'
 import {
    cycleBoolean,
    formatNumberInput,
    parseNumberInput,
 } from '@/lib/attribute-inputs'
+import type {
+   AdminAttributeDefinition,
+   AttributeDraft,
+} from '@/lib/product-wizard'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useId, useState } from 'react'
+
 import { JalaliDateField } from './jalali-date-field'
 import { OptionChips } from './option-chips'
+
+const CONTRACT_TEXT = 'TEXT' as const
+const CONTRACT_NUMBER = 'NUMBER' as const
+const CONTRACT_BOOLEAN = 'BOOLEAN' as const
+const DEFAULT_VARIANT = 'default' as const
+const CONTRACT_OUTLINE = 'outline' as const
+const DATE_DATE_FORMAT = 'DATE' as const
+const CODE_SINGLE_SELECT = 'SINGLE_SELECT' as const
+const CONTRACT_COLOR = 'COLOR' as const
+const CODE_MULTI_SELECT = 'MULTI_SELECT' as const
 
 /** Empty string from a cleared number input means «no value», not zero. */
 export function numberOrUndefined(raw: string): number | undefined {
@@ -47,10 +59,10 @@ export function AttributeValueInput({
    disabled,
    onPatch,
 }: Readonly<AttributeValueInputProps>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
 
    switch (definition.type) {
-      case 'TEXT': {
+      case CONTRACT_TEXT: {
          return (
             <Input
                aria-label={fieldName(definition)}
@@ -62,7 +74,7 @@ export function AttributeValueInput({
             />
          )
       }
-      case 'NUMBER': {
+      case CONTRACT_NUMBER: {
          return (
             <NumberField
                definition={definition}
@@ -72,7 +84,7 @@ export function AttributeValueInput({
             />
          )
       }
-      case 'BOOLEAN': {
+      case CONTRACT_BOOLEAN: {
          return (
             <span className="flex items-center gap-1">
                {[true, false].map((answer) => (
@@ -80,7 +92,11 @@ export function AttributeValueInput({
                      key={String(answer)}
                      type="button"
                      size="sm"
-                     variant={draft?.boolean === answer ? 'default' : 'outline'}
+                     variant={
+                        draft?.boolean === answer
+                           ? DEFAULT_VARIANT
+                           : CONTRACT_OUTLINE
+                     }
                      aria-pressed={draft?.boolean === answer}
                      disabled={disabled}
                      onClick={() => {
@@ -98,7 +114,7 @@ export function AttributeValueInput({
             </span>
          )
       }
-      case 'DATE': {
+      case DATE_DATE_FORMAT: {
          return (
             <JalaliDateField
                value={draft?.date}
@@ -110,9 +126,9 @@ export function AttributeValueInput({
             />
          )
       }
-      case 'SINGLE_SELECT':
-      case 'COLOR':
-      case 'MULTI_SELECT': {
+      case CODE_SINGLE_SELECT:
+      case CONTRACT_COLOR:
+      case CODE_MULTI_SELECT: {
          return (
             <OptionChips
                definition={definition}
@@ -178,10 +194,7 @@ function NumberField({
             }}
          />
          {definition.unit ? (
-            <span
-               id={unitId}
-               className="text-xs text-muted-foreground"
-            >
+            <span id={unitId} className="text-xs text-muted-foreground">
                {definition.unit}
             </span>
          ) : null}

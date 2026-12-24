@@ -1,6 +1,8 @@
 import { notifyOrderPaid } from '@/lib/notifications'
 import prisma from '@/lib/prisma'
 
+const CODE_TABAPAY_NOTIFY = '[TABAPAY_NOTIFY]' as const
+
 /**
  * Persian confirmation for a paid order.
  *
@@ -41,6 +43,6 @@ export async function sendPaidOrderNotification(orderId: string) {
    } catch (error) {
       /* A lookup failure must not turn a captured payment into an error page:
          the redirect to the success state is what the customer needs to see. */
-      console.error('[TABAPAY_NOTIFY]', error)
+      console.error(CODE_TABAPAY_NOTIFY, error)
    }
 }

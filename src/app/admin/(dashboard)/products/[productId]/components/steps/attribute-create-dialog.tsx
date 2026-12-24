@@ -17,10 +17,25 @@ import {
    type AttributeTypeName,
    isOptionBasedAttribute,
 } from '@/lib/attributes'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import { Plus, Trash } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
+
+const CONTRACT_COLOR = 'COLOR' as const
+const CONTRACT_NUMBER = 'NUMBER' as const
+const CONTRACT_TEXT = 'TEXT' as const
+const MIN_ATTRIBUTE_NAME_LENGTH = 2
+const API_ADMIN_ATTRIBUTES_PATH = '/api/admin/attributes' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const CONTRACT_GENERICERROR = 'genericError' as const
+const CONTRACT_CANCEL = 'cancel' as const
+const CONTRACT_CREATE = 'create' as const
 
 /* `as const` keeps the value type as the literal keys, which is what
    next-intl's typed `t` accepts — a plain `Record<…, string>` widens them and
@@ -54,7 +69,7 @@ function OptionRow({
       React.SetStateAction<{ label: string; color: string }[]>
    >
 }>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
 
    /* Every write is a functional update: the picker fires `onChange` and
       `onPickName` in the same click, so mapping over a captured snapshot let
@@ -133,13 +148,15 @@ export function buildAttributeBody(input: {
    isRequired: boolean
    categoryIds: string[]
 }) {
-   const named = input.options.filter((option) => option.label.trim().length > 0)
+   const named = input.options.filter(
+      (option) => option.label.trim().length > 0
+   )
    const optionInputs =
       isOptionBasedAttribute(input.type) && named.length > 0
          ? named.map((option) => ({
               label: option.label.trim(),
               value: option.label.trim(),
-              ...(input.type === 'COLOR' && option.color
+              ...(input.type === CONTRACT_COLOR && option.color
                  ? { colorCode: option.color }
                  : {}),
            }))
@@ -148,7 +165,7 @@ export function buildAttributeBody(input: {
    return {
       name: input.name,
       type: input.type,
-      ...(input.type === 'NUMBER' && input.unit.trim()
+      ...(input.type === CONTRACT_NUMBER && input.unit.trim()
          ? { unit: input.unit.trim() }
          : {}),
       ...(optionInputs ? { options: optionInputs } : {}),
@@ -175,11 +192,11 @@ export function AttributeCreateDialog({
    categoryIds: string[]
    onCreated: () => void
 }>) {
-   const t = useTranslations('adminProducts')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
 
    const [name, setName] = useState('')
-   const [type, setType] = useState<AttributeTypeName>('TEXT')
+   const [type, setType] = useState<AttributeTypeName>(CONTRACT_TEXT)
    const [unit, setUnit] = useState('')
    const [optionLabels, setOptionLabels] = useState<
       { label: string; color: string }[]
@@ -191,7 +208,7 @@ export function AttributeCreateDialog({
    const close = () => {
       onClose()
       setName('')
-      setType('TEXT')
+      setType(CONTRACT_TEXT)
       setUnit('')
       setOptionLabels([{ label: '', color: '' }])
       setIsFilterable(false)
@@ -202,12 +219,12 @@ export function AttributeCreateDialog({
       const trimmedName = name.trim()
       /* v8 ignore next 1 -- the create button is disabled for short names and
          while a submit is in flight, so this guard never fires. */
-      if (trimmedName.length < 2 || creating) return
+      if (trimmedName.length < MIN_ATTRIBUTE_NAME_LENGTH || creating) return
       setCreating(true)
       try {
-         const response = await fetch('/api/admin/attributes', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+         const response = await fetch(API_ADMIN_ATTRIBUTES_PATH, {
+            method: HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify(
                buildAttributeBody({
                   name: trimmedName,
@@ -219,17 +236,17 @@ export function AttributeCreateDialog({
                   categoryIds,
                })
             ),
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
          if (!response.ok) {
-            toast.error(commonT('genericError'))
+            toast.error(commonT(CONTRACT_GENERICERROR))
             return
          }
          toast.success(t('attributeCreatedToast'))
          close()
          onCreated()
       } catch {
-         toast.error(commonT('genericError'))
+         toast.error(commonT(CONTRACT_GENERICERROR))
       } finally {
          setCreating(false)
       }
@@ -238,154 +255,151 @@ export function AttributeCreateDialog({
    return (
       <Modal
          title={t('quickCreateAttribute')}
-      description={t('quickCreateAttributeDesc')}
-      isOpen={open}
-      onClose={close}
-   >
-      <div className="space-y-4">
-         <div className="space-y-1.5">
-            <label
-               className="text-sm font-medium"
-               htmlFor="attribute-name"
-            >
-               {t('attributeNameLabel')}
-            </label>
-            <Input
-               id="attribute-name"
-               value={name}
-               disabled={creating}
-               placeholder={t('attributeNamePlaceholder')}
-               onChange={(event) => {
-                  setName(event.target.value)
-               }}
-            />
-         </div>
-
-         <div className="space-y-1.5">
-            <span className="text-sm font-medium">
-               {t('attributeTypeLabel')}
-            </span>
-            <Select
-               disabled={creating}
-               value={type}
-               onValueChange={(next) => {
-                  setType(next as AttributeTypeName)
-               }}
-            >
-               <SelectTrigger>
-                  <SelectValue />
-               </SelectTrigger>
-               <SelectContent>
-                  {ATTRIBUTE_TYPES.map((typeName) => (
-                     <SelectItem key={typeName} value={typeName}>
-                        {t(TYPE_LABEL_KEYS[typeName])}
-                     </SelectItem>
-                  ))}
-               </SelectContent>
-            </Select>
-         </div>
-
-         {type === 'NUMBER' ? (
+         description={t('quickCreateAttributeDesc')}
+         isOpen={open}
+         onClose={close}
+      >
+         <div className="space-y-4">
             <div className="space-y-1.5">
-               <label
-                  className="text-sm font-medium"
-                  htmlFor="attribute-unit"
-               >
-                  {t('attributeUnitLabel')}
+               <label className="text-sm font-medium" htmlFor="attribute-name">
+                  {t('attributeNameLabel')}
                </label>
                <Input
-                  id="attribute-unit"
-                  value={unit}
+                  id="attribute-name"
+                  value={name}
                   disabled={creating}
-                  placeholder={t('attributeUnitPlaceholder')}
+                  placeholder={t('attributeNamePlaceholder')}
                   onChange={(event) => {
-                     setUnit(event.target.value)
+                     setName(event.target.value)
                   }}
                />
             </div>
-         ) : null}
 
-         {isOptionBasedAttribute(type) ? (
             <div className="space-y-1.5">
                <span className="text-sm font-medium">
-                  {t('attributeOptionsLabel')}
+                  {t('attributeTypeLabel')}
                </span>
-               {type === 'COLOR' ? (
-                  <p className="text-muted-foreground text-xs">
-                     {t('colorOptionHint')}
-                  </p>
-               ) : null}
-               {optionLabels.map((option, index) => (
-                  <OptionRow
-                     key={index}
-                     option={option}
-                     index={index}
-                     showColor={type === 'COLOR'}
-                     disabled={creating}
-                     setOptions={setOptionLabels}
-                  />
-               ))}
-               <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
+               <Select
                   disabled={creating}
-                  onClick={() => {
-                     setOptionLabels([
-                        ...optionLabels,
-                        { label: '', color: '' },
-                     ])
+                  value={type}
+                  onValueChange={(next) => {
+                     setType(next as AttributeTypeName)
                   }}
                >
-                  <Plus className="h-4 w-4" />
-                  {t('addOption')}
+                  <SelectTrigger>
+                     <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                     {ATTRIBUTE_TYPES.map((typeName) => (
+                        <SelectItem key={typeName} value={typeName}>
+                           {t(TYPE_LABEL_KEYS[typeName])}
+                        </SelectItem>
+                     ))}
+                  </SelectContent>
+               </Select>
+            </div>
+
+            {type === CONTRACT_NUMBER ? (
+               <div className="space-y-1.5">
+                  <label
+                     className="text-sm font-medium"
+                     htmlFor="attribute-unit"
+                  >
+                     {t('attributeUnitLabel')}
+                  </label>
+                  <Input
+                     id="attribute-unit"
+                     value={unit}
+                     disabled={creating}
+                     placeholder={t('attributeUnitPlaceholder')}
+                     onChange={(event) => {
+                        setUnit(event.target.value)
+                     }}
+                  />
+               </div>
+            ) : null}
+
+            {isOptionBasedAttribute(type) ? (
+               <div className="space-y-1.5">
+                  <span className="text-sm font-medium">
+                     {t('attributeOptionsLabel')}
+                  </span>
+                  {type === CONTRACT_COLOR ? (
+                     <p className="text-muted-foreground text-xs">
+                        {t('colorOptionHint')}
+                     </p>
+                  ) : null}
+                  {optionLabels.map((option, index) => (
+                     <OptionRow
+                        key={index}
+                        option={option}
+                        index={index}
+                        showColor={type === CONTRACT_COLOR}
+                        disabled={creating}
+                        setOptions={setOptionLabels}
+                     />
+                  ))}
+                  <Button
+                     type="button"
+                     variant="outline"
+                     size="sm"
+                     disabled={creating}
+                     onClick={() => {
+                        setOptionLabels([
+                           ...optionLabels,
+                           { label: '', color: '' },
+                        ])
+                     }}
+                  >
+                     <Plus className="h-4 w-4" />
+                     {t('addOption')}
+                  </Button>
+               </div>
+            ) : null}
+
+            <div className="flex flex-wrap items-center gap-4">
+               <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                     checked={isFilterable}
+                     disabled={creating}
+                     onCheckedChange={(checked) => {
+                        setIsFilterable(checked === true)
+                     }}
+                  />
+                  {t('attributeFilterableLabel')}
+               </label>
+               <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                     checked={isRequired}
+                     disabled={creating}
+                     onCheckedChange={(checked) => {
+                        setIsRequired(checked === true)
+                     }}
+                  />
+                  {t('attributeRequiredLabel')}
+               </label>
+            </div>
+
+            <div className="flex justify-end gap-2">
+               <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={creating}
+                  onClick={close}
+               >
+                  {commonT(CONTRACT_CANCEL)}
+               </Button>
+               <Button
+                  type="button"
+                  disabled={creating || name.trim().length < MIN_ATTRIBUTE_NAME_LENGTH}
+                  onClick={() => {
+                     void submit()
+                  }}
+               >
+                  {commonT(CONTRACT_CREATE)}
                </Button>
             </div>
-         ) : null}
-
-         <div className="flex flex-wrap items-center gap-4">
-            <label className="flex items-center gap-2 text-sm">
-               <Checkbox
-                  checked={isFilterable}
-                  disabled={creating}
-                  onCheckedChange={(checked) => {
-                     setIsFilterable(checked === true)
-                  }}
-               />
-               {t('attributeFilterableLabel')}
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-               <Checkbox
-                  checked={isRequired}
-                  disabled={creating}
-                  onCheckedChange={(checked) => {
-                     setIsRequired(checked === true)
-                  }}
-               />
-               {t('attributeRequiredLabel')}
-            </label>
          </div>
-
-         <div className="flex justify-end gap-2">
-            <Button
-               type="button"
-               variant="ghost"
-               disabled={creating}
-               onClick={close}
-            >
-               {commonT('cancel')}
-            </Button>
-            <Button
-               type="button"
-               disabled={creating || name.trim().length < 2}
-               onClick={() => {
-                  void submit()
-               }}
-            >
-               {commonT('create')}
-            </Button>
-         </div>
-      </div>
       </Modal>
    )
 }

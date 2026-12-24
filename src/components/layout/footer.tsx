@@ -4,7 +4,8 @@ import { ContactDetails } from '@/components/content/contact-details'
 import { ContentIcon } from '@/components/content/content-icon'
 import { useStorefrontContent } from '@/components/content/content-provider'
 import config from '@/config/site'
-import { visibleMenu } from '@/lib/content-schema'
+import { groupFooterLinks } from '@/lib/footer-groups'
+import { STOREFRONT_MESSAGE_NAMESPACE } from '@/lib/storefront-constants'
 import { getYear } from 'date-fns-jalali'
 import { useTranslations } from 'next-intl'
 import Image from 'next/image'
@@ -19,19 +20,19 @@ import { NewsletterForm } from './newsletter-form'
  * client components.
  */
 export default function Footer() {
-   const t = useTranslations('footer')
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.footer)
    const { content } = useStorefrontContent()
-   const groupsByName = new Map<string, FooterLinkGroup['links']>()
-   for (const item of visibleMenu(content, 'footer')) {
-      const group = item.group.trim() || 'پیوندهای فروشگاه'
-      groupsByName.set(group, [
-         ...(groupsByName.get(group) ?? []),
-         { title: item.label, href: item.href, icon: item.icon },
-      ])
-   }
-   const groups: FooterLinkGroup[] = Array.from(
-      groupsByName,
-      ([title, links]) => ({ title, links })
+   const groups: FooterLinkGroup[] = groupFooterLinks(content).map(
+      (column) => ({
+         id: column.id,
+         title: column.title,
+         links: column.links.map((item) => ({
+            id: item.id,
+            title: item.label,
+            href: item.href,
+            icon: item.icon,
+         })),
+      })
    )
 
    return (
@@ -77,10 +78,7 @@ export default function Footer() {
                </p>
             </div>
             <div className="md:col-span-6">
-               <FooterLinkGroups
-                  groups={groups}
-                  className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
-               />
+               <FooterLinkGroups groups={groups} />
             </div>
             <div className="md:col-span-3">
                <NewsletterForm />

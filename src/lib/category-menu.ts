@@ -1,20 +1,29 @@
 import type { StorefrontCategoryNode } from '@/lib/storefront-category-tree'
 import { z } from 'zod'
 
+const MAX_CATEGORY_ID_191 = 191
+const MAX_SORT_ORDER_100000 = 100_000
+const MAX_CATEGORY_MENU_ITEMS = 500
+const CONTRACT_CUSTOM = 'custom' as const
+const CODE_DUPLICATE_CATEGORY = 'DUPLICATE_CATEGORY' as const
+
 export const categoryMenuSchema = z
    .array(
       z
          .object({
-            categoryId: z.string().min(1).max(191),
+            categoryId: z.string().min(1).max(MAX_CATEGORY_ID_191),
             showInMenu: z.boolean(),
-            sortOrder: z.number().int().min(0).max(100_000),
+            sortOrder: z.number().int().min(0).max(MAX_SORT_ORDER_100000),
          })
          .strict()
    )
-   .max(500)
+   .max(MAX_CATEGORY_MENU_ITEMS)
    .superRefine((rows, ctx) => {
       if (new Set(rows.map((row) => row.categoryId)).size !== rows.length)
-         ctx.addIssue({ code: 'custom', message: 'DUPLICATE_CATEGORY' })
+         ctx.addIssue({
+            code: CONTRACT_CUSTOM,
+            message: CODE_DUPLICATE_CATEGORY,
+         })
    })
 export type CategoryMenuSetting = z.infer<typeof categoryMenuSchema>[number]
 

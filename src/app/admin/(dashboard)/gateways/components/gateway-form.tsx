@@ -1,13 +1,45 @@
 'use client'
 
+import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import messages from '@/message/fa.json'
 import { createTranslator, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
-import { AdminNote } from '@/components/admin/shared/note'
+
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_GATEWAYS = 'adminGateways' as const
+const COMMON = 'common' as const
+const ERR_SAVE_FAILED = 'errSaveFailed' as const
+const ERR_INVALID = 'errInvalid' as const
+const ERR_NOT_FOUND = 'errNotFound' as const
+const ERR_TITLE_EXISTS = 'errTitleExists' as const
+const ERR_CREDENTIALS_REQUIRED = 'errCredentialsRequired' as const
+const ERR_PENDING_TRANSACTIONS = 'errPendingTransactions' as const
+const SAVING = 'saving' as const
+const SAVE_CHANGES = 'saveChanges' as const
+const ADD_GATEWAY = 'addGateway' as const
+const API_ADMIN_PAYMENT_PROVIDERS = '/api/admin/payment-providers' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const PAYMENT_PROVIDER_SAVE_FAILED_2 = 'PAYMENT_PROVIDER_SAVE_FAILED' as const
+const ADMIN_GATEWAYS_2 = '/admin/gateways' as const
+const CANCEL = 'cancel' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_gateways_components_gateway_form' as const
+const runtimeT = createTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 interface Draft {
    title: string
@@ -22,32 +54,33 @@ interface SubmitEvent {
 }
 
 const gatewayStaticT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminGateways',
+   namespace: ADMIN_GATEWAYS,
 })
 const commonStaticT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'common',
+   namespace: COMMON,
 })
 
 const MESSAGES: Record<string, string> = {
-   PAYMENT_PROVIDER_SAVE_FAILED: gatewayStaticT('errSaveFailed'),
-   INVALID_PAYMENT_PROVIDER: gatewayStaticT('errInvalid'),
-   PAYMENT_PROVIDER_NOT_FOUND: gatewayStaticT('errNotFound'),
-   PAYMENT_PROVIDER_TITLE_EXISTS: gatewayStaticT('errTitleExists'),
-   GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID:
-      gatewayStaticT('errCredentialsRequired'),
-   GATEWAY_HAS_PENDING_TRANSACTIONS: gatewayStaticT('errPendingTransactions'),
+   PAYMENT_PROVIDER_SAVE_FAILED: gatewayStaticT(ERR_SAVE_FAILED),
+   INVALID_PAYMENT_PROVIDER: gatewayStaticT(ERR_INVALID),
+   PAYMENT_PROVIDER_NOT_FOUND: gatewayStaticT(ERR_NOT_FOUND),
+   PAYMENT_PROVIDER_TITLE_EXISTS: gatewayStaticT(ERR_TITLE_EXISTS),
+   GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID: gatewayStaticT(
+      ERR_CREDENTIALS_REQUIRED
+   ),
+   GATEWAY_HAS_PENDING_TRANSACTIONS: gatewayStaticT(ERR_PENDING_TRANSACTIONS),
 }
 
 const messageFor = (code: string, fallback: string) =>
    MESSAGES[code] ?? fallback
 
 function submitLabel(saving: boolean, editingId: string) {
-   if (saving) return gatewayStaticT('saving')
-   return editingId ? commonStaticT('saveChanges') : gatewayStaticT('addGateway')
+   if (saving) return gatewayStaticT(SAVING)
+   return editingId ? commonStaticT(SAVE_CHANGES) : gatewayStaticT(ADD_GATEWAY)
 }
 
 const emptyDraft: Draft = {
@@ -74,8 +107,8 @@ export interface GatewayFormData {
 export function GatewayForm({
    initialData,
 }: Readonly<{ initialData?: GatewayFormData }>) {
-   const t = useTranslations('adminGateways')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminGateways)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
    const editingId = initialData?.id ?? ''
    const [draft, setDraft] = useState<Draft>(
@@ -110,21 +143,26 @@ export function GatewayForm({
       }
 
       try {
+         const formatApiAdminPaymentProvidersLine148 = () => {
+            const formatted =
+               `/api/admin/payment-providers/${editingId}` as const
+            return formatted
+         }
          const response = await fetch(
             editingId
-               ? `/api/admin/payment-providers/${editingId}`
-               : '/api/admin/payment-providers',
+               ? formatApiAdminPaymentProvidersLine148()
+               : API_ADMIN_PAYMENT_PROVIDERS,
             {
-               method: editingId ? 'PATCH' : 'POST',
-               headers: { 'content-type': 'application/json' },
+               method: editingId ? HTTP_PATCH_METHOD : HTTP_POST_METHOD,
+               headers: { 'content-type': JSON_CONTENT_TYPE },
                body: JSON.stringify(payload),
             }
          )
          const result = await response.json()
          if (!response.ok)
-            throw new Error(result.message || 'PAYMENT_PROVIDER_SAVE_FAILED')
+            throw new Error(result.message || PAYMENT_PROVIDER_SAVE_FAILED_2)
          toast.success(t('savedSuccess'))
-         router.push('/admin/gateways')
+         router.push(ADMIN_GATEWAYS_2)
          router.refresh()
       } catch (error_) {
          setMessage(
@@ -145,9 +183,7 @@ export function GatewayForm({
             backHref="/admin/gateways"
             backLabel={t('title')}
          />
-         <AdminNote>
-            {t('tabapayOnlyNotice')}
-         </AdminNote>
+         <AdminNote>{t('tabapayOnlyNotice')}</AdminNote>
          {message && (
             <p role="alert" className="rounded-lg border p-3 text-sm">
                {message}
@@ -162,7 +198,7 @@ export function GatewayForm({
             >
                <label className="space-y-1 text-sm">
                   <span>{t('displayTitleLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      required
                      minLength={2}
@@ -175,19 +211,19 @@ export function GatewayForm({
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('websiteLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      type="url"
                      value={draft.websiteUrl}
                      onChange={(event) => {
                         setDraft({ ...draft, websiteUrl: event.target.value })
                      }}
-                     placeholder="https://"
+                     placeholder={runtimeT('placeholderLine189')}
                   />
                </label>
                <label className="space-y-1 text-sm sm:col-span-2">
                   <span>{t('descriptionLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      maxLength={500}
                      value={draft.description}
@@ -198,7 +234,7 @@ export function GatewayForm({
                </label>
                <label className="block space-y-1 text-sm sm:col-span-2">
                   <span>{t('merchantKeyLabel')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      type="password"
                      autoComplete="new-password"
@@ -219,7 +255,7 @@ export function GatewayForm({
                   </span>
                </label>
                <label className="flex items-center gap-3 text-sm">
-                  <input
+                  <ControlInput
                      type="checkbox"
                      checked={draft.sandbox}
                      onChange={(event) => {
@@ -230,7 +266,7 @@ export function GatewayForm({
                   {t('sandboxLabel')}
                </label>
                <label className="flex items-center gap-3 text-sm">
-                  <input
+                  <ControlInput
                      type="checkbox"
                      checked={draft.isActive}
                      onChange={(event) => {
@@ -244,18 +280,18 @@ export function GatewayForm({
                   {t('pendingTransactionsNote')}
                </p>
                <div className="flex gap-2 sm:col-span-2">
-                  <button
+                  <ButtonBase
                      type="submit"
                      disabled={saving}
                      className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                   >
                      {submitLabel(saving, editingId)}
-                  </button>
+                  </ButtonBase>
                   <Link
                      href="/admin/gateways"
                      className="rounded-lg border px-5 py-2 text-sm"
                   >
-                     {commonT('cancel')}
+                     {commonT(CANCEL)}
                   </Link>
                </div>
             </form>

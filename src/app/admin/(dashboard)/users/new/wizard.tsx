@@ -1,14 +1,54 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
-import { Input } from '@/components/admin/ui/input'
 import { Checkbox } from '@/components/admin/ui/checkbox'
+import { Input } from '@/components/admin/ui/input'
 import { contactSchema } from '@/lib/admin/user-contact'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
 import { CheckIcon } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
 import { toast } from 'react-hot-toast'
+
+const IDENTITY = 'identity' as const
+const ADDRESS = 'address' as const
+const BG_PRIMARY_TEXT_PRIMARY_FOREGROUND =
+   'bg-primary text-primary-foreground' as const
+const BORDER_2_BORDER_PRIMARY = 'border-2 border-primary' as const
+const BORDER_BORDER_BORDER = 'border border-border' as const
+const API_ADMIN_USERS = '/api/admin/users' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const EMAIL_TAKEN_2 = 'EMAIL_TAKEN' as const
+const PHONE_TAKEN_2 = 'PHONE_TAKEN' as const
+const TEXT = 'text' as const
+const STEP = 'step' as const
+const NAME = 'name' as const
+const EMAIL = 'email' as const
+const PHONE = 'phone' as const
+const CITY = 'city' as const
+const POSTAL_CODE = 'postalCode' as const
+const CONSENT = 'consent' as const
+const SUBSCRIBE_EMAIL = 'subscribeEmail' as const
+const SUBSCRIBE_PHONE = 'subscribePhone' as const
+const ADMIN_USERS = '/admin/users' as const
+const CANCEL = 'cancel' as const
+const PREVIOUS = 'previous' as const
+const NEXT = 'next' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_users_new_wizard' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * Three steps to create a customer.
@@ -52,7 +92,7 @@ type StepErrors = Partial<Record<keyof FormState, string>>
 
 function validateIdentity(form: FormState): StepErrors {
    const errors: StepErrors = {}
-   if (!form.name.trim()) errors.name = 'نام لازم است.'
+   if (!form.name.trim()) errors.name = runtimeT('messageLine56')
    const contact = contactSchema.safeParse({
       email: form.email,
       phone: form.phone,
@@ -73,31 +113,31 @@ function validateAddress(form: FormState): StepErrors {
       with no city is a row nobody can ship to. */
    if (!form.address.trim() && !form.city.trim()) return {}
    const errors: StepErrors = {}
-   if (!form.address.trim()) errors.address = 'نشانی را کامل کنید.'
-   if (!form.city.trim()) errors.city = 'شهر را وارد کنید.'
+   if (!form.address.trim()) errors.address = runtimeT('messageLine77')
+   if (!form.city.trim()) errors.city = runtimeT('messageLine78')
    return errors
 }
 
 /** Returns a map of field → message, empty when the step is valid. */
 function validateStep(step: Step, form: FormState): StepErrors {
-   if (step === 'identity') return validateIdentity(form)
-   if (step === 'address') return validateAddress(form)
+   if (step === IDENTITY) return validateIdentity(form)
+   if (step === ADDRESS) return validateAddress(form)
    return {}
 }
 
 /** The stepper's three visual states, as one string rather than a nested
     ternary inside the markup. */
 function stepBadgeClass(isDone: boolean, isCurrent: boolean) {
-   if (isDone) return 'bg-primary text-primary-foreground'
-   if (isCurrent) return 'border-2 border-primary'
-   return 'border border-border'
+   if (isDone) return BG_PRIMARY_TEXT_PRIMARY_FOREGROUND
+   if (isCurrent) return BORDER_2_BORDER_PRIMARY
+   return BORDER_BORDER_BORDER
 }
 
 export function NewCustomerWizard() {
-   const t = useTranslations('adminUsers')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
-   const [step, setStep] = React.useState<Step>('identity')
+   const [step, setStep] = React.useState<Step>(IDENTITY)
    const [form, setForm] = React.useState<FormState>(EMPTY)
    const [errors, setErrors] = React.useState<
       Partial<Record<keyof FormState, string>>
@@ -125,7 +165,8 @@ export function NewCustomerWizard() {
 
    const submit = async () => {
       const allErrors: StepErrors = {}
-      for (const candidate of STEPS) Object.assign(allErrors, validateStep(candidate, form))
+      for (const candidate of STEPS)
+         Object.assign(allErrors, validateStep(candidate, form))
       /* Defensive: `next` validates each step before it lets the operator leave,
          so by the time this button is reachable every step has passed. The check
          stays because the guarantee lives in another function and a future edit
@@ -135,8 +176,8 @@ export function NewCustomerWizard() {
          setErrors(allErrors)
          /* Jump back to the step that owns the first error rather than leaving
             the operator on a page with nothing wrong on it. */
-         const first = STEPS.find((candidate) =>
-            Object.keys(validateStep(candidate, form)).length > 0
+         const first = STEPS.find(
+            (candidate) => Object.keys(validateStep(candidate, form)).length > 0
          )
          if (first) setStep(first)
          return
@@ -144,9 +185,9 @@ export function NewCustomerWizard() {
 
       setPending(true)
       try {
-         const response = await fetch('/api/admin/users', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
+         const response = await fetch(API_ADMIN_USERS, {
+            method: HTTP_POST_METHOD,
+            headers: { 'content-type': JSON_CONTENT_TYPE },
             body: JSON.stringify({
                name: form.name,
                email: form.email,
@@ -172,14 +213,14 @@ export function NewCustomerWizard() {
             /* The machine codes the route sends, translated here rather than
                shown raw: an operator reading `EMAIL_TAKEN` learns nothing. */
             const known = ['EMAIL_TAKEN', 'PHONE_TAKEN', 'INVALID_USER']
-            if (payload.message === 'EMAIL_TAKEN') {
-               setErrors({ email: 'این ایمیل قبلاً ثبت شده است.' })
+            if (payload.message === EMAIL_TAKEN_2) {
+               setErrors({ email: runtimeT('emailLine177') })
                /* Back to the step that owns the field, or the message is
                   rendered on a step that does not contain it. */
-               setStep('identity')
-            } else if (payload.message === 'PHONE_TAKEN') {
-               setErrors({ phone: 'این شماره قبلاً ثبت شده است.' })
-               setStep('identity')
+               setStep(IDENTITY)
+            } else if (payload.message === PHONE_TAKEN_2) {
+               setErrors({ phone: runtimeT('phoneLine182') })
+               setStep(IDENTITY)
             } else if (!known.includes(payload.message ?? '')) {
                toast.error(t('createFailed'))
             }
@@ -188,7 +229,11 @@ export function NewCustomerWizard() {
 
          const { id } = (await response.json()) as { id: string }
          toast.success(t('createSuccess'))
-         router.push(`/admin/users/${id}`)
+         const formatAdminUsersLine224 = () => {
+            const formatted = `/admin/users/${id}` as const
+            return formatted
+         }
+         router.push(formatAdminUsersLine224())
       } catch {
          toast.error(t('createFailed'))
       } finally {
@@ -200,42 +245,54 @@ export function NewCustomerWizard() {
       key: keyof FormState,
       label: string,
       options: { type?: string; required?: boolean; placeholder?: string } = {}
-   ) => (
-      <div className="space-y-1 text-sm">
-         {/* The message is a sibling of the label, not a child: text inside
+   ) => {
+      const formatErrorLine255 = () => {
+         const formatted = `error-${key}` as const
+         return formatted
+      }
+      const formatErrorLine264 = () => {
+         const formatted = `error-${key}` as const
+         return formatted
+      }
+      return (
+         <div className="space-y-1 text-sm">
+            {/* The message is a sibling of the label, not a child: text inside
             `<label>` becomes part of the field's accessible name, so a
             validation message there renames the input instead of describing
             it. */}
-         <label className="block space-y-1">
-            <span>
-               {label}
-               {options.required ? (
-                  <span className="text-destructive"> *</span>
-               ) : null}
-            </span>
-            <Input
-               type={options.type ?? 'text'}
-               value={form[key] as string}
-               placeholder={options.placeholder}
-               aria-invalid={Boolean(errors[key])}
-               aria-describedby={
-                  errors[key] ? `error-${key}` : undefined
-               }
-               onChange={(event) => {
-                  set(key, event.target.value as never)
-               }}
-            />
-         </label>
-         {errors[key] ? (
-            <span
-               id={`error-${key}`}
-               className="block text-xs text-destructive"
-            >
-               {errors[key]}
-            </span>
-         ) : null}
-      </div>
-   )
+            <label className="block space-y-1">
+               <span>
+                  {label}
+                  {options.required ? (
+                     <span className="text-destructive">
+                        {runtimeT('textLine214')}
+                     </span>
+                  ) : null}
+               </span>
+               <Input
+                  type={options.type ?? TEXT}
+                  value={form[key] as string}
+                  placeholder={options.placeholder}
+                  aria-invalid={Boolean(errors[key])}
+                  aria-describedby={
+                     errors[key] ? formatErrorLine255() : undefined
+                  }
+                  onChange={(event) => {
+                     set(key, event.target.value as never)
+                  }}
+               />
+            </label>
+            {errors[key] ? (
+               <span
+                  id={formatErrorLine264()}
+                  className="block text-xs text-destructive"
+               >
+                  {errors[key]}
+               </span>
+            ) : null}
+         </div>
+      )
+   }
 
    return (
       <div className="space-y-5">
@@ -246,10 +303,14 @@ export function NewCustomerWizard() {
             {STEPS.map((candidate, index) => {
                const isDone = index < stepIndex
                const isCurrent = candidate === step
+               const formatStepLine301 = () => {
+                  const formatted = `step_${candidate}` as const
+                  return formatted
+               }
                return (
                   <li
                      key={candidate}
-                     aria-current={isCurrent ? 'step' : undefined}
+                     aria-current={isCurrent ? STEP : undefined}
                      className={[
                         'flex items-center gap-2',
                         isCurrent
@@ -263,44 +324,48 @@ export function NewCustomerWizard() {
                            stepBadgeClass(isDone, isCurrent),
                         ].join(' ')}
                      >
-                        {isDone ? <CheckIcon className="size-3.5" /> : index + 1}
+                        {isDone ? (
+                           <CheckIcon className="size-3.5" />
+                        ) : (
+                           index + 1
+                        )}
                      </span>
-                     {t(`step_${candidate}`)}
+                     {t(formatStepLine301())}
                   </li>
                )
             })}
          </ol>
 
-         {step === 'identity' ? (
+         {step === IDENTITY ? (
             <div className="grid gap-3 sm:grid-cols-2">
-               {field('name', t('fullNameLabel'), {
+               {field(NAME, t('fullNameLabel'), {
                   required: true,
                   placeholder: t('fullNamePlaceholder'),
                })}
-               {field('email', t('colEmail'), { type: 'email' })}
-               {field('phone', t('colPhone'), {
-                  placeholder: '۰۹۱۲۱۲۳۴۵۶۷',
+               {field(EMAIL, t('colEmail'), { type: EMAIL })}
+               {field(PHONE, t('colPhone'), {
+                  placeholder: runtimeT('placeholderLine283'),
                })}
             </div>
          ) : null}
 
-         {step === 'address' ? (
+         {step === ADDRESS ? (
             <div className="grid gap-3 sm:grid-cols-2">
                <div className="sm:col-span-2">
-                  {field('address', t('addressLine'))}
+                  {field(ADDRESS, t('addressLine'))}
                </div>
-               {field('city', t('city'))}
-               {field('postalCode', t('postalCode'))}
+               {field(CITY, t('city'))}
+               {field(POSTAL_CODE, t('postalCode'))}
             </div>
          ) : null}
 
-         {step === 'consent' ? (
+         {step === CONSENT ? (
             <div className="space-y-3 text-sm">
                <label className="flex items-center gap-2">
                   <Checkbox
                      checked={form.subscribeEmail}
                      onCheckedChange={(checked) => {
-                        set('subscribeEmail', checked === true)
+                        set(SUBSCRIBE_EMAIL, checked === true)
                      }}
                   />
                   {t('subscribeEmail')}
@@ -309,12 +374,14 @@ export function NewCustomerWizard() {
                   <Checkbox
                      checked={form.subscribePhone}
                      onCheckedChange={(checked) => {
-                        set('subscribePhone', checked === true)
+                        set(SUBSCRIBE_PHONE, checked === true)
                      }}
                   />
                   {t('subscribePhone')}
                </label>
-               <p className="text-xs text-muted-foreground">{t('noPasswordNotice')}</p>
+               <p className="text-xs text-muted-foreground">
+                  {t('noPasswordNotice')}
+               </p>
             </div>
          ) : null}
 
@@ -324,22 +391,26 @@ export function NewCustomerWizard() {
                variant="ghost"
                onClick={() => {
                   if (stepIndex === 0) {
-                     router.push('/admin/users')
+                     router.push(ADMIN_USERS)
                      return
                   }
                   /* Step zero cancelled above, so a previous step exists. */
                   setStep(STEPS[stepIndex - 1])
                }}
             >
-               {stepIndex === 0 ? commonT('cancel') : commonT('previous')}
+               {stepIndex === 0 ? commonT(CANCEL) : commonT(PREVIOUS)}
             </Button>
-            {step === 'consent' ? (
-               <Button type="button" disabled={pending} onClick={() => void submit()}>
+            {step === CONSENT ? (
+               <Button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => void submit()}
+               >
                   {pending ? t('saving') : t('createCustomer')}
                </Button>
             ) : (
                <Button type="button" onClick={next}>
-                  {commonT('next')}
+                  {commonT(NEXT)}
                </Button>
             )}
          </div>

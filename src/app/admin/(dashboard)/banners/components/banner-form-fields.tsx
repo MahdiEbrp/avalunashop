@@ -21,10 +21,24 @@ import type { UseFormReturn } from 'react-hook-form'
 
 import type { BannerFormValues } from './banner-form-schema'
 
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_BANNERS = 'adminBanners' as const
+const DESKTOP = 'desktop' as const
+const IMAGE = 'image' as const
+const MOBILE_IMAGE = 'mobileImage' as const
+const MOBILE = 'mobile' as const
+const MIDDLE_DOT_SEPARATOR = '· ' as const
+const PREVIEW_MOBILE = 'previewMobile' as const
+const PREVIEW_DESKTOP = 'previewDesktop' as const
+const WIDE = 'wide' as const
+const PREVIEW_WIDE = 'previewWide' as const
+const DEFAULT = 'default' as const
+const GHOST = 'ghost' as const
+
 const t = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminBanners',
+   namespace: ADMIN_BANNERS,
 })
 
 export interface BannerCategoryOption {
@@ -46,11 +60,11 @@ export function BannerFormFields({
    categories,
    disabled,
 }: Readonly<BannerFormFieldsProps>) {
-   const [previewMode, setPreviewMode] = useState<PreviewMode>('desktop')
-   const [image, mobileImage] = [form.watch('image'), form.watch('mobileImage')]
+   const [previewMode, setPreviewMode] = useState<PreviewMode>(DESKTOP)
+   const [image, mobileImage] = [form.watch(IMAGE), form.watch(MOBILE_IMAGE)]
    /* An empty mobile image falls back to the desktop one (as the field's
       description promises), so this follows truthiness, not nullishness. */
-   const previewSrc = previewMode === 'mobile' ? mobileImage || image : image
+   const previewSrc = previewMode === MOBILE ? mobileImage || image : image
 
    return (
       <div className="grid gap-6 lg:grid-cols-5">
@@ -194,7 +208,7 @@ export function BannerFormFields({
                                        }}
                                     />
                                     <span className="text-xs">
-                                       {category.parentId ? '· ' : ''}
+                                       {category.parentId ? MIDDLE_DOT_SEPARATOR : ''}
                                        {category.title}
                                     </span>
                                  </label>
@@ -235,9 +249,9 @@ export function BannerFormFields({
             >
                {(
                   [
-                     ['mobile', 'previewMobile'],
-                     ['desktop', 'previewDesktop'],
-                     ['wide', 'previewWide'],
+                     [MOBILE, PREVIEW_MOBILE],
+                     [DESKTOP, PREVIEW_DESKTOP],
+                     [WIDE, PREVIEW_WIDE],
                   ] as const
                ).map(([mode, key]) => (
                   <Button
@@ -246,7 +260,7 @@ export function BannerFormFields({
                      size="sm"
                      role="tab"
                      aria-selected={previewMode === mode}
-                     variant={previewMode === mode ? 'default' : 'ghost'}
+                     variant={previewMode === mode ? DEFAULT : GHOST}
                      className="flex-1"
                      onClick={() => {
                         setPreviewMode(mode)

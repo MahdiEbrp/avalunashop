@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import {
    canTransition,
@@ -9,6 +10,28 @@ import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const LIMIT_5000 = 5000
+const OPEN_2 = 'OPEN' as const
+const CLOSED_2 = 'CLOSED' as const
+const X_USER_ROLE = 'X-USER-ROLE' as const
+const ADMIN = 'admin' as const
+const X_USER_ID = 'X-USER-ID' as const
+const SORT_ASCENDING = 'asc' as const
+const HTTP_UNAUTHORIZED_STATUS = 401
+const UNAUTHORIZED_2 = 'UNAUTHORIZED' as const
+const HTTP_NOT_FOUND_STATUS = 404
+const TICKET_NOT_FOUND_2 = 'TICKET_NOT_FOUND' as const
+const TICKET_GET_2 = '[TICKET_GET]' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+const HTTP_BAD_REQUEST_STATUS = 400
+const EMPTY_REPLY_2 = 'EMPTY_REPLY' as const
+const INVALID_TICKET_REPLY_2 = 'INVALID_TICKET_REPLY' as const
+const TICKET_REPLY_2 = '[TICKET_REPLY]' as const
+const TICKET_STATUS_NOT_REACHABLE_2 = 'TICKET_STATUS_NOT_REACHABLE' as const
+const INVALID_TICKET_PATCH_2 = 'INVALID_TICKET_PATCH' as const
+const TICKET_PATCH_2 = '[TICKET_PATCH]' as const
+
 /**
  * One of the customer's own tickets.
  *
@@ -18,17 +41,17 @@ import { ZodError, z } from 'zod'
  * tells the caller the ticket is real, and the id space is guessable enough
  * (cuid) that the difference is worth not giving away.
  */
-const replyBody = z.object({ body: z.string().min(1).max(5000) })
-const statusBody = z.object({ status: z.enum(['OPEN', 'CLOSED']) })
+const replyBody = z.object({ body: z.string().min(1).max(LIMIT_5000) })
+const statusBody = z.object({ status: z.enum([OPEN_2, CLOSED_2]) })
 
 interface Params {
    params: Promise<{ ticketId: string }>
 }
 
 function customerIdOf(req: Request): string | null {
-   if (req.headers.get('X-USER-ROLE') === 'admin') return null
+   if (req.headers.get(X_USER_ROLE) === ADMIN) return null
 
-   return req.headers.get('X-USER-ID')
+   return req.headers.get(X_USER_ID)
 }
 
 function ownedTicket(ticketId: string, customerId: string) {
@@ -44,7 +67,7 @@ function ownedTicket(ticketId: string, customerId: string) {
          createdAt: true,
          order: { select: { id: true, number: true } },
          messages: {
-            orderBy: { createdAt: 'asc' },
+            orderBy: { createdAt: SORT_ASCENDING },
             select: {
                id: true,
                body: true,
@@ -58,12 +81,14 @@ function ownedTicket(ticketId: string, customerId: string) {
 
 export async function GET(req: Request, { params }: Params) {
    const customerId = customerIdOf(req)
-   if (!customerId) return getErrorResponse(401, 'UNAUTHORIZED')
+   if (!customerId)
+      return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, UNAUTHORIZED_2)
 
    try {
       const { ticketId } = await params
       const ticket = await ownedTicket(ticketId, customerId)
-      if (!ticket) return getErrorResponse(404, 'TICKET_NOT_FOUND')
+      if (!ticket)
+         return getErrorResponse(HTTP_NOT_FOUND_STATUS, TICKET_NOT_FOUND_2)
 
       /* Reading the thread is what marks the agent's answers as read. */
       await prisma.ticketMessage.updateMany({
@@ -73,14 +98,18 @@ export async function GET(req: Request, { params }: Params) {
 
       return NextResponse.json(ticket)
    } catch (error) {
-      console.error('[TICKET_GET]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(TICKET_GET_2, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }
 
-export async function POST(req: Request, { params }: Params) {
+async function POSTImpl(req: Request, { params }: Params) {
    const customerId = customerIdOf(req)
-   if (!customerId) return getErrorResponse(401, 'UNAUTHORIZED')
+   if (!customerId)
+      return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, UNAUTHORIZED_2)
 
    const banned = await rejectBannedUser(customerId)
    if (banned) return banned
@@ -88,16 +117,22 @@ export async function POST(req: Request, { params }: Params) {
    try {
       const { ticketId } = await params
       const text = normalizeBody(replyBody.parse(await req.json()).body)
-      if (!text) return getErrorResponse(400, 'EMPTY_REPLY')
+      if (!text) return getErrorResponse(HTTP_BAD_REQUEST_STATUS, EMPTY_REPLY_2)
 
       const ticket = await ownedTicket(ticketId, customerId)
-      if (!ticket) return getErrorResponse(404, 'TICKET_NOT_FOUND')
+      if (!ticket)
+         return getErrorResponse(HTTP_NOT_FOUND_STATUS, TICKET_NOT_FOUND_2)
 
       const nextStatus = statusAfterCustomerReply(ticket.status)
 
       const message = await prisma.$transaction(async (tx) => {
          const created = await tx.ticketMessage.create({
-            data: { ticketId, authorId: customerId, body: text, fromStaff: false },
+            data: {
+               ticketId,
+               authorId: customerId,
+               body: text,
+               fromStaff: false,
+            },
          })
 
          await tx.ticket.update({
@@ -110,40 +145,72 @@ export async function POST(req: Request, { params }: Params) {
 
       return NextResponse.json(message, { status: 201 })
    } catch (error) {
-      if (error instanceof ZodError) return getErrorResponse(400, 'INVALID_TICKET_REPLY', error)
-      if (error instanceof SyntaxError) return getErrorResponse(400, 'INVALID_TICKET_REPLY')
+      if (error instanceof ZodError)
+         return getErrorResponse(
+            HTTP_BAD_REQUEST_STATUS,
+            INVALID_TICKET_REPLY_2,
+            error
+         )
+      if (error instanceof SyntaxError)
+         return getErrorResponse(
+            HTTP_BAD_REQUEST_STATUS,
+            INVALID_TICKET_REPLY_2
+         )
 
-      console.error('[TICKET_REPLY]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(TICKET_REPLY_2, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }
 
 /** The customer may close their own question, and reopen it. */
-export async function PATCH(req: Request, { params }: Params) {
+async function PATCHImpl(req: Request, { params }: Params) {
    const customerId = customerIdOf(req)
-   if (!customerId) return getErrorResponse(401, 'UNAUTHORIZED')
+   if (!customerId)
+      return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, UNAUTHORIZED_2)
 
    try {
       const { ticketId } = await params
       const ticket = await ownedTicket(ticketId, customerId)
-      if (!ticket) return getErrorResponse(404, 'TICKET_NOT_FOUND')
+      if (!ticket)
+         return getErrorResponse(HTTP_NOT_FOUND_STATUS, TICKET_NOT_FOUND_2)
 
       const { status } = statusBody.parse(await req.json())
       if (!canTransition(ticket.status, status)) {
-         return getErrorResponse(400, 'TICKET_STATUS_NOT_REACHABLE')
+         return getErrorResponse(
+            HTTP_BAD_REQUEST_STATUS,
+            TICKET_STATUS_NOT_REACHABLE_2
+         )
       }
 
       await prisma.ticket.update({
          where: { id: ticketId },
-         data: { status, closedAt: status === 'CLOSED' ? new Date() : null },
+         data: { status, closedAt: status === CLOSED_2 ? new Date() : null },
       })
 
       return NextResponse.json({ status })
    } catch (error) {
-      if (error instanceof ZodError) return getErrorResponse(400, 'INVALID_TICKET_PATCH', error)
-      if (error instanceof SyntaxError) return getErrorResponse(400, 'INVALID_TICKET_PATCH')
+      if (error instanceof ZodError)
+         return getErrorResponse(
+            HTTP_BAD_REQUEST_STATUS,
+            INVALID_TICKET_PATCH_2,
+            error
+         )
+      if (error instanceof SyntaxError)
+         return getErrorResponse(
+            HTTP_BAD_REQUEST_STATUS,
+            INVALID_TICKET_PATCH_2
+         )
 
-      console.error('[TICKET_PATCH]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(TICKET_PATCH_2, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)

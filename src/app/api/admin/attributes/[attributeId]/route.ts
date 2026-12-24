@@ -1,11 +1,30 @@
 import { verifyGroupExists } from '@/lib/attribute-groups'
-import { requirePermission, forbidden } from '@/lib/require-permission'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { attributeDefinitionPatchSchema } from '@/lib/catalog-schemas'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
+
+const CONTRACT_ATTRIBUTES = 'attributes' as const
+const READ_ACCESS = 'read' as const
+const CODE_ATTRIBUTE_ID_REQUIRED = 'ATTRIBUTE_ID_REQUIRED' as const
+const CODE_ATTRIBUTE_NOT_FOUND = 'ATTRIBUTE_NOT_FOUND' as const
+const PRIVATE_NO_STORE_HEADER = 'private, no-store' as const
+const CODE_ADMIN_ATTRIBUTE_GET = '[ADMIN_ATTRIBUTE_GET]' as const
+const CODE_ATTRIBUTE_READ_FAILED = 'ATTRIBUTE_READ_FAILED' as const
+const CODE_ATTRIBUTE_TYPE_IN_USE = 'ATTRIBUTE_TYPE_IN_USE' as const
+const CODE_CATEGORY_NOT_FOUND = 'CATEGORY_NOT_FOUND' as const
+const WRITE_ACCESS = 'write' as const
+const CODE_INVALID_ATTRIBUTE = 'INVALID_ATTRIBUTE' as const
+const CONTRACT_CODE = 'code' as const
+const CONTRACT_P2025 = 'P2025' as const
+const CODE_ADMIN_ATTRIBUTE_PATCH = '[ADMIN_ATTRIBUTE_PATCH]' as const
+const CODE_ATTRIBUTE_UPDATE_FAILED = 'ATTRIBUTE_UPDATE_FAILED' as const
+const CODE_ADMIN_ATTRIBUTE_DELETE = '[ADMIN_ATTRIBUTE_DELETE]' as const
+const CODE_ATTRIBUTE_DELETE_FAILED = 'ATTRIBUTE_DELETE_FAILED' as const
 
 interface RouteContext {
    params: Promise<{ attributeId: string }>
@@ -24,7 +43,9 @@ interface RouteContext {
  */
 
 const include = {
-   options: { orderBy: [{ sortOrder: 'asc' as const }, { label: 'asc' as const }] },
+   options: {
+      orderBy: [{ sortOrder: 'asc' as const }, { label: 'asc' as const }],
+   },
    categories: { select: { categoryId: true, isRequired: true } },
    group: { select: { id: true, name: true, sortOrder: true } },
 }
@@ -58,13 +79,14 @@ function buildAttributeUpdateData(
 }
 
 export async function GET(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'attributes', 'read'))) return forbidden()
+   if (!(await requirePermission(req, CONTRACT_ATTRIBUTES, READ_ACCESS)))
+      return forbidden()
 
    try {
       const { attributeId } = await context.params
       if (!attributeId) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_ID_REQUIRED' },
+            { message: CODE_ATTRIBUTE_ID_REQUIRED },
             { status: 400 }
          )
       }
@@ -74,17 +96,17 @@ export async function GET(req: Request, context: RouteContext) {
       })
       if (!attribute) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_NOT_FOUND' },
+            { message: CODE_ATTRIBUTE_NOT_FOUND },
             { status: 404 }
          )
       }
       return NextResponse.json(attribute, {
-         headers: { 'Cache-Control': 'private, no-store' },
+         headers: { 'Cache-Control': PRIVATE_NO_STORE_HEADER },
       })
    } catch (error) {
-      console.error('[ADMIN_ATTRIBUTE_GET]', error)
+      console.error(CODE_ADMIN_ATTRIBUTE_GET, error)
       return NextResponse.json(
-         { message: 'ATTRIBUTE_READ_FAILED' },
+         { message: CODE_ATTRIBUTE_READ_FAILED },
          { status: 500 }
       )
    }
@@ -110,7 +132,7 @@ async function verifyTypeChangeAllowed(
    })
    if (used === 0) return null
    return NextResponse.json(
-      { message: 'ATTRIBUTE_TYPE_IN_USE' },
+      { message: CODE_ATTRIBUTE_TYPE_IN_USE },
       { status: 409 }
    )
 }
@@ -124,17 +146,21 @@ async function verifyCategoriesExist(
       select: { id: true },
    })
    if (categories.length === categoryIds.length) return null
-   return NextResponse.json({ message: 'CATEGORY_NOT_FOUND' }, { status: 400 })
+   return NextResponse.json(
+      { message: CODE_CATEGORY_NOT_FOUND },
+      { status: 400 }
+   )
 }
 
-export async function PATCH(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'attributes', 'write'))) return forbidden()
+async function PATCHImpl(req: Request, context: RouteContext) {
+   if (!(await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)))
+      return forbidden()
 
    try {
       const { attributeId } = await context.params
       if (!attributeId) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_ID_REQUIRED' },
+            { message: CODE_ATTRIBUTE_ID_REQUIRED },
             { status: 400 }
          )
       }
@@ -146,15 +172,12 @@ export async function PATCH(req: Request, context: RouteContext) {
       })
       if (!existing) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_NOT_FOUND' },
+            { message: CODE_ATTRIBUTE_NOT_FOUND },
             { status: 404 }
          )
       }
 
-      const typeError = await verifyTypeChangeAllowed(
-         attributeId,
-         input.type
-      )
+      const typeError = await verifyTypeChangeAllowed(attributeId, input.type)
       if (typeError) return typeError
 
       const categoryIds = input.categoryIds ?? []
@@ -175,37 +198,38 @@ export async function PATCH(req: Request, context: RouteContext) {
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_ATTRIBUTE' },
+            { message: CODE_INVALID_ATTRIBUTE },
             { status: 400 }
          )
       }
       if (
          typeof error === 'object' &&
          error !== null &&
-         'code' in error &&
-         error.code === 'P2025'
+         CONTRACT_CODE in error &&
+         error.code === CONTRACT_P2025
       ) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_NOT_FOUND' },
+            { message: CODE_ATTRIBUTE_NOT_FOUND },
             { status: 404 }
          )
       }
-      console.error('[ADMIN_ATTRIBUTE_PATCH]', error)
+      console.error(CODE_ADMIN_ATTRIBUTE_PATCH, error)
       return NextResponse.json(
-         { message: 'ATTRIBUTE_UPDATE_FAILED' },
+         { message: CODE_ATTRIBUTE_UPDATE_FAILED },
          { status: 500 }
       )
    }
 }
 
-export async function DELETE(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, 'attributes', 'write'))) return forbidden()
+async function DELETEImpl(req: Request, context: RouteContext) {
+   if (!(await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)))
+      return forbidden()
 
    try {
       const { attributeId } = await context.params
       if (!attributeId) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_ID_REQUIRED' },
+            { message: CODE_ATTRIBUTE_ID_REQUIRED },
             { status: 400 }
          )
       }
@@ -232,18 +256,21 @@ export async function DELETE(req: Request, context: RouteContext) {
       if (
          typeof error === 'object' &&
          error !== null &&
-         'code' in error &&
-         error.code === 'P2025'
+         CONTRACT_CODE in error &&
+         error.code === CONTRACT_P2025
       ) {
          return NextResponse.json(
-            { message: 'ATTRIBUTE_NOT_FOUND' },
+            { message: CODE_ATTRIBUTE_NOT_FOUND },
             { status: 404 }
          )
       }
-      console.error('[ADMIN_ATTRIBUTE_DELETE]', error)
+      console.error(CODE_ADMIN_ATTRIBUTE_DELETE, error)
       return NextResponse.json(
-         { message: 'ATTRIBUTE_DELETE_FAILED' },
+         { message: CODE_ATTRIBUTE_DELETE_FAILED },
          { status: 500 }
       )
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

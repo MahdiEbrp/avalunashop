@@ -1,4 +1,5 @@
 import { adminOnly } from '@/lib/admin-scope'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { hashPassword, verifyPassword } from '@/lib/password'
 import prisma from '@/lib/prisma'
 import {
@@ -22,6 +23,23 @@ import { isEmailValid } from '@/lib/validators'
 import { NextRequest } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const TRIPLE_COUNT = 3
+const HTTP_OK_STATUS = 200
+const LIMIT_10 = 10
+const LIMIT_60000 = 60_000
+const QUERY_MARKER = '?' as const
+const HTTP_UNAUTHORIZED_STATUS = 401
+const ADMIN_PASSWORD = 'admin-password' as const
+const ADMIN_PASSWORD_TARGET = 'admin-password-target' as const
+const GLOBAL = 'global' as const
+const ADMIN_PASSWORD_IP = 'admin-password-ip' as const
+const LOGIN = 'login' as const
+const INSENSITIVE = 'insensitive' as const
+const ADMIN = 'admin' as const
+const ADMIN_PASSWORD_LOGIN_2 = '[ADMIN_PASSWORD_LOGIN]' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+
 /**
  * Administrator sign-in with e-mail + password.
  *
@@ -41,8 +59,8 @@ import { ZodError, z } from 'zod'
  */
 
 const bodySchema = z.object({
-   email: z.string().trim().min(3).max(200),
-   password: z.string().min(1).max(200),
+   email: z.string().trim().min(TRIPLE_COUNT).max(HTTP_OK_STATUS),
+   password: z.string().min(1).max(HTTP_OK_STATUS),
 })
 
 const ADMIN_CREDENTIALS_SELECT = {
@@ -69,7 +87,7 @@ const INVALID_CREDENTIALS = 'INVALID CREDENTIALS'
  */
 const ADMIN_PASSWORD_TARGET_POLICY: LimitPolicy = {
    limit: 20,
-   windowMs: 10 * 60_000,
+   windowMs: LIMIT_10 * LIMIT_60000,
 }
 
 /* Hashed once, at first use, from a value nobody knows: an unknown address
@@ -78,12 +96,15 @@ const ADMIN_PASSWORD_TARGET_POLICY: LimitPolicy = {
 let dummyPasswordHash: Promise<string> | null = null
 
 function spendVerificationTime(): Promise<boolean> {
-   dummyPasswordHash ??= hashPassword(`dummy-${crypto.randomUUID()}`)
+   const formatDummyCryptoRandomUuid = `dummy-${crypto.randomUUID()}` as const
+   dummyPasswordHash ??= hashPassword(formatDummyCryptoRandomUuid)
 
-   return dummyPasswordHash.then((digest) => verifyPassword(digest, '?'))
+   return dummyPasswordHash.then((digest) =>
+      verifyPassword(digest, QUERY_MARKER)
+   )
 }
 
-export async function POST(req: NextRequest) {
+async function POSTImpl(req: NextRequest) {
    try {
       const { email: rawEmail, password } = bodySchema.parse(await req.json())
       const email = rawEmail.toLowerCase()
@@ -92,16 +113,16 @@ export async function POST(req: NextRequest) {
          `400 INVALID EMAIL` would tell an attacker that the address is
          syntactically special, and the form already validates it. */
       if (!isEmailValid(email)) {
-         return getErrorResponse(401, INVALID_CREDENTIALS)
+         return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, INVALID_CREDENTIALS)
       }
 
       const ip = clientIp(req)
-      const attemptKey = limitKey('admin-password', ip, email)
-      const targetKey = limitKey('admin-password-target', 'global', email)
+      const attemptKey = limitKey(ADMIN_PASSWORD, ip, email)
+      const targetKey = limitKey(ADMIN_PASSWORD_TARGET, GLOBAL, email)
 
       const verdict = await consumeAll([
          {
-            key: limitKey('admin-password-ip', ip, 'login'),
+            key: limitKey(ADMIN_PASSWORD_IP, ip, LOGIN),
             policy: AUTH_VERIFY_IP_POLICY,
          },
          { key: attemptKey, policy: AUTH_VERIFY_POLICY },
@@ -117,7 +138,7 @@ export async function POST(req: NextRequest) {
          keeps a customer row costing the same as no row at all. */
       const owner = await prisma.user.findFirst({
          where: {
-            email: { equals: email, mode: 'insensitive' },
+            email: { equals: email, mode: INSENSITIVE },
             ...adminOnly(),
          },
          select: ADMIN_CREDENTIALS_SELECT,
@@ -128,7 +149,7 @@ export async function POST(req: NextRequest) {
          case it was. */
       if (!owner?.passwordHash) {
          await spendVerificationTime()
-         return getErrorResponse(401, INVALID_CREDENTIALS)
+         return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, INVALID_CREDENTIALS)
       }
 
       const matches = await verifyPassword(owner.passwordHash, password)
@@ -141,7 +162,11 @@ export async function POST(req: NextRequest) {
             longer contains it and is refused. */
          const index = findRecoveryCodeIndex(owner.recoveryCodeHashes, password)
 
-         if (index === -1) return getErrorResponse(401, INVALID_CREDENTIALS)
+         if (index === -1)
+            return getErrorResponse(
+               HTTP_UNAUTHORIZED_STATUS,
+               INVALID_CREDENTIALS
+            )
 
          const remaining = withoutRecoveryCode(owner.recoveryCodeHashes, index)
          /* `has` compares stored *digests*; the plaintext never reaches a
@@ -156,7 +181,10 @@ export async function POST(req: NextRequest) {
          })
 
          if (consumed.count !== 1) {
-            return getErrorResponse(401, INVALID_CREDENTIALS)
+            return getErrorResponse(
+               HTTP_UNAUTHORIZED_STATUS,
+               INVALID_CREDENTIALS
+            )
          }
       }
 
@@ -166,7 +194,7 @@ export async function POST(req: NextRequest) {
       await forget(attemptKey)
 
       return await startSession(
-         { sub: owner.id, role: 'admin' },
+         { sub: owner.id, role: ADMIN },
          ADMIN_SESSION_MINUTES
       )
    } catch (error) {
@@ -174,10 +202,15 @@ export async function POST(req: NextRequest) {
          password: answering differently would leak that the shape of the
          request matters, and the form validates it anyway. */
       if (error instanceof ZodError || error instanceof SyntaxError) {
-         return getErrorResponse(401, INVALID_CREDENTIALS)
+         return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, INVALID_CREDENTIALS)
       }
 
-      console.error('[ADMIN_PASSWORD_LOGIN]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(ADMIN_PASSWORD_LOGIN_2, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

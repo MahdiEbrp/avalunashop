@@ -1,3 +1,4 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import {
    AlreadyInstalledError,
    completeInstallSchema,
@@ -12,9 +13,29 @@ import {
    installRateLimit,
 } from '@/lib/install-rate-limit'
 import { isInstalled, readInstallationState } from '@/lib/install-state'
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { getErrorResponse } from '@/lib/utils'
 import { NextRequest, NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
+
+const STATUS_FAIL = 'fail' as const
+const CODE_ALREADY_INSTALLED = 'ALREADY_INSTALLED' as const
+const CONTRACT_UNAVAILABLE = 'unavailable' as const
+const STATUS_ERROR = 'error' as const
+const CODE_INSTALL_UNAVAILABLE = 'INSTALL_UNAVAILABLE' as const
+const CODE_INVALID_JSON = 'INVALID_JSON' as const
+const CODE_APP_SETTINGS_ENCRYPTION_KEY = 'APP_SETTINGS_ENCRYPTION_KEY' as const
+const CODE_APP_SETTINGS_ENCRYPTION_KEY_REQUIRED =
+   'APP_SETTINGS_ENCRYPTION_KEY_REQUIRED' as const
+const CODE_MAIL_PASSWORD_REQUIRED = 'MAIL_PASSWORD_REQUIRED' as const
+const CONTRACT_PASSWORD = 'password' as const
+const CODE_INSTALL_COMPLETE = '[INSTALL_COMPLETE]' as const
+const HTTP_STATUS_500 = 500
+const CODE_INSTALL_FAILED = 'INSTALL_FAILED' as const
+const CONTRACT_COMPLETE = 'complete' as const
+const CODE_INVALID_INPUT = 'INVALID_INPUT' as const
+const STATUS_SUCCESS = 'success' as const
+const ROUTE_ADMIN_LOGIN_PATH = '/admin/login' as const
 
 /** The refusal an already-installed (or unreachable) deployment deserves. */
 async function installationRefusal(): Promise<Response | null> {
@@ -22,16 +43,16 @@ async function installationRefusal(): Promise<Response | null> {
 
    if (isInstalled(state)) {
       return NextResponse.json(
-         { status: 'fail', message: 'ALREADY_INSTALLED' },
+         { status: STATUS_FAIL, message: CODE_ALREADY_INSTALLED },
          { status: 409 }
       )
    }
 
-   if (state.status === 'unavailable') {
+   if (state.status === CONTRACT_UNAVAILABLE) {
       return NextResponse.json(
          {
-            status: 'error',
-            message: 'INSTALL_UNAVAILABLE',
+            status: STATUS_ERROR,
+            message: CODE_INSTALL_UNAVAILABLE,
             reason: state.reason,
          },
          { status: 503 }
@@ -42,7 +63,10 @@ async function installationRefusal(): Promise<Response | null> {
 }
 
 function fieldFailure(message: string, field: string): Response {
-   return NextResponse.json({ status: 'fail', message, field }, { status: 400 })
+   return NextResponse.json(
+      { status: STATUS_FAIL, message, field },
+      { status: 400 }
+   )
 }
 
 /**
@@ -78,34 +102,40 @@ async function inputProblem(
 function failureFromError(error: unknown): Response {
    if (error instanceof AlreadyInstalledError) {
       return NextResponse.json(
-         { status: 'fail', message: 'ALREADY_INSTALLED' },
+         { status: STATUS_FAIL, message: CODE_ALREADY_INSTALLED },
          { status: 409 }
       )
    }
 
    if (error instanceof SyntaxError) {
       return NextResponse.json(
-         { status: 'fail', message: 'INVALID_JSON' },
+         { status: STATUS_FAIL, message: CODE_INVALID_JSON },
          { status: 400 }
       )
    }
 
    if (
       error instanceof Error &&
-      error.message.includes('APP_SETTINGS_ENCRYPTION_KEY')
+      error.message.includes(CODE_APP_SETTINGS_ENCRYPTION_KEY)
    ) {
       return NextResponse.json(
-         { status: 'error', message: 'APP_SETTINGS_ENCRYPTION_KEY_REQUIRED' },
+         {
+            status: STATUS_ERROR,
+            message: CODE_APP_SETTINGS_ENCRYPTION_KEY_REQUIRED,
+         },
          { status: 503 }
       )
    }
 
-   if (error instanceof Error && error.message === 'MAIL_PASSWORD_REQUIRED') {
-      return fieldFailure('MAIL_PASSWORD_REQUIRED', 'password')
+   if (
+      error instanceof Error &&
+      error.message === CODE_MAIL_PASSWORD_REQUIRED
+   ) {
+      return fieldFailure(CODE_MAIL_PASSWORD_REQUIRED, CONTRACT_PASSWORD)
    }
 
-   console.error('[INSTALL_COMPLETE]', error)
-   return getErrorResponse(500, 'INSTALL_FAILED')
+   console.error(CODE_INSTALL_COMPLETE, error)
+   return getErrorResponse(HTTP_STATUS_500, CODE_INSTALL_FAILED)
 }
 
 /**
@@ -127,10 +157,10 @@ function failureFromError(error: unknown): Response {
  * e-mail address already existed (there are no administrators to enumerate
  * before the first one).
  */
-export async function POST(req: NextRequest) {
+async function POSTImpl(req: NextRequest) {
    const limited = await installRateLimit(
       req,
-      'complete',
+      CONTRACT_COMPLETE,
       INSTALL_COMPLETE_POLICY
    )
    if (limited) return limited
@@ -145,7 +175,7 @@ export async function POST(req: NextRequest) {
       } catch (error) {
          if (error instanceof ZodError) {
             const issue = firstZodIssue(error)
-            return fieldFailure('INVALID_INPUT', issue.field)
+            return fieldFailure(CODE_INVALID_INPUT, issue.field)
          }
          throw error
       }
@@ -157,13 +187,15 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json(
          {
-            status: 'success',
+            status: STATUS_SUCCESS,
             completedAt: completed.completedAt.toISOString(),
-            redirectTo: '/admin/login',
+            redirectTo: ROUTE_ADMIN_LOGIN_PATH,
          },
-         { status: 201, headers: { 'Cache-Control': 'no-store' } }
+         { status: 201, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    } catch (error) {
       return failureFromError(error)
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

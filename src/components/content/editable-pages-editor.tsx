@@ -1,21 +1,39 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
+import { ControlInput } from '@/components/ui/control-input'
+import { ControlTextarea } from '@/components/ui/control-textarea'
 import {
    EDITABLE_PAGE_IDS,
    type EditablePage,
    type EditablePageId,
    type EditablePageSection,
 } from '@/lib/content-schema'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
+
+const DISABLED_PAGE_SECTIONS_LE_40 = 40
+const ID_SECTION_CRYPTO_RANDOM__8 = 8
+const PERSIAN_REGION_LOCALE = 'fa-IR' as const
+const STRING_PAGE_ID_FAQ = 'faq' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_content_editable_pages_editor' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 const pageLabels: Record<EditablePageId, string> = {
-   about: 'درباره ما',
-   faq: 'پرسش‌های متداول',
-   terms: 'شرایط استفاده',
-   shipping: 'روش ارسال',
-   returns: 'بازگشت کالا',
-   privacy: 'حریم خصوصی',
-   contact: 'تماس با ما',
+   about: runtimeT('aboutLine14'),
+   faq: runtimeT('faqLine15'),
+   terms: runtimeT('termsLine16'),
+   shipping: runtimeT('shippingLine17'),
+   returns: runtimeT('returnsLine18'),
+   privacy: runtimeT('privacyLine19'),
+   contact: runtimeT('contactLine20'),
 }
 
 export function EditablePagesEditor({
@@ -30,10 +48,9 @@ export function EditablePagesEditor({
    return (
       <section className="space-y-5 rounded-xl border bg-card p-5">
          <div>
-            <h2 className="text-lg font-bold">صفحات و پرسش‌های متداول</h2>
+            <h2 className="text-lg font-bold">{runtimeT('textLine35')}</h2>
             <p className="text-sm text-muted-foreground">
-               متن ساده و امن ذخیره می‌شود؛ HTML و MDX اجرا نمی‌شوند. هر ذخیره
-               نسخهٔ محتوایی جدید می‌سازد و تاریخ ویرایش را به‌روز می‌کند.
+               {runtimeT('textLine36')}
             </p>
          </div>
          {EDITABLE_PAGE_IDS.map((id) => {
@@ -43,9 +60,14 @@ export function EditablePagesEditor({
                <fieldset key={id} className="space-y-3 rounded-lg border p-4">
                   <legend className="px-2 font-bold">{pageLabels[id]}</legend>
                   <label className="block space-y-1">
-                     <span>عنوان {pageLabels[id]}</span>
-                     <input
-                        aria-label={`عنوان ${pageLabels[id]}`}
+                     <span>
+                        {runtimeT('textLine48')}
+                        {pageLabels[id]}
+                     </span>
+                     <ControlInput
+                        aria-label={runtimeT('formatLine50', {
+                           value0: pageLabels[id],
+                        })}
                         className="w-full rounded-lg border bg-background p-2"
                         value={page.title}
                         maxLength={160}
@@ -61,9 +83,14 @@ export function EditablePagesEditor({
                      />
                   </label>
                   <label className="block space-y-1">
-                     <span>مقدمه {pageLabels[id]}</span>
-                     <textarea
-                        aria-label={`مقدمه ${pageLabels[id]}`}
+                     <span>
+                        {runtimeT('textLine66')}
+                        {pageLabels[id]}
+                     </span>
+                     <ControlTextarea
+                        aria-label={runtimeT('formatLine68', {
+                           value0: pageLabels[id],
+                        })}
                         className="min-h-20 w-full rounded-lg border bg-background p-2"
                         value={page.intro}
                         maxLength={1000}
@@ -93,16 +120,20 @@ export function EditablePagesEditor({
                   <Button
                      type="button"
                      variant="outline"
-                     disabled={page.sections.length >= 40}
+                     disabled={
+                        page.sections.length >= DISABLED_PAGE_SECTIONS_LE_40
+                     }
                      onClick={() => {
+                        const formatSectionLine115 =
+                           `section-${crypto.randomUUID().slice(0, ID_SECTION_CRYPTO_RANDOM__8)}` as const
                         updatePage(
                            id,
                            {
                               sections: [
                                  ...page.sections,
                                  {
-                                    id: `section-${crypto.randomUUID().slice(0, 8)}`,
-                                    heading: 'عنوان بخش تازه',
+                                    id: formatSectionLine115,
+                                    heading: runtimeT('headingLine107'),
                                     body: '',
                                     group: '',
                                  },
@@ -114,13 +145,13 @@ export function EditablePagesEditor({
                         )
                      }}
                   >
-                     افزودن بخش
+                     {runtimeT('textLine118')}
                   </Button>
                   {pages[id]?.updatedAt ? (
                      <p className="text-xs text-muted-foreground">
-                        آخرین ویرایش:{' '}
+                        {runtimeT('textLine122')}{' '}
                         {new Date(pages[id].updatedAt).toLocaleDateString(
-                           'fa-IR'
+                           PERSIAN_REGION_LOCALE
                         )}
                      </p>
                   ) : null}
@@ -148,7 +179,10 @@ function PageSectionEditor({
    index: number
    onChange: (pages: Partial<Record<EditablePageId, EditablePage>>) => void
 }>) {
-   const sectionLabel = `${pageLabels[pageId]}، بخش ${index + 1}`
+   const sectionLabel = runtimeT('formatLine153', {
+      value0: pageLabels[pageId],
+      value1: index + 1,
+   })
    const updateSection = (patch: Partial<EditablePageSection>) => {
       updatePage(
          pageId,
@@ -165,9 +199,12 @@ function PageSectionEditor({
    return (
       <div className="space-y-2 rounded-lg border border-border/70 p-3">
          <label className="block space-y-1">
-            <span>عنوان {sectionLabel}</span>
-            <input
-               aria-label={`عنوان ${sectionLabel}`}
+            <span>
+               {runtimeT('textLine48')}
+               {sectionLabel}
+            </span>
+            <ControlInput
+               aria-label={runtimeT('formatLine50', { value0: sectionLabel })}
                className="w-full rounded-lg border bg-background p-2"
                value={section.heading}
                maxLength={160}
@@ -176,11 +213,16 @@ function PageSectionEditor({
                }}
             />
          </label>
-         {pageId === 'faq' ? (
+         {pageId === STRING_PAGE_ID_FAQ ? (
             <label className="block space-y-1">
-               <span>گروه {sectionLabel}</span>
-               <input
-                  aria-label={`گروه ${sectionLabel}`}
+               <span>
+                  {runtimeT('textLine183')}
+                  {sectionLabel}
+               </span>
+               <ControlInput
+                  aria-label={runtimeT('formatLine185', {
+                     value0: sectionLabel,
+                  })}
                   className="w-full rounded-lg border bg-background p-2"
                   value={section.group}
                   maxLength={100}
@@ -191,9 +233,12 @@ function PageSectionEditor({
             </label>
          ) : null}
          <label className="block space-y-1">
-            <span>متن {sectionLabel}</span>
-            <textarea
-               aria-label={`متن ${sectionLabel}`}
+            <span>
+               {runtimeT('textLine196')}
+               {sectionLabel}
+            </span>
+            <ControlTextarea
+               aria-label={runtimeT('formatLine198', { value0: sectionLabel })}
                className="min-h-28 w-full rounded-lg border bg-background p-2"
                value={section.body}
                maxLength={10_000}
@@ -211,7 +256,7 @@ function PageSectionEditor({
                   movePageSection(pageId, index, -1, page, pages, onChange)
                }}
             >
-               جابجایی بخش به بالا
+               {runtimeT('textLine215')}
             </Button>
             <Button
                type="button"
@@ -221,7 +266,7 @@ function PageSectionEditor({
                   movePageSection(pageId, index, 1, page, pages, onChange)
                }}
             >
-               جابجایی بخش به پایین
+               {runtimeT('textLine225')}
             </Button>
             <Button
                type="button"
@@ -241,12 +286,12 @@ function PageSectionEditor({
                   )
                }}
             >
-               حذف بخش
+               {runtimeT('textLine245')}
             </Button>
          </div>
          {defaults[pageId]?.sections.some((item) => item.id === section.id) ? (
             <span className="text-xs text-muted-foreground">
-               محتوای پیش‌فرض قابل ویرایش
+               {runtimeT('textLine250')}
             </span>
          ) : null}
       </div>

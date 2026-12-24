@@ -1,14 +1,33 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { HOME_SHORTCUTS_KEY } from '@/lib/home-shortcut-settings'
 import { shortcutSettingsSchema } from '@/lib/home-shortcuts'
 import { isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { adminActor, forbidden } from '@/lib/require-permission'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { getErrorResponse } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { revalidatePath } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
 
-export async function PUT(req: Request) {
+const INVALID_SHORTCUT_CATEGORIES_2 = 'INVALID_SHORTCUT_CATEGORIES' as const
+const ROOT_PATH = '/' as const
+const ADMIN_SETTINGS_SHORTCUTS = '/admin/settings/shortcuts' as const
+const INVALID_SHORTCUT_SETTINGS_2 = 'INVALID_SHORTCUT_SETTINGS' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const SHORTCUT_SETTINGS_SAVE_FAILED_2 = 'SHORTCUT_SETTINGS_SAVE_FAILED' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_api_admin_settings_shortcuts_route' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
+
+async function PUTImpl(req: Request) {
    const actor = await adminActor(req)
    if (!actor || !isPrimaryAdministrator(actor.roles)) return forbidden()
    try {
@@ -24,7 +43,7 @@ export async function PUT(req: Request) {
          })
          if (categories.length !== entries.length)
             return NextResponse.json(
-               { message: 'INVALID_SHORTCUT_CATEGORIES' },
+               { message: INVALID_SHORTCUT_CATEGORIES_2 },
                { status: 400 }
             )
       }
@@ -32,7 +51,7 @@ export async function PUT(req: Request) {
          value: JSON.stringify(entries),
          kind: 'Setting' as const,
          group: 'storefront',
-         label: 'میانبرهای دسته‌بندی صفحه اصلی',
+         label: runtimeT('labelLine35'),
          isActive: true,
          isSystem: true,
          valueUpdatedAt: new Date(),
@@ -43,15 +62,20 @@ export async function PUT(req: Request) {
          create: { key: HOME_SHORTCUTS_KEY, ...data },
          update: data,
       })
-      revalidatePath('/')
-      revalidatePath('/admin/settings/shortcuts')
+      revalidatePath(ROOT_PATH)
+      revalidatePath(ADMIN_SETTINGS_SHORTCUTS)
       return NextResponse.json({ saved: true })
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError)
          return NextResponse.json(
-            { message: 'INVALID_SHORTCUT_SETTINGS' },
+            { message: INVALID_SHORTCUT_SETTINGS_2 },
             { status: 400 }
          )
-      return getErrorResponse(500, 'SHORTCUT_SETTINGS_SAVE_FAILED')
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         SHORTCUT_SETTINGS_SAVE_FAILED_2
+      )
    }
 }
+
+export const PUT = withBrowserMutationReceipt(PUTImpl)

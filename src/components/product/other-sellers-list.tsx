@@ -1,11 +1,20 @@
-import { cn } from '@/lib/utils'
+import { ButtonBase } from '@/components/ui/button-base'
 import { getPriceBreakdown } from '@/lib/price'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import { cn } from '@/lib/utils'
 import type { OtherSellerOffer } from '@/types/product'
+import { useTranslations } from 'next-intl'
+
 import { DeliveryTag } from './delivery-tag'
 import { PriceTag } from './price-tag'
 import { RatingStars } from './rating-stars'
 
-const faDigits = new Intl.NumberFormat('fa-IR', { useGrouping: false })
+const faDigits = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE, {
+   useGrouping: false,
+})
 
 /**
  * «فروشندگان دیگر» — renders nothing when this store is the only seller
@@ -25,10 +34,17 @@ export function OtherSellersList({
    onAddToCart?: (offerId: string) => void
    className?: string
 }>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.otherSellers)
    if (offers.length === 0) return null
 
    return (
-      <section aria-label={title} className={cn('rounded-2xl border border-border bg-card p-4', className)}>
+      <section
+         aria-label={title}
+         className={cn(
+            'rounded-2xl border border-border bg-card p-4',
+            className
+         )}
+      >
          <h2 className="mb-3 text-sm font-bold text-foreground">{title}</h2>
          <ul className="flex flex-col divide-y divide-border">
             {offers.map((offer) => {
@@ -44,7 +60,10 @@ export function OtherSellersList({
                         </p>
                         <div className="mt-0.5 flex items-center gap-2">
                            {typeof offer.seller.rating === 'number' ? (
-                              <RatingStars average={offer.seller.rating} size="sm" />
+                              <RatingStars
+                                 average={offer.seller.rating}
+                                 size="sm"
+                              />
                            ) : null}
                            <DeliveryTag
                               isFastDelivery={offer.deliveryDays <= 1}
@@ -56,11 +75,13 @@ export function OtherSellersList({
                      <div className="flex flex-col items-end gap-1">
                         <PriceTag price={breakdown.price} size="sm" />
                         <span className="text-xs text-muted-foreground">
-                           ارسال {faDigits.format(offer.deliveryDays)}روزه
+                           {t('deliveryDays', {
+                              days: faDigits.format(offer.deliveryDays),
+                           })}
                         </span>
                      </div>
                      {onAddToCart ? (
-                        <button
+                        <ButtonBase
                            type="button"
                            onClick={() => {
                               onAddToCart(offer.id)
@@ -68,7 +89,7 @@ export function OtherSellersList({
                            className="inline-flex h-8 items-center rounded-lg border border-digikala px-3 text-xs font-semibold text-digikala transition hover:bg-digikala-soft"
                         >
                            {addLabel}
-                        </button>
+                        </ButtonBase>
                      ) : null}
                   </li>
                )

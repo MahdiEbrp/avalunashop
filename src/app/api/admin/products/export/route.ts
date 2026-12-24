@@ -1,119 +1,123 @@
+import { createExportRoute } from '@/lib/admin/export'
 import {
    type ProductSearchParams,
    buildProductOrderBy,
    buildProductWhere,
 } from '@/lib/admin/product-filters'
-import { csvCell } from '@/lib/csv'
 import prisma from '@/lib/prisma'
-import { forbidden, requirePermission } from '@/lib/require-permission'
-import { NextResponse } from 'next/server'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 
-/** Column order in the file. Stable because spreadsheets depend on it. */
-const HEADERS = [
-   'شناسه محصول',
-   'نام محصول',
-   'قیمت (تومان)',
-   'تخفیف (تومان)',
-   'قیمت نهایی (تومان)',
-   'موجودی',
-   'تعداد فروش',
-   'قابل فروش',
-   'دسته‌بندی',
-   'برند',
-] as const
+const PRODUCTS = 'products' as const
+const PRODUCTS_EXPORT = 'products-export' as const
+const TEXT = 'text' as const
+const NUMBER = 'number' as const
 
-/**
- * Guard against a filter that matches the whole catalogue. A 40k-row file is
- * not a spreadsheet, it is a timeout.
- */
-const MAX_EXPORT_ROWS = 5000
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_api_admin_products_export_route' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
-/**
- * The products CSV for the *current filter*, not the current page.
- *
- * The button used to serialise the rows the client already had, so a filtered
- * list of 124 products across five pages exported 25. The count in the label
- * and the number of rows in the file are now the same query, which is why the
- * `where` builder lives in `lib/admin/product-filters` and is imported here
- * rather than re-implemented.
- */
-export async function GET(req: Request) {
-   if (!(await requirePermission(req, 'products', 'read'))) return forbidden()
-
-   const url = new URL(req.url)
-   const params: ProductSearchParams = Object.fromEntries(
-      url.searchParams.entries()
-   )
-
-   try {
-      const categories = params.category
-         ? await prisma.category.findMany({
-              select: { id: true, parentId: true },
-           })
-         : undefined
-      const where = buildProductWhere(params, categories)
-
-      const [total, products] = await Promise.all([
-         prisma.product.count({ where }),
-         prisma.product.findMany({
-            where,
-            select: {
-               id: true,
-               title: true,
-               price: true,
-               discount: true,
-               stock: true,
-               isAvailable: true,
-               categories: { select: { title: true } },
-               brand: { select: { title: true } },
-               _count: { select: { orders: true } },
-            },
-            /* Same `orderBy` as the table, from the same module. The export
-               used to hardcode newest-first, so a sorted screen produced a
-               file in a different order — one more way for the CSV to
-               disagree with what the admin was looking at. */
-            orderBy: buildProductOrderBy(params),
-            take: MAX_EXPORT_ROWS,
-         }),
-      ])
-
-      const lines = [HEADERS.join(',')]
-
-      for (const product of products) {
-         lines.push(
-            [
-               product.id,
-               product.title,
-               product.price,
-               product.discount,
-               product.price - product.discount,
-               product.stock,
-               product._count.orders,
-               product.isAvailable ? 'بله' : 'خیر',
-               product.categories[0]?.title ?? '',
-               product.brand?.title ?? '',
-            ]
-               .map((cell) => csvCell(cell))
-               .join(',')
-         )
-      }
-
-      /* A BOM, because Excel on Windows reads a BOM-less UTF-8 file as the
-         system codepage and turns every Persian title into mojibake. */
-      const body = `\uFEFF${lines.join('\r\n')}`
-
-      return new NextResponse(body, {
-         headers: {
-            'Content-Type': 'text/csv; charset=utf-8',
-            'Content-Disposition': 'attachment; filename="products.csv"',
-            /* Lets the client say «۱۲۴ مورد» without a second count call. */
-            'X-Total-Count': String(total),
-            'X-Exported-Count': String(products.length),
-            'Cache-Control': 'no-store',
-         },
-      })
-   } catch (error) {
-      console.error('products export failed', error)
-      return NextResponse.json({ message: 'EXPORT_FAILED' }, { status: 500 })
-   }
+export const runtime = 'nodejs'
+interface Row {
+   id: string
+   title: string
+   price: number
+   discount: number
+   stock: number
+   isAvailable: boolean
+   categories: { title: string }[]
+   brand: { title: string } | null
+   _count: { orders: number }
 }
+interface Query {
+   params: ProductSearchParams
+   categories?: Promise<{ id: string; parentId: string | null }[]>
+}
+const parse = (params: Record<string, string>): Query => ({
+   params,
+   categories: params.category
+      ? prisma.category.findMany({ select: { id: true, parentId: true } })
+      : undefined,
+})
+
+export const GET = createExportRoute<ReturnType<typeof parse>, Row>({
+   section: PRODUCTS,
+   rateKey: PRODUCTS_EXPORT,
+   filenameBase: PRODUCTS,
+   sheetName: runtimeT('sheetNameLine36'),
+   parse,
+   count: async (query) =>
+      prisma.product.count({
+         where: buildProductWhere(query.params, await query.categories),
+      }),
+   fetch: async (query, take) =>
+      prisma.product.findMany({
+         where: buildProductWhere(query.params, await query.categories),
+         select: {
+            id: true,
+            title: true,
+            price: true,
+            discount: true,
+            stock: true,
+            isAvailable: true,
+            categories: { select: { title: true } },
+            brand: { select: { title: true } },
+            _count: { select: { orders: true } },
+         },
+         orderBy: buildProductOrderBy(query.params),
+         take,
+      }),
+   columns: [
+      { header: runtimeT('headerLine60'), value: (row) => row.id, kind: TEXT },
+      {
+         header: runtimeT('headerLine61'),
+         value: (row) => row.title,
+         kind: TEXT,
+      },
+      {
+         header: runtimeT('headerLine62'),
+         value: (row) => row.price,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine63'),
+         value: (row) => row.discount,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine65'),
+         value: (row) => row.price - row.discount,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine69'),
+         value: (row) => row.stock,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine71'),
+         value: (row) => row._count.orders,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine76'),
+         value: (row) =>
+            row.isAvailable
+               ? runtimeT('messageLine77')
+               : runtimeT('messageLine77_2'),
+      },
+      {
+         header: runtimeT('headerLine79'),
+         value: (row) => row.categories[0]?.title ?? '',
+      },
+      {
+         header: runtimeT('headerLine80'),
+         value: (row) => row.brand?.title ?? '',
+      },
+   ],
+})

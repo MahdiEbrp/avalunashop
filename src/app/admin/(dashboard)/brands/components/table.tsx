@@ -2,10 +2,26 @@
 
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Button } from '@/components/admin/ui/button'
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import { PencilIcon, SearchXIcon, TagIcon, XIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import Link from 'next/link'
+
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_BRANDS = 'adminBrands' as const
+const VIEW_ACTION = 'viewAction' as const
+const BRANDS_EMPTY_TITLE = 'brandsEmptyTitle' as const
+const BRANDS_FRESH_TITLE = 'brandsFreshTitle' as const
+const BRANDS_EMPTY_DESCRIPTION = 'brandsEmptyDescription' as const
+const BRANDS_FRESH_DESCRIPTION = 'brandsFreshDescription' as const
+const NO_RESULTS = 'no-results' as const
+const NO_DATA = 'no-data' as const
+const BRANDS_EMPTY_CLEAR = 'brandsEmptyClear' as const
+const COL_TITLE = 'colTitle' as const
+const COL_PRODUCTS = 'colProducts' as const
+const COL_ACTIONS = 'colActions' as const
+const PRODUCTS_COUNT = 'productsCount' as const
 
 export interface BrandColumn {
    id: string
@@ -14,12 +30,12 @@ export interface BrandColumn {
 }
 
 const brandsT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminBrands',
+   namespace: ADMIN_BRANDS,
 })
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 interface BrandTableProps {
    data: BrandColumn[]
@@ -31,17 +47,21 @@ interface BrandTableProps {
 }
 
 function RowActions({ id }: Readonly<{ id: string }>) {
+   const formatAdminBrandsId = () => {
+      const formatted = `/admin/brands/${id}` as const
+      return formatted
+   }
    return (
       <Button
          size="icon"
          variant="ghost"
-         className="text-muted-foreground hover:text-foreground"
+         className="shrink-0 text-muted-foreground hover:text-foreground"
          asChild
       >
          <Link
-            href={`/admin/brands/${id}`}
-            aria-label={brandsT('viewAction')}
-            title={brandsT('viewAction')}
+            href={formatAdminBrandsId()}
+            aria-label={brandsT(VIEW_ACTION)}
+            title={brandsT(VIEW_ACTION)}
          >
             <PencilIcon className="h-4 w-4" aria-hidden="true" />
          </Link>
@@ -57,21 +77,21 @@ function AdminTableEmptyState({
          icon={hasActiveFilters ? SearchXIcon : TagIcon}
          title={
             hasActiveFilters
-               ? brandsT('brandsEmptyTitle')
-               : brandsT('brandsFreshTitle')
+               ? brandsT(BRANDS_EMPTY_TITLE)
+               : brandsT(BRANDS_FRESH_TITLE)
          }
          description={
             hasActiveFilters
-               ? brandsT('brandsEmptyDescription')
-               : brandsT('brandsFreshDescription')
+               ? brandsT(BRANDS_EMPTY_DESCRIPTION)
+               : brandsT(BRANDS_FRESH_DESCRIPTION)
          }
-         variant={hasActiveFilters ? 'no-results' : 'no-data'}
+         variant={hasActiveFilters ? NO_RESULTS : NO_DATA}
          action={
             hasActiveFilters ? (
                <Button size="sm" variant="outline" asChild>
                   <Link href="/admin/brands">
                      <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
-                     {brandsT('brandsEmptyClear')}
+                     {brandsT(BRANDS_EMPTY_CLEAR)}
                   </Link>
                </Button>
             ) : undefined
@@ -98,19 +118,19 @@ export function BrandTable({
                         scope="col"
                         className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {brandsT('colTitle')}
+                        {brandsT(COL_TITLE)}
                      </th>
                      <th
                         scope="col"
                         className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {brandsT('colProducts')}
+                        {brandsT(COL_PRODUCTS)}
                      </th>
                      <th
                         scope="col"
-                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                        className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-secondary px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {brandsT('colActions')}
+                        {brandsT(COL_ACTIONS)}
                      </th>
                   </tr>
                </thead>
@@ -118,7 +138,7 @@ export function BrandTable({
                   {data.map((item) => (
                      <tr
                         key={item.id}
-                        className="align-middle transition-colors hover:bg-muted/40"
+                        className="group align-middle transition-colors hover:bg-muted/40"
                      >
                         <td className="px-3 py-2 font-semibold">
                            {item.title}
@@ -126,7 +146,7 @@ export function BrandTable({
                         <td className="px-3 py-2 tabular-nums text-muted-foreground">
                            {nf.format(item.products)}
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-card group-hover:bg-secondary px-3 py-2">
                            <RowActions id={item.id} />
                         </td>
                      </tr>
@@ -148,7 +168,7 @@ export function BrandTable({
                            {item.title}
                         </span>
                         <span className="whitespace-nowrap text-2xs tabular-nums text-muted-foreground">
-                           {brandsT('productsCount', {
+                           {brandsT(PRODUCTS_COUNT, {
                               count: nf.format(item.products),
                            })}
                         </span>

@@ -1,17 +1,34 @@
+import type { Prisma } from '@/generated/prisma/client'
 import {
+   type AttributeValueDraft,
    AttributeValueError,
    normalizeAttributeValue,
-   type AttributeValueDraft,
 } from '@/lib/attributes'
-import type { Prisma } from '@/generated/prisma/client'
 import { resolveEffectiveAttributes } from '@/lib/effective-attributes'
 import {
    MAX_OPTION_VALUES,
-   MAX_VARIANT_OPTIONS,
    MAX_VARIANTS_PER_PRODUCT,
-   planVariantSync,
+   MAX_VARIANT_OPTIONS,
    type VariantPlanErrorCode,
+   planVariantSync,
 } from '@/lib/variants'
+
+const CONTRACT_CATALOGSYNCERROR = 'CatalogSyncError' as const
+const CODE_DUPLICATE_ATTRIBUTE_VALUE = 'DUPLICATE_ATTRIBUTE_VALUE' as const
+const CODE_UNKNOWN_DEFINITION = 'UNKNOWN_DEFINITION' as const
+const CONTRACT_DEFINITIONID = 'definitionId' as const
+const PUBLISHED_STATUS = 'PUBLISHED' as const
+const CODE_OPTION_LIMIT_EXCEEDED = 'OPTION_LIMIT_EXCEEDED' as const
+const CODE_OPTION_VALUE_LIMIT_EXCEEDED = 'OPTION_VALUE_LIMIT_EXCEEDED' as const
+const CODE_DUPLICATE_OPTION_TITLE = 'DUPLICATE_OPTION_TITLE' as const
+const CODE_DUPLICATE_OPTION_VALUE = 'DUPLICATE_OPTION_VALUE' as const
+const CODE_VARIANT_LIMIT_EXCEEDED = 'VARIANT_LIMIT_EXCEEDED' as const
+const CODE_DUPLICATE_SKU = 'DUPLICATE_SKU' as const
+const PUNCTUATION_LOCALE = '|' as const
+const SORT_ASCENDING = 'asc' as const
+const CODE_VARIANT_SHAPE = 'VARIANT_SHAPE' as const
+const CODE_VARIANT_VALUE_NOT_FOUND = 'VARIANT_VALUE_NOT_FOUND' as const
+const CONTRACT_VARIANTID = 'variantId' as const
 
 type Tx = Prisma.TransactionClient
 
@@ -43,7 +60,7 @@ export class CatalogSyncError extends Error {
    constructor(code: CatalogSyncErrorCode) {
       super(code)
       this.code = code
-      this.name = 'CatalogSyncError'
+      this.name = CONTRACT_CATALOGSYNCERROR
    }
 }
 
@@ -83,7 +100,7 @@ export async function syncProductAttributeValues(
       route can answer 400. */
    const definitionIds = [...new Set(drafts.map((draft) => draft.definitionId))]
    if (definitionIds.length !== drafts.length) {
-      throw new CatalogSyncError('DUPLICATE_ATTRIBUTE_VALUE')
+      throw new CatalogSyncError(CODE_DUPLICATE_ATTRIBUTE_VALUE)
    }
    const definitions = await tx.attributeDefinition.findMany({
       where: { id: { in: definitionIds } },
@@ -94,7 +111,7 @@ export async function syncProductAttributeValues(
    const rows: Prisma.ProductAttributeValueCreateManyInput[] = []
    for (const draft of drafts) {
       const definition = definitionsById.get(draft.definitionId)
-      if (!definition) throw new CatalogSyncError('UNKNOWN_DEFINITION')
+      if (!definition) throw new CatalogSyncError(CODE_UNKNOWN_DEFINITION)
       let normalized
       try {
          normalized = normalizeAttributeValue(
@@ -146,7 +163,7 @@ export async function filledAttributeDefinitionIds(
    productId: string
 ): Promise<Set<string>> {
    const rows = await tx.productAttributeValue.groupBy({
-      by: ['definitionId'],
+      by: [CONTRACT_DEFINITIONID],
       where: { productId },
    })
    return new Set(rows.map((row) => row.definitionId))
@@ -238,7 +255,7 @@ export async function findPublishGateViolations(
       categoryIds: readonly string[]
    }
 ): Promise<string[]> {
-   if (options.resultingStatus !== 'PUBLISHED') return []
+   if (options.resultingStatus !== PUBLISHED_STATUS) return []
    return findMissingRequiredAttributes(tx, productId, options.categoryIds)
 }
 
@@ -278,16 +295,17 @@ interface SyncVariantsInput {
 /** Option-axis input validation — pure, runs before any write. */
 function validateOptionInputs(options: readonly OptionInput[]): void {
    if (options.length > MAX_VARIANT_OPTIONS) {
-      throw new CatalogSyncError('OPTION_LIMIT_EXCEEDED')
+      throw new CatalogSyncError(CODE_OPTION_LIMIT_EXCEEDED)
    }
 
    const titles = new Set<string>()
    for (const option of options) {
       if (option.values.length > MAX_OPTION_VALUES) {
-         throw new CatalogSyncError('OPTION_VALUE_LIMIT_EXCEEDED')
+         throw new CatalogSyncError(CODE_OPTION_VALUE_LIMIT_EXCEEDED)
       }
       const title = option.title.trim()
-      if (titles.has(title)) throw new CatalogSyncError('DUPLICATE_OPTION_TITLE')
+      if (titles.has(title))
+         throw new CatalogSyncError(CODE_DUPLICATE_OPTION_TITLE)
       titles.add(title)
 
       const seen = new Set<string>()
@@ -295,7 +313,7 @@ function validateOptionInputs(options: readonly OptionInput[]): void {
          const trimmed = value.value.trim()
          if (!trimmed) continue
          if (seen.has(trimmed)) {
-            throw new CatalogSyncError('DUPLICATE_OPTION_VALUE')
+            throw new CatalogSyncError(CODE_DUPLICATE_OPTION_VALUE)
          }
          seen.add(trimmed)
       }
@@ -303,24 +321,24 @@ function validateOptionInputs(options: readonly OptionInput[]): void {
 }
 
 /** Variant input validation: cap + unique SKUs. */
-function validateVariantInputs(
-   variants: readonly VariantInput[]
-): void {
+function validateVariantInputs(variants: readonly VariantInput[]): void {
    if (variants.length > MAX_VARIANTS_PER_PRODUCT) {
-      throw new CatalogSyncError('VARIANT_LIMIT_EXCEEDED')
+      throw new CatalogSyncError(CODE_VARIANT_LIMIT_EXCEEDED)
    }
 
    const skus = new Set<string>()
    for (const variant of variants) {
       if (!variant.sku) continue
-      if (skus.has(variant.sku)) throw new CatalogSyncError('DUPLICATE_SKU')
+      if (skus.has(variant.sku)) throw new CatalogSyncError(CODE_DUPLICATE_SKU)
       skus.add(variant.sku)
    }
 }
 
 /** Stable signature of a set of option-value ids (order-insensitive). */
 function combinationSignature(keys: readonly string[]): string {
-   return [...keys].toSorted((a, b) => a.localeCompare(b)).join('|')
+   return [...keys]
+      .toSorted((a, b) => a.localeCompare(b))
+      .join(PUNCTUATION_LOCALE)
 }
 
 /**
@@ -336,24 +354,24 @@ async function resolveDesiredVariants(
 ) {
    const syncedOptions = await tx.productOption.findMany({
       where: { productId },
-      orderBy: { sortOrder: 'asc' },
-      include: { values: { orderBy: { sortOrder: 'asc' } } },
+      orderBy: { sortOrder: SORT_ASCENDING },
+      include: { values: { orderBy: { sortOrder: SORT_ASCENDING } } },
    })
    if (syncedOptions.length !== optionCount) {
-      throw new CatalogSyncError('VARIANT_SHAPE')
+      throw new CatalogSyncError(CODE_VARIANT_SHAPE)
    }
 
    const desired = []
    for (const variant of variants) {
       if (variant.values.length !== optionCount) {
-         throw new CatalogSyncError('VARIANT_SHAPE')
+         throw new CatalogSyncError(CODE_VARIANT_SHAPE)
       }
       const valueKeys: string[] = []
       for (let index = 0; index < optionCount; index += 1) {
          const option = syncedOptions[index]
          const wanted = variant.values[index]?.trim()
          const match = option.values.find((value) => value.value === wanted)
-         if (!match) throw new CatalogSyncError('VARIANT_VALUE_NOT_FOUND')
+         if (!match) throw new CatalogSyncError(CODE_VARIANT_VALUE_NOT_FOUND)
          valueKeys.push(match.id)
       }
       desired.push({
@@ -382,10 +400,10 @@ async function loadVariantDiffState(tx: Tx, productId: string) {
    const orderRefs =
       existingIds.length > 0
          ? await tx.orderItem.groupBy({
-            by: ['variantId'],
-            where: { variantId: { in: existingIds } },
-            _count: { _all: true },
-         })
+              by: [CONTRACT_VARIANTID],
+              where: { variantId: { in: existingIds } },
+              _count: { _all: true },
+           })
          : []
    const orderRefCount = new Map(
       orderRefs.map((row) => [row.variantId ?? '', row._count._all])
@@ -469,7 +487,9 @@ async function applyVariantPlan(
       await tx.cartItem.deleteMany({
          where: { variantId: { in: plan.deletes } },
       })
-      await tx.productVariant.deleteMany({ where: { id: { in: plan.deletes } } })
+      await tx.productVariant.deleteMany({
+         where: { id: { in: plan.deletes } },
+      })
    }
    if (plan.husks.length > 0) {
       /* Order history references these variants: they stay (history must not
@@ -510,21 +530,20 @@ export async function syncProductVariants(
    )
    const existing = await loadVariantDiffState(tx, productId)
 
-   const plan = planVariantSync(
-      desired,
-      existing,
-      input.options.length
-   )
+   const plan = planVariantSync(desired, existing, input.options.length)
 
-  if (plan.errors.length > 0) {
-     const planErrorToApiCode: Record<VariantPlanErrorCode, CatalogSyncErrorCode> = {
-        SHAPE: 'VARIANT_SHAPE',
-        DUPLICATE_COMBINATION: 'VARIANT_DUPLICATE_COMBINATION',
-        LIMIT_EXCEEDED: 'VARIANT_LIMIT_EXCEEDED',
-        COMBINATION_LOCKED: 'VARIANT_COMBINATION_LOCKED',
-     }
-     throw new CatalogSyncError(planErrorToApiCode[plan.errors[0]])
-  }
+   if (plan.errors.length > 0) {
+      const planErrorToApiCode: Record<
+         VariantPlanErrorCode,
+         CatalogSyncErrorCode
+      > = {
+         SHAPE: 'VARIANT_SHAPE',
+         DUPLICATE_COMBINATION: 'VARIANT_DUPLICATE_COMBINATION',
+         LIMIT_EXCEEDED: 'VARIANT_LIMIT_EXCEEDED',
+         COMBINATION_LOCKED: 'VARIANT_COMBINATION_LOCKED',
+      }
+      throw new CatalogSyncError(planErrorToApiCode[plan.errors[0]])
+   }
 
    await applyVariantPlan(
       tx,

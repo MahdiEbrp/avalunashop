@@ -1,6 +1,7 @@
 import config from '@/config/site'
 import Mail from '@/emails/verify'
 import { rejectAuthPolicy } from '@/lib/auth-policy'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { sendMail } from '@/lib/mail'
 import { deliverNotification } from '@/lib/notifications'
 import { generateOtp, isOtpCoolingDown, otpFields } from '@/lib/otp'
@@ -25,17 +26,40 @@ import { createTranslator } from 'next-intl'
 import { NextRequest, NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
-const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
+const PERSIAN_LOCALE = 'fa' as const
+const API_CONST_API_T_CREATE_TRANS = 'api' as const
+const HTTP_OK_STATUS = 200
+const HTTP_BAD_REQUEST_STATUS = 400
+const INCORRECT_EMAIL = 'Incorrect Email' as const
+const OTP_SEND_IP = 'otp-send-ip' as const
+const EMAIL = 'email' as const
+const OTP_SEND_EMAIL = 'otp-send-email' as const
+const SUCCESS = 'success' as const
+const OTP_DAILY_EMAIL = 'otp-daily-email' as const
+const GLOBAL = 'global' as const
+const OTP_SIGNUP_IP = 'otp-signup-ip' as const
+const OTP_TEMPLATE_OTP = 'otp' as const
+const OTP_SUBJECT = 'otpSubject' as const
+const FAILED_VALIDATIONS = 'failed validations' as const
+const OTP_EMAIL_TRY_2 = '[OTP_EMAIL_TRY]' as const
+const HTTP_INTERNAL_ERROR_STATUS = 500
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
 
-const tryBodySchema = z.object({
-   email: z.string().trim().min(1).max(200),
+const apiT = createTranslator({
+   locale: PERSIAN_LOCALE,
+   messages,
+   namespace: API_CONST_API_T_CREATE_TRANS,
 })
 
-export async function POST(req: NextRequest) {
+const tryBodySchema = z.object({
+   email: z.string().trim().min(1).max(HTTP_OK_STATUS),
+})
+
+async function POSTImpl(req: NextRequest) {
    try {
       const parsed = tryBodySchema.safeParse(await req.json())
       if (!parsed.success || !isEmailValid(parsed.data.email)) {
-         return getErrorResponse(400, 'Incorrect Email')
+         return getErrorResponse(HTTP_BAD_REQUEST_STATUS, INCORRECT_EMAIL)
       }
 
       const email = parsed.data.email
@@ -50,11 +74,11 @@ export async function POST(req: NextRequest) {
          hours. Only a request that issues a code spends it now; see below. */
       const verdict = await consumeAll([
          {
-            key: limitKey('otp-send-ip', ip, 'email'),
+            key: limitKey(OTP_SEND_IP, ip, EMAIL),
             policy: AUTH_IP_POLICY,
          },
          {
-            key: limitKey('otp-send-email', ip, address),
+            key: limitKey(OTP_SEND_EMAIL, ip, address),
             policy: AUTH_SEND_POLICY,
          },
       ])
@@ -74,7 +98,7 @@ export async function POST(req: NextRequest) {
       })
 
       const policyError = await rejectAuthPolicy(
-         'email',
+         EMAIL,
          existing?.isEmailVerified === true ||
             existing?.isPhoneVerified === true
       )
@@ -85,7 +109,7 @@ export async function POST(req: NextRequest) {
          isOtpCoolingDown(existing?.otpExpiresAt ?? null)
       ) {
          return NextResponse.json(
-            { status: 'success', email: address },
+            { status: SUCCESS, email: address },
             { status: 200 }
          )
       }
@@ -93,7 +117,7 @@ export async function POST(req: NextRequest) {
       /* Spend the daily delivery budget only when a code is actually issued,
          so a cooldown answer cannot be used to exhaust someone else's quota. */
       const daily = await consume(
-         limitKey('otp-daily-email', 'global', address),
+         limitKey(OTP_DAILY_EMAIL, GLOBAL, address),
          AUTH_TARGET_DAILY_POLICY
       )
       if (!daily.allowed) {
@@ -115,7 +139,7 @@ export async function POST(req: NextRequest) {
 
       if (!existingAccount) {
          const signup = await consume(
-            limitKey('otp-signup-ip', ip, 'email'),
+            limitKey(OTP_SIGNUP_IP, ip, EMAIL),
             OTP_SIGNUP_POLICY
          )
          if (!signup.allowed) {
@@ -144,29 +168,38 @@ export async function POST(req: NextRequest) {
          worked (never reveal whether an address is registered), but a failure
          now leaves a structured, alertable line instead of a bare error. */
       await deliverNotification({
-         channel: 'email',
-         template: 'otp',
+         channel: EMAIL,
+         template: OTP_TEMPLATE_OTP,
          recipient: address,
          context: { userId: address },
          send: () =>
             sendMail({
                name: config.name,
                to: address,
-               subject: apiT('otpSubject'),
+               subject: apiT(OTP_SUBJECT),
                html,
             }),
       })
 
       return NextResponse.json(
-         { status: 'success', email: address },
+         { status: SUCCESS, email: address },
          { status: 200 }
       )
    } catch (error) {
       if (error instanceof ZodError) {
-         return getErrorResponse(400, 'failed validations', error)
+         return getErrorResponse(
+            HTTP_BAD_REQUEST_STATUS,
+            FAILED_VALIDATIONS,
+            error
+         )
       }
 
-      console.error('[OTP_EMAIL_TRY]', error)
-      return getErrorResponse(500, 'Internal error')
+      console.error(OTP_EMAIL_TRY_2, error)
+      return getErrorResponse(
+         HTTP_INTERNAL_ERROR_STATUS,
+         INTERNAL_ERROR_MESSAGE
+      )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

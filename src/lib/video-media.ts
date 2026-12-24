@@ -1,5 +1,10 @@
+const VIDEO_BYTE_UNIT_50 = 50
+const VIDEO_BYTE_UNIT_1024 = 1024
+const INTERNAL_HTTPS_URL = 'https:' as const
+
 /** Video uploads are isolated from the raster-image allowlist. */
-export const MAX_VIDEO_BYTES = 50 * 1024 * 1024
+export const MAX_VIDEO_BYTES =
+   VIDEO_BYTE_UNIT_50 * VIDEO_BYTE_UNIT_1024 * VIDEO_BYTE_UNIT_1024
 export const VIDEO_CONTENT_TYPES = ['video/mp4', 'video/webm'] as const
 
 export function isSafeVideoPathname(value: string): boolean {
@@ -10,7 +15,7 @@ export function isSafeVideoUrl(value: string): boolean {
    try {
       const url = new URL(value)
       return (
-         url.protocol === 'https:' &&
+         url.protocol === INTERNAL_HTTPS_URL &&
          !url.username &&
          !url.password &&
          !url.search &&

@@ -135,7 +135,7 @@ describe('GET /api/admin/users/export', () => {
       /* `response.text()` strips the BOM as it decodes, so the bytes are the
          only honest way to assert it is there. */
       const bytes = new Uint8Array(await response.arrayBuffer())
-      expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xef, 0xbb, 0xbf])
+      expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xEF, 0xBB, 0xBF])
 
       /* One read: the body stream cannot be consumed twice. */
       const body = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes)
@@ -147,7 +147,8 @@ describe('GET /api/admin/users/export', () => {
       expect(lines[1]).toContain('u1')
       expect(lines[1]).toContain('مشتری')
       expect(lines[1]).toContain('فعال')
-      expect(lines[1]).toContain('۱۴۰۳')
+      expect(lines[1]).toContain('1403/')
+      expect(lines[1]).not.toMatch(/[۰-۹]/)
       expect(lines[2]).toContain('مدیر')
       expect(lines[2]).toContain('مالک')
    })
@@ -199,7 +200,10 @@ describe('GET /api/admin/users/export', () => {
 
       expect(response.headers.get('X-Total-Count')).toBe('900')
       expect(response.headers.get('X-Exported-Count')).toBe('2')
-      expect(response.headers.get('Content-Disposition')).toContain('users.csv')
+      expect(response.headers.get('Content-Disposition')).toMatch(
+         /filename="users-\d{8}\.csv"/
+      )
+      expect(response.headers.get('X-Export-Truncated')).toBe('1')
    })
 
    it('answers 500 rather than an empty file when the query fails', async () => {

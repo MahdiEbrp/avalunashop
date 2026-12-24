@@ -1,5 +1,6 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import { useState } from 'react'
@@ -31,7 +32,7 @@ export function ExpandableText({
          >
             {text}
          </p>
-         <button
+         <ButtonBase
             type="button"
             aria-expanded={expanded}
             onClick={() => {
@@ -45,7 +46,7 @@ export function ExpandableText({
             ) : (
                <ChevronDownIcon className="h-4 w-4" aria-hidden="true" />
             )}
-         </button>
+         </ButtonBase>
       </div>
    )
 }

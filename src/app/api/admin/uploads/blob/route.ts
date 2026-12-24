@@ -1,5 +1,6 @@
 import { readSecret } from '@/lib/app-secrets'
 import { callbackUrl } from '@/lib/blob-callback-url'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import {
    MAX_UPLOAD_FILE_BYTES,
    UPLOAD_CONTENT_TYPES,
@@ -17,6 +18,7 @@ import {
    tooManyRequests,
 } from '@/lib/rate-limit'
 import { forbidden, requirePermission } from '@/lib/require-permission'
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import {
    MAX_VIDEO_BYTES,
    VIDEO_CONTENT_TYPES,
@@ -28,14 +30,35 @@ import { type HandleUploadBody, handleUpload } from '@vercel/blob/client'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
+const LIMIT_128 = 128
+const BLOB_GENERATE_CLIENT_TOKEN = 'blob.generate-client-token' as const
+const LIMIT_512 = 512
+const INVALID_BLOB_UPLOAD_PAYLOAD_2 = 'INVALID_BLOB_UPLOAD_PAYLOAD' as const
+const BLOB = 'Blob' as const
+const EMPTY_JSON_OBJECT = '{}' as const
+const ROOT_PATH = '/' as const
+const INVALID_UPLOAD_REQUEST_2 = 'INVALID_UPLOAD_REQUEST' as const
+const BLOB_READ_WRITE_TOKEN_2 = 'blob-read-write-token' as const
+const ADMIN_UPLOADS_BLOB_CALLBACK_2 = '[ADMIN_UPLOADS_BLOB_CALLBACK]' as const
+const UPLOAD_CALLBACK_FAILED_2 = 'UPLOAD_CALLBACK_FAILED' as const
+const MEDIA = 'media' as const
+const WRITE = 'write' as const
+const ADMIN_UPLOAD_BLOB = 'admin-upload-blob' as const
+const BLOB_CREDENTIALS_NOT_CONFIGURED_2 =
+   'BLOB_CREDENTIALS_NOT_CONFIGURED' as const
+const UNSUPPORTED_IMAGE_FORMAT_2 = 'UNSUPPORTED_IMAGE_FORMAT' as const
+const INVALID_REPLACEMENT_REQUEST_2 = 'INVALID_REPLACEMENT_REQUEST' as const
+const ADMIN_UPLOADS_BLOB_POST_2 = '[ADMIN_UPLOADS_BLOB_POST]' as const
+const UPLOAD_TOKEN_FAILED_2 = 'UPLOAD_TOKEN_FAILED' as const
+
 const replacementClientPayloadSchema = z.object({
-   assetId: z.string().min(1).max(128),
+   assetId: z.string().min(1).max(LIMIT_128),
 })
 
 const tokenRequestSchema = z.object({
-   type: z.literal('blob.generate-client-token'),
+   type: z.literal(BLOB_GENERATE_CLIENT_TOKEN),
    payload: z.object({
-      pathname: z.string().min(1).max(512),
+      pathname: z.string().min(1).max(LIMIT_512),
       clientPayload: z.string().nullable().optional(),
       multipart: z.boolean().optional(),
    }),
@@ -49,9 +72,9 @@ async function assertReplacementTarget(
       return
    if (
       typeof payload.replaceAssetId !== 'string' ||
-      payload.replaceAssetId.length > 128
+      payload.replaceAssetId.length > LIMIT_128
    ) {
-      throw new Error('INVALID_BLOB_UPLOAD_PAYLOAD')
+      throw new Error(INVALID_BLOB_UPLOAD_PAYLOAD_2)
    }
 
    const replacement = await prisma.mediaAsset.findFirst({
@@ -59,11 +82,11 @@ async function assertReplacementTarget(
       select: { provider: true, pathname: true, url: true },
    })
    if (
-      replacement?.provider !== 'Blob' ||
+      replacement?.provider !== BLOB ||
       replacement.pathname !== blob.pathname ||
       replacement.url !== blob.url
    ) {
-      throw new Error('INVALID_BLOB_UPLOAD_PAYLOAD')
+      throw new Error(INVALID_BLOB_UPLOAD_PAYLOAD_2)
    }
 }
 
@@ -85,15 +108,15 @@ async function persistCompletedBlob(
       replaceAssetId?: unknown
    }
    try {
-      payload = JSON.parse(tokenPayload ?? '{}') as typeof payload
+      payload = JSON.parse(tokenPayload ?? EMPTY_JSON_OBJECT) as typeof payload
    } catch {
-      throw new Error('INVALID_BLOB_UPLOAD_PAYLOAD')
+      throw new Error(INVALID_BLOB_UPLOAD_PAYLOAD_2)
    }
    let metadata
    try {
       metadata = await head(blob.url, { token: token ?? undefined })
    } catch {
-      throw new Error('INVALID_BLOB_UPLOAD_PAYLOAD')
+      throw new Error(INVALID_BLOB_UPLOAD_PAYLOAD_2)
    }
    const mime = metadata.contentType.toLowerCase()
    const declaredMime = blob.contentType?.toLowerCase()
@@ -102,7 +125,7 @@ async function persistCompletedBlob(
    const maxSize = isVideo ? MAX_VIDEO_BYTES : MAX_UPLOAD_FILE_BYTES
    await assertReplacementTarget(payload, blob)
    const actorId =
-      typeof payload.actor === 'string' && payload.actor.length <= 128
+      typeof payload.actor === 'string' && payload.actor.length <= LIMIT_128
          ? payload.actor
          : null
    if (
@@ -117,14 +140,14 @@ async function persistCompletedBlob(
       metadata.size < 0 ||
       metadata.size > maxSize
    ) {
-      throw new Error('INVALID_BLOB_UPLOAD_PAYLOAD')
+      throw new Error(INVALID_BLOB_UPLOAD_PAYLOAD_2)
    }
    await saveMediaAsset(
       {
-         provider: 'Blob',
+         provider: BLOB,
          url: blob.url,
          pathname: blob.pathname,
-         name: blob.pathname.split('/').at(-1) ?? blob.pathname,
+         name: blob.pathname.split(ROOT_PATH).at(-1) ?? blob.pathname,
          mime,
          bytes: metadata.size,
          width: null,
@@ -154,11 +177,11 @@ function replacementIdFromRequest(req: Request): string | null | undefined {
  * a session — it carries a signed token instead — so it is handled first and
  * only ever acknowledges; nothing is written from it.
  */
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    const replacementRouteId = replacementIdFromRequest(req)
    if (replacementRouteId === undefined) {
       return NextResponse.json(
-         { message: 'INVALID_UPLOAD_REQUEST' },
+         { message: INVALID_UPLOAD_REQUEST_2 },
          { status: 400 }
       )
    }
@@ -166,14 +189,14 @@ export async function POST(req: Request) {
    const body = (await req.json().catch(() => null)) as HandleUploadBody | null
    if (!body) {
       return NextResponse.json(
-         { message: 'INVALID_UPLOAD_REQUEST' },
+         { message: INVALID_UPLOAD_REQUEST_2 },
          { status: 400 }
       )
    }
 
    /* `HandleUploadBody` is a union with a literal `type` on both arms, so this
       is a plain comparison rather than a structural probe. */
-   const isTokenRequest = body.type === 'blob.generate-client-token'
+   const isTokenRequest = body.type === BLOB_GENERATE_CLIENT_TOKEN
 
    /* A token saved in the panel wins over the variable, which is the whole
       point of the key manager: rotate it without a redeploy. `blobUploadConfigured`
@@ -182,7 +205,7 @@ export async function POST(req: Request) {
       unopenable ciphertext with `null` (or the variable). A catch on top would
       be a branch no input can reach — the tests would have to invent a
       rejection the function cannot produce. */
-   const extraToken = await readSecret('blob-read-write-token')
+   const extraToken = await readSecret(BLOB_READ_WRITE_TOKEN_2)
    const token = extraToken ?? process.env.BLOB_READ_WRITE_TOKEN ?? null
 
    if (!isTokenRequest) {
@@ -204,26 +227,26 @@ export async function POST(req: Request) {
 
          return NextResponse.json(result, { status: 200 })
       } catch (error) {
-         console.error('[ADMIN_UPLOADS_BLOB_CALLBACK]', error)
+         console.error(ADMIN_UPLOADS_BLOB_CALLBACK_2, error)
          return NextResponse.json(
-            { message: 'UPLOAD_CALLBACK_FAILED' },
+            { message: UPLOAD_CALLBACK_FAILED_2 },
             { status: 400 }
          )
       }
    }
 
-   const actor = await requirePermission(req, 'media', 'write')
+   const actor = await requirePermission(req, MEDIA, WRITE)
    if (!actor) return forbidden()
 
    const verdict = await consume(
-      limitKey('admin-upload-blob', clientIp(req), actor.id),
+      limitKey(ADMIN_UPLOAD_BLOB, clientIp(req), actor.id),
       ADMIN_WRITE_POLICY
    )
    if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
 
    if (!blobUploadConfigured() && !token) {
       return NextResponse.json(
-         { message: 'BLOB_CREDENTIALS_NOT_CONFIGURED' },
+         { message: BLOB_CREDENTIALS_NOT_CONFIGURED_2 },
          { status: 503 }
       )
    }
@@ -237,7 +260,7 @@ export async function POST(req: Request) {
       const isVideo = isSafeVideoPathname(parsed.payload.pathname)
       if (!isSafeBlobPathname(parsed.payload.pathname) && !isVideo) {
          return NextResponse.json(
-            { message: 'UNSUPPORTED_IMAGE_FORMAT' },
+            { message: UNSUPPORTED_IMAGE_FORMAT_2 },
             { status: 400 }
          )
       }
@@ -257,7 +280,7 @@ export async function POST(req: Request) {
                   !parsedClientPayload.success ||
                   parsedClientPayload.data.assetId !== replacementRouteId
                ) {
-                  throw new Error('INVALID_REPLACEMENT_REQUEST')
+                  throw new Error(INVALID_REPLACEMENT_REQUEST_2)
                }
                const asset = await prisma.mediaAsset.findFirst({
                   where: { id: replacementRouteId, deletedAt: null },
@@ -269,17 +292,17 @@ export async function POST(req: Request) {
                   },
                })
                if (
-                  asset?.provider !== 'Blob' ||
+                  asset?.provider !== BLOB ||
                   asset.pathname !== pathname ||
                   !UPLOAD_CONTENT_TYPES.includes(
                      asset.mime as (typeof UPLOAD_CONTENT_TYPES)[number]
                   )
                ) {
-                  throw new Error('INVALID_REPLACEMENT_REQUEST')
+                  throw new Error(INVALID_REPLACEMENT_REQUEST_2)
                }
                replaceAssetId = asset.id
             } else if (clientPayload) {
-               throw new Error('INVALID_REPLACEMENT_REQUEST')
+               throw new Error(INVALID_REPLACEMENT_REQUEST_2)
             }
 
             return {
@@ -304,19 +327,21 @@ export async function POST(req: Request) {
 
       return NextResponse.json(result, {
          status: 200,
-         headers: { 'Cache-Control': 'no-store' },
+         headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
-            { message: 'INVALID_UPLOAD_REQUEST' },
+            { message: INVALID_UPLOAD_REQUEST_2 },
             { status: 400 }
          )
       }
-      console.error('[ADMIN_UPLOADS_BLOB_POST]', error)
+      console.error(ADMIN_UPLOADS_BLOB_POST_2, error)
       return NextResponse.json(
-         { message: 'UPLOAD_TOKEN_FAILED' },
+         { message: UPLOAD_TOKEN_FAILED_2 },
          { status: 500 }
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

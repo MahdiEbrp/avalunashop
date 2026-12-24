@@ -4,6 +4,7 @@ import { JalaliRangeCalendar } from '@/components/admin/dashboard/jalali-range-c
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { ButtonBase } from '@/components/ui/button-base'
 import {
    Popover,
    PopoverContent,
@@ -14,25 +15,57 @@ import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import { format as formatJalali } from 'date-fns-jalali'
 import { faIR } from 'date-fns-jalali/locale'
-import {
-   CalendarDaysIcon,
-   CheckIcon,
-   ChevronDownIcon,
-} from 'lucide-react'
+import { CalendarDaysIcon, CheckIcon, ChevronDownIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { type SyntheticEvent, useState, type ReactNode } from 'react'
+import { type ReactNode, type SyntheticEvent, useState } from 'react'
 import { toast } from 'react-hot-toast'
 
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_CODES = 'adminCodes' as const
+const COMMON = 'common' as const
+const D_MMMM_YYYY = 'd MMMM yyyy' as const
+const API_ADMIN_CODES = '/api/admin/codes' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const ERR_DUPLICATE = 'errDuplicate' as const
+const ERR_INVALID = 'errInvalid' as const
+const ERR_CREATE_FAILED = 'errCreateFailed' as const
+const CREATED_SUCCESS = 'createdSuccess' as const
+const ADMIN_CODES_2 = '/admin/codes' as const
+const ERR_CREATE_FALLBACK = 'errCreateFallback' as const
+const NEW_BACK = 'newBack' as const
+const NEW_TITLE = 'newTitle' as const
+const NEW_DESCRIPTION = 'newDescription' as const
+const CODE_LABEL = 'codeLabel' as const
+const CODE_PLACEHOLDER = 'codePlaceholder' as const
+const PERCENT_LABEL = 'percentLabel' as const
+const PERCENT = 'percent' as const
+const STOCK_LABEL = 'stockLabel' as const
+const STOCK = 'stock' as const
+const MAX_AMOUNT_LABEL = 'maxAmountLabel' as const
+const MAX_DISCOUNT_AMOUNT = 'maxDiscountAmount' as const
+const MIN_ORDER_AMOUNT_LABEL = 'minOrderAmountLabel' as const
+const MIN_ORDER_AMOUNT = 'minOrderAmount' as const
+const MAX_USES_PER_USER_LABEL = 'maxUsesPerUserLabel' as const
+const MAX_USES_PER_USER = 'maxUsesPerUser' as const
+const VALIDITY_LABEL = 'validityLabel' as const
+const VALIDITY_PLACEHOLDER = 'validityPlaceholder' as const
+const DESCRIPTION_LABEL = 'descriptionLabel' as const
+const DESCRIPTION = 'description' as const
+const DESCRIPTION_PLACEHOLDER = 'descriptionPlaceholder' as const
+const SAVING = 'saving' as const
+const SUBMIT_CREATE = 'submitCreate' as const
+
 const codesT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminCodes',
+   namespace: ADMIN_CODES,
 })
 const commonT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'common',
+   namespace: COMMON,
 })
 
 const TEHRAN_START = 'T00:00:00.000+03:30'
@@ -42,7 +75,7 @@ const dayLabel = (iso?: string): string | null => {
    const date = parseIsoDate(iso)
 
    return date
-      ? toFaDigits(formatJalali(date, 'd MMMM yyyy', { locale: faIR }))
+      ? toFaDigits(formatJalali(date, D_MMMM_YYYY, { locale: faIR }))
       : null
 }
 
@@ -51,7 +84,11 @@ function rangeLabel(from: string, to: string): string | null {
    const fromLabel = dayLabel(from || undefined)
    const toLabel = dayLabel(to || undefined)
 
-   if (fromLabel && toLabel) return `${fromLabel} – ${toLabel}`
+   const formatFromLabelToLabel = () => {
+      const formatted = `${fromLabel} – ${toLabel}` as const
+      return formatted
+   }
+   if (fromLabel && toLabel) return formatFromLabelToLabel()
 
    return null
 }
@@ -98,9 +135,9 @@ export function CodeForm() {
       if (!from || !to) return
       setSaving(true)
       try {
-         const response = await fetch('/api/admin/codes', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+         const response = await fetch(API_ADMIN_CODES, {
+            method: HTTP_POST_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({
                ...form,
                code: form.code.trim().toUpperCase(),
@@ -115,31 +152,32 @@ export function CodeForm() {
             }),
          })
          if (!response.ok) {
-            const result = (await response.json().catch(() => null)) as
-               | { message?: string }
-               | null
+            const result = (await response.json().catch(() => null)) as {
+               message?: string
+            } | null
             const errorMessages: Record<string, string> = {
-               DISCOUNT_CODE_ALREADY_EXISTS: codesT('errDuplicate'),
-               INVALID_DISCOUNT_CODE: codesT('errInvalid'),
+               DISCOUNT_CODE_ALREADY_EXISTS: codesT(ERR_DUPLICATE),
+               INVALID_DISCOUNT_CODE: codesT(ERR_INVALID),
             }
 
             toast.error(
                (result?.message && errorMessages[result.message]) ||
-                  codesT('errCreateFailed')
+                  codesT(ERR_CREATE_FAILED)
             )
             return
          }
-         toast.success(codesT('createdSuccess'))
-         router.push('/admin/codes')
+         toast.success(codesT(CREATED_SUCCESS))
+         router.push(ADMIN_CODES_2)
          router.refresh()
       } catch {
-         toast.error(codesT('errCreateFallback'))
+         toast.error(codesT(ERR_CREATE_FALLBACK))
       } finally {
          setSaving(false)
       }
    }
 
-   const patch = (key: keyof typeof initialForm) =>
+   const patch =
+      (key: keyof typeof initialForm) =>
       (event: React.ChangeEvent<HTMLInputElement>) => {
          setForm({ ...form, [key]: event.target.value })
       }
@@ -148,9 +186,9 @@ export function CodeForm() {
       <div className="space-y-4 py-5 sm:py-6">
          <AdminPageHeader
             backHref="/admin/codes"
-            backLabel={codesT('newBack')}
-            title={codesT('newTitle')}
-            description={codesT('newDescription')}
+            backLabel={codesT(NEW_BACK)}
+            title={codesT(NEW_TITLE)}
+            description={codesT(NEW_DESCRIPTION)}
          />
 
          <form
@@ -159,7 +197,7 @@ export function CodeForm() {
             }}
             className="grid gap-4 rounded-xl border border-border bg-card p-4 sm:p-5 md:grid-cols-3"
          >
-            <Field label={codesT('codeLabel')}>
+            <Field label={codesT(CODE_LABEL)}>
                <Input
                   required
                   dir="ltr"
@@ -172,12 +210,12 @@ export function CodeForm() {
                         code: event.target.value.toUpperCase(),
                      })
                   }}
-                  placeholder={codesT('codePlaceholder')}
+                  placeholder={codesT(CODE_PLACEHOLDER)}
                   autoComplete="off"
                   className="h-10 uppercase"
                />
             </Field>
-            <Field label={codesT('percentLabel')}>
+            <Field label={codesT(PERCENT_LABEL)}>
                <Input
                   required
                   type="number"
@@ -185,61 +223,61 @@ export function CodeForm() {
                   max={100}
                   inputMode="numeric"
                   value={form.percent}
-                  onChange={patch('percent')}
+                  onChange={patch(PERCENT)}
                   className="h-10"
                />
             </Field>
-            <Field label={codesT('stockLabel')}>
+            <Field label={codesT(STOCK_LABEL)}>
                <Input
                   required
                   type="number"
                   min={0}
                   inputMode="numeric"
                   value={form.stock}
-                  onChange={patch('stock')}
+                  onChange={patch(STOCK)}
                   className="h-10"
                />
             </Field>
-            <Field label={codesT('maxAmountLabel')}>
+            <Field label={codesT(MAX_AMOUNT_LABEL)}>
                <Input
                   required
                   type="number"
                   min={1}
                   inputMode="numeric"
                   value={form.maxDiscountAmount}
-                  onChange={patch('maxDiscountAmount')}
+                  onChange={patch(MAX_DISCOUNT_AMOUNT)}
                   className="h-10"
                />
             </Field>
-            <Field label={codesT('minOrderAmountLabel')}>
+            <Field label={codesT(MIN_ORDER_AMOUNT_LABEL)}>
                <Input
                   required
                   type="number"
                   min={0}
                   inputMode="numeric"
                   value={form.minOrderAmount}
-                  onChange={patch('minOrderAmount')}
+                  onChange={patch(MIN_ORDER_AMOUNT)}
                   className="h-10"
                />
             </Field>
-            <Field label={codesT('maxUsesPerUserLabel')}>
+            <Field label={codesT(MAX_USES_PER_USER_LABEL)}>
                <Input
                   required
                   type="number"
                   min={0}
                   inputMode="numeric"
                   value={form.maxUsesPerUser}
-                  onChange={patch('maxUsesPerUser')}
+                  onChange={patch(MAX_USES_PER_USER)}
                   className="h-10"
                />
             </Field>
 
-            <Field label={codesT('validityLabel')} className="md:col-span-2">
+            <Field label={codesT(VALIDITY_LABEL)} className="md:col-span-2">
                <Popover open={rangeOpen} onOpenChange={setRangeOpen}>
                   <PopoverTrigger asChild>
-                     <button
+                     <ButtonBase
                         type="button"
-                        aria-label={codesT('validityLabel')}
+                        aria-label={codesT(VALIDITY_LABEL)}
                         aria-expanded={rangeOpen}
                         className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-sm shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                      >
@@ -254,7 +292,7 @@ export function CodeForm() {
                               aria-hidden="true"
                            />
                            <span className="truncate tabular-nums">
-                              {validityLabel ?? codesT('validityPlaceholder')}
+                              {validityLabel ?? codesT(VALIDITY_PLACEHOLDER)}
                            </span>
                         </span>
                         <ChevronDownIcon
@@ -264,7 +302,7 @@ export function CodeForm() {
                            )}
                            aria-hidden="true"
                         />
-                     </button>
+                     </ButtonBase>
                   </PopoverTrigger>
                   <PopoverContent align="start" className="w-auto p-2">
                      <JalaliRangeCalendar
@@ -281,11 +319,11 @@ export function CodeForm() {
                </Popover>
             </Field>
 
-            <Field label={codesT('descriptionLabel')}>
+            <Field label={codesT(DESCRIPTION_LABEL)}>
                <Input
                   value={form.description}
-                  onChange={patch('description')}
-                  placeholder={codesT('descriptionPlaceholder')}
+                  onChange={patch(DESCRIPTION)}
+                  placeholder={codesT(DESCRIPTION_PLACEHOLDER)}
                   maxLength={100}
                   autoComplete="off"
                   className="h-10"
@@ -295,7 +333,7 @@ export function CodeForm() {
             <div className="flex items-end md:col-span-3">
                <Button type="submit" disabled={!canSubmit}>
                   <CheckIcon className="me-2 h-4 w-4" aria-hidden="true" />
-                  {saving ? commonT('saving') : codesT('submitCreate')}
+                  {saving ? commonT(SAVING) : codesT(SUBMIT_CREATE)}
                </Button>
             </div>
          </form>

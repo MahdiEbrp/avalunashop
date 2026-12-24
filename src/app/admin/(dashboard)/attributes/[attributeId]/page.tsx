@@ -2,10 +2,13 @@ import { AttributeCategoriesPicker } from '@/components/admin/attribute-categori
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { buildCategoryPaths } from '@/lib/category-tree'
 import prisma from '@/lib/prisma'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 
 import { AttributeForm } from '../components/attribute-form'
+
+const SORT_ASCENDING = 'asc' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -15,7 +18,7 @@ const AttributePage = async ({
    params: Promise<{ attributeId: string }>
 }) => {
    const { attributeId } = await params
-   const t = await getTranslations('adminAttributes')
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminAttributes)
 
    const [attribute, groups, categories, categoryLinks] = await Promise.all([
       prisma.attributeDefinition.findUnique({
@@ -32,7 +35,10 @@ const AttributePage = async ({
             showOnProductPage: true,
             isActive: true,
             options: {
-               orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }],
+               orderBy: [
+                  { sortOrder: SORT_ASCENDING },
+                  { label: SORT_ASCENDING },
+               ],
                select: {
                   id: true,
                   label: true,
@@ -46,11 +52,11 @@ const AttributePage = async ({
       }),
       prisma.attributeGroup.findMany({
          select: { id: true, name: true },
-         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+         orderBy: [{ sortOrder: SORT_ASCENDING }, { name: SORT_ASCENDING }],
       }),
       prisma.category.findMany({
          select: { id: true, title: true, parentId: true },
-         orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
+         orderBy: [{ sortOrder: SORT_ASCENDING }, { title: SORT_ASCENDING }],
       }),
       prisma.categoryAttribute.findMany({
          where: { attributeId },

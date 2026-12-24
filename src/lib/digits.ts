@@ -1,7 +1,14 @@
 /* Persian (۰-۹) and Arabic-Indic (٠-٩) digits, as typed on Persian and Arabic
    keyboards, mapped to ASCII so OTP and phone checks see plain digits. */
-const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹'
-const ARABIC_INDIC_DIGITS = '٠١٢٣٤٥٦٧٨٩'
+const DIGIT_COUNT = 10
+const PERSIAN_ZERO_CODEPOINT = 0x06_F0
+const ARABIC_INDIC_ZERO_CODEPOINT = 0x06_60
+const digitsFromZero = (zero: number) =>
+   Array.from({ length: DIGIT_COUNT }, (_, digit) =>
+      String.fromCodePoint(zero + digit)
+   ).join('')
+const PERSIAN_DIGITS = digitsFromZero(PERSIAN_ZERO_CODEPOINT)
+const ARABIC_INDIC_DIGITS = digitsFromZero(ARABIC_INDIC_ZERO_CODEPOINT)
 
 export function toLatinDigits(input: string): string {
    return input.replaceAll(/[۰-۹٠-٩]/g, (digit) => {

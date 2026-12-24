@@ -19,7 +19,7 @@
  *   node scripts/test-changed.mjs              # against `git status`
  *   node scripts/test-changed.mjs --staged     # against the index
  *   node scripts/test-changed.mjs --base=main  # everything since a ref
- *   node scripts/test-changed.mjs --coverage   # with the 100% gate on
+ *   node scripts/test-changed.mjs --coverage   # collect coverage without a percentage gate
  *   node scripts/test-changed.mjs --print      # list the files, run nothing
  *   node scripts/test-changed.mjs --lint       # also eslint the changed files
  *   node scripts/test-changed.mjs --all        # lint + types + the tests above
@@ -136,7 +136,7 @@ const list = [...selected].sort()
 if (list.length === 0) {
    console.log(
       `${files.length} changed file(s), but no unit test imports them.\n` +
-         'Run `npm run test:unit` before pushing; the coverage gate may still see them.'
+         'Run `npm run test:unit` before pushing; this heuristic may miss indirect imports.'
    )
    process.exit(0)
 }

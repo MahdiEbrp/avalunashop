@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation'
 
 import { ShippingForm } from '../components/shipping-form'
 
+const CONTRACT_CARRIERCALCULATED = 'CarrierCalculated' as const
+
 export const dynamic = 'force-dynamic'
 
 export default async function EditShippingPage({
@@ -25,7 +27,7 @@ export default async function EditShippingPage({
          allowedCityIds: true,
       },
    })
-   if (!method || method.type === 'CarrierCalculated') notFound()
+   if (!method || method.type === CONTRACT_CARRIERCALCULATED) notFound()
 
    return <ShippingForm initialData={{ ...method, type: method.type }} />
 }

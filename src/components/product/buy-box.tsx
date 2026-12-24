@@ -6,15 +6,35 @@ import { QuantityStepper } from '@/components/ui/quantity-stepper'
 import { useAddToCart } from '@/hooks/use-add-to-cart'
 import { type LocalCartProduct, type LocalCartVariant } from '@/lib/cart'
 import { getPriceBreakdown } from '@/lib/price'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
 import { CartContextProvider } from '@/state/Cart'
 import { FileTextIcon, ShoppingBasketIcon } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import Link from 'next/link'
 
 import { DeliveryTag } from './delivery-tag'
 import { DiscountBadge } from './discount-badge'
 import { PriceTag } from './price-tag'
+
+const POLICY_TERMS = 'policyTerms' as const
+const PRODUCT_IS_AVAILABLE_PROD_5 = 5
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_product_buy_box' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * The Digikala buy box: seller line, delivery promise, price, and the CTA.
@@ -66,8 +86,8 @@ function BuyBoxInner({
    className?: string
    variant?: LocalCartVariant | null
 }>) {
-   const t = useTranslations('cart')
-   const pdpT = useTranslations('pdp')
+   const t = useTranslations(MESSAGE_NAMESPACE.cart)
+   const pdpT = useTranslations(MESSAGE_NAMESPACE.pdp)
    const { count, fetching, changeCount } = useAddToCart(product, variant)
 
    const breakdown = getPriceBreakdown(product.price, product.discount)
@@ -107,7 +127,7 @@ function BuyBoxInner({
                   href="/cart"
                   className="inline-flex h-10 items-center rounded-lg bg-digikala px-4 text-xs font-bold text-white transition hover:bg-crimson"
                >
-                  ادامه خرید
+                  {runtimeT('textLine110')}
                </Link>
             </div>
          )
@@ -115,7 +135,7 @@ function BuyBoxInner({
    } else {
       cta = (
          <Button disabled className="h-11 w-full">
-            ناموجود
+            {runtimeT('textLine118')}
          </Button>
       )
    }
@@ -126,11 +146,11 @@ function BuyBoxInner({
             'flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm lg:sticky lg:top-24',
             className
          )}
-         aria-label="خرید"
+         aria-label={runtimeT('aria_labelLine130')}
       >
          <div className="flex items-center justify-between gap-2 border-b border-border pb-3 text-2xs text-muted-foreground">
             <span>
-               فروشنده:{' '}
+               {runtimeT('textLine133')}{' '}
                <span className="font-semibold text-foreground">
                   {sellerName}
                </span>
@@ -140,7 +160,7 @@ function BuyBoxInner({
                className="inline-flex items-center gap-1 text-muted-foreground hover:underline"
             >
                <FileTextIcon className="h-4 w-4" aria-hidden="true" />
-               {pdpT('policyTerms')}
+               {pdpT(POLICY_TERMS)}
             </Link>
          </div>
 
@@ -160,10 +180,15 @@ function BuyBoxInner({
          </div>
 
          {cta}
-         {product.isAvailable && product.stock > 0 && product.stock <= 5 ? (
+         {product.isAvailable &&
+         product.stock > 0 &&
+         product.stock <= PRODUCT_IS_AVAILABLE_PROD_5 ? (
             <p className="text-2xs font-semibold text-crimson">
-               فقط {new Intl.NumberFormat('fa-IR').format(product.stock)} عدد
-               باقی مانده است
+               {runtimeT('textLine165')}
+               {new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+                  product.stock
+               )}
+               {runtimeT('textLine166')}
             </p>
          ) : null}
       </aside>

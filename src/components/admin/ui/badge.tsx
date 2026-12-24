@@ -1,8 +1,11 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { type VariantProps, cva } from 'class-variance-authority'
 import * as React from 'react'
+
+const NEUTRAL_TONE = 'neutral' as const
 
 /**
  * A static badge. It is not a control: no hover, no focus, no pointer. Making
@@ -19,7 +22,8 @@ const badgeVariants = cva(
    {
       variants: {
          tone: {
-            neutral: 'border-transparent bg-secondary text-secondary-foreground',
+            neutral:
+               'border-transparent bg-secondary text-secondary-foreground',
             success:
                'border-transparent bg-tone-success/12 text-tone-success-text',
             warning:
@@ -27,8 +31,7 @@ const badgeVariants = cva(
             danger:
                'border-transparent bg-tone-danger/12 text-tone-danger-text',
             info: 'border-transparent bg-tone-info/12 text-tone-info-text',
-            brand:
-               'border-transparent bg-brand/10 text-brand-foreground',
+            brand: 'border-transparent bg-brand/10 text-brand-foreground',
             outline: 'border-border bg-transparent text-foreground',
          },
       },
@@ -89,7 +92,7 @@ export function Badge({
    children,
    ...props
 }: Readonly<BadgeProps>) {
-   const resolved = tone ?? variant ?? 'neutral'
+   const resolved = tone ?? variant ?? NEUTRAL_TONE
    const classes = cn(badgeVariants({ tone: resolved }), className)
 
    /* Only a badge that actually does something is a button. A static one stays
@@ -101,7 +104,7 @@ export function Badge({
       const buttonProps =
          props as unknown as React.ButtonHTMLAttributes<HTMLButtonElement>
       return (
-         <button
+         <ButtonBase
             type="button"
             className={cn(
                classes,
@@ -112,7 +115,7 @@ export function Badge({
             <BadgeContent dot={dot} tone={resolved}>
                {children}
             </BadgeContent>
-         </button>
+         </ButtonBase>
       )
    }
 

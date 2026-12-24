@@ -37,7 +37,7 @@ describe('owner-configured storefront content controls', () => {
             <ContentPreview content={content} region="header" />
          </ContentProvider>
       )
-      const nav = screen.getByRole('navigation', { name: 'منوی header' })
+      const nav = screen.getByRole('navigation', { name: 'منوی سربرگ' })
       const links = within(nav).getAllByRole('link')
       expect(links.map((x) => x.textContent)).toEqual([
          'درباره ما',
@@ -46,7 +46,7 @@ describe('owner-configured storefront content controls', () => {
          'شگفت‌انگیزها',
       ])
       expect(
-         screen.getByRole('navigation', { name: 'پیش‌نمایش header' })
+         screen.getByRole('navigation', { name: 'پیش‌نمایش سربرگ' })
       ).toBeInTheDocument()
    })
    it('groups footer links without changing source order', () => {
@@ -73,18 +73,65 @@ describe('owner-configured storefront content controls', () => {
          screen.getByRole('heading', { name: 'راهنما' })
       ).toBeInTheDocument()
    })
+   it('renders the default footer as three independently keyed desktop columns', () => {
+      render(
+         <ContentProvider
+            document={{ revision: 'footer-default', content: defaultContent }}
+         >
+            <Footer />
+         </ContentProvider>
+      )
+      const nav = screen.getByRole('navigation', { name: 'پیوندهای فروشگاه' })
+      const columns = nav.querySelector('div[class*="sm:grid"]')
+      expect(columns?.children).toHaveLength(3)
+      expect(columns).toHaveClass('lg:grid-cols-3')
+      expect(
+         screen.getAllByRole('heading', { name: 'خدمات مشتریان' })
+      ).toHaveLength(2)
+      expect(
+         screen.getAllByRole('heading', { name: 'راهنمای خرید' })
+      ).toHaveLength(2)
+      expect(
+         screen.getAllByRole('heading', { name: 'درباره ما' })
+      ).toHaveLength(2)
+   })
    it('renders optional footer icons through the safe no-icon fallback', () => {
       render(
          <FooterLinkGroups
             groups={[
                {
+                  id: 'legacy-test',
                   title: 'مجموعة',
-                  links: [{ title: 'رابط', href: '/contact' }],
+                  links: [{ id: 'link-test', title: 'رابط', href: '/contact' }],
                },
             ]}
          />
       )
       expect(screen.getAllByRole('link', { name: 'رابط' })).toHaveLength(2)
+   })
+   it('uses one or two grid columns when the footer has fewer groups', () => {
+      const group = {
+         id: 'one',
+         title: 'اول',
+         links: [{ id: 'link-1', title: 'پیوند', href: '/about' }],
+      }
+      const { unmount } = render(<FooterLinkGroups groups={[group]} />)
+      expect(
+         screen
+            .getByRole('navigation', { name: 'پیوندهای فروشگاه' })
+            .querySelector('div[class*="sm:grid"]')
+      ).toHaveClass('sm:grid-cols-1')
+      unmount()
+      render(
+         <FooterLinkGroups
+            groups={[group, { ...group, id: 'two', title: 'دوم' }]}
+         />
+      )
+      const grid = screen
+         .getByRole('navigation', { name: 'پیوندهای فروشگاه' })
+         .querySelector('div[class*="sm:grid"]')
+      expect(grid).toHaveClass('sm:grid-cols-2')
+      expect(grid).not.toHaveClass('lg:grid-cols-3')
    })
    it('restricts LinkPicker values and provides safe local route suggestions', () => {
       const changed = vi.fn()

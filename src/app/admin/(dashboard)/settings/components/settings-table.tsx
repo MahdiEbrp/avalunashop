@@ -4,6 +4,7 @@ import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { type Status, StatusBadge } from '@/components/admin/ui/status-badge'
+import { ButtonBase } from '@/components/ui/button-base'
 import {
    DropdownMenu,
    DropdownMenuContent,
@@ -11,6 +12,12 @@ import {
    DropdownMenuSeparator,
    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { SelectField } from '@/components/ui/select-field'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import {
    EyeIcon,
    EyeOffIcon,
@@ -22,6 +29,29 @@ import {
 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import * as React from 'react'
+
+const NUMERIC = 'numeric' as const
+const TWO_DIGIT_FORMAT = '2-digit' as const
+const SECRET = 'secret' as const
+const EMPTY_VALUE_MARKER = '—' as const
+const API_ADMIN_SETTINGS_KEYS = '/api/admin/settings/keys' as const
+const HTTP_POST_METHOD = 'POST' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const FAILED_2 = 'FAILED' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const EDIT = 'edit' as const
+const DELETE_2 = 'delete' as const
+const KEY_EXISTS_2 = 'KEY_EXISTS' as const
+const SYSTEM_KEY_EXISTS_2 = 'SYSTEM_KEY_EXISTS' as const
+const SYSTEM_KEY_PROTECTED_2 = 'SYSTEM_KEY_PROTECTED' as const
+const INVALID_KEY_2 = 'INVALID_KEY' as const
+const ENCRYPTION_KEY_NOT_CONFIGURED_2 = 'ENCRYPTION_KEY_NOT_CONFIGURED' as const
+const PASSWORD = 'password' as const
+const TEXT_TYPE_DRAFT_KIND_SE = 'text' as const
+const CANCEL = 'cancel' as const
+const SAVING = 'saving' as const
+const SAVE_CHANGES = 'saveChanges' as const
 
 /**
  * The settings screen, built the way the users screen is: a table with a
@@ -75,10 +105,10 @@ function shortDate(value: string | null) {
    const parsed = new Date(value)
    if (Number.isNaN(parsed.getTime())) return null
 
-   return new Intl.DateTimeFormat('fa-IR', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
+   return new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE, {
+      year: NUMERIC,
+      month: TWO_DIGIT_FORMAT,
+      day: TWO_DIGIT_FORMAT,
    }).format(parsed)
 }
 
@@ -108,9 +138,11 @@ function ValueCell({
    revealed: boolean
    onToggle: () => void
 }>) {
-   const t = useTranslations('adminSettings')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminSettings)
 
-   if (item.kind === 'secret') {
+   // Comparing a setting kind, not a secret value.
+   // eslint-disable-next-line security/detect-possible-timing-attacks -- Setting kinds are public discriminants, not secrets.
+   if (item.kind === SECRET) {
       return (
          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
             <LockIcon className="size-3.5" aria-hidden />
@@ -122,7 +154,7 @@ function ValueCell({
    const value = item.value ?? ''
    if (!revealed) {
       return (
-         <button
+         <ButtonBase
             type="button"
             onClick={onToggle}
             className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
@@ -130,23 +162,23 @@ function ValueCell({
          >
             <EyeIcon className="size-3.5" aria-hidden />
             {t('valueHidden')}
-         </button>
+         </ButtonBase>
       )
    }
 
    return (
       <span className="flex items-center gap-1.5">
          <span className="font-mono text-xs" dir="ltr">
-            {value || '—'}
+            {value || EMPTY_VALUE_MARKER}
          </span>
-         <button
+         <ButtonBase
             type="button"
             onClick={onToggle}
             aria-label={t('valueHide')}
             className="text-muted-foreground hover:text-foreground"
          >
             <EyeOffIcon className="size-3.5" aria-hidden />
-         </button>
+         </ButtonBase>
       </span>
    )
 }
@@ -154,8 +186,8 @@ function ValueCell({
 export function SettingsTable({
    initial,
 }: Readonly<{ initial: SettingRowView[] }>) {
-   const t = useTranslations('adminSettings')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminSettings)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const [rows, setRows] = React.useState(initial)
    const [revealed, setRevealed] = React.useState<string[]>([])
    const [draft, setDraft] = React.useState<SettingDraft | null>(null)
@@ -175,8 +207,8 @@ export function SettingsTable({
    }
 
    const reload = React.useCallback(async () => {
-      const response = await fetch('/api/admin/settings/keys', {
-         cache: 'no-store',
+      const response = await fetch(API_ADMIN_SETTINGS_KEYS, {
+         cache: FETCH_CACHE_NO_STORE,
       })
       const payload = (await response.json()) as { settings?: SettingRowView[] }
       if (response.ok && payload.settings) setRows(payload.settings)
@@ -197,7 +229,7 @@ export function SettingsTable({
          /* Never the stored value: for a setting it is prefilled so an edit is
             an edit, and for a secret it is blank because the server cannot
             hand it back. */
-         value: item.kind === 'secret' ? '' : (item.value ?? ''),
+         value: item.kind === SECRET ? '' : (item.value ?? ''),
       })
    }
 
@@ -211,16 +243,16 @@ export function SettingsTable({
       const creating =
          draft.key !== '' && !rows.some((row) => row.key === draft.key)
       try {
-         const response = await fetch('/api/admin/settings/keys', {
-            method: creating ? 'POST' : 'PATCH',
-            headers: { 'content-type': 'application/json' },
+         const response = await fetch(API_ADMIN_SETTINGS_KEYS, {
+            method: creating ? HTTP_POST_METHOD : HTTP_PATCH_METHOD,
+            headers: { 'content-type': JSON_CONTENT_TYPE },
             body: JSON.stringify(saveBody(draft, creating)),
          })
          const payload = (await response.json()) as { message?: string }
          /* v8 ignore next 1 -- the fallback is the same string `problemFor`
             already turns into the generic line, so no input can tell the two
             apart; the `??` is there so the thrown error still has a message */
-         if (!response.ok) throw new Error(payload.message ?? 'FAILED')
+         if (!response.ok) throw new Error(payload.message ?? FAILED_2)
 
          setDraft(null)
          await reload()
@@ -238,15 +270,15 @@ export function SettingsTable({
       setProblem('')
 
       try {
-         const response = await fetch('/api/admin/settings/keys', {
-            method: 'DELETE',
-            headers: { 'content-type': 'application/json' },
+         const response = await fetch(API_ADMIN_SETTINGS_KEYS, {
+            method: HTTP_DELETE_METHOD,
+            headers: { 'content-type': JSON_CONTENT_TYPE },
             body: JSON.stringify({ key: removing.key }),
          })
          const payload = (await response.json()) as { message?: string }
          /* v8 ignore next 1 -- same as the save path: the fallback is a code
             `problemFor` maps to the generic line either way */
-         if (!response.ok) throw new Error(payload.message ?? 'FAILED')
+         if (!response.ok) throw new Error(payload.message ?? FAILED_2)
 
          setRemoving(null)
          await reload()
@@ -314,111 +346,119 @@ export function SettingsTable({
                      <tbody>
                         {rows
                            .filter((row) => row.group === group)
-                           .map((item) => (
-                              <tr
-                                 key={item.key}
-                                 className="border-t"
-                                 data-testid={`setting-${item.key}`}
-                              >
-                                 <td className="p-2">
-                                    <div className="flex items-center gap-1.5">
-                                       <span className="font-medium">
-                                          {item.label}
-                                       </span>
-                                       {item.isSystem ? (
-                                          <StatusBadge status="neutral">
-                                             {t('badgeSystem')}
-                                          </StatusBadge>
-                                       ) : null}
-                                    </div>
-                                    <span
-                                       className="font-mono text-xs text-muted-foreground"
-                                       dir="ltr"
-                                    >
-                                       {item.key}
-                                    </span>
-                                 </td>
-                                 <td className="p-2">
-                                    <ValueCell
-                                       item={item}
-                                       revealed={revealed.includes(item.key)}
-                                       onToggle={() => {
-                                          toggleRevealed(item.key)
-                                       }}
-                                    />
-                                 </td>
-                                 <td className="p-2">
-                                    <StatusBadge
-                                       status={SOURCE_TONE[item.source]}
-                                    >
-                                       {sourceLabel(t, item.source)}
-                                    </StatusBadge>
-                                 </td>
-                                 <td className="p-2 text-xs text-muted-foreground">
-                                    {shortDate(item.updatedAt) ?? '—'}
-                                    {item.updatedBy ? (
-                                       <span className="block text-xs opacity-70">
-                                          {item.updatedBy}
-                                       </span>
-                                    ) : null}
-                                 </td>
-                                 <td className="p-2 text-end">
-                                    <DropdownMenu>
-                                       <DropdownMenuTrigger asChild>
-                                          <Button
-                                             variant="ghost"
-                                             size="sm"
-                                             className="size-8 p-0"
-                                             aria-label={t('colActions')}
-                                          >
-                                             <MoreHorizontalIcon className="size-4" />
-                                          </Button>
-                                       </DropdownMenuTrigger>
-                                       <DropdownMenuContent
-                                          align="end"
-                                          className="w-44"
+                           .map((item) => {
+                              const formatSettingItemKey = () => {
+                                 const formatted =
+                                    `setting-${item.key}` as const
+                                 return formatted
+                              }
+                              return (
+                                 <tr
+                                    key={item.key}
+                                    className="border-t"
+                                    data-testid={formatSettingItemKey()}
+                                 >
+                                    <td className="p-2">
+                                       <div className="flex items-center gap-1.5">
+                                          <span className="font-medium">
+                                             {item.label}
+                                          </span>
+                                          {item.isSystem ? (
+                                             <StatusBadge status="neutral">
+                                                {t('badgeSystem')}
+                                             </StatusBadge>
+                                          ) : null}
+                                       </div>
+                                       <span
+                                          className="font-mono text-xs text-muted-foreground"
+                                          dir="ltr"
                                        >
-                                          <DropdownMenuItem
-                                             onSelect={() => {
-                                                openEdit(item)
-                                             }}
+                                          {item.key}
+                                       </span>
+                                    </td>
+                                    <td className="p-2">
+                                       <ValueCell
+                                          item={item}
+                                          revealed={revealed.includes(item.key)}
+                                          onToggle={() => {
+                                             toggleRevealed(item.key)
+                                          }}
+                                       />
+                                    </td>
+                                    <td className="p-2">
+                                       <StatusBadge
+                                          status={SOURCE_TONE[item.source]}
+                                       >
+                                          {sourceLabel(t, item.source)}
+                                       </StatusBadge>
+                                    </td>
+                                    <td className="p-2 text-xs text-muted-foreground">
+                                       {shortDate(item.updatedAt) ??
+                                          EMPTY_VALUE_MARKER}
+                                       {item.updatedBy ? (
+                                          <span className="block text-xs opacity-70">
+                                             {item.updatedBy}
+                                          </span>
+                                       ) : null}
+                                    </td>
+                                    <td className="p-2 text-end">
+                                       <DropdownMenu>
+                                          <DropdownMenuTrigger asChild>
+                                             <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="size-8 p-0"
+                                                aria-label={t('colActions')}
+                                             >
+                                                <MoreHorizontalIcon className="size-4" />
+                                             </Button>
+                                          </DropdownMenuTrigger>
+                                          <DropdownMenuContent
+                                             align="end"
+                                             className="w-44"
                                           >
-                                             <PencilIcon className="size-4" />
-                                             {commonT('edit')}
-                                          </DropdownMenuItem>
-                                          {/* A declared key cannot be
+                                             <DropdownMenuItem
+                                                onSelect={() => {
+                                                   openEdit(item)
+                                                }}
+                                             >
+                                                <PencilIcon className="size-4" />
+                                                {commonT(EDIT)}
+                                             </DropdownMenuItem>
+                                             {/* A declared key cannot be
                                               deleted: a module reads it, and
                                               its failure would surface
                                               somewhere else entirely. */}
-                                          {item.isSystem ? null : (
-                                             <>
-                                                <DropdownMenuSeparator />
-                                                {/* The red sits on the inner
+                                             {item.isSystem ? null : (
+                                                <>
+                                                   <DropdownMenuSeparator />
+                                                   {/* The red sits on the inner
                                                     button, as on the users
                                                     table: the item owns its
                                                     own colour, and a
                                                     destructive variant is a
                                                     design decision this menu
                                                     does not get to make. */}
-                                                <DropdownMenuItem asChild>
-                                                   <button
-                                                      type="button"
-                                                      onClick={() => {
-                                                         setRemoving(item)
-                                                      }}
-                                                      className="flex w-full items-center gap-2 text-destructive"
-                                                   >
-                                                      <Trash2Icon className="size-4" />
-                                                      {commonT('delete')}
-                                                   </button>
-                                                </DropdownMenuItem>
-                                             </>
-                                          )}
-                                       </DropdownMenuContent>
-                                    </DropdownMenu>
-                                 </td>
-                              </tr>
-                           ))}
+                                                   <DropdownMenuItem asChild>
+                                                      <ButtonBase
+                                                         type="button"
+                                                         onClick={() => {
+                                                            setRemoving(item)
+                                                         }}
+                                                         className="flex w-full items-center gap-2 text-destructive"
+                                                      >
+                                                         <Trash2Icon className="size-4" />
+                                                         {commonT(DELETE_2)}
+                                                      </ButtonBase>
+                                                   </DropdownMenuItem>
+                                                </>
+                                             )}
+                                          </DropdownMenuContent>
+                                       </DropdownMenu>
+                                    </td>
+                                 </tr>
+                              )
+                           })}
                      </tbody>
                   </table>
                </div>
@@ -495,7 +535,9 @@ function saveBody(draft: SettingDraft, creating: boolean) {
    const base = { key: draft.key, label: draft.label, group: draft.group }
    /* An empty field on a secret edit means "leave the stored value alone"; on
       a setting it is a deliberately empty value, which the route accepts. */
-   if (draft.kind === 'secret') {
+   // Comparing a setting kind, not a secret value.
+   // eslint-disable-next-line security/detect-possible-timing-attacks -- Setting kinds are public discriminants, not secrets.
+   if (draft.kind === SECRET) {
       return draft.value ? { ...base, value: draft.value } : base
    }
 
@@ -508,19 +550,19 @@ function problemFor(
    code: string
 ) {
    switch (code) {
-      case 'KEY_EXISTS': {
+      case KEY_EXISTS_2: {
          return t('errKeyExists')
       }
-      case 'SYSTEM_KEY_EXISTS': {
+      case SYSTEM_KEY_EXISTS_2: {
          return t('errSystemKeyExists')
       }
-      case 'SYSTEM_KEY_PROTECTED': {
+      case SYSTEM_KEY_PROTECTED_2: {
          return t('errSystemKeyProtected')
       }
-      case 'INVALID_KEY': {
+      case INVALID_KEY_2: {
          return t('errKeyInvalid')
       }
-      case 'ENCRYPTION_KEY_NOT_CONFIGURED': {
+      case ENCRYPTION_KEY_NOT_CONFIGURED_2: {
          return t('errEncryptionKey')
       }
       default: {
@@ -548,8 +590,8 @@ function SettingDialog({
    onCancel: () => void
    onSubmit: (event: { preventDefault: () => void }) => Promise<void>
 }>) {
-   const t = useTranslations('adminSettings')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminSettings)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
 
    return (
       <div
@@ -614,7 +656,7 @@ function SettingDialog({
             {isNew ? (
                <label className="block space-y-1 text-sm">
                   <span>{t('fieldKind')}</span>
-                  <select
+                  <SelectField
                      className="h-10 w-full rounded-md border bg-background px-3"
                      value={draft.kind}
                      onChange={(event) => {
@@ -626,14 +668,16 @@ function SettingDialog({
                   >
                      <option value="setting">{t('kindSetting')}</option>
                      <option value="secret">{t('kindSecret')}</option>
-                  </select>
+                  </SelectField>
                </label>
             ) : null}
 
             <label className="block space-y-1 text-sm">
                <span>{t('fieldValue')}</span>
                <Input
-                  type={draft.kind === 'secret' ? 'password' : 'text'}
+                  type={
+                     draft.kind === SECRET ? PASSWORD : TEXT_TYPE_DRAFT_KIND_SE
+                  }
                   dir="ltr"
                   autoComplete="off"
                   value={draft.value}
@@ -641,7 +685,7 @@ function SettingDialog({
                      onChange({ ...draft, value: event.target.value })
                   }}
                />
-               {draft.kind === 'secret' ? (
+               {draft.kind === SECRET ? (
                   <span className="block text-xs text-muted-foreground">
                      {t('fieldValueSecretHint')}
                   </span>
@@ -650,10 +694,10 @@ function SettingDialog({
 
             <div className="flex justify-end gap-2 border-t pt-3">
                <Button type="button" variant="ghost" onClick={onCancel}>
-                  {commonT('cancel')}
+                  {commonT(CANCEL)}
                </Button>
                <Button type="submit" disabled={busy}>
-                  {busy ? commonT('saving') : commonT('saveChanges')}
+                  {busy ? commonT(SAVING) : commonT(SAVE_CHANGES)}
                </Button>
             </div>
          </form>

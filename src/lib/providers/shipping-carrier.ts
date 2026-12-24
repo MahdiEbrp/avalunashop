@@ -14,6 +14,15 @@
 import { roundToman } from '@/lib/money'
 import { type ProviderMode, isFakeAllowed } from '@/lib/providers/mode'
 
+const CARRIER_QUOTE_UNAVAILABLE_ERROR = 'CarrierQuoteUnavailableError' as const
+const LIVE = 'live' as const
+const BASE_TOMAN = 'baseToman' as const
+const PER_KG_TOMAN = 'perKgToman' as const
+const ETA_DAYS = 'etaDays' as const
+const FAKE = 'fake' as const
+const MILLISECONDS_PER_SECOND = 1000
+const FAKE_2 = 'Fake' as const
+
 export type CarrierCode = 'Post' | 'Tipax' | 'Chapar'
 
 export interface CarrierQuoteInput {
@@ -46,13 +55,17 @@ export interface ShippingCarrierProvider {
  */
 export class CarrierQuoteUnavailableError extends Error {
    constructor(readonly carrier: CarrierCode) {
-      super(`CARRIER_RATES_NOT_INTEGRATED:${carrier}`)
-      this.name = 'CarrierQuoteUnavailableError'
+      const formatCarrierRatesNotIntegratedCarrier = () => {
+         const formatted = `CARRIER_RATES_NOT_INTEGRATED:${carrier}` as const
+         return formatted
+      }
+      super(formatCarrierRatesNotIntegratedCarrier())
+      this.name = CARRIER_QUOTE_UNAVAILABLE_ERROR
    }
 }
 
 export class LiveShippingCarrierProvider implements ShippingCarrierProvider {
-   readonly name = 'live' as const
+   readonly name = LIVE
 
    constructor(private readonly carrier: CarrierCode) {}
 
@@ -93,14 +106,14 @@ export function fakeCarrierSettings(settings: unknown): FakeCarrierSettings {
    }
 
    return {
-      baseToman: read('baseToman') ?? FAKE_CARRIER_DEFAULTS.baseToman,
-      perKgToman: read('perKgToman') ?? FAKE_CARRIER_DEFAULTS.perKgToman,
-      etaDays: read('etaDays') ?? FAKE_CARRIER_DEFAULTS.etaDays,
+      baseToman: read(BASE_TOMAN) ?? FAKE_CARRIER_DEFAULTS.baseToman,
+      perKgToman: read(PER_KG_TOMAN) ?? FAKE_CARRIER_DEFAULTS.perKgToman,
+      etaDays: read(ETA_DAYS) ?? FAKE_CARRIER_DEFAULTS.etaDays,
    }
 }
 
 export class FakeShippingCarrierProvider implements ShippingCarrierProvider {
-   readonly name = 'fake' as const
+   readonly name = FAKE
 
    constructor(private readonly table: FakeCarrierSettings) {}
 
@@ -108,7 +121,10 @@ export class FakeShippingCarrierProvider implements ShippingCarrierProvider {
       /* Ceiling, not round: a 1.2 kg parcel is billed as 2 kg by every carrier
         that bills by the kilogram, and a fake that undercharges would hide a
         pricing bug rather than demonstrate the flow. */
-      const kilograms = Math.max(1, Math.ceil(input.weightGrams / 1000))
+      const kilograms = Math.max(
+         1,
+         Math.ceil(input.weightGrams / MILLISECONDS_PER_SECOND)
+      )
 
       /* Not `async`: the price table is in the row, so there is nothing to
          await. The interface promises a Promise, so one is returned. */
@@ -134,9 +150,13 @@ export function resolveShippingCarrierProvider(
    settings: unknown,
    nodeEnv: string | undefined = process.env.NODE_ENV
 ): ShippingCarrierProvider {
-   isFakeAllowed(`shipping:${carrier}`, mode, nodeEnv)
+   const formatShippingCarrier = () => {
+      const formatted = `shipping:${carrier}` as const
+      return formatted
+   }
+   isFakeAllowed(formatShippingCarrier(), mode, nodeEnv)
 
-   return mode === 'Fake'
+   return mode === FAKE_2
       ? new FakeShippingCarrierProvider(fakeCarrierSettings(settings))
       : new LiveShippingCarrierProvider(carrier)
 }

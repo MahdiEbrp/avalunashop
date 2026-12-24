@@ -110,8 +110,12 @@ describe('image upload without a secure url', () => {
          ).toBeInTheDocument()
       )
 
-      await act(() => widgetState.onSuccess?.({ info: {} }))
-      await act(() => widgetState.onSuccess?.())
+      act(() => {
+         void widgetState.onSuccess?.({ info: {} })
+      })
+      act(() => {
+         void widgetState.onSuccess?.()
+      })
 
       expect(onChange).not.toHaveBeenCalled()
    })

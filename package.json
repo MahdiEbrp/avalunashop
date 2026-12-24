@@ -19,6 +19,8 @@
       "lint": "eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/",
       "lint:changed": "eslint --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/",
       "lint:clean": "rm -rf node_modules/.cache/eslint && npm run lint",
+      "lint:hardcodes:all": "node scripts/audit-hardcodes.mjs",
+      "lint:hardcodes:report": "node scripts/audit-hardcodes.mjs --report",
       "typecheck": "tsc --noEmit",
       "typecheck:tests": "tsc -p tsconfig.test.json --noEmit",
       "format": "prettier --write \"src/**/*.{ts,tsx,md,json}\"",
@@ -81,6 +83,7 @@
       "embla-carousel-autoplay": "^8.6.0",
       "embla-carousel-react": "^8.6.0",
       "jose": "^6.2.17",
+      "jszip": "^3.10.2",
       "lucide-react": "^1.73.0",
       "next": "16.4.6",
       "next-cloudinary": "^7.1.0",
@@ -102,6 +105,7 @@
       "@electric-sql/pglite": "^0.4.3",
       "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
       "@shadcn/lint": "^0.2.5",
+      "@sparticuz/chromium": "^158.0.1",
       "@tailwindcss/postcss": "^4.3.5",
       "@testing-library/dom": "^10.4.2",
       "@testing-library/jest-dom": "^7.0.1",
@@ -116,6 +120,7 @@
       "@typescript-eslint/parser": "^8.8.1",
       "@vitejs/plugin-react": "^6.3.0",
       "@vitest/coverage-v8": "^5.1.1",
+      "axe-core": "^4.11.1",
       "dotenv": "^18.0.10",
       "eslint": "^10.15.0",
       "eslint-config-next": "16.4.6",
@@ -130,6 +135,7 @@
       "jsdom": "^31.0.1",
       "lint-staged": "^15.2.10",
       "npm-check-updates": "^23.1.1",
+      "playwright-core": "^1.66.1",
       "postcss": "^8.5.33",
       "prettier": "^3.10.1",
       "prettier-plugin-tailwindcss": "^0.8.1",
@@ -157,7 +163,8 @@
       },
       "eslint-plugin-react": {
          "minimatch": "^3.1.5"
-      }
+      },
+      "mysql2": "^3.27.0"
    },
    "trustedDependencies": [
       "@parcel/watcher",

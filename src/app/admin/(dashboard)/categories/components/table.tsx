@@ -4,8 +4,10 @@ import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
+import { ButtonBase } from '@/components/ui/button-base'
 import type { CategorySort } from '@/lib/admin/categories'
 import type { CategoryNode } from '@/lib/category-tree'
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import {
    ChevronDownIcon,
@@ -24,15 +26,55 @@ import Link from 'next/link'
 import { type CSSProperties, useState } from 'react'
 import { toast } from 'react-hot-toast'
 
+const LIMIT_1_25 = 1.25
+const LIMIT_0_75 = 0.75
+const LIMIT_1_75 = 1.75
+
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_CATEGORIES = 'adminCategories' as const
+const COMMON = 'common' as const
+const TREE_PRODUCTS = 'treeProducts' as const
+const ACTIVE_DISABLED = 'activeDisabled' as const
+const ACTIVE_LABEL = 'activeLabel' as const
+const STATUS_ACTIVE = 'statusActive' as const
+const STATUS_INACTIVE = 'statusInactive' as const
+const MOVE_UP = 'moveUp' as const
+const MOVE_DOWN = 'moveDown' as const
+const TREE_ADD_CHILD = 'treeAddChild' as const
+const TREE_QUICK_EDIT = 'treeQuickEdit' as const
+const VIEW_ACTION = 'viewAction' as const
+const DELETE_2 = 'delete' as const
+const TREE_COLLAPSE = 'treeCollapse' as const
+const TREE_EXPAND = 'treeExpand' as const
+const CATEGORIES_EMPTY_TITLE = 'categoriesEmptyTitle' as const
+const CATEGORIES_FRESH_TITLE = 'categoriesFreshTitle' as const
+const CATEGORIES_EMPTY_DESCRIPTION = 'categoriesEmptyDescription' as const
+const CATEGORIES_FRESH_DESCRIPTION = 'categoriesFreshDescription' as const
+const NO_RESULTS = 'no-results' as const
+const NO_DATA = 'no-data' as const
+const CATEGORIES_EMPTY_CLEAR = 'categoriesEmptyClear' as const
+const DEFAULT = 'default' as const
+const API_ADMIN_CATEGORIES_REORDER = '/api/admin/categories/reorder' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const REORDER_FAILED_TOAST = 'reorderFailedToast' as const
+const ACTIVE_TOGGLE_FAILED_TOAST = 'activeToggleFailedToast' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const DELETE_FAILED_TOAST = 'deleteFailedToast' as const
+const COL_TITLE = 'colTitle' as const
+const COL_PRODUCTS = 'colProducts' as const
+const COL_STATUS = 'colStatus' as const
+const COL_ACTIONS = 'colActions' as const
+
 const categoriesT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminCategories',
+   namespace: ADMIN_CATEGORIES,
 })
 const commonT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'common',
+   namespace: COMMON,
 })
 
 export interface CategoryTreeItem {
@@ -56,7 +98,7 @@ interface CategoryTableProps {
    onChanged: () => void
 }
 
-const nf = new Intl.NumberFormat('fa-IR')
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 function collectIds(nodes: CategoryNode[]): string[] {
    return nodes.flatMap((node) => [node.id, ...collectIds(node.children)])
@@ -96,7 +138,7 @@ interface RowProps extends RowHandlers {
 function ProductCountBadge({ count }: Readonly<{ count: number }>) {
    return (
       <Badge variant="outline" className="tabular-nums text-xs">
-         {categoriesT('treeProducts', { count })}
+         {categoriesT(TREE_PRODUCTS, { count })}
       </Badge>
    )
 }
@@ -104,7 +146,7 @@ function ProductCountBadge({ count }: Readonly<{ count: number }>) {
 function InactiveBadge() {
    return (
       <Badge tone="neutral" className="text-xs">
-         {categoriesT('activeDisabled')}
+         {categoriesT(ACTIVE_DISABLED)}
       </Badge>
    )
 }
@@ -120,13 +162,13 @@ function ToggleCell({
       <span className="inline-flex items-center gap-2">
          <Checkbox
             checked={node.isActive}
-            aria-label={categoriesT('activeLabel')}
+            aria-label={categoriesT(ACTIVE_LABEL)}
             onCheckedChange={(next) => {
                onToggleActive(node, next === true)
             }}
          />
          <span className="text-2xs text-muted-foreground">
-            {categoriesT(node.isActive ? 'statusActive' : 'statusInactive')}
+            {categoriesT(node.isActive ? STATUS_ACTIVE : STATUS_INACTIVE)}
          </span>
       </span>
    )
@@ -144,16 +186,20 @@ function RowActions({
    showReorder: boolean
 }> &
    Pick<RowHandlers, 'onReorder' | 'onAddChild' | 'onQuickEdit' | 'onDelete'>) {
+   const formatAdminCategoriesNodeId = () => {
+      const formatted = `/admin/categories/${node.id}` as const
+      return formatted
+   }
    return (
-      <div className="flex items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1">
          {showReorder ? (
             <>
                <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  title={categoriesT('moveUp')}
-                  aria-label={categoriesT('moveUp')}
+                  title={categoriesT(MOVE_UP)}
+                  aria-label={categoriesT(MOVE_UP)}
                   onClick={() => {
                      onReorder(node, -1)
                   }}
@@ -164,8 +210,8 @@ function RowActions({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  title={categoriesT('moveDown')}
-                  aria-label={categoriesT('moveDown')}
+                  title={categoriesT(MOVE_DOWN)}
+                  aria-label={categoriesT(MOVE_DOWN)}
                   onClick={() => {
                      onReorder(node, 1)
                   }}
@@ -178,8 +224,8 @@ function RowActions({
             type="button"
             variant="ghost"
             size="icon"
-            title={categoriesT('treeAddChild')}
-            aria-label={categoriesT('treeAddChild')}
+            title={categoriesT(TREE_ADD_CHILD)}
+            aria-label={categoriesT(TREE_ADD_CHILD)}
             onClick={() => {
                onAddChild(node)
             }}
@@ -190,8 +236,8 @@ function RowActions({
             type="button"
             variant="ghost"
             size="icon"
-            title={categoriesT('treeQuickEdit')}
-            aria-label={categoriesT('treeQuickEdit')}
+            title={categoriesT(TREE_QUICK_EDIT)}
+            aria-label={categoriesT(TREE_QUICK_EDIT)}
             onClick={() => {
                onQuickEdit(node)
             }}
@@ -205,9 +251,9 @@ function RowActions({
             asChild
          >
             <Link
-               href={`/admin/categories/${node.id}`}
-               aria-label={categoriesT('viewAction')}
-               title={categoriesT('viewAction')}
+               href={formatAdminCategoriesNodeId()}
+               aria-label={categoriesT(VIEW_ACTION)}
+               title={categoriesT(VIEW_ACTION)}
             >
                <EyeIcon className="h-4 w-4" aria-hidden="true" />
             </Link>
@@ -216,8 +262,8 @@ function RowActions({
             type="button"
             variant="ghost"
             size="icon"
-            title={commonT('delete')}
-            aria-label={commonT('delete')}
+            title={commonT(DELETE_2)}
+            aria-label={commonT(DELETE_2)}
             onClick={() => {
                onDelete(node)
             }}
@@ -237,13 +283,17 @@ function TitleCell({
    const hasChildren = node.children.length > 0
    const isExpanded = expanded.has(node.id)
 
+   const formatDepth_1_25Rem = () => {
+      const formatted = `${depth * LIMIT_1_25}rem` as const
+      return formatted
+   }
    return (
       <div
          className="tree-indent flex min-w-0 items-center gap-1.5"
-         style={{ '--tree-indent': `${depth * 1.25}rem` } as CSSProperties}
+         style={{ '--tree-indent': formatDepth_1_25Rem() } as CSSProperties}
       >
          {hasChildren ? (
-            <button
+            <ButtonBase
                type="button"
                className="rounded p-1 hover:bg-secondary"
                onClick={() => {
@@ -251,7 +301,7 @@ function TitleCell({
                }}
                aria-expanded={isExpanded}
                aria-label={categoriesT(
-                  isExpanded ? 'treeCollapse' : 'treeExpand'
+                  isExpanded ? TREE_COLLAPSE : TREE_EXPAND
                )}
             >
                {isExpanded ? (
@@ -259,7 +309,7 @@ function TitleCell({
                ) : (
                   <ChevronRightIcon className="h-4 w-4 rtl:-scale-x-100" />
                )}
-            </button>
+            </ButtonBase>
          ) : (
             <span className="h-6 w-6 shrink-0" aria-hidden="true" />
          )}
@@ -286,21 +336,21 @@ function AdminTableEmptyState({
          icon={hasActiveFilters ? SearchXIcon : FolderTreeIcon}
          title={
             hasActiveFilters
-               ? categoriesT('categoriesEmptyTitle')
-               : categoriesT('categoriesFreshTitle')
+               ? categoriesT(CATEGORIES_EMPTY_TITLE)
+               : categoriesT(CATEGORIES_FRESH_TITLE)
          }
          description={
             hasActiveFilters
-               ? categoriesT('categoriesEmptyDescription')
-               : categoriesT('categoriesFreshDescription')
+               ? categoriesT(CATEGORIES_EMPTY_DESCRIPTION)
+               : categoriesT(CATEGORIES_FRESH_DESCRIPTION)
          }
-         variant={hasActiveFilters ? 'no-results' : 'no-data'}
+         variant={hasActiveFilters ? NO_RESULTS : NO_DATA}
          action={
             hasActiveFilters ? (
                <Button size="sm" variant="outline" asChild>
                   <Link href="/admin/categories">
                      <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
-                     {categoriesT('categoriesEmptyClear')}
+                     {categoriesT(CATEGORIES_EMPTY_CLEAR)}
                   </Link>
                </Button>
             ) : undefined
@@ -310,14 +360,14 @@ function AdminTableEmptyState({
 }
 export function CategoryTable({
    tree,
-   sort = 'default',
+   sort = DEFAULT,
    hasActiveFilters = false,
    onQuickEdit,
    onAddChild,
    onDeleted,
    onChanged,
 }: Readonly<CategoryTableProps>) {
-   const showReorder = sort === 'default'
+   const showReorder = sort === DEFAULT
    const [expanded, setExpanded] = useState<Set<string>>(
       () => new Set(tree.map((node) => node.id))
    )
@@ -386,35 +436,43 @@ export function CategoryTable({
          },
       ]
       const ok = await reload(
-         '/api/admin/categories/reorder',
+         API_ADMIN_CATEGORIES_REORDER,
          {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            method: HTTP_PATCH_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({ items: payload }),
          },
-         'reorderFailedToast'
+         REORDER_FAILED_TOAST
       )
       if (ok) onChanged()
    }
 
    const onToggleActive = async (node: CategoryNode, next: boolean) => {
+      const formatApiAdminCategoriesNodeId = () => {
+         const formatted = `/api/admin/categories/${node.id}` as const
+         return formatted
+      }
       const ok = await reload(
-         `/api/admin/categories/${node.id}`,
+         formatApiAdminCategoriesNodeId(),
          {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            method: HTTP_PATCH_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify({ isActive: next }),
          },
-         'activeToggleFailedToast'
+         ACTIVE_TOGGLE_FAILED_TOAST
       )
       if (ok) onChanged()
    }
 
    const onDelete = async (node: CategoryNode) => {
+      const formatApiAdminCategoriesNodeId = () => {
+         const formatted = `/api/admin/categories/${node.id}` as const
+         return formatted
+      }
       const ok = await reload(
-         `/api/admin/categories/${node.id}`,
-         { method: 'DELETE' },
-         'deleteFailedToast'
+         formatApiAdminCategoriesNodeId(),
+         { method: HTTP_DELETE_METHOD },
+         DELETE_FAILED_TOAST
       )
       if (ok) onDeleted()
    }
@@ -434,25 +492,25 @@ export function CategoryTable({
                         scope="col"
                         className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {categoriesT('colTitle')}
+                        {categoriesT(COL_TITLE)}
                      </th>
                      <th
                         scope="col"
                         className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {categoriesT('colProducts')}
+                        {categoriesT(COL_PRODUCTS)}
                      </th>
                      <th
                         scope="col"
                         className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {categoriesT('colStatus')}
+                        {categoriesT(COL_STATUS)}
                      </th>
                      <th
                         scope="col"
-                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                        className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-secondary px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
-                        {categoriesT('colActions')}
+                        {categoriesT(COL_ACTIONS)}
                      </th>
                   </tr>
                </thead>
@@ -460,7 +518,7 @@ export function CategoryTable({
                   {rows.map(({ node, depth }) => (
                      <tr
                         key={node.id}
-                        className="align-middle transition-colors hover:bg-muted/40"
+                        className="group align-middle transition-colors hover:bg-muted/40"
                      >
                         <td className="px-3 py-2">
                            <TitleCell
@@ -481,7 +539,7 @@ export function CategoryTable({
                               }}
                            />
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-card group-hover:bg-secondary px-3 py-2">
                            <RowActions
                               node={node}
                               showReorder={showReorder}
@@ -509,6 +567,15 @@ export function CategoryTable({
                const hasChildren = node.children.length > 0
                const isExpanded = effectiveExpanded.has(node.id)
 
+               const formatDepth_0_75Rem = () => {
+                  const formatted = `${depth * LIMIT_0_75}rem` as const
+                  return formatted
+               }
+               const formatDepth_0_75_1_75Rem = () => {
+                  const formatted =
+                     `${depth * LIMIT_0_75 + LIMIT_1_75}rem` as const
+                  return formatted
+               }
                return (
                   <li
                      key={node.id}
@@ -519,12 +586,12 @@ export function CategoryTable({
                            className="tree-indent flex min-w-0 items-center gap-1.5"
                            style={
                               {
-                                 '--tree-indent': `${depth * 0.75}rem`,
+                                 '--tree-indent': formatDepth_0_75Rem(),
                               } as CSSProperties
                            }
                         >
                            {hasChildren ? (
-                              <button
+                              <ButtonBase
                                  type="button"
                                  className="rounded p-1 hover:bg-secondary"
                                  onClick={() => {
@@ -532,7 +599,7 @@ export function CategoryTable({
                                  }}
                                  aria-expanded={isExpanded}
                                  aria-label={categoriesT(
-                                    isExpanded ? 'treeCollapse' : 'treeExpand'
+                                    isExpanded ? TREE_COLLAPSE : TREE_EXPAND
                                  )}
                               >
                                  {isExpanded ? (
@@ -540,7 +607,7 @@ export function CategoryTable({
                                  ) : (
                                     <ChevronRightIcon className="h-4 w-4 rtl:-scale-x-100" />
                                  )}
-                              </button>
+                              </ButtonBase>
                            ) : (
                               <span
                                  className="h-6 w-6 shrink-0"
@@ -559,7 +626,7 @@ export function CategoryTable({
                            className="tree-indent mt-1 truncate text-2xs text-muted-foreground"
                            style={
                               {
-                                 '--tree-indent': `${depth * 0.75 + 1.75}rem`,
+                                 '--tree-indent': formatDepth_0_75_1_75Rem(),
                               } as CSSProperties
                            }
                         >

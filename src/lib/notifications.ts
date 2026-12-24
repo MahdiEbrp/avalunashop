@@ -1,7 +1,46 @@
 import { sendMail } from '@/lib/mail'
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { sendTransactionalSMS } from '@/lib/sms'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
+
+const PHONE_SUFFIX_START_OFFSET = -4
+const ORDER_PAID_BODY = 'orderPaidBody' as const
+const REFUND_RECEIVED_BODY = 'refundReceivedBody' as const
+const ORDER_SHIPPED_BODY = 'orderShippedBody' as const
+const TRACKING_PENDING = 'trackingPending' as const
+
+const PERSIAN_LOCALE = 'fa' as const
+const NOTIFICATIONS = 'notifications' as const
+const EMAIL = 'email' as const
+const EMAIL_AT_SEPARATOR = '@' as const
+const REDACTION_MARKER = '***' as const
+const LIMIT_4 = 4
+const LIMIT_120 = 120
+const UNKNOWN_ERROR_2 = 'UNKNOWN_ERROR' as const
+const NOT_CONFIGURED_2 = 'NOT_CONFIGURED' as const
+const CREDENTIALS_NOT_CONFIGURED_2 = 'CREDENTIALS_NOT_CONFIGURED' as const
+const SMS_DELIVERY_FAILED_5 = 'SMS_DELIVERY_FAILED:5' as const
+const SMS_DELIVERY_FAILED_4 = 'SMS_DELIVERY_FAILED:4' as const
+const MAIL_SMTP = 'MAIL_SMTP_' as const
+const INVALID_2 = 'INVALID' as const
+const ERROR = 'error' as const
+const SMS_CHANNEL_SMS = 'sms' as const
+const ORDER_PAID = 'order_paid' as const
+const ORDER_NUMBER = 'OrderNumber' as const
+const AMOUNT = 'Amount' as const
+const BRAND_NAME = 'brandName' as const
+const ORDER_PAID_SUBJECT = 'orderPaidSubject' as const
+const REFUND_APPROVED_SUBJECT = 'refundApprovedSubject' as const
+const REFUND_DENIED_SUBJECT = 'refundDeniedSubject' as const
+const REFUND_APPROVED_BODY = 'refundApprovedBody' as const
+const REFUND_DENIED_BODY = 'refundDeniedBody' as const
+const REFUND_APPROVED = 'refund_approved' as const
+const REFUND_DENIED = 'refund_denied' as const
+const REFUND_RECEIVED = 'refund_received' as const
+const REFUND_RECEIVED_SUBJECT = 'refundReceivedSubject' as const
+const ORDER_SHIPPED = 'order_shipped' as const
+const ORDER_SHIPPED_SUBJECT = 'orderShippedSubject' as const
 
 /**
  * Delivery of customer notifications, with the failures recorded in a shape a
@@ -39,31 +78,39 @@ export interface NotificationContext {
 }
 
 const faT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'notifications',
+   namespace: NOTIFICATIONS,
 })
 
 /** Anything that must not end up in a log: a code or a full phone number. */
 export function redactRecipient(channel: NotificationChannel, value: string) {
-   if (channel === 'email') {
-      const [local, domain] = value.split('@')
-      if (!domain) return '***'
+   if (channel === EMAIL) {
+      const [local, domain] = value.split(EMAIL_AT_SEPARATOR)
+      if (!domain) return REDACTION_MARKER
       const visible = local.slice(0, 1)
-      return `${visible}***@${domain}`
+      const formatVisibleDomain = () => {
+         const formatted = `${visible}***@${domain}` as const
+         return formatted
+      }
+      return formatVisibleDomain()
    }
 
    /* Keep the last four digits: enough for an operator to identify the
       recipient on request, not enough to be a usable phone number. */
-   return value.length > 4 ? `***${value.slice(-4)}` : '***'
+   const formatValueSlice_4 = () => {
+      const formatted = `***${value.slice(PHONE_SUFFIX_START_OFFSET)}` as const
+      return formatted
+   }
+   return value.length > LIMIT_4 ? formatValueSlice_4() : REDACTION_MARKER
 }
 
 function errorCodeOf(error: unknown): string {
    if (error instanceof Error && error.message) {
       /* `SMS_DELIVERY_FAILED:429` style codes are already safe strings. */
-      return error.message.slice(0, 120)
+      return error.message.slice(0, LIMIT_120)
    }
-   return 'UNKNOWN_ERROR'
+   return UNKNOWN_ERROR_2
 }
 
 /**
@@ -74,18 +121,18 @@ function errorCodeOf(error: unknown): string {
 function isRetryable(channel: NotificationChannel, error: unknown) {
    const code = errorCodeOf(error)
    if (
-      code.includes('NOT_CONFIGURED') ||
-      code.includes('CREDENTIALS_NOT_CONFIGURED')
+      code.includes(NOT_CONFIGURED_2) ||
+      code.includes(CREDENTIALS_NOT_CONFIGURED_2)
    ) {
       return false
    }
    /* 5xx from the SMS gateway or SMTP is transient; a 4xx means the request
       itself is wrong (bad template, unverified sender) and a retry cannot fix
       it. */
-   if (code.startsWith('SMS_DELIVERY_FAILED:5')) return true
-   if (code.startsWith('SMS_DELIVERY_FAILED:4')) return false
-   if (channel === 'email') {
-      return !(code.startsWith('MAIL_SMTP_') && code.includes('INVALID'))
+   if (code.startsWith(SMS_DELIVERY_FAILED_5)) return true
+   if (code.startsWith(SMS_DELIVERY_FAILED_4)) return false
+   if (channel === EMAIL) {
+      return !(code.startsWith(MAIL_SMTP) && code.includes(INVALID_2))
    }
 
    return true
@@ -112,7 +159,7 @@ export function reportNotificationFailure(
       at: new Date().toISOString(),
    }
 
-   console.error(JSON.stringify({ ...failure, ...context, severity: 'error' }))
+   console.error(JSON.stringify({ ...failure, ...context, severity: ERROR }))
 
    return failure
 }
@@ -163,7 +210,9 @@ export async function notifyOrderPaid(input: {
    payable: number
    context?: NotificationContext
 }) {
-   const amount = new Intl.NumberFormat('fa-IR').format(input.payable)
+   const amount = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+      input.payable
+   )
 
    /* Captured in a `const`: TypeScript does not carry the truthiness narrowing of
       `input.mobile` into a closure that runs later, and `send` is exactly that. */
@@ -171,8 +220,8 @@ export async function notifyOrderPaid(input: {
 
    const sms = mobile
       ? await deliverNotification({
-           channel: 'sms',
-           template: 'order_paid',
+           channel: SMS_CHANNEL_SMS,
+           template: ORDER_PAID,
            recipient: mobile,
            context: input.context,
            send: () =>
@@ -180,8 +229,8 @@ export async function notifyOrderPaid(input: {
                  Mobile: mobile,
                  TemplateId: 100_002,
                  Parameters: [
-                    { name: 'OrderNumber', value: String(input.orderNumber) },
-                    { name: 'Amount', value: amount },
+                    { name: ORDER_NUMBER, value: String(input.orderNumber) },
+                    { name: AMOUNT, value: amount },
                  ],
               }),
         })
@@ -211,22 +260,31 @@ async function notifyOrderPaidEmail(input: {
    const email = input.email
 
    return deliverNotification({
-      channel: 'email',
-      template: 'order_paid',
+      channel: EMAIL,
+      template: ORDER_PAID,
       recipient: email,
       context: input.context,
-      send: () =>
-         sendMail({
-            name: faT('brandName'),
+      send: () => {
+         const formatMulti = () => {
+            const formatDivDirRtlStyleFontFamilySansSerifLineHeighLine268 =
+               `<div dir="rtl" style="font-family:sans-serif;line-height:1.9">${faT(
+                  ORDER_PAID_BODY,
+                  {
+                     orderNumber: String(input.orderNumber),
+                     amount: input.amount,
+                  }
+               )}</div>` as const
+            return formatDivDirRtlStyleFontFamilySansSerifLineHeighLine268
+         }
+         return sendMail({
+            name: faT(BRAND_NAME),
             to: email,
-            subject: faT('orderPaidSubject', {
+            subject: faT(ORDER_PAID_SUBJECT, {
                orderNumber: String(input.orderNumber),
             }),
-            html: `<div dir="rtl" style="font-family:sans-serif;line-height:1.9">${faT(
-               'orderPaidBody',
-               { orderNumber: String(input.orderNumber), amount: input.amount }
-            )}</div>`,
-         }),
+            html: formatMulti(),
+         })
+      },
    })
 }
 
@@ -244,28 +302,33 @@ export async function notifyRefundDecision(input: {
    /* Narrowed for the deferred `send` closure below. */
    const email = input.email
 
-   const amount = new Intl.NumberFormat('fa-IR').format(input.amount)
+   const amount = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+      input.amount
+   )
    const subject = faT(
-      input.approved ? 'refundApprovedSubject' : 'refundDeniedSubject',
+      input.approved ? REFUND_APPROVED_SUBJECT : REFUND_DENIED_SUBJECT,
       { orderNumber: String(input.orderNumber) }
    )
    const body = faT(
-      input.approved ? 'refundApprovedBody' : 'refundDeniedBody',
+      input.approved ? REFUND_APPROVED_BODY : REFUND_DENIED_BODY,
       { orderNumber: String(input.orderNumber), amount }
    )
 
    return deliverNotification({
-      channel: 'email',
-      template: input.approved ? 'refund_approved' : 'refund_denied',
+      channel: EMAIL,
+      template: input.approved ? REFUND_APPROVED : REFUND_DENIED,
       recipient: email,
       context: input.context,
-      send: () =>
-         sendMail({
-            name: faT('brandName'),
+      send: () => {
+         const formatDivDirRtlStyleFontFamilySansSerifLineHe =
+            `<div dir="rtl" style="font-family:sans-serif;line-height:1.9">${body}</div>` as const
+         return sendMail({
+            name: faT(BRAND_NAME),
             to: email,
             subject,
-            html: `<div dir="rtl" style="font-family:sans-serif;line-height:1.9">${body}</div>`,
-         }),
+            html: formatDivDirRtlStyleFontFamilySansSerifLineHe,
+         })
+      },
    })
 }
 
@@ -282,25 +345,33 @@ export async function notifyRefundReceived(input: {
    /* Narrowed for the deferred `send` closure below. */
    const email = input.email
 
-   const amount = new Intl.NumberFormat('fa-IR').format(input.amount)
+   const amount = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+      input.amount
+   )
 
    return deliverNotification({
-      channel: 'email',
-      template: 'refund_received',
+      channel: EMAIL,
+      template: REFUND_RECEIVED,
       recipient: email,
       context: input.context,
-      send: () =>
-         sendMail({
-            name: faT('brandName'),
+      send: () => {
+         const formatMulti_2 = () => {
+            const formatDivDirRtlStyleFontFamilySansSerifLineHeighLine352 =
+               `<div dir="rtl" style="font-family:sans-serif;line-height:1.9">${faT(
+                  REFUND_RECEIVED_BODY,
+                  { orderNumber: String(input.orderNumber), amount }
+               )}</div>` as const
+            return formatDivDirRtlStyleFontFamilySansSerifLineHeighLine352
+         }
+         return sendMail({
+            name: faT(BRAND_NAME),
             to: email,
-            subject: faT('refundReceivedSubject', {
+            subject: faT(REFUND_RECEIVED_SUBJECT, {
                orderNumber: String(input.orderNumber),
             }),
-            html: `<div dir="rtl" style="font-family:sans-serif;line-height:1.9">${faT(
-               'refundReceivedBody',
-               { orderNumber: String(input.orderNumber), amount }
-            )}</div>`,
-         }),
+            html: formatMulti_2(),
+         })
+      },
    })
 }
 
@@ -318,24 +389,30 @@ export async function notifyOrderShipped(input: {
    const email = input.email
 
    return deliverNotification({
-      channel: 'email',
-      template: 'order_shipped',
+      channel: EMAIL,
+      template: ORDER_SHIPPED,
       recipient: email,
       context: input.context,
-      send: () =>
-         sendMail({
-            name: faT('brandName'),
+      send: () => {
+         const formatMulti_3 = () => {
+            const formatDivDirRtlStyleFontFamilySansSerifLineHeighLine388 =
+               `<div dir="rtl" style="font-family:sans-serif;line-height:1.9">${faT(
+                  ORDER_SHIPPED_BODY,
+                  {
+                     orderNumber: String(input.orderNumber),
+                     tracking: input.trackingNumber ?? faT(TRACKING_PENDING),
+                  }
+               )}</div>` as const
+            return formatDivDirRtlStyleFontFamilySansSerifLineHeighLine388
+         }
+         return sendMail({
+            name: faT(BRAND_NAME),
             to: email,
-            subject: faT('orderShippedSubject', {
+            subject: faT(ORDER_SHIPPED_SUBJECT, {
                orderNumber: String(input.orderNumber),
             }),
-            html: `<div dir="rtl" style="font-family:sans-serif;line-height:1.9">${faT(
-               'orderShippedBody',
-               {
-                  orderNumber: String(input.orderNumber),
-                  tracking: input.trackingNumber ?? faT('trackingPending'),
-               }
-            )}</div>`,
-         }),
+            html: formatMulti_3(),
+         })
+      },
    })
 }

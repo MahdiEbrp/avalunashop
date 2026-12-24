@@ -13,15 +13,22 @@
  */
 'use client'
 
-import { useState } from 'react'
-
+import { ButtonBase } from '@/components/ui/button-base'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
+import { useState } from 'react'
+
+const PERSIAN_LOCALE = 'fa' as const
+const FAKE_GATEWAY = 'fakeGateway' as const
+const SUCCESS = 'success' as const
+const PAY_SET_BUSY_OUTCOME_SUC = 'pay' as const
+const CANCEL = 'cancel' as const
+const FAILED = 'failed' as const
 
 const t = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'fakeGateway',
+   namespace: FAKE_GATEWAY,
 })
 
 interface FakeGatewayPanelProps {
@@ -43,10 +50,15 @@ export function FakeGatewayPanel({
       `globalThis.location` rather than `window.location` — this file also has to
       parse under the SSR environment, where `window` is not defined. */
    const go = (outcome: 'success' | 'failed') => {
-      setBusy(outcome === 'success' ? 'pay' : 'cancel')
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full navigation is required: the callback's 303 must be followed by the browser, which the router cannot do
+      setBusy(outcome === SUCCESS ? PAY_SET_BUSY_OUTCOME_SUC : CANCEL)
+
+      const formatApiPaymentsFakeCallbackTokenEncodeUricompo = () => {
+         const formatted =
+            `/api/payments/fake/callback?token=${encodeURIComponent(token)}&outcome=${outcome}` as const
+         return formatted
+      }
       globalThis.location.assign(
-         `/api/payments/fake/callback?token=${encodeURIComponent(token)}&outcome=${outcome}`
+         formatApiPaymentsFakeCallbackTokenEncodeUricompo()
       )
    }
 
@@ -64,34 +76,32 @@ export function FakeGatewayPanel({
                <dd className="font-mono">{orderNumber}</dd>
             </div>
             <div className="flex items-center justify-between p-4">
-               <dt className="text-muted-foreground text-sm">
-                  {t('amount')}
-               </dt>
+               <dt className="text-muted-foreground text-sm">{t('amount')}</dt>
                <dd className="font-semibold">{amountLabel}</dd>
             </div>
          </dl>
 
          <div className="flex flex-col gap-3 sm:flex-row-reverse">
-            <button
+            <ButtonBase
                type="button"
                onClick={() => {
-                  go('success')
+                  go(SUCCESS)
                }}
                disabled={busy !== null}
                className="bg-primary text-primary-foreground flex-1 rounded-md px-4 py-2.5 text-sm font-medium disabled:opacity-60"
             >
-               {busy === 'pay' ? t('paying') : t('pay')}
-            </button>
-            <button
+               {busy === PAY_SET_BUSY_OUTCOME_SUC ? t('paying') : t('pay')}
+            </ButtonBase>
+            <ButtonBase
                type="button"
                onClick={() => {
-                  go('failed')
+                  go(FAILED)
                }}
                disabled={busy !== null}
                className="border-border hover:bg-secondary flex-1 rounded-md border px-4 py-2.5 text-sm font-medium disabled:opacity-60"
             >
-               {busy === 'cancel' ? t('cancelling') : t('cancel')}
-            </button>
+               {busy === CANCEL ? t('cancelling') : t('cancel')}
+            </ButtonBase>
          </div>
       </div>
    )

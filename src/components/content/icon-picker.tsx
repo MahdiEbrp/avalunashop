@@ -1,45 +1,30 @@
 'use client'
+
+import { SelectField } from '@/components/ui/select-field'
 import { CONTENT_ICONS, type ContentIconName } from '@/lib/content-schema'
+import { useTranslations } from 'next-intl'
 
 import { ContentIcon } from './content-icon'
 
-const labels: Record<ContentIconName, string> = {
-   none: 'بدون آیکن',
-   home: 'خانه',
-   grid: 'دسته‌بندی',
-   bag: 'سبد',
-   user: 'حساب',
-   phone: 'تلفن',
-   mail: 'ایمیل',
-   info: 'اطلاعات',
-   help: 'راهنما',
-   truck: 'ارسال',
-   gift: 'هدیه',
-   sparkles: 'پیشنهاد',
-   watch: 'ساعت',
-   shirt: 'پوشاک',
-   headphones: 'هدفون',
-   laptop: 'رایانه',
-   cable: 'کابل',
-   zap: 'برق',
-   instagram: 'شبکه اجتماعی',
-   link: 'پیوند',
-}
+const ICON_NAMESPACE = 'contentIcon'
+
 export function IconPicker({
    value,
    onChange,
-   label = 'آیکن',
+   label,
 }: Readonly<{
    value: ContentIconName
    onChange: (value: ContentIconName) => void
    label?: string
 }>) {
+   const t = useTranslations(ICON_NAMESPACE)
+   const accessibleLabel = label ?? t('label')
    return (
       <label className="inline-flex items-center gap-2">
-         <span className="sr-only">{label}</span>
+         <span className="sr-only">{accessibleLabel}</span>
          <ContentIcon name={value} />
-         <select
-            aria-label={label}
+         <SelectField
+            aria-label={accessibleLabel}
             className="rounded border bg-background p-2"
             value={value}
             onChange={(e) => {
@@ -48,10 +33,10 @@ export function IconPicker({
          >
             {CONTENT_ICONS.map((icon) => (
                <option key={icon} value={icon}>
-                  {labels[icon]}
+                  {t(icon)}
                </option>
             ))}
-         </select>
+         </SelectField>
       </label>
    )
 }

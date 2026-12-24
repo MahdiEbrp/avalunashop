@@ -8,7 +8,7 @@
  * would send an OTP-only administrator round a loop that cannot end.
  */
 import { SecurityPanel } from '@/app/admin/(dashboard)/users/[userId]/components/security-panel'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { routerMock } from '../support/navigation'
@@ -67,7 +67,6 @@ const typeAll = () => {
 beforeEach(() => {
    routerMock.push.mockClear()
    vi.unstubAllGlobals()
-   vi.stubGlobal('confirm', vi.fn(() => true))
 })
 
 describe('security panel', () => {
@@ -184,11 +183,12 @@ describe('security panel', () => {
       const fetchMock = stubFetch({ hasPassword: true }, () =>
          Promise.resolve(Response.json({ status: 'revoked' }))
       )
-      vi.mocked(globalThis.confirm).mockReturnValue(false)
       const user = userEvent.setup()
       await withPassword()
 
       await user.click(screen.getByRole('button', { name: 'خروج از همهٔ دستگاه‌ها' }))
+      expect(screen.getByRole('dialog')).toHaveTextContent('همهٔ دستگاه‌ها از حساب خارج می‌شوند')
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'انصراف' }))
 
       /* The state read is not an action: only a revoke would be a failure. */
       const urls = fetchMock.mock.calls.map(([url]) => url)
@@ -203,6 +203,11 @@ describe('security panel', () => {
       await withPassword()
 
       await user.click(screen.getByRole('button', { name: 'خروج از همهٔ دستگاه‌ها' }))
+      await user.click(
+         within(screen.getByRole('dialog')).getByRole('button', {
+            name: 'خروج از همهٔ دستگاه‌ها',
+         })
+      )
 
       await waitFor(() => {
          expect(routerMock.push).toHaveBeenCalledWith('/admin/login')
@@ -256,6 +261,11 @@ describe('security panel', () => {
       await withPassword()
 
       await user.click(screen.getByRole('button', { name: 'خروج از همهٔ دستگاه‌ها' }))
+      await user.click(
+         within(screen.getByRole('dialog')).getByRole('button', {
+            name: 'خروج از همهٔ دستگاه‌ها',
+         })
+      )
 
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith('بستن نشست‌ها انجام نشد.')
@@ -270,6 +280,11 @@ describe('security panel', () => {
       await withPassword()
 
       await user.click(screen.getByRole('button', { name: 'خروج از همهٔ دستگاه‌ها' }))
+      await user.click(
+         within(screen.getByRole('dialog')).getByRole('button', {
+            name: 'خروج از همهٔ دستگاه‌ها',
+         })
+      )
 
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith('بستن نشست‌ها انجام نشد.')

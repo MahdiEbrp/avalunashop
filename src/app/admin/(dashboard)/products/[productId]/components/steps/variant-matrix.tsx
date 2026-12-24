@@ -3,6 +3,10 @@
 import { MediaField } from '@/components/admin/shared/media-field'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import { Input } from '@/components/admin/ui/input'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 
 import { numberOrUndefined } from './attribute-fields'
@@ -42,7 +46,7 @@ export function VariantMatrix({
    disabled,
    onPatch,
 }: Readonly<VariantMatrixProps>) {
-   const t = useTranslations('adminProducts')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
 
    if (capExceeded) {
       return (
@@ -104,9 +108,12 @@ export function VariantMatrix({
                         {/* Row numbers, so a support call can say «row 7»
                            instead of «the black one, but the second». */}
                         <span className="me-1.5 text-xs text-muted-foreground tabular-nums">
-                           {new Intl.NumberFormat('fa-IR').format(rowIndex + 1)}
+                           {new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+                              rowIndex + 1
+                           )}
                         </span>
-                        {row.values.join(' / ') || '—'}
+                        {row.values.join(VARIANT_VALUE_SEPARATOR) ||
+                           t('emptyVariantValue')}
                      </td>
                      <td className="py-2">
                         <Input
@@ -204,5 +211,7 @@ export function VariantMatrix({
 }
 
 /** Re-exported so the step does not import the constant from two places. */
+
+const VARIANT_VALUE_SEPARATOR = ' / '
 
 export { MAX_VARIANTS_PER_PRODUCT } from '@/lib/variants'

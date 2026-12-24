@@ -1,7 +1,10 @@
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import Link from 'next/link'
+
+const BLOG_PATH_PREFIX = '/blog/'
 
 export interface BlogPost {
    title: string
@@ -12,11 +15,11 @@ export interface BlogPost {
 }
 
 export function BlogPostCard({ post }: Readonly<{ post: BlogPost }>) {
-   const t = useTranslations('blogCard')
+   const t = useTranslations(MESSAGE_NAMESPACE.blogCard)
    const { title, image, slug, author } = post
 
    return (
-      <Link href={`/blog/${slug}`}>
+      <Link href={`${BLOG_PATH_PREFIX}${slug}`}>
          <Card className="h-full">
             <CardHeader className="p-0">
                <div className="relative h-60 w-full">

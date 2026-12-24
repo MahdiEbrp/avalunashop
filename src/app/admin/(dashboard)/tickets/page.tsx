@@ -1,7 +1,12 @@
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { PaginationBar } from '@/components/admin/shared/pagination-bar'
 import { SegmentTabs } from '@/components/admin/shared/segment-tabs'
 import prisma from '@/lib/prisma'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import {
    TICKETS_PAGE_SIZE,
    type TicketSearchParams,
@@ -16,6 +21,18 @@ import { getTranslations } from 'next-intl/server'
 import { TicketFilters } from './components/filters'
 import { TicketsTable } from './components/table'
 
+const CONTRACT_OPEN = 'OPEN' as const
+const CONTRACT_PENDING = 'PENDING' as const
+const CONTRACT_RESOLVED = 'RESOLVED' as const
+const CONTRACT_CLOSED = 'CLOSED' as const
+const SORT_DESCENDING = 'desc' as const
+const CONTRACT_ALL = 'all' as const
+const DATE_EXPORTCOUNT_FORMAT = 'exportCount' as const
+const CONTRACT_XLSX = 'xlsx' as const
+const CONTRACT_CSV_SEMICOLON = 'csv-semicolon' as const
+const CONTRACT_CSV = 'csv' as const
+const ROUTE_ADMIN_TICKETS_PATH = '/admin/tickets' as const
+
 export const dynamic = 'force-dynamic'
 
 export default async function TicketsPage({
@@ -24,19 +41,23 @@ export default async function TicketsPage({
    const params = (await searchParams) ?? {}
    const query = parseTicketQuery(params)
    const where = buildTicketWhere(query)
-   const t = await getTranslations('adminTickets')
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminTickets)
+   const commonT = await getTranslations(MESSAGE_NAMESPACE.common)
 
    const [total, open, pending, resolved, closed, filtered, tickets] =
       await Promise.all([
          prisma.ticket.count(),
-         prisma.ticket.count({ where: { status: 'OPEN' } }),
-         prisma.ticket.count({ where: { status: 'PENDING' } }),
-         prisma.ticket.count({ where: { status: 'RESOLVED' } }),
-         prisma.ticket.count({ where: { status: 'CLOSED' } }),
+         prisma.ticket.count({ where: { status: CONTRACT_OPEN } }),
+         prisma.ticket.count({ where: { status: CONTRACT_PENDING } }),
+         prisma.ticket.count({ where: { status: CONTRACT_RESOLVED } }),
+         prisma.ticket.count({ where: { status: CONTRACT_CLOSED } }),
          prisma.ticket.count({ where }),
          prisma.ticket.findMany({
             where,
-            orderBy: [{ priority: 'desc' }, { lastMessageAt: 'desc' }],
+            orderBy: [
+               { priority: SORT_DESCENDING },
+               { lastMessageAt: SORT_DESCENDING },
+            ],
             skip: (query.page - 1) * TICKETS_PAGE_SIZE,
             take: TICKETS_PAGE_SIZE,
             select: {
@@ -60,8 +81,8 @@ export default async function TicketsPage({
    const waitingOnUs = open
    const waitingOnThem = pending
 
-   const nf = new Intl.NumberFormat('fa-IR')
-   const activeStatus = query.status ?? 'all'
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
+   const activeStatus = query.status ?? CONTRACT_ALL
 
    const tabs = [
       {
@@ -104,6 +125,22 @@ export default async function TicketsPage({
          <AdminPageHeader
             title={t('pageTitle')}
             description={t('pageDescription')}
+            actions={
+               <ExportMenu
+                  count={filtered}
+                  endpoint="/api/admin/tickets/export"
+                  filename="tickets.csv"
+                  label={commonT(DATE_EXPORTCOUNT_FORMAT, {
+                     count: nf.format(filtered),
+                  })}
+                  formats={[
+                     CONTRACT_XLSX,
+                     CONTRACT_CSV_SEMICOLON,
+                     CONTRACT_CSV,
+                  ]}
+                  params={params}
+               />
+            }
          />
 
          <div className="grid gap-3 sm:grid-cols-3">
@@ -155,8 +192,14 @@ export default async function TicketsPage({
             page={query.page}
             pageSize={TICKETS_PAGE_SIZE}
             total={filtered}
-            hrefTemplate={ticketsPageHrefTemplate('/admin/tickets', params)}
-            sizeTemplate={ticketsSizeHrefTemplate('/admin/tickets', params)}
+            hrefTemplate={ticketsPageHrefTemplate(
+               ROUTE_ADMIN_TICKETS_PATH,
+               params
+            )}
+            sizeTemplate={ticketsSizeHrefTemplate(
+               ROUTE_ADMIN_TICKETS_PATH,
+               params
+            )}
          />
       </div>
    )

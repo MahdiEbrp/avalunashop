@@ -354,8 +354,9 @@ describe('admin shipping page', () => {
       await waitFor(() => {
          expect(fetchMock.mock.calls[1][1]?.method).toBe('DELETE')
       })
-      expect(await screen.findByRole('status')).toHaveTextContent(
-         'روش ارسال غیرفعال شد.'
+      expect(await screen.findByText('روش ارسال غیرفعال شد.')).toHaveAttribute(
+         'role',
+         'status'
       )
    })
 
@@ -687,10 +688,8 @@ it('edits province and city coverage using canonical IDs', async () => {
          'amar-c-2301021576'
       )
    expect(
-      (
-         screen.getByRole<HTMLOptionElement>('option', {
-            name: 'تهران — تهران',
-         })
-      ).selected
+      screen.getByRole<HTMLOptionElement>('option', {
+         name: 'تهران — تهران',
+      }).selected
    ).toBe(true)
 })

@@ -1,9 +1,13 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { RotateCcwIcon, ShieldAlertIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
+
+const CONTRACT_UNKNOWN = 'unknown' as const
+const RETRY_TRANSLATION_KEY = 'retry' as const
 
 /**
  * Admin error boundary. Deliberately quieter than the storefront one: an admin
@@ -13,8 +17,8 @@ export default function AdminError({
    error,
    reset,
 }: Readonly<{ error: Error & { digest?: string }; reset: () => void }>) {
-   const t = useTranslations('error')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.error)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
 
    return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
@@ -28,13 +32,13 @@ export default function AdminError({
          <p className="max-w-md text-sm text-foreground/70">
             {t('adminDescription')}{' '}
             <span className="font-mono">
-               {error.digest ?? commonT('unknown')}
+               {error.digest ?? commonT(CONTRACT_UNKNOWN)}
             </span>
          </p>
          <div className="flex gap-2">
             <Button onClick={reset} className="flex gap-2">
                <RotateCcwIcon className="h-4" aria-hidden />
-               {commonT('retry')}
+               {commonT(RETRY_TRANSLATION_KEY)}
             </Button>
             <Button asChild variant="outline">
                <Link href="/admin">{t('dashboard')}</Link>

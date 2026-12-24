@@ -1,70 +1,69 @@
 import { recordAudit } from '@/lib/audit'
-import {
-   type EditablePageId,
-   type StorefrontContent,
-   contentSchema,
-} from '@/lib/content-schema'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
+import { contentSchema } from '@/lib/content-schema'
 import { isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { adminActor, forbidden } from '@/lib/require-permission'
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import {
    CONTENT_TAG,
    STOREFRONT_CONTENT_KEY,
    readContentDocument,
 } from '@/lib/storefront-content'
+import { versionPageCopy } from '@/lib/version-page-copy'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
+const OBJECT_REVISION_Z_STRING__64 = 64
+const CONTENT_READ_FAILED_2 = 'CONTENT_READ_FAILED' as const
+const UNKNOWN_CATEGORY_2 = 'UNKNOWN_CATEGORY' as const
+const NULL = 'null' as const
+const INITIAL = 'initial' as const
+const CONTENT_CONFLICT_2 = 'CONTENT_CONFLICT' as const
+const OWNER = 'owner' as const
+const CONTENT_UPDATE_2 = 'CONTENT_UPDATE' as const
+const APP_SETTING = 'AppSetting' as const
+const ROOT_PATH = '/' as const
+const LAYOUT = 'layout' as const
+const INVALID_CONTENT_2 = 'INVALID_CONTENT' as const
+const CODE = 'code' as const
+const P2002_2 = 'P2002' as const
+const CONTENT_SAVE_FAILED_2 = 'CONTENT_SAVE_FAILED' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_api_admin_settings_content_route' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
+
 const inputSchema = z
-   .object({ revision: z.string().min(1).max(64), content: contentSchema })
+   .object({
+      revision: z.string().min(1).max(OBJECT_REVISION_Z_STRING__64),
+      content: contentSchema,
+   })
    .strict()
-
-function withoutUpdateDate<T extends { updatedAt: string | null }>({
-   updatedAt: _updatedAt,
-   ...value
-}: T) {
-   return value
-}
-
-export function versionPageCopy(
-   content: StorefrontContent,
-   previousContent: StorefrontContent
-) {
-   const pages = { ...content.pages }
-   const changedPageIds: EditablePageId[] = []
-   for (const pageId of Object.keys(pages) as EditablePageId[]) {
-      const page = pages[pageId]
-      if (!page) continue
-      const previousPage = previousContent.pages[pageId]
-      const changed =
-         !previousPage ||
-         JSON.stringify(withoutUpdateDate(page)) !==
-            JSON.stringify(withoutUpdateDate(previousPage))
-      if (changed) changedPageIds.push(pageId)
-      pages[pageId] = {
-         ...page,
-         updatedAt: changed ? new Date().toISOString() : previousPage.updatedAt,
-      }
-   }
-   return { content: { ...content, pages }, changedPageIds }
-}
 
 export async function GET(req: Request) {
    const actor = await adminActor(req)
    if (!actor || !isPrimaryAdministrator(actor.roles)) return forbidden()
    try {
       return NextResponse.json(await readContentDocument(), {
-         headers: { 'Cache-Control': 'no-store' },
+         headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch {
       return NextResponse.json(
-         { message: 'CONTENT_READ_FAILED' },
+         { message: CONTENT_READ_FAILED_2 },
          { status: 500 }
       )
    }
 }
-export async function PUT(req: Request) {
+async function PUTImpl(req: Request) {
    const actor = await adminActor(req)
    if (!actor || !isPrimaryAdministrator(actor.roles)) return forbidden()
    try {
@@ -77,7 +76,7 @@ export async function PUT(req: Request) {
          })) !== categoryIds.length
       )
          return NextResponse.json(
-            { message: 'UNKNOWN_CATEGORY' },
+            { message: UNKNOWN_CATEGORY_2 },
             { status: 400 }
          )
       const previousDocument = await readContentDocument()
@@ -96,14 +95,14 @@ export async function PUT(req: Request) {
          const revision = previous
             ? z
                  .object({ revision: z.string() })
-                 .parse(JSON.parse(previous.value ?? 'null')).revision
-            : 'initial'
-         if (revision !== input.revision) throw new Error('CONTENT_CONFLICT')
+                 .parse(JSON.parse(previous.value ?? NULL)).revision
+            : INITIAL
+         if (revision !== input.revision) throw new Error(CONTENT_CONFLICT_2)
          const data = {
             value: JSON.stringify(document),
             kind: 'Setting' as const,
             group: 'storefront',
-            label: 'محتوای عمومی فروشگاه',
+            label: runtimeT('labelLine74'),
             isActive: true,
             isSystem: true,
             valueUpdatedAt: new Date(),
@@ -114,16 +113,16 @@ export async function PUT(req: Request) {
                where: { key: STOREFRONT_CONTENT_KEY, value: previous.value },
                data,
             })
-            if (updated.count !== 1) throw new Error('CONTENT_CONFLICT')
+            if (updated.count !== 1) throw new Error(CONTENT_CONFLICT_2)
          } else
             await tx.appSetting.create({
                data: { key: STOREFRONT_CONTENT_KEY, ...data },
             })
          await recordAudit(tx, {
             actorId: actor.id,
-            actorRole: 'owner',
-            action: 'CONTENT_UPDATE',
-            entityType: 'AppSetting',
+            actorRole: OWNER,
+            action: CONTENT_UPDATE_2,
+            entityType: APP_SETTING,
             entityId: STOREFRONT_CONTENT_KEY,
             metadata: {
                previousRevision: revision,
@@ -133,30 +132,32 @@ export async function PUT(req: Request) {
          })
       })
       revalidateTag(CONTENT_TAG, { expire: 0 })
-      revalidatePath('/', 'layout')
+      revalidatePath(ROOT_PATH, LAYOUT)
       return NextResponse.json(document, {
-         headers: { 'Cache-Control': 'no-store' },
+         headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch (error) {
       if (error instanceof z.ZodError || error instanceof SyntaxError)
          return NextResponse.json(
-            { message: 'INVALID_CONTENT' },
+            { message: INVALID_CONTENT_2 },
             { status: 400 }
          )
       if (
-         (error instanceof Error && error.message === 'CONTENT_CONFLICT') ||
+         (error instanceof Error && error.message === CONTENT_CONFLICT_2) ||
          (typeof error === 'object' &&
             error !== null &&
-            'code' in error &&
-            error.code === 'P2002')
+            CODE in error &&
+            error.code === P2002_2)
       )
          return NextResponse.json(
-            { message: 'CONTENT_CONFLICT' },
+            { message: CONTENT_CONFLICT_2 },
             { status: 409 }
          )
       return NextResponse.json(
-         { message: 'CONTENT_SAVE_FAILED' },
+         { message: CONTENT_SAVE_FAILED_2 },
          { status: 500 }
       )
    }
 }
+
+export const PUT = withBrowserMutationReceipt(PUTImpl)

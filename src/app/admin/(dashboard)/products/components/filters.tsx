@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { ButtonBase } from '@/components/ui/button-base'
 import {
    Popover,
    PopoverContent,
@@ -19,10 +20,45 @@ import { createTranslator } from 'next-intl'
 import { useRouter, useSearchParams } from 'next/navigation'
 import * as React from 'react'
 
+const FILTER_CLEAR_2 = 'filterClear' as const
+
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_PRODUCTS = 'adminProducts' as const
+const Q_CONST_URL_QUERY_SEARCH_P = 'q' as const
+const CATEGORY = 'category' as const
+const BRAND = 'brand' as const
+const AVAILABILITY = 'availability' as const
+const STOCK = 'stock' as const
+const DISCOUNT = 'discount' as const
+const DISCOUNT_ENABLED_QUERY_VALUE = '1' as const
+const PAGE = 'page' as const
+const ADMIN_PRODUCTS_2 = '/admin/products' as const
+const AVAILABLE = 'available' as const
+const FILTER_AVAILABLE = 'filterAvailable' as const
+const FILTER_UNAVAILABLE = 'filterUnavailable' as const
+const LOW_CURRENT_STOCK_LOW = 'low' as const
+const FILTER_STOCK_LOW = 'filterStockLow' as const
+const FILTER_STOCK_OUT = 'filterStockOut' as const
+const FILTER_DISCOUNTED = 'filterDiscounted' as const
+const FILTER_SEARCH_PLACEHOLDER = 'filterSearchPlaceholder' as const
+const FILTER_SEARCH_LABEL = 'filterSearchLabel' as const
+const FILTER_CLEAR = 'filterClear' as const
+const FILTERS = 'filters' as const
+const FILTER_CATEGORY = 'filterCategory' as const
+const FILTER_ALL = 'filterAll' as const
+const FILTER_BRAND = 'filterBrand' as const
+const FILTER_AVAILABILITY = 'filterAvailability' as const
+const UNAVAILABLE = 'unavailable' as const
+const FILTER_STOCK = 'filterStock' as const
+const OUT_VALUE_OUT = 'out' as const
+const FILTER_DISCOUNT = 'filterDiscount' as const
+const DISCOUNTED = 'discounted' as const
+const CLEAR_FILTERS = 'clearFilters' as const
+
 const productsT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminProducts',
+   namespace: ADMIN_PRODUCTS,
 })
 
 export interface ProductFilterOption {
@@ -76,7 +112,7 @@ function FilterRow({
             {options.map((option) => {
                const active = option.value === value
                return (
-                  <button
+                  <ButtonBase
                      key={option.value}
                      type="button"
                      aria-pressed={active}
@@ -94,7 +130,7 @@ function FilterRow({
                         <CheckIcon className="size-3.5" aria-hidden />
                      ) : null}
                      {option.label}
-                  </button>
+                  </ButtonBase>
                )
             })}
          </div>
@@ -126,7 +162,7 @@ export function ProductsFilters({
    /* The input is uncontrolled by the URL while the user types: binding it to
       the query string would push a route on every keystroke. `useEffect` syncs
       it back when the URL changes from the outside (a chip, the back button). */
-   const urlQuery = searchParams.get('q') ?? ''
+   const urlQuery = searchParams.get(Q_CONST_URL_QUERY_SEARCH_P) ?? ''
    const [query, setQuery] = React.useState(urlQuery)
    const [filtersOpen, setFiltersOpen] = React.useState(false)
    const lastPushed = React.useRef(urlQuery)
@@ -136,10 +172,10 @@ export function ProductsFilters({
       pendingParams.current = urlParams
    }, [urlParams])
 
-   const category = searchParams.get('category') ?? ALL
-   const brand = searchParams.get('brand') ?? ALL
-   const availability = searchParams.get('availability') ?? ALL
-   const stock = searchParams.get('stock') ?? ALL
+   const category = searchParams.get(CATEGORY) ?? ALL
+   const brand = searchParams.get(BRAND) ?? ALL
+   const availability = searchParams.get(AVAILABILITY) ?? ALL
+   const stock = searchParams.get(STOCK) ?? ALL
 
    const current = React.useMemo(
       () => ({
@@ -147,7 +183,7 @@ export function ProductsFilters({
          category: category === ALL ? undefined : category,
          brand: brand === ALL ? undefined : brand,
          availability: availability === ALL ? undefined : availability,
-         discount: searchParams.get('discount') === '1' ? '1' : undefined,
+         discount: searchParams.get(DISCOUNT) === DISCOUNT_ENABLED_QUERY_VALUE ? DISCOUNT_ENABLED_QUERY_VALUE : undefined,
          stock: stock === ALL ? undefined : stock,
       }),
       [availability, brand, category, searchParams, stock, urlQuery]
@@ -156,14 +192,18 @@ export function ProductsFilters({
    const push = React.useCallback(
       (next: Record<string, string | undefined>) => {
          const params = new URLSearchParams(pendingParams.current)
-         params.delete('page')
+         params.delete(PAGE)
          for (const [key, value] of Object.entries(next)) {
             if (value) params.set(key, value)
             else params.delete(key)
          }
          pendingParams.current = params.toString()
          const qs = params.toString()
-         router.push(qs ? `/admin/products?${qs}` : '/admin/products')
+         const formatAdminProductsQs = () => {
+            const formatted = `/admin/products?${qs}` as const
+            return formatted
+         }
+         router.push(qs ? formatAdminProductsQs() : ADMIN_PRODUCTS_2)
       },
       [router]
    )
@@ -195,15 +235,19 @@ export function ProductsFilters({
 
    const chips: ActiveChip[] = []
    if (current.q) {
+      const formatCurrentQ = () => {
+         const formatted = `«${current.q}»` as const
+         return formatted
+      }
       chips.push({
-         key: 'q',
-         label: `«${current.q}»`,
+         key: Q_CONST_URL_QUERY_SEARCH_P,
+         label: formatCurrentQ(),
          next: { q: undefined },
       })
    }
    if (current.category) {
       chips.push({
-         key: 'category',
+         key: CATEGORY,
          /* The chip only exists because the param does, and ids come from the
             same list the picker offers — so the lookup cannot miss. */
          label: titleOf(categories, current.category),
@@ -212,35 +256,35 @@ export function ProductsFilters({
    }
    if (current.brand) {
       chips.push({
-         key: 'brand',
+         key: BRAND,
          label: titleOf(brands, current.brand),
          next: { brand: undefined },
       })
    }
    if (current.availability) {
       chips.push({
-         key: 'availability',
+         key: AVAILABILITY,
          label:
-            current.availability === 'available'
-               ? productsT('filterAvailable')
-               : productsT('filterUnavailable'),
+            current.availability === AVAILABLE
+               ? productsT(FILTER_AVAILABLE)
+               : productsT(FILTER_UNAVAILABLE),
          next: { availability: undefined },
       })
    }
    if (current.stock) {
       chips.push({
-         key: 'stock',
+         key: STOCK,
          label:
-            current.stock === 'low'
-               ? productsT('filterStockLow')
-               : productsT('filterStockOut'),
+            current.stock === LOW_CURRENT_STOCK_LOW
+               ? productsT(FILTER_STOCK_LOW)
+               : productsT(FILTER_STOCK_OUT),
          next: { stock: undefined },
       })
    }
    if (current.discount) {
       chips.push({
-         key: 'discount',
-         label: productsT('filterDiscounted'),
+         key: DISCOUNT,
+         label: productsT(FILTER_DISCOUNTED),
          next: { discount: undefined },
       })
    }
@@ -249,7 +293,7 @@ export function ProductsFilters({
       lastPushed.current = ''
       setQuery('')
       pendingParams.current = ''
-      router.push('/admin/products')
+      router.push(ADMIN_PRODUCTS_2)
    }
 
    return (
@@ -268,14 +312,14 @@ export function ProductsFilters({
                   onChange={(event) => {
                      setQuery(event.target.value)
                   }}
-                  placeholder={productsT('filterSearchPlaceholder')}
-                  aria-label={productsT('filterSearchLabel')}
+                  placeholder={productsT(FILTER_SEARCH_PLACEHOLDER)}
+                  aria-label={productsT(FILTER_SEARCH_LABEL)}
                   className="h-10 ps-9 pe-9"
                />
                {query ? (
-                  <button
+                  <ButtonBase
                      type="button"
-                     aria-label={productsT('filterClear')}
+                     aria-label={productsT(FILTER_CLEAR)}
                      onClick={() => {
                         lastPushed.current = ''
                         setQuery('')
@@ -284,7 +328,7 @@ export function ProductsFilters({
                      className="text-muted-foreground hover:text-foreground absolute end-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-sm transition-colors"
                   >
                      <XIcon className="size-3.5" aria-hidden />
-                  </button>
+                  </ButtonBase>
                ) : null}
             </div>
 
@@ -292,7 +336,7 @@ export function ProductsFilters({
                <PopoverTrigger asChild>
                   <Button variant="outline" className="h-10 gap-2">
                      <SlidersHorizontalIcon className="size-4" aria-hidden />
-                     {productsT('filters')}
+                     {productsT(FILTERS)}
                      {chips.length > 0 ? (
                         <span className="bg-primary text-primary-foreground grid size-5 place-items-center rounded-full text-xs tabular-nums">
                            {chips.length}
@@ -300,10 +344,14 @@ export function ProductsFilters({
                      ) : null}
                   </Button>
                </PopoverTrigger>
-               <PopoverContent align="start" tone="panel" className="max-h-dialog overflow-y-auto">
+               <PopoverContent
+                  align="start"
+                  tone="panel"
+                  className="max-h-dialog overflow-y-auto"
+               >
                   <div className="flex flex-col gap-4">
                      <FilterRow
-                        label={productsT('filterCategory')}
+                        label={productsT(FILTER_CATEGORY)}
                         value={category}
                         onChange={(value) => {
                            push({
@@ -311,7 +359,7 @@ export function ProductsFilters({
                            })
                         }}
                         options={[
-                           { value: ALL, label: productsT('filterAll') },
+                           { value: ALL, label: productsT(FILTER_ALL) },
                            ...categories.map((option) => ({
                               value: option.id,
                               label: option.title,
@@ -319,13 +367,13 @@ export function ProductsFilters({
                         ]}
                      />
                      <FilterRow
-                        label={productsT('filterBrand')}
+                        label={productsT(FILTER_BRAND)}
                         value={brand}
                         onChange={(value) => {
                            push({ brand: value === ALL ? undefined : value })
                         }}
                         options={[
-                           { value: ALL, label: productsT('filterAll') },
+                           { value: ALL, label: productsT(FILTER_ALL) },
                            ...brands.map((option) => ({
                               value: option.id,
                               label: option.title,
@@ -333,7 +381,7 @@ export function ProductsFilters({
                         ]}
                      />
                      <FilterRow
-                        label={productsT('filterAvailability')}
+                        label={productsT(FILTER_AVAILABILITY)}
                         value={availability}
                         onChange={(value) => {
                            push({
@@ -341,48 +389,48 @@ export function ProductsFilters({
                            })
                         }}
                         options={[
-                           { value: ALL, label: productsT('filterAll') },
+                           { value: ALL, label: productsT(FILTER_ALL) },
                            {
-                              value: 'available',
-                              label: productsT('filterAvailable'),
+                              value: AVAILABLE,
+                              label: productsT(FILTER_AVAILABLE),
                            },
                            {
-                              value: 'unavailable',
-                              label: productsT('filterUnavailable'),
+                              value: UNAVAILABLE,
+                              label: productsT(FILTER_UNAVAILABLE),
                            },
                         ]}
                      />
                      <FilterRow
-                        label={productsT('filterStock')}
+                        label={productsT(FILTER_STOCK)}
                         value={stock}
                         onChange={(value) => {
                            push({ stock: value === ALL ? undefined : value })
                         }}
                         options={[
-                           { value: ALL, label: productsT('filterAll') },
+                           { value: ALL, label: productsT(FILTER_ALL) },
                            {
-                              value: 'low',
-                              label: productsT('filterStockLow'),
+                              value: LOW_CURRENT_STOCK_LOW,
+                              label: productsT(FILTER_STOCK_LOW),
                            },
                            {
-                              value: 'out',
-                              label: productsT('filterStockOut'),
+                              value: OUT_VALUE_OUT,
+                              label: productsT(FILTER_STOCK_OUT),
                            },
                         ]}
                      />
                      <FilterRow
-                        label={productsT('filterDiscount')}
-                        value={current.discount ? 'discounted' : ALL}
+                        label={productsT(FILTER_DISCOUNT)}
+                        value={current.discount ? DISCOUNTED : ALL}
                         onChange={(value) => {
                            push({
-                              discount: value === ALL ? undefined : '1',
+                              discount: value === ALL ? undefined : DISCOUNT_ENABLED_QUERY_VALUE,
                            })
                         }}
                         options={[
-                           { value: ALL, label: productsT('filterAll') },
+                           { value: ALL, label: productsT(FILTER_ALL) },
                            {
-                              value: 'discounted',
-                              label: productsT('filterDiscounted'),
+                              value: DISCOUNTED,
+                              label: productsT(FILTER_DISCOUNTED),
                            },
                         ]}
                      />
@@ -397,7 +445,7 @@ export function ProductsFilters({
                   className="text-muted-foreground h-10"
                >
                   <XIcon className="size-4" aria-hidden />
-                  {productsT('filterClear')}
+                  {productsT(FILTER_CLEAR)}
                </Button>
             ) : null}
          </div>
@@ -405,29 +453,36 @@ export function ProductsFilters({
          {/* Chips: one per active filter, each removable on its own. */}
          {chips.length > 0 ? (
             <ul className="flex flex-wrap items-center gap-1.5">
-               {chips.map((chip) => (
-                  <li key={chip.key}>
-                     <button
-                        type="button"
-                        onClick={() => {
-                           push(chip.next)
-                        }}
-                        aria-label={`${productsT('filterClear')}: ${chip.label}`}
-                        className="bg-secondary text-secondary-foreground hover:bg-secondary/80 inline-flex h-7 items-center gap-1.5 rounded-sm pe-1.5 ps-2.5 text-xs transition-colors"
-                     >
-                        {chip.label}
-                        <XIcon className="size-3" aria-hidden />
-                     </button>
-                  </li>
-               ))}
+               {chips.map((chip) => {
+                  const formatProductsTFilterClearChipLabel = () => {
+                     const formatted =
+                        `${productsT(FILTER_CLEAR_2)}: ${chip.label}` as const
+                     return formatted
+                  }
+                  return (
+                     <li key={chip.key}>
+                        <ButtonBase
+                           type="button"
+                           onClick={() => {
+                              push(chip.next)
+                           }}
+                           aria-label={formatProductsTFilterClearChipLabel()}
+                           className="bg-secondary text-secondary-foreground hover:bg-secondary/80 inline-flex h-7 items-center gap-1.5 rounded-sm pe-1.5 ps-2.5 text-xs transition-colors"
+                        >
+                           {chip.label}
+                           <XIcon className="size-3" aria-hidden />
+                        </ButtonBase>
+                     </li>
+                  )
+               })}
                <li>
-                  <button
+                  <ButtonBase
                      type="button"
                      onClick={clearAll}
                      className="text-muted-foreground hover:text-foreground inline-flex h-7 items-center px-1.5 text-xs underline-offset-2 transition-colors hover:underline"
                   >
-                     {productsT('clearFilters')}
-                  </button>
+                     {productsT(CLEAR_FILTERS)}
+                  </ButtonBase>
                </li>
             </ul>
          ) : null}

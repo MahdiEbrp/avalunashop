@@ -1,16 +1,26 @@
 'use client'
 
-import { type ProductColumn, ProductsTable } from './table'
-import type { BulkAction } from './bulk-bar'
 import type { ProductSortKey, SortDirection } from '@/lib/admin/product-filters'
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
-import toast from 'react-hot-toast'
 import { createTranslator } from 'next-intl'
+import toast from 'react-hot-toast'
+
+import type { BulkAction } from './bulk-bar'
+import { type ProductColumn, ProductsTable } from './table'
+
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_PRODUCTS = 'adminProducts' as const
+const API_ADMIN_PRODUCTS_BULK = '/api/admin/products/bulk' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const WARNING_SYMBOL = '⚠️' as const
+const INFO_SYMBOL = 'ℹ️' as const
 
 const t = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminProducts',
+   namespace: ADMIN_PRODUCTS,
 })
 
 interface ProductsTableShellProps {
@@ -48,16 +58,16 @@ function notify(message: string, icon: string) {
 
 async function postBulkAction(ids: string[], action: BulkAction) {
    try {
-      const res = await fetch('/api/admin/products/bulk', {
-         method: 'POST',
-         headers: { 'Content-Type': 'application/json' },
+      const res = await fetch(API_ADMIN_PRODUCTS_BULK, {
+         method: HTTP_POST_METHOD,
+         headers: { 'Content-Type': JSON_CONTENT_TYPE },
          body: JSON.stringify({ ids, action }),
       })
 
       if (!res.ok) {
-         const body = (await res.json().catch(() => null)) as
-            | { error?: string }
-            | null
+         const body = (await res.json().catch(() => null)) as {
+            error?: string
+         } | null
          toast.error(body?.error ?? t('bulkFailed'))
          return
       }
@@ -67,7 +77,7 @@ async function postBulkAction(ids: string[], action: BulkAction) {
          unchanged: number
          skipped: number
       }
-      const nf = new Intl.NumberFormat('fa-IR')
+      const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
       if (result.skipped > 0) {
          /* A warning, not a success: part of what the admin selected was not
@@ -78,12 +88,12 @@ async function postBulkAction(ids: string[], action: BulkAction) {
                updated: nf.format(result.updated),
                skipped: nf.format(result.skipped),
             }),
-            '⚠️'
+            WARNING_SYMBOL
          )
       } else if (result.updated === 0) {
          /* Neither success nor error: nothing was wrong and nothing changed.
             A neutral toast is the honest third answer. */
-         notify(t('bulkNothingChanged'), 'ℹ️')
+         notify(t('bulkNothingChanged'), INFO_SYMBOL)
       } else {
          toast.success(t('bulkSuccess', { count: nf.format(result.updated) }))
       }

@@ -1,16 +1,32 @@
+import { type MailConfiguration } from '@/lib/mail-settings'
+import prisma from '@/lib/prisma'
 import {
-   type MailConfiguration,
-} from '@/lib/mail-settings'
-import {
+   type EmailProvider,
    FakeEmailProvider,
    LiveEmailProvider,
-   type EmailProvider,
    type OutboundMail,
    resolveMailConfig,
    transportFor,
 } from '@/lib/providers/email'
-import { isFakeAllowed, type ProviderMode } from '@/lib/providers/mode'
-import prisma from '@/lib/prisma'
+import { type ProviderMode, isFakeAllowed } from '@/lib/providers/mode'
+
+const CONTRACT_LIVE = 'Live' as const
+const DEFAULT_VARIANT = 'default' as const
+const CONTRACT_EMAIL = 'email' as const
+const CONTRACT_FAKE = 'Fake' as const
+const CODE_MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED =
+   'MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED' as const
+const CONTRACT_EAUTH = 'EAUTH' as const
+const CODE_SMTP_AUTH_FAILED = 'SMTP_AUTH_FAILED' as const
+const CONTRACT_EDNS = 'EDNS' as const
+const CONTRACT_ENOTFOUND = 'ENOTFOUND' as const
+const CODE_SMTP_HOST_NOT_FOUND = 'SMTP_HOST_NOT_FOUND' as const
+const CODE_SMTP_CONNECTION_FAILED = 'SMTP_CONNECTION_FAILED' as const
+const CONTRACT_ETLS = 'ETLS' as const
+const CODE_SMTP_TLS_FAILED = 'SMTP_TLS_FAILED' as const
+const CODE_SMTP_SEND_FAILED = 'SMTP_SEND_FAILED' as const
+const CODE_SMTP_RECIPIENT_REJECTED = 'SMTP_RECIPIENT_REJECTED' as const
+const CODE_MAIL_TEST_DELIVERY = '[MAIL_TEST_DELIVERY]' as const
 
 export type { OutboundMail } from '@/lib/providers/email'
 export { readCapturedEmail } from '@/lib/providers/email'
@@ -37,22 +53,24 @@ export async function resolveMailConfiguration(): Promise<MailConfiguration | nu
 export async function resolveEmailProvider(
    nodeEnv: string | undefined = process.env.NODE_ENV
 ): Promise<EmailProvider> {
-   let mode: ProviderMode = 'Live'
+   let mode: ProviderMode = CONTRACT_LIVE
 
    try {
       const row = await prisma.mailSetting.findUnique({
-         where: { id: 'default' },
+         where: { id: DEFAULT_VARIANT },
          select: { mode: true },
       })
-      mode = row?.mode ?? 'Live'
+      mode = row?.mode ?? CONTRACT_LIVE
    } catch {
       /* An unreadable settings row must not silently switch channel: the live
         adapter raises its own "not configured" error, which is truthful. */
    }
 
-   isFakeAllowed('email', mode, nodeEnv)
+   isFakeAllowed(CONTRACT_EMAIL, mode, nodeEnv)
 
-   return mode === 'Fake' ? new FakeEmailProvider() : new LiveEmailProvider()
+   return mode === CONTRACT_FAKE
+      ? new FakeEmailProvider()
+      : new LiveEmailProvider()
 }
 
 /**
@@ -91,21 +109,22 @@ const CONNECTION_CODES = new Set(['ETIMEDOUT', 'ECONNECTION', 'ESOCKET'])
 
 function failureOf(error: unknown): MailDeliveryFailure {
    if (error instanceof Error) {
-      if (error.message === 'MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED') {
-         return 'MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED'
+      if (error.message === CODE_MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED) {
+         return CODE_MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED
       }
 
       const code = (error as { code?: unknown }).code
 
-      if (code === 'EAUTH') return 'SMTP_AUTH_FAILED'
-      if (code === 'EDNS' || code === 'ENOTFOUND') return 'SMTP_HOST_NOT_FOUND'
+      if (code === CONTRACT_EAUTH) return CODE_SMTP_AUTH_FAILED
+      if (code === CONTRACT_EDNS || code === CONTRACT_ENOTFOUND)
+         return CODE_SMTP_HOST_NOT_FOUND
       if (CONNECTION_CODES.has(String(code))) {
-         return 'SMTP_CONNECTION_FAILED'
+         return CODE_SMTP_CONNECTION_FAILED
       }
-      if (code === 'ETLS') return 'SMTP_TLS_FAILED'
+      if (code === CONTRACT_ETLS) return CODE_SMTP_TLS_FAILED
    }
 
-   return 'SMTP_SEND_FAILED'
+   return CODE_SMTP_SEND_FAILED
 }
 
 function responseCodeOf(info: { response?: unknown }): number | null {
@@ -145,7 +164,7 @@ export async function deliverTestMail(input: {
          return {
             ok: false,
             source: input.configuration.source,
-            error: 'SMTP_RECIPIENT_REJECTED',
+            error: CODE_SMTP_RECIPIENT_REJECTED,
             responseCode: responseCodeOf(info),
          }
       }
@@ -158,7 +177,7 @@ export async function deliverTestMail(input: {
       }
    } catch (error) {
       const failure = failureOf(error)
-      console.error('[MAIL_TEST_DELIVERY]', failure)
+      console.error(CODE_MAIL_TEST_DELIVERY, failure)
 
       return {
          ok: false,
@@ -186,7 +205,7 @@ export async function sendTestMail(input: {
       return {
          ok: false,
          source: null,
-         error: 'MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED',
+         error: CODE_MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED,
          responseCode: null,
       }
    }

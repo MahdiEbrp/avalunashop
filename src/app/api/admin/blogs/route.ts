@@ -1,23 +1,40 @@
 import { blogInputSchema, toBlogWriteData } from '@/lib/admin/blog-schema'
 import { isUniqueConflict, revalidateBlogPaths } from '@/lib/admin/blog-utils'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
 
+const CONTRACT_BLOGS = 'blogs' as const
+const READ_ACCESS = 'read' as const
+const CURRENT_PAGE_ARIA = 'page' as const
+const Q_HEADER = 'q' as const
+const MAX_BLOG_SEARCH_LENGTH = 120
+const CASE_INSENSITIVE = 'insensitive' as const
+const SORT_DESCENDING = 'desc' as const
+const SORT_ASCENDING = 'asc' as const
+const WRITE_ACCESS = 'write' as const
+const CODE_INVALID_BLOG = 'INVALID_BLOG' as const
+const CODE_BLOG_SLUG_TAKEN = 'BLOG_SLUG_TAKEN' as const
+const CODE_BLOG_SAVE_FAILED = 'BLOG_SAVE_FAILED' as const
+
 const PAGE_SIZE = 25
 
 export async function GET(req: Request) {
-   if (!(await requirePermission(req, 'blogs', 'read'))) return forbidden()
+   if (!(await requirePermission(req, CONTRACT_BLOGS, READ_ACCESS)))
+      return forbidden()
    const url = new URL(req.url)
-   const rawPage = Number(url.searchParams.get('page') ?? 1)
+   const rawPage = Number(url.searchParams.get(CURRENT_PAGE_ARIA) ?? 1)
    const page = Number.isSafeInteger(rawPage) && rawPage >= 1 ? rawPage : 1
-   const query = url.searchParams.get('q')?.trim().slice(0, 120) ?? ''
+   const query =
+      url.searchParams.get(Q_HEADER)?.trim().slice(0, MAX_BLOG_SEARCH_LENGTH) ??
+      ''
    const where = query
       ? {
            OR: [
-              { title: { contains: query, mode: 'insensitive' as const } },
-              { slug: { contains: query, mode: 'insensitive' as const } },
+              { title: { contains: query, mode: CASE_INSENSITIVE } },
+              { slug: { contains: query, mode: CASE_INSENSITIVE } },
            ],
         }
       : {}
@@ -26,13 +43,13 @@ export async function GET(req: Request) {
       prisma.blog.findMany({
          where,
          include: { author: { select: { name: true } } },
-         orderBy: [{ updatedAt: 'desc' }, { slug: 'asc' }],
+         orderBy: [{ updatedAt: SORT_DESCENDING }, { slug: SORT_ASCENDING }],
          skip: (page - 1) * PAGE_SIZE,
          take: PAGE_SIZE,
       }),
       prisma.author.findMany({
          select: { id: true, name: true, email: true },
-         orderBy: [{ name: 'asc' }, { email: 'asc' }],
+         orderBy: [{ name: SORT_ASCENDING }, { email: SORT_ASCENDING }],
       }),
    ])
    return NextResponse.json({
@@ -44,8 +61,9 @@ export async function GET(req: Request) {
    })
 }
 
-export async function POST(req: Request) {
-   if (!(await requirePermission(req, 'blogs', 'write'))) return forbidden()
+async function POSTImpl(req: Request) {
+   if (!(await requirePermission(req, CONTRACT_BLOGS, WRITE_ACCESS)))
+      return forbidden()
    try {
       const input = blogInputSchema.parse(await req.json())
       const post = await prisma.blog.create({ data: toBlogWriteData(input) })
@@ -53,12 +71,20 @@ export async function POST(req: Request) {
       return NextResponse.json(post, { status: 201 })
    } catch (error) {
       if (error instanceof ZodError)
-         return NextResponse.json({ message: 'INVALID_BLOG' }, { status: 400 })
+         return NextResponse.json(
+            { message: CODE_INVALID_BLOG },
+            { status: 400 }
+         )
       if (isUniqueConflict(error))
          return NextResponse.json(
-            { message: 'BLOG_SLUG_TAKEN' },
+            { message: CODE_BLOG_SLUG_TAKEN },
             { status: 409 }
          )
-      return NextResponse.json({ message: 'BLOG_SAVE_FAILED' }, { status: 500 })
+      return NextResponse.json(
+         { message: CODE_BLOG_SAVE_FAILED },
+         { status: 500 }
+      )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

@@ -1,15 +1,16 @@
-import type { Prisma } from '@/generated/prisma/client'
+import { Prisma } from '@/generated/prisma/client'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { isTomanAmount, tomanToRial } from '@/lib/money'
 import { releasePendingOrder } from '@/lib/payments/order-lifecycle'
 import {
    isTabapayAmountValid,
    validateTabapayConfiguration,
 } from '@/lib/payments/tabapay'
-import {
-   resolvePaymentAdapter,
-   type PaymentAdapter,
-} from '@/lib/providers/payment'
 import prisma from '@/lib/prisma'
+import {
+   type PaymentAdapter,
+   resolvePaymentAdapter,
+} from '@/lib/providers/payment'
 import {
    CHECKOUT_POLICY,
    clientIp,
@@ -19,6 +20,40 @@ import {
 } from '@/lib/rate-limit'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
+
+const PENDING_PAYMENT = 'PendingPayment' as const
+const NOT_PAYABLE = 'not-payable' as const
+const PROCESSING = 'Processing' as const
+const PENDING = 'pending:' as const
+const EXISTING_URL = 'existing-url' as const
+const INITIALIZING = 'initializing' as const
+const AMOUNT_INVALID = 'amount-invalid' as const
+const NOT_CONFIGURED = 'not-configured' as const
+const DISABLED = 'disabled' as const
+const CREATED = 'created' as const
+const ORDER_NOT_PAYABLE_2 = 'ORDER_NOT_PAYABLE' as const
+const PAYMENT_ALREADY_INITIALIZED_2 = 'PAYMENT_ALREADY_INITIALIZED' as const
+const TABAPAY_AMOUNT_OUT_OF_RANGE_2 = 'TABAPAY_AMOUNT_OUT_OF_RANGE' as const
+const TABAPAY_NOT_CONFIGURED_2 = 'TABAPAY_NOT_CONFIGURED' as const
+const PAYMENT_PROVIDER_DISABLED_2 = 'PAYMENT_PROVIDER_DISABLED' as const
+const TABAPAY_CREATE_2 = '[TABAPAY_CREATE]' as const
+const TABAPAY_CREATE_REJECTED_2 = 'TABAPAY_CREATE_REJECTED:' as const
+const TABAPAY_RELEASE_2 = '[TABAPAY_RELEASE]' as const
+const PAYMENT_INITIALIZATION_PENDING_RECONCILIATION_2 =
+   'PAYMENT_INITIALIZATION_PENDING_RECONCILIATION' as const
+const PAYMENT_INITIALIZATION_FAILED_2 = 'PAYMENT_INITIALIZATION_FAILED' as const
+const STATUS_PENDING_RECONCILIA_202 = 202
+const STATUS_PENDING_RECONCILIA_502 = 502
+const REJECTED = 'rejected' as const
+const PAYMENT_NOT_CONFIGURED_2 = 'PAYMENT_NOT_CONFIGURED' as const
+const TABAPAY = 'tabapay' as const
+const READY = 'ready' as const
+const X_USER_ID = 'X-USER-ID' as const
+const UNAUTHORIZED_2 = 'UNAUTHORIZED' as const
+const TABAPAY_POST = 'tabapay-post' as const
+const INVALID_JSON_2 = 'INVALID_JSON' as const
+const ORDER_ID_REQUIRED_2 = 'ORDER_ID_REQUIRED' as const
+const ORDER_NOT_FOUND_2 = 'ORDER_NOT_FOUND' as const
 
 type OrderWithAddress = Prisma.OrderGetPayload<{ include: { address: true } }>
 
@@ -49,38 +84,39 @@ function reservePayment(
    return prisma.$transaction(async (tx): Promise<Reservation> => {
       /* `pg_advisory_xact_lock` returns `void`, which the pg driver adapter
          cannot deserialize — `$executeRaw` needs no result columns. */
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${orderId}))`
+      const reservationLockSql = Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${orderId}))`
+      await tx.$executeRaw(reservationLockSql)
 
       const order = await tx.order.findFirst({
          where: { id: orderId, userId },
          include: { address: true },
       })
-      if (!order || order.isPaid || order.status !== 'PendingPayment') {
-         return { kind: 'not-payable' }
+      if (!order || order.isPaid || order.status !== PENDING_PAYMENT) {
+         return { kind: NOT_PAYABLE }
       }
 
       const existingPayment = await tx.payment.findFirst({
-         where: { orderId: order.id, status: 'Processing' },
+         where: { orderId: order.id, status: PROCESSING },
          select: { id: true, refId: true, paymentUrl: true },
       })
       if (existingPayment) {
          if (
             existingPayment.paymentUrl &&
-            !existingPayment.refId.startsWith('pending:')
+            !existingPayment.refId.startsWith(PENDING)
          ) {
             return {
-               kind: 'existing-url',
+               kind: EXISTING_URL,
                paymentUrl: existingPayment.paymentUrl,
             }
          }
-         return { kind: 'initializing' }
+         return { kind: INITIALIZING }
       }
 
       /* A fractional payable means pre-migration data or a bad write; it must
          never reach the gateway, which only accepts whole Rial. */
-      if (!isTomanAmount(order.payable)) return { kind: 'amount-invalid' }
+      if (!isTomanAmount(order.payable)) return { kind: AMOUNT_INVALID }
       const amountRial = tomanToRial(order.payable)
-      if (!isTabapayAmountValid(amountRial)) return { kind: 'amount-invalid' }
+      if (!isTabapayAmountValid(amountRial)) return { kind: AMOUNT_INVALID }
 
       /* No configuration check here: it reads settings over a *second*
          connection, and doing that inside an open interactive transaction waits
@@ -95,20 +131,21 @@ function reservePayment(
          where: { id: providerId },
          select: { id: true, isActive: true },
       })
-      if (!provider) return { kind: 'not-configured' }
-      if (!provider.isActive) return { kind: 'disabled' }
+      if (!provider) return { kind: NOT_CONFIGURED }
+      if (!provider.isActive) return { kind: DISABLED }
 
+      const formatPendingLine137 = `pending:${crypto.randomUUID()}` as const
       const payment = await tx.payment.create({
          data: {
-            status: 'Processing',
-            refId: `pending:${crypto.randomUUID()}`,
+            status: PROCESSING,
+            refId: formatPendingLine137,
             payable: order.payable,
             providerId: provider.id,
             userId,
             orderId: order.id,
          },
       })
-      return { kind: 'created', paymentId: payment.id, order, amountRial }
+      return { kind: CREATED, paymentId: payment.id, order, amountRial }
    })
 }
 
@@ -119,39 +156,39 @@ async function respondToRejectedReservation(
    orderId: string
 ): Promise<NextResponse> {
    switch (reservation.kind) {
-      case 'not-payable': {
+      case NOT_PAYABLE: {
          return NextResponse.json(
-            { message: 'ORDER_NOT_PAYABLE' },
+            { message: ORDER_NOT_PAYABLE_2 },
             { status: 409 }
          )
       }
-      case 'existing-url': {
+      case EXISTING_URL: {
          return NextResponse.json({ paymentUrl: reservation.paymentUrl })
       }
-      case 'initializing': {
+      case INITIALIZING: {
          return NextResponse.json(
-            { message: 'PAYMENT_ALREADY_INITIALIZED' },
+            { message: PAYMENT_ALREADY_INITIALIZED_2 },
             { status: 202 }
          )
       }
-      case 'amount-invalid': {
+      case AMOUNT_INVALID: {
          await releasePendingOrder(orderId)
          return NextResponse.json(
-            { message: 'TABAPAY_AMOUNT_OUT_OF_RANGE' },
+            { message: TABAPAY_AMOUNT_OUT_OF_RANGE_2 },
             { status: 400 }
          )
       }
-      case 'not-configured': {
+      case NOT_CONFIGURED: {
          await releasePendingOrder(orderId)
          return NextResponse.json(
-            { message: 'TABAPAY_NOT_CONFIGURED' },
+            { message: TABAPAY_NOT_CONFIGURED_2 },
             { status: 503 }
          )
       }
-      case 'disabled': {
+      case DISABLED: {
          await releasePendingOrder(orderId)
          return NextResponse.json(
-            { message: 'PAYMENT_PROVIDER_DISABLED' },
+            { message: PAYMENT_PROVIDER_DISABLED_2 },
             { status: 503 }
          )
       }
@@ -168,15 +205,15 @@ async function handleCreateFailure(
    paymentId: string | undefined,
    gatewayRequestStarted: boolean
 ): Promise<NextResponse> {
-   console.error('[TABAPAY_CREATE]', error)
+   console.error(TABAPAY_CREATE_2, error)
 
    const definitiveCreateRejection =
       error instanceof Error &&
-      error.message.startsWith('TABAPAY_CREATE_REJECTED:')
+      error.message.startsWith(TABAPAY_CREATE_REJECTED_2)
    if (orderId && (!gatewayRequestStarted || definitiveCreateRejection)) {
       await releasePendingOrder(orderId, paymentId).catch(
          (releaseError: unknown) => {
-            console.error('[TABAPAY_RELEASE]', releaseError)
+            console.error(TABAPAY_RELEASE_2, releaseError)
          }
       )
    }
@@ -186,10 +223,14 @@ async function handleCreateFailure(
    return NextResponse.json(
       {
          message: pendingReconciliation
-            ? 'PAYMENT_INITIALIZATION_PENDING_RECONCILIATION'
-            : 'PAYMENT_INITIALIZATION_FAILED',
+            ? PAYMENT_INITIALIZATION_PENDING_RECONCILIATION_2
+            : PAYMENT_INITIALIZATION_FAILED_2,
       },
-      { status: pendingReconciliation ? 202 : 502 }
+      {
+         status: pendingReconciliation
+            ? STATUS_PENDING_RECONCILIA_202
+            : STATUS_PENDING_RECONCILIA_502,
+      }
    )
 }
 
@@ -218,9 +259,9 @@ async function prepareAdapter(
    const resolved = await resolvePaymentAdapter()
    if (!resolved) {
       return {
-         kind: 'rejected',
+         kind: REJECTED,
          response: NextResponse.json(
-            { message: 'PAYMENT_NOT_CONFIGURED' },
+            { message: PAYMENT_NOT_CONFIGURED_2 },
             { status: 503 }
          ),
       }
@@ -229,24 +270,24 @@ async function prepareAdapter(
    /* The gateway's own configuration check still runs for `tabapay`, so a missing
       or unreadable merchant key keeps answering the same code it always did. The
       fake has no credentials to validate. */
-   if (resolved.adapter.code !== 'tabapay') return { kind: 'ready', resolved }
+   if (resolved.adapter.code !== TABAPAY) return { kind: READY, resolved }
 
    try {
       await validateTabapayConfiguration()
 
-      return { kind: 'ready', resolved }
+      return { kind: READY, resolved }
    } catch {
       /* A redirect created before the configuration broke is still good.
          Returning it means a reload does not fail on a fault that only affects
          *new* transactions. */
       const reusable = await prisma.payment.findFirst({
-         where: { orderId, userId, isSuccessful: false, status: 'Processing' },
+         where: { orderId, userId, isSuccessful: false, status: PROCESSING },
          select: { paymentUrl: true, refId: true },
       })
 
-      if (reusable?.paymentUrl && !reusable.refId.startsWith('pending:')) {
+      if (reusable?.paymentUrl && !reusable.refId.startsWith(PENDING)) {
          return {
-            kind: 'rejected',
+            kind: REJECTED,
             response: NextResponse.json({ paymentUrl: reusable.paymentUrl }),
          }
       }
@@ -255,28 +296,28 @@ async function prepareAdapter(
          `TABAPAY_NOT_CONFIGURED`, and a generic replacement would be a silent API
          break for a fault that has nothing to do with fakes. */
       return {
-         kind: 'rejected',
+         kind: REJECTED,
          response: NextResponse.json(
-            { message: 'TABAPAY_NOT_CONFIGURED' },
+            { message: TABAPAY_NOT_CONFIGURED_2 },
             { status: 503 }
          ),
       }
    }
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    let orderId: string | undefined
    let paymentId: string | undefined
    let gatewayRequestStarted = false
 
    try {
-      const userId = req.headers.get('X-USER-ID')
+      const userId = req.headers.get(X_USER_ID)
       if (!userId) {
-         return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
+         return NextResponse.json({ message: UNAUTHORIZED_2 }, { status: 401 })
       }
 
       const verdict = await consume(
-         limitKey('tabapay-post', clientIp(req), userId),
+         limitKey(TABAPAY_POST, clientIp(req), userId),
          CHECKOUT_POLICY
       )
       if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
@@ -291,10 +332,10 @@ export async function POST(req: Request) {
       try {
          body = await req.json()
       } catch {
-         return NextResponse.json({ message: 'INVALID_JSON' }, { status: 400 })
+         return NextResponse.json({ message: INVALID_JSON_2 }, { status: 400 })
       }
       if (!body || typeof body !== 'object' || Array.isArray(body)) {
-         return NextResponse.json({ message: 'INVALID_JSON' }, { status: 400 })
+         return NextResponse.json({ message: INVALID_JSON_2 }, { status: 400 })
       }
 
       const requestedOrderId = (body as { orderId?: unknown }).orderId
@@ -302,7 +343,7 @@ export async function POST(req: Request) {
          typeof requestedOrderId === 'string' ? requestedOrderId : undefined
       if (!orderId) {
          return NextResponse.json(
-            { message: 'ORDER_ID_REQUIRED' },
+            { message: ORDER_ID_REQUIRED_2 },
             { status: 400 }
          )
       }
@@ -313,23 +354,27 @@ export async function POST(req: Request) {
       })
       if (!orderSnapshot) {
          return NextResponse.json(
-            { message: 'ORDER_NOT_FOUND' },
+            { message: ORDER_NOT_FOUND_2 },
             { status: 404 }
          )
       }
-      if (orderSnapshot.isPaid || orderSnapshot.status !== 'PendingPayment') {
+      if (orderSnapshot.isPaid || orderSnapshot.status !== PENDING_PAYMENT) {
          return NextResponse.json(
-            { message: 'ORDER_NOT_PAYABLE' },
+            { message: ORDER_NOT_PAYABLE_2 },
             { status: 409 }
          )
       }
 
       const prepared = await prepareAdapter(orderId, userId)
-      if (prepared.kind !== 'ready') return prepared.response
+      if (prepared.kind !== READY) return prepared.response
       const resolved = prepared.resolved
 
-      const reservation = await reservePayment(orderId, userId, resolved.providerId)
-      if (reservation.kind !== 'created') {
+      const reservation = await reservePayment(
+         orderId,
+         userId,
+         resolved.providerId
+      )
+      if (reservation.kind !== CREATED) {
          return await respondToRejectedReservation(reservation, orderId)
       }
 
@@ -356,3 +401,5 @@ export async function POST(req: Request) {
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

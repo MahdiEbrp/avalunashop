@@ -20,6 +20,33 @@ describe('safe storefront content contract', () => {
       expect(isSafeContentLink('/bad route')).toBe(false)
    })
 
+   it('parses saved pre-T4 documents without footerGroups and rejects duplicate group IDs', () => {
+      const old: Record<string, unknown> = { ...defaultContent }
+      delete old.footerGroups
+      const parsed = contentSchema.parse(old)
+      expect(parsed.footerGroups).toEqual(defaultContent.footerGroups)
+      expect(parsed.menus.footer).toEqual(defaultContent.menus.footer)
+      const duplicate = {
+         ...defaultContent,
+         footerGroups: [
+            defaultContent.footerGroups[0],
+            { ...defaultContent.footerGroups[1], id: 'support' },
+         ],
+      }
+      const result = contentSchema.safeParse(duplicate)
+      expect(result.success).toBe(false)
+      if (!result.success) {
+         expect(result.error.issues).toEqual(
+            expect.arrayContaining([
+               expect.objectContaining({
+                  path: ['footerGroups'],
+                  message: 'DUPLICATE_ID',
+               }),
+            ])
+         )
+      }
+   })
+
    it('keeps the default contract strict and does not invent contact or trust data', () => {
       expect(contentSchema.parse(defaultContent)).toEqual(defaultContent)
       expect(defaultContent.contact).toEqual({

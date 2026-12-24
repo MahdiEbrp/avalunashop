@@ -1,133 +1,96 @@
-import { parseUsersQuery, usersListArgs } from '@/lib/admin/users'
-import { csvCell } from '@/lib/csv'
-import prisma from '@/lib/prisma'
+import type { Prisma } from '@/generated/prisma/client'
+import { createExportRoute } from '@/lib/admin/export'
 import {
-   ADMIN_WRITE_POLICY,
-   clientIp,
-   consumeAll,
-   limitKey,
-   tooManyRequests,
-} from '@/lib/rate-limit'
-import { forbidden, requirePermission } from '@/lib/require-permission'
-import { NextResponse } from 'next/server'
+   USERS_LIST_SELECT,
+   parseUsersQuery,
+   usersListArgs,
+} from '@/lib/admin/users'
+import prisma from '@/lib/prisma'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 
-/**
- * The users CSV for the *current filter*, not the current page.
- *
- * Same shape as the products export, and deliberately so: the `where` comes
- * from the same builder the table's count uses, so the file and the «خروجی (۱۲۴
- * مورد)» label cannot disagree.
- *
- * Two things are different here.
- *
- * **The quota is explicit.** `checkMutationRateLimit` only covers methods that
- * change something, and a `GET` that serialises every account is not read-only
- * in cost. It does not mutate, but a table scan of `User` on a shared database
- * is the kind of thing worth a limit. `ADMIN_WRITE_POLICY` is reused by name
- * because it is "an expensive administrator action", which is what this is.
- *
- * **No password material, ever.** The select is the list's select: id, name,
- * contact, flags, order count, roles. Nothing that could reconstruct a login.
- */
-const HEADERS = [
-   'شناسه کاربر',
-   'نام',
-   'ایمیل',
-   'شماره تماس',
-   'نوع حساب',
-   'وضعیت',
-   'تاریخ عضویت (شمسی)',
-   'تعداد سفارش‌ها',
-   'نقش‌ها',
-] as const
+const USERS = 'users' as const
+const USERS_EXPORT = 'users-export' as const
+const TEXT = 'text' as const
+const DATE = 'date' as const
+const NUMBER = 'number' as const
 
-/** A file bigger than this is a timeout, not a spreadsheet. */
-const MAX_EXPORT_ROWS = 5000
-const joinedAtFormat = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-   year: 'numeric',
-   month: '2-digit',
-   day: '2-digit',
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_api_admin_users_export_route' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
 })
+
+export const runtime = 'nodejs'
+
 const ROLE_LABELS: Record<string, string> = {
-   owner: 'مالک',
-   admin: 'مدیر',
-   sales: 'فروش',
-   catalog: 'کاتالوگ',
-   support: 'پشتیبانی',
+   owner: runtimeT('ownerLine13'),
+   admin: runtimeT('adminLine14'),
+   sales: runtimeT('salesLine15'),
+   catalog: runtimeT('catalogLine16'),
+   support: runtimeT('supportLine17'),
 }
-
-export async function GET(req: Request) {
-   const actor = await requirePermission(req, 'users', 'read')
-   if (!actor) return forbidden()
-
-   const limit = await consumeAll([
+type Row = Prisma.UserGetPayload<{ select: typeof USERS_LIST_SELECT }>
+function status(row: Row) {
+   if (row.isBanned) return runtimeT('messageLine21')
+   if (row.isEmailVerified || row.isPhoneVerified)
+      return runtimeT('messageLine22')
+   return runtimeT('messageLine23')
+}
+export const GET = createExportRoute<ReturnType<typeof parseUsersQuery>, Row>({
+   section: USERS,
+   rateKey: USERS_EXPORT,
+   filenameBase: USERS,
+   sheetName: runtimeT('sheetNameLine29'),
+   sensitive: true,
+   parse: parseUsersQuery,
+   count: (query) => prisma.user.count({ where: usersListArgs(query).where }),
+   fetch: (query, take) =>
+      prisma.user.findMany({ ...usersListArgs(query), skip: 0, take }),
+   columns: [
+      { header: runtimeT('headerLine36'), value: (row) => row.id, kind: TEXT },
       {
-         key: limitKey('users-export', clientIp(req), actor.id),
-         policy: ADMIN_WRITE_POLICY,
+         header: runtimeT('headerLine37'),
+         value: (row) => row.name,
+         kind: TEXT,
       },
-   ])
-   if (!limit.allowed) return tooManyRequests(limit.retryAfterSeconds)
-
-   const url = new URL(req.url)
-   const query = parseUsersQuery(Object.fromEntries(url.searchParams.entries()))
-   const args = usersListArgs(query)
-
-   try {
-      const [total, users] = await Promise.all([
-         prisma.user.count({ where: args.where }),
-         prisma.user.findMany({
-            ...args,
-            /* The export is the whole list, not one page. */
-            skip: 0,
-            take: MAX_EXPORT_ROWS,
-         }),
-      ])
-
-      const lines = [HEADERS.join(',')]
-
-      for (const user of users) {
-         const isAdmin = user.roles.length > 0
-         /* The same precedence the table uses: banned beats unverified. Written
-            as statements rather than a nested ternary so the rule is visible. */
-         const verified = user.isEmailVerified || user.isPhoneVerified
-         let status = 'تأییدنشده'
-         if (verified) status = 'فعال'
-         if (user.isBanned) status = 'مسدود'
-
-         lines.push(
-            [
-               user.id,
-               user.name,
-               user.email,
-               user.phone,
-               isAdmin ? 'مدیر' : 'مشتری',
-               status,
-               joinedAtFormat.format(user.createdAt),
-               user._count.orders,
-               user.roles
-                  .map((entry) => ROLE_LABELS[entry.role.id] ?? entry.role.id)
-                  .join('، '),
-            ]
-               .map((cell) => csvCell(cell))
-               .join(',')
-         )
-      }
-
-      /* A BOM, because Excel on Windows reads a BOM-less UTF-8 file as the
-         system codepage and turns every Persian name into mojibake. */
-      const body = `\uFEFF${lines.join('\r\n')}`
-
-      return new NextResponse(body, {
-         headers: {
-            'Content-Type': 'text/csv; charset=utf-8',
-            'Content-Disposition': 'attachment; filename="users.csv"',
-            'X-Total-Count': String(total),
-            'X-Exported-Count': String(users.length),
-            'Cache-Control': 'no-store',
-         },
-      })
-   } catch (error) {
-      console.error('users export failed', error)
-      return NextResponse.json({ message: 'EXPORT_FAILED' }, { status: 500 })
-   }
-}
+      {
+         header: runtimeT('headerLine38'),
+         value: (row) => row.email,
+         kind: TEXT,
+      },
+      {
+         header: runtimeT('headerLine39'),
+         value: (row) => row.phone,
+         kind: TEXT,
+      },
+      {
+         header: runtimeT('headerLine41'),
+         value: (row) =>
+            row.roles.length > 0
+               ? runtimeT('adminLine14')
+               : runtimeT('messageLine42'),
+      },
+      { header: runtimeT('headerLine44'), value: status },
+      {
+         header: runtimeT('headerLine46'),
+         value: (row) => row.createdAt,
+         kind: DATE,
+      },
+      {
+         header: runtimeT('headerLine51'),
+         value: (row) => row._count.orders,
+         kind: NUMBER,
+      },
+      {
+         header: runtimeT('headerLine56'),
+         value: (row) =>
+            row.roles
+               .map((entry) => ROLE_LABELS[entry.role.id] ?? entry.role.id)
+               .join(runtimeT('roles_map_entry_ROLE_LABELS_Line60')),
+      },
+   ],
+})

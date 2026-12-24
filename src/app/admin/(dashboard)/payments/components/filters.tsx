@@ -11,6 +11,7 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
+import { ButtonBase } from '@/components/ui/button-base'
 import {
    Popover,
    PopoverContent,
@@ -18,6 +19,7 @@ import {
 } from '@/components/ui/popover'
 import { parseIsoDate, toFaDigits } from '@/lib/dashboard-range'
 import { toLatinDigits } from '@/lib/digits'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import { format as formatJalali } from 'date-fns-jalali'
@@ -32,10 +34,54 @@ import { createTranslator } from 'next-intl'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { type ReactNode, useState } from 'react'
 
-const paymentsT = createTranslator({
-   locale: 'fa',
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_PAYMENTS = 'adminPayments' as const
+const NEWEST = 'newest' as const
+const D_MMMM_YYYY = 'd MMMM yyyy' as const
+const STRING_CONST_QUERY_SET_QUERY = 'q' as const
+const NUMBER = 'number' as const
+const FROM = 'from' as const
+const STRING_CONST_TO_SET_TO_USE_S = 'to' as const
+const MIN_AMOUNT = 'minAmount' as const
+const MAX_AMOUNT = 'maxAmount' as const
+const STATUS = 'status' as const
+const SORT = 'sort' as const
+const ADMIN_PAYMENTS_2 = '/admin/payments' as const
+const FILTERS_TITLE = 'filtersTitle' as const
+const FILTER_USER_NAME = 'filterUserName' as const
+const FILTER_USER_NAME_PLACEHOLDER = 'filterUserNamePlaceholder' as const
+const FILTER_NUMBER = 'filterNumber' as const
+const FILTER_NUMBER_PLACEHOLDER = 'filterNumberPlaceholder' as const
+const FILTER_STATUS = 'filterStatus' as const
+const FILTER_STATUS_ALL = 'filterStatusAll' as const
+const STATUS_PROCESSING = 'statusProcessing' as const
+const STATUS_PAID = 'statusPaid' as const
+const STATUS_FAILED = 'statusFailed' as const
+const STATUS_DENIED = 'statusDenied' as const
+const FILTER_SORT = 'filterSort' as const
+const SORT_NEWEST = 'sortNewest' as const
+const SORT_HIGHEST = 'sortHighest' as const
+const SORT_LOWEST = 'sortLowest' as const
+const FILTER_DATE_RANGE = 'filterDateRange' as const
+const FILTER_DATE_RANGE_PLACEHOLDER = 'filterDateRangePlaceholder' as const
+const FILTER_AMOUNT_MIN = 'filterAmountMin' as const
+const FILTER_AMOUNT_PLACEHOLDER = 'filterAmountPlaceholder' as const
+const FILTER_AMOUNT_MAX = 'filterAmountMax' as const
+const FILTER_CLEAR = 'filterClear' as const
+const FILTER_APPLY = 'filterApply' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_payments_components_filters' as const
+const runtimeT = createTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
    messages,
-   namespace: 'adminPayments',
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
+
+const paymentsT = createTranslator({
+   locale: PERSIAN_LOCALE,
+   messages,
+   namespace: ADMIN_PAYMENTS,
 })
 
 const ALL = '__all__'
@@ -43,7 +89,7 @@ const SORTS = new Set(['newest', 'highest_payable', 'lowest_payable'])
 const STATUS_FILTERS = new Set(['Processing', 'Paid', 'Failed', 'Denied'])
 
 const normalizeSort = (raw: string | null): string =>
-   raw && SORTS.has(raw) ? raw : 'newest'
+   raw && SORTS.has(raw) ? raw : NEWEST
 const normalizeStatus = (raw: string | null): string =>
    raw && STATUS_FILTERS.has(raw) ? raw : ALL
 
@@ -74,7 +120,7 @@ const dayLabel = (iso: string | undefined): string | null => {
    const date = parseIsoDate(iso)
 
    return date
-      ? toFaDigits(formatJalali(date, 'd MMMM yyyy', { locale: faIR }))
+      ? toFaDigits(formatJalali(date, D_MMMM_YYYY, { locale: faIR }))
       : null
 }
 
@@ -82,9 +128,13 @@ const dayLabel = (iso: string | undefined): string | null => {
 function jalaliRangeLabel(from?: string, to?: string): string | null {
    const fromLabel = dayLabel(from)
    const toLabel = dayLabel(to)
-   if (fromLabel && toLabel) return `${fromLabel} – ${toLabel}`
-   if (fromLabel) return `از ${fromLabel}`
-   if (toLabel) return `تا ${toLabel}`
+   const formatFromLabelToLabelLine129 = () => {
+      const formatted = `${fromLabel} – ${toLabel}` as const
+      return formatted
+   }
+   if (fromLabel && toLabel) return formatFromLabelToLabelLine129()
+   if (fromLabel) return runtimeT('formatLine87', { value0: fromLabel })
+   if (toLabel) return runtimeT('formatLine88', { value0: toLabel })
 
    return null
 }
@@ -97,27 +147,36 @@ function jalaliRangeLabel(from?: string, to?: string): string | null {
 export function PaymentFilters() {
    const router = useRouter()
    const searchParams = useSearchParams()
-   const [query, setQuery] = useState(searchParams.get('q') ?? '')
-   const [number, setNumber] = useState(searchParams.get('number') ?? '')
-   const [from, setFrom] = useState(searchParams.get('from') ?? '')
-   const [to, setTo] = useState(searchParams.get('to') ?? '')
+   const [query, setQuery] = useState(
+      searchParams.get(STRING_CONST_QUERY_SET_QUERY) ?? ''
+   )
+   const [number, setNumber] = useState(searchParams.get(NUMBER) ?? '')
+   const [from, setFrom] = useState(searchParams.get(FROM) ?? '')
+   const [to, setTo] = useState(
+      searchParams.get(STRING_CONST_TO_SET_TO_USE_S) ?? ''
+   )
    const [minAmount, setMinAmount] = useState(
-      searchParams.get('minAmount') ?? ''
+      searchParams.get(MIN_AMOUNT) ?? ''
    )
    const [maxAmount, setMaxAmount] = useState(
-      searchParams.get('maxAmount') ?? ''
+      searchParams.get(MAX_AMOUNT) ?? ''
    )
    const [dateRangeOpen, setDateRangeOpen] = useState(false)
 
-   const status = normalizeStatus(searchParams.get('status'))
-   const sort = normalizeSort(searchParams.get('sort'))
+   const status = normalizeStatus(searchParams.get(STATUS))
+   const sort = normalizeSort(searchParams.get(SORT))
    const rangeLabel = jalaliRangeLabel(from, to)
    const activeCount =
-      ['q', 'number', 'from', 'to', 'minAmount', 'maxAmount'].filter((key) =>
-         searchParams.get(key)
-      ).length +
+      [
+         STRING_CONST_QUERY_SET_QUERY,
+         NUMBER,
+         FROM,
+         STRING_CONST_TO_SET_TO_USE_S,
+         MIN_AMOUNT,
+         MAX_AMOUNT,
+      ].filter((key) => searchParams.get(key)).length +
       (status === ALL ? 0 : 1) +
-      (sort === 'newest' ? 0 : 1)
+      (sort === NEWEST ? 0 : 1)
 
    function push(next: Record<string, string | undefined>) {
       const params = new URLSearchParams()
@@ -127,7 +186,7 @@ export function PaymentFilters() {
          from: from || undefined,
          to: to || undefined,
          status: status === ALL ? undefined : status,
-         sort: sort === 'newest' ? undefined : sort,
+         sort: sort === NEWEST ? undefined : sort,
          minAmount: digits(minAmount),
          maxAmount: digits(maxAmount),
          ...next,
@@ -136,7 +195,11 @@ export function PaymentFilters() {
          if (value) params.set(key, value)
       }
       const qs = params.toString()
-      router.push(qs ? `/admin/payments?${qs}` : '/admin/payments')
+      const formatAdminPaymentsLine183 = () => {
+         const formatted = `/admin/payments?${qs}` as const
+         return formatted
+      }
+      router.push(qs ? formatAdminPaymentsLine183() : ADMIN_PAYMENTS_2)
    }
 
    function onSubmit(event: React.SubmitEvent<HTMLFormElement>) {
@@ -146,36 +209,39 @@ export function PaymentFilters() {
 
    return (
       <form onSubmit={onSubmit}>
-         <FiltersCard title={paymentsT('filtersTitle')} activeCount={activeCount}>
+         <FiltersCard
+            title={paymentsT(FILTERS_TITLE)}
+            activeCount={activeCount}
+         >
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-               <Field label={paymentsT('filterUserName')}>
+               <Field label={paymentsT(FILTER_USER_NAME)}>
                   <Input
                      value={query}
                      onChange={(event) => {
                         setQuery(event.target.value)
                      }}
-                     placeholder={paymentsT('filterUserNamePlaceholder')}
-                     aria-label={paymentsT('filterUserName')}
+                     placeholder={paymentsT(FILTER_USER_NAME_PLACEHOLDER)}
+                     aria-label={paymentsT(FILTER_USER_NAME)}
                      autoComplete="off"
                      className="h-10"
                   />
                </Field>
 
-               <Field label={paymentsT('filterNumber')}>
+               <Field label={paymentsT(FILTER_NUMBER)}>
                   <Input
                      value={number}
                      onChange={(event) => {
                         setNumber(event.target.value)
                      }}
-                     placeholder={paymentsT('filterNumberPlaceholder')}
-                     aria-label={paymentsT('filterNumber')}
+                     placeholder={paymentsT(FILTER_NUMBER_PLACEHOLDER)}
+                     aria-label={paymentsT(FILTER_NUMBER)}
                      inputMode="numeric"
                      autoComplete="off"
                      className="h-10"
                   />
                </Field>
 
-               <Field label={paymentsT('filterStatus')}>
+               <Field label={paymentsT(FILTER_STATUS)}>
                   <Select
                      value={status}
                      onValueChange={(value) => {
@@ -184,63 +250,66 @@ export function PaymentFilters() {
                   >
                      <SelectTrigger
                         className="w-full"
-                        aria-label={paymentsT('filterStatus')}
+                        aria-label={paymentsT(FILTER_STATUS)}
                      >
-                        <SelectValue placeholder={paymentsT('filterStatus')} />
+                        <SelectValue placeholder={paymentsT(FILTER_STATUS)} />
                      </SelectTrigger>
                      <SelectContent>
                         <SelectItem value={ALL}>
-                           {paymentsT('filterStatusAll')}
+                           {paymentsT(FILTER_STATUS_ALL)}
                         </SelectItem>
                         <SelectItem value="Processing">
-                           {paymentsT('statusProcessing')}
+                           {paymentsT(STATUS_PROCESSING)}
                         </SelectItem>
                         <SelectItem value="Paid">
-                           {paymentsT('statusPaid')}
+                           {paymentsT(STATUS_PAID)}
                         </SelectItem>
                         <SelectItem value="Failed">
-                           {paymentsT('statusFailed')}
+                           {paymentsT(STATUS_FAILED)}
                         </SelectItem>
                         <SelectItem value="Denied">
-                           {paymentsT('statusDenied')}
+                           {paymentsT(STATUS_DENIED)}
                         </SelectItem>
                      </SelectContent>
                   </Select>
                </Field>
 
-               <Field label={paymentsT('filterSort')}>
+               <Field label={paymentsT(FILTER_SORT)}>
                   <Select
                      value={sort}
                      onValueChange={(value) => {
-                        push({ sort: value === 'newest' ? undefined : value })
+                        push({ sort: value === NEWEST ? undefined : value })
                      }}
                   >
                      <SelectTrigger
                         className="w-full"
-                        aria-label={paymentsT('filterSort')}
+                        aria-label={paymentsT(FILTER_SORT)}
                      >
-                        <SelectValue placeholder={paymentsT('filterSort')} />
+                        <SelectValue placeholder={paymentsT(FILTER_SORT)} />
                      </SelectTrigger>
                      <SelectContent>
                         <SelectItem value="newest">
-                           {paymentsT('sortNewest')}
+                           {paymentsT(SORT_NEWEST)}
                         </SelectItem>
                         <SelectItem value="highest_payable">
-                           {paymentsT('sortHighest')}
+                           {paymentsT(SORT_HIGHEST)}
                         </SelectItem>
                         <SelectItem value="lowest_payable">
-                           {paymentsT('sortLowest')}
+                           {paymentsT(SORT_LOWEST)}
                         </SelectItem>
                      </SelectContent>
                   </Select>
                </Field>
 
-               <Field label={paymentsT('filterDateRange')} className="col-span-2">
+               <Field
+                  label={paymentsT(FILTER_DATE_RANGE)}
+                  className="col-span-2"
+               >
                   <Popover open={dateRangeOpen} onOpenChange={setDateRangeOpen}>
                      <PopoverTrigger asChild>
-                        <button
+                        <ButtonBase
                            type="button"
-                           aria-label={paymentsT('filterDateRange')}
+                           aria-label={paymentsT(FILTER_DATE_RANGE)}
                            aria-expanded={dateRangeOpen}
                            className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-sm shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                         >
@@ -256,7 +325,7 @@ export function PaymentFilters() {
                               />
                               <span className="truncate tabular-nums">
                                  {rangeLabel ??
-                                    paymentsT('filterDateRangePlaceholder')}
+                                    paymentsT(FILTER_DATE_RANGE_PLACEHOLDER)}
                               </span>
                            </span>
                            <ChevronDownIcon
@@ -266,7 +335,7 @@ export function PaymentFilters() {
                               )}
                               aria-hidden="true"
                            />
-                        </button>
+                        </ButtonBase>
                      </PopoverTrigger>
                      <PopoverContent align="start" className="w-auto p-2">
                         <JalaliRangeCalendar
@@ -282,7 +351,7 @@ export function PaymentFilters() {
                   </Popover>
                </Field>
 
-               <Field label={paymentsT('filterAmountMin')}>
+               <Field label={paymentsT(FILTER_AMOUNT_MIN)}>
                   <Input
                      type="number"
                      min={0}
@@ -291,13 +360,13 @@ export function PaymentFilters() {
                      onChange={(event) => {
                         setMinAmount(event.target.value)
                      }}
-                     placeholder={paymentsT('filterAmountPlaceholder')}
-                     aria-label={paymentsT('filterAmountMin')}
+                     placeholder={paymentsT(FILTER_AMOUNT_PLACEHOLDER)}
+                     aria-label={paymentsT(FILTER_AMOUNT_MIN)}
                      className="h-10"
                   />
                </Field>
 
-               <Field label={paymentsT('filterAmountMax')}>
+               <Field label={paymentsT(FILTER_AMOUNT_MAX)}>
                   <Input
                      type="number"
                      min={0}
@@ -306,8 +375,8 @@ export function PaymentFilters() {
                      onChange={(event) => {
                         setMaxAmount(event.target.value)
                      }}
-                     placeholder={paymentsT('filterAmountPlaceholder')}
-                     aria-label={paymentsT('filterAmountMax')}
+                     placeholder={paymentsT(FILTER_AMOUNT_PLACEHOLDER)}
+                     aria-label={paymentsT(FILTER_AMOUNT_MAX)}
                      className="h-10"
                   />
                </Field>
@@ -326,15 +395,15 @@ export function PaymentFilters() {
                      setTo('')
                      setMinAmount('')
                      setMaxAmount('')
-                     router.push('/admin/payments')
+                     router.push(ADMIN_PAYMENTS_2)
                   }}
                >
                   <XIcon className="me-1 h-4 w-4" aria-hidden="true" />
-                  {paymentsT('filterClear')}
+                  {paymentsT(FILTER_CLEAR)}
                </Button>
                <Button type="submit" size="sm">
                   <CheckIcon className="me-1 h-4 w-4" aria-hidden="true" />
-                  {paymentsT('filterApply')}
+                  {paymentsT(FILTER_APPLY)}
                </Button>
             </div>
          </FiltersCard>

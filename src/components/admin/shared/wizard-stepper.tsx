@@ -1,11 +1,21 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import { CheckIcon, CircleAlertIcon } from 'lucide-react'
 import * as React from 'react'
 
 /** The three states a step can be in, plus the two the user cannot reach yet. */
-export type StepState = 'complete' | 'current' | 'error' | 'todo' | 'locked'
+const STEP_STATE = {
+   complete: 'complete',
+   current: 'current',
+   error: 'error',
+   todo: 'todo',
+   locked: 'locked',
+} as const
+const CENTER_OFFSET_DIVISOR = 2
+const ARIA_CURRENT_STEP = 'step'
+export type StepState = (typeof STEP_STATE)[keyof typeof STEP_STATE]
 
 export interface StepperStep {
    id: string
@@ -63,7 +73,9 @@ export function WizardStepper({
       if (!list || !active) return
 
       list.scrollLeft =
-         active.offsetLeft - list.offsetWidth / 2 + active.offsetWidth / 2
+         active.offsetLeft -
+         list.offsetWidth / CENTER_OFFSET_DIVISOR +
+         active.offsetWidth / CENTER_OFFSET_DIVISOR
    }, [current])
 
    return (
@@ -87,21 +99,29 @@ export function WizardStepper({
                const canJump = reachable(index)
 
                return (
-                  <li key={step.id} className="flex shrink-0 items-center gap-1">
+                  <li
+                     key={step.id}
+                     className="flex shrink-0 items-center gap-1"
+                  >
                      {index > 0 ? (
                         <span
                            aria-hidden
                            className={cn(
                               'mx-0.5 h-px w-4 sm:w-6',
-                              state === 'todo' || state === 'locked'
+                              state === STEP_STATE.todo ||
+                                 state === STEP_STATE.locked
                                  ? 'bg-border'
                                  : 'bg-foreground/20'
                            )}
                         />
                      ) : null}
-                     <button
+                     <ButtonBase
                         type="button"
-                        aria-current={state === 'current' ? 'step' : undefined}
+                        aria-current={
+                           state === STEP_STATE.current
+                              ? ARIA_CURRENT_STEP
+                              : undefined
+                        }
                         aria-disabled={canJump ? undefined : true}
                         disabled={!canJump}
                         onClick={() => {
@@ -112,16 +132,18 @@ export function WizardStepper({
                            canJump
                               ? 'hover:bg-secondary'
                               : 'cursor-not-allowed',
-                           state === 'current' && 'bg-secondary font-semibold',
-                           state === 'error' && 'text-destructive',
-                           state === 'todo' || state === 'locked'
+                           state === STEP_STATE.current &&
+                              'bg-secondary font-semibold',
+                           state === STEP_STATE.error && 'text-destructive',
+                           state === STEP_STATE.todo ||
+                              state === STEP_STATE.locked
                               ? 'text-muted-foreground'
                               : 'text-foreground'
                         )}
                      >
                         <StepGlyph index={index} state={state} />
                         <span className="whitespace-nowrap">{step.label}</span>
-                     </button>
+                     </ButtonBase>
                   </li>
                )
             })}
@@ -130,15 +152,11 @@ export function WizardStepper({
    )
 }
 
-function stateOf(
-   index: number,
-   current: number,
-   hasError: boolean
-): StepState {
-   if (index === current) return 'current'
-   if (hasError) return 'error'
-   if (index < current) return 'complete'
-   return 'todo'
+function stateOf(index: number, current: number, hasError: boolean): StepState {
+   if (index === current) return STEP_STATE.current
+   if (hasError) return STEP_STATE.error
+   if (index < current) return STEP_STATE.complete
+   return STEP_STATE.todo
 }
 
 /** The number, or a check once done, or a warning when it blocks. */
@@ -146,7 +164,7 @@ function StepGlyph({
    index,
    state,
 }: Readonly<{ index: number; state: StepState }>) {
-   if (state === 'error') {
+   if (state === STEP_STATE.error) {
       return (
          <CircleAlertIcon
             className="text-destructive size-3.5 shrink-0"
@@ -155,7 +173,7 @@ function StepGlyph({
       )
    }
 
-   if (state === 'complete') {
+   if (state === STEP_STATE.complete) {
       return (
          <span className="bg-primary text-primary-foreground grid size-5 shrink-0 place-items-center rounded-full">
             <CheckIcon className="size-3" aria-hidden />
@@ -168,7 +186,7 @@ function StepGlyph({
          aria-hidden
          className={cn(
             'grid size-5 shrink-0 place-items-center rounded-full text-xs tabular-nums',
-            state === 'current'
+            state === STEP_STATE.current
                ? 'bg-primary text-primary-foreground'
                : 'bg-secondary text-muted-foreground'
          )}

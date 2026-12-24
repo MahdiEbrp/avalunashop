@@ -21,6 +21,8 @@ import {
    ZapIcon,
 } from 'lucide-react'
 
+const DEFAULT_ICON_CLASS = 'h-5 w-5'
+
 const icons = {
    none: null,
    home: HomeIcon,
@@ -45,7 +47,7 @@ const icons = {
 }
 export function ContentIcon({
    name,
-   className = 'h-5 w-5',
+   className = DEFAULT_ICON_CLASS,
 }: Readonly<{ name: ContentIconName; className?: string }>) {
    const Icon = icons[name]
    return Icon ? <Icon className={className} aria-hidden="true" /> : null

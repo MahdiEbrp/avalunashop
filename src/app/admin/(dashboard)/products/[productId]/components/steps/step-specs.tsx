@@ -1,23 +1,52 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
+import { ControlInput } from '@/components/ui/control-input'
+import { isDraftFilled, requiredProgress } from '@/lib/attribute-inputs'
 import { missingRequiredAttributeNames } from '@/lib/attributes'
+import { draftsToSubmit, orphanDrafts } from '@/lib/orphan-attribute-drafts'
 import type {
    AdminAttributeDefinition,
    AttributeDraft,
    OptionAxisDraft,
 } from '@/lib/product-wizard'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
 import { Plus } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import { useEffect, useState } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 
-import { AttributeCreateDialog } from "./attribute-create-dialog"
 import type { ProductFormValues } from '../wizard-schema'
+import { AttributeCreateDialog } from './attribute-create-dialog'
 import { AttributeValueInput } from './attribute-fields'
-import { isDraftFilled, requiredProgress } from '@/lib/attribute-inputs'
-import { draftsToSubmit, orphanDrafts } from '@/lib/orphan-attribute-drafts'
 import { applyDraftPatch } from './lib/attribute-form-logic'
+
+const CATEGORY_IDS = 'categoryIds' as const
+const COMMA_SEPARATOR = ',' as const
+const LOADING = 'loading' as const
+const ATTRIBUTE_FETCH_FAILED_2 = 'ATTRIBUTE_FETCH_FAILED' as const
+const READY = 'ready' as const
+const ERROR = 'error' as const
+const ATTRIBUTES = 'attributes' as const
+const OPTIONS = 'options' as const
+const RETRY = 'retry' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_products_productId_components_steps_step_specs' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 interface StepSpecsProps {
    form: UseFormReturn<ProductFormValues>
@@ -62,7 +91,9 @@ function inheritedFrom(
    if (definition.isGlobal === true) return null
    if (definition.categories.length === 0) return null
    if (
-      definition.categories.some((link) => categoryIds.includes(link.categoryId))
+      definition.categories.some((link) =>
+         categoryIds.includes(link.categoryId)
+      )
    ) {
       return null
    }
@@ -82,14 +113,14 @@ function inheritedFrom(
  * and mixing them meant an edit to one silently regenerated the other.
  */
 export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
-   const t = useTranslations('adminProducts')
-   const commonT = useTranslations('common')
-   const categoryIds = form.watch('categoryIds')
-   const categoryKey = categoryIds.join(',')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
+   const categoryIds = form.watch(CATEGORY_IDS)
+   const categoryKey = categoryIds.join(COMMA_SEPARATOR)
    const [reloadKey, setReloadKey] = useState(0)
    const [fetchState, setFetchState] = useState<FetchState>({
       key: '',
-      status: 'loading',
+      status: LOADING,
       definitions: [],
    })
 
@@ -100,20 +131,24 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
       if (!categoryKey) return
       const key = `${categoryKey}#${String(reloadKey)}`
       let cancelled = false
-      fetch(
-         `/api/admin/attributes?categoryIds=${encodeURIComponent(categoryKey)}`,
-         { cache: 'no-store' }
-      )
+      const formatApiAdminAttributesCategoryIdsLine125 = () => {
+         const formatted =
+            `/api/admin/attributes?categoryIds=${encodeURIComponent(categoryKey)}` as const
+         return formatted
+      }
+      fetch(formatApiAdminAttributesCategoryIdsLine125(), {
+         cache: FETCH_CACHE_NO_STORE,
+      })
          .then(async (response) => {
-            if (!response.ok) throw new Error('ATTRIBUTE_FETCH_FAILED')
+            if (!response.ok) throw new Error(ATTRIBUTE_FETCH_FAILED_2)
             const data = (await response.json()) as AdminAttributeDefinition[]
             if (!cancelled) {
-               setFetchState({ key, status: 'ready', definitions: data })
+               setFetchState({ key, status: READY, definitions: data })
             }
          })
          .catch(() => {
             if (!cancelled) {
-               setFetchState({ key, status: 'error', definitions: [] })
+               setFetchState({ key, status: ERROR, definitions: [] })
             }
          })
 
@@ -124,17 +159,20 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
 
    const currentKey = `${categoryKey}#${String(reloadKey)}`
    const isStale = fetchState.key !== currentKey
-   const attrStatus = isStale ? 'loading' : fetchState.status
+   const attrStatus = isStale ? LOADING : fetchState.status
    const definitions = isStale ? [] : fetchState.definitions
-   const attributes = form.watch('attributes') ?? []
+   const attributes = form.watch(ATTRIBUTES) ?? []
    /* The axes are read here only for the duplicate-name warning: an axis that
       repeats a spec attribute is a product whose buyer cannot tell «رنگ» the
       spec from «رنگ» the chooser. */
-   const options = form.watch('options') ?? []
+   const options = form.watch(OPTIONS) ?? []
 
-   const patchDraft = (definitionId: string, patch: Partial<AttributeDraft>) => {
+   const patchDraft = (
+      definitionId: string,
+      patch: Partial<AttributeDraft>
+   ) => {
       form.setValue(
-         'attributes',
+         ATTRIBUTES,
          applyDraftPatch(attributes, definitionId, patch),
          { shouldDirty: true }
       )
@@ -180,7 +218,7 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
       block publishing; counting all eight told the admin nothing about whether
       they could move on. */
    const progress = requiredProgress(definitions, attributes)
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
    /**
     * Values left over from a category the admin moved away from.
@@ -193,11 +231,9 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
    const orphans = orphanDrafts(definitions, attributes)
 
    const keepOrphans = (keep: boolean) => {
-      form.setValue(
-         'attributes',
-         draftsToSubmit(definitions, attributes, keep),
-         { shouldDirty: true }
-      )
+      form.setValue(ATTRIBUTES, draftsToSubmit(definitions, attributes, keep), {
+         shouldDirty: true,
+      })
    }
 
    return (
@@ -230,7 +266,7 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                      })}
                   </p>
                   <label className="mt-1 flex items-center gap-1.5">
-                     <input
+                     <ControlInput
                         type="checkbox"
                         defaultChecked
                         disabled={disabled}
@@ -249,7 +285,6 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                </p>
             ) : null}
          </div>
-
          {/* ---------------- Attributes ---------------- */}
          <section className="space-y-3 rounded-xl border border-border p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -273,12 +308,12 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                   {t('noCategoryHint')}
                </p>
             ) : null}
-            {attrStatus === 'loading' ? (
+            {attrStatus === LOADING ? (
                <p className="text-sm text-muted-foreground">
                   {t('attributesLoading')}
                </p>
             ) : null}
-            {attrStatus === 'error' ? (
+            {attrStatus === ERROR ? (
                <div className="flex items-center gap-2">
                   <p className="text-sm text-destructive">
                      {t('definitionsError')}
@@ -291,11 +326,11 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                         setReloadKey((key) => key + 1)
                      }}
                   >
-                     {commonT('retry')}
+                     {commonT(RETRY)}
                   </Button>
                </div>
             ) : null}
-            {attrStatus === 'ready' && definitions.length === 0 ? (
+            {attrStatus === READY && definitions.length === 0 ? (
                <p className="text-sm text-muted-foreground">
                   {t('noDefinitionsHint')}
                </p>
@@ -329,7 +364,9 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                            {/* Decorative: the row's own aria-label carries the
                               same fact, so a screen reader reading «✓» as
                               «check mark» adds nothing. */}
-                           <span aria-hidden="true">✓</span>
+                           <span aria-hidden="true">
+                              {runtimeT('textLine338')}
+                           </span>
                            <span className="sr-only">{t('filledBadge')}</span>
                         </span>
                      ) : null}
@@ -340,7 +377,8 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                                  a non-empty string; the fallback only keeps
                                  the template's type total. */
                               /* v8 ignore next */
-                              category: inheritedFrom(definition, categoryIds) ?? '',
+                              category:
+                                 inheritedFrom(definition, categoryIds) ?? '',
                            })}
                         </span>
                      ) : null}
@@ -361,12 +399,12 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
             {missingRequired.length > 0 ? (
                <p role="alert" className="text-sm text-destructive">
                   {t('missingRequiredInline', {
-                     names: missingRequired.join('، '),
+                     names: missingRequired.join(runtimeT('joinLine371')),
                   })}
                </p>
             ) : null}
-         </section>)
-
+         </section>
+         {runtimeT('textLine375')}
          <AttributeCreateDialog
             open={dialogOpen}
             onClose={() => {

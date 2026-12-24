@@ -1,5 +1,9 @@
 import prisma from '@/lib/prisma'
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { NextResponse } from 'next/server'
+
+const STATUS_FAIL = 'fail' as const
+const CODE_ACCOUNT_BANNED = 'ACCOUNT_BANNED' as const
 
 /**
  * Verifies that a customer account has not been banned by an administrator.
@@ -15,8 +19,8 @@ export async function rejectBannedUser(
 
    if (user?.isBanned) {
       return NextResponse.json(
-         { status: 'fail', message: 'ACCOUNT_BANNED' },
-         { status: 403, headers: { 'Cache-Control': 'no-store' } }
+         { status: STATUS_FAIL, message: CODE_ACCOUNT_BANNED },
+         { status: 403, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    }
 

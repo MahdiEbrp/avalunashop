@@ -8,12 +8,21 @@ import {
    AccordionTrigger,
 } from '@/components/ui/accordion'
 import type { ContentIconName } from '@/lib/content-schema'
+import {
+   EMPTY_CONTENT_ICON,
+   FOOTER_SINGLE_COLUMN_CLASS,
+   FOOTER_TWO_COLUMN_CLASS,
+   FOOTER_WIDE_COLUMN_THRESHOLD,
+   STOREFRONT_MESSAGE_NAMESPACE,
+} from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 
 export interface FooterLinkGroup {
+   id: string
    title: string
-   links: { title: string; href: string; icon?: ContentIconName }[]
+   links: { id: string; title: string; href: string; icon?: ContentIconName }[]
 }
 
 /**
@@ -27,29 +36,37 @@ export function FooterLinkGroups({
    groups: FooterLinkGroup[]
    className?: string
 }>) {
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.storefrontAssets)
+   const columns =
+      groups.length === 1 ? FOOTER_SINGLE_COLUMN_CLASS : FOOTER_TWO_COLUMN_CLASS
    return (
-      <nav aria-label="پیوندهای فروشگاه">
+      <nav aria-label={t('footerLinks')}>
          {/* md and up: static columns */}
          <div
             className={cn(
-               'hidden gap-7 text-right sm:grid sm:grid-cols-3',
+               'hidden gap-7 text-right sm:grid',
+               columns,
+               groups.length >= FOOTER_WIDE_COLUMN_THRESHOLD &&
+                  'lg:grid-cols-3',
                className
             )}
          >
             {groups.map((group) => (
-               <div key={group.title}>
+               <div key={group.id}>
                   <h2 className="mb-3 text-xs font-extrabold text-foreground">
                      {group.title}
                   </h2>
                   <ul className="space-y-2">
                      {group.links.map((link) => (
-                        <li key={`${group.title}-${link.href}`}>
+                        <li key={link.id}>
                            <Link
                               href={link.href}
                               className="text-2xs text-muted-foreground transition-colors hover:text-digikala"
                            >
                               <span className="inline-flex items-center gap-2">
-                                 <ContentIcon name={link.icon ?? 'none'} />
+                                 <ContentIcon
+                                    name={link.icon ?? EMPTY_CONTENT_ICON}
+                                 />
                                  {link.title}
                               </span>
                            </Link>
@@ -65,21 +82,23 @@ export function FooterLinkGroups({
             type="single"
             collapsible
             className="w-full sm:hidden"
-            defaultValue={groups[0]?.title}
+            defaultValue={groups[0]?.id}
          >
             {groups.map((group) => (
-               <AccordionItem key={group.title} value={group.title}>
+               <AccordionItem key={group.id} value={group.id}>
                   <AccordionTrigger>{group.title}</AccordionTrigger>
                   <AccordionContent>
                      <ul className="space-y-2.5">
                         {group.links.map((link) => (
-                           <li key={`${group.title}-${link.href}`}>
+                           <li key={link.id}>
                               <Link
                                  href={link.href}
                                  className="text-xs text-muted-foreground transition-colors hover:text-digikala"
                               >
                                  <span className="inline-flex items-center gap-2">
-                                    <ContentIcon name={link.icon ?? 'none'} />
+                                    <ContentIcon
+                                       name={link.icon ?? EMPTY_CONTENT_ICON}
+                                    />
                                     {link.title}
                                  </span>
                               </Link>

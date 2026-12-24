@@ -1,3 +1,4 @@
+import { Prisma } from '@/generated/prisma/client'
 import prisma from '@/lib/prisma'
 import {
    HEALTH_POLICY,
@@ -6,8 +7,20 @@ import {
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
+import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { isSharedSessionStoreConfigured } from '@/lib/session-store'
 import { NextResponse } from 'next/server'
+
+const HEALTH_PROBE_SQL = Prisma.sql`SELECT 1`
+const HEALTH_ROUTE = 'health-route' as const
+const PROBE = 'probe' as const
+const SUCCESS = 'success' as const
+const REACHABLE = 'reachable' as const
+const SHARED = 'shared' as const
+const PER_INSTANCE = 'per-instance' as const
+const HEALTH_2 = '[HEALTH]' as const
+const FAIL = 'fail' as const
+const UNREACHABLE = 'unreachable' as const
 
 /**
  * Liveness + readiness probe.
@@ -22,7 +35,7 @@ import { NextResponse } from 'next/server'
  */
 export async function GET(req: Request) {
    const verdict = await consume(
-      limitKey('health-route', clientIp(req), 'probe'),
+      limitKey(HEALTH_ROUTE, clientIp(req), PROBE),
       HEALTH_POLICY
    )
    if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
@@ -30,25 +43,25 @@ export async function GET(req: Request) {
    const startedAt = Date.now()
 
    try {
-      await prisma.$queryRaw`SELECT 1`
+      await prisma.$queryRaw(HEALTH_PROBE_SQL)
 
       return NextResponse.json(
          {
-            status: 'success',
-            database: 'reachable',
+            status: SUCCESS,
+            database: REACHABLE,
             latencyMs: Date.now() - startedAt,
             sessionStore: isSharedSessionStoreConfigured()
-               ? 'shared'
-               : 'per-instance',
+               ? SHARED
+               : PER_INSTANCE,
          },
-         { headers: { 'Cache-Control': 'no-store' } }
+         { headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    } catch (error) {
-      console.error('[HEALTH]', error)
+      console.error(HEALTH_2, error)
 
       return NextResponse.json(
-         { status: 'fail', database: 'unreachable' },
-         { status: 503, headers: { 'Cache-Control': 'no-store' } }
+         { status: FAIL, database: UNREACHABLE },
+         { status: 503, headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
       )
    }
 }

@@ -15,7 +15,11 @@
  * lifecycle, the paid notification, and the dashboard revenue figure were all
  * unreachable. With it, the whole flow runs end to end.
  */
-import { isFakeAllowed, type ProviderMode } from '@/lib/providers/mode'
+import { type ProviderMode, isFakeAllowed } from '@/lib/providers/mode'
+
+const SORT_ASCENDING = 'asc' as const
+const FAKE = 'fake' as const
+const TABAPAY = 'tabapay' as const
 
 /** What a created payment hands back to the route. */
 export interface CreatedPayment {
@@ -66,7 +70,8 @@ export function adapterForMode(
 ): PaymentAdapterCode {
    /* A live adapter is always allowed. A fake one never is in production — see
       `isFakeAllowed`, which throws rather than falling back. */
-   isFakeAllowed(`payment:${code}`, mode, nodeEnv)
+   const formatPaymentCode = `payment:${code}` as const
+   isFakeAllowed(formatPaymentCode, mode, nodeEnv)
 
    return code
 }
@@ -87,14 +92,13 @@ export async function resolvePaymentAdapter(
 ): Promise<{ adapter: PaymentAdapter; providerId: string } | null> {
    const { default: prisma } = await import('@/lib/prisma')
    const { FakePaymentAdapter } = await import('@/lib/providers/fake-payment')
-   const { TabapayPaymentAdapter } = await import(
-      '@/lib/providers/tabapay-adapter'
-   )
+   const { TabapayPaymentAdapter } =
+      await import('@/lib/providers/tabapay-adapter')
 
    const rows = await prisma.paymentProvider.findMany({
       where: { isActive: true, code: { not: null } },
       select: { id: true, code: true, mode: true },
-      orderBy: { title: 'asc' },
+      orderBy: { title: SORT_ASCENDING },
    })
 
    for (const row of rows) {
@@ -102,12 +106,13 @@ export async function resolvePaymentAdapter(
 
       /* `isFakeAllowed` throws in production, which is the intent: a row that
          should never be there must stop the request, not be skipped. */
-      isFakeAllowed(`payment:${code}`, row.mode, nodeEnv)
+      const formatPaymentCode = `payment:${code}` as const
+      isFakeAllowed(formatPaymentCode, row.mode, nodeEnv)
 
-      if (code === 'fake') {
+      if (code === FAKE) {
          return { adapter: new FakePaymentAdapter(), providerId: row.id }
       }
-      if (code === 'tabapay') {
+      if (code === TABAPAY) {
          return { adapter: new TabapayPaymentAdapter(), providerId: row.id }
       }
    }

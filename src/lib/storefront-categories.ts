@@ -1,8 +1,11 @@
+import { Prisma } from '@/generated/prisma/client'
 import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
 import type { StorefrontCategory } from '@/lib/storefront-category-tree'
 import { unstable_cache } from 'next/cache'
 import { cache } from 'react'
+
+const STOREFRONT_CATEGORY_TREE_V1 = 'storefront-category-tree-v1' as const
 
 /** Only root-reachable active branches, counting published products once per
  * subtree (even when a product belongs to both an ancestor and a descendant).
@@ -10,7 +13,7 @@ import { cache } from 'react'
  * UNION, rather than UNION ALL, also makes malformed cycles terminate.
  */
 function loadStorefrontCategories(): Promise<StorefrontCategory[]> {
-   return prisma.$queryRaw<StorefrontCategory[]>`
+   const storefrontCategorySql = Prisma.sql`
       WITH RECURSIVE visible AS (
          SELECT "id", "title", "image", "parentId", "sortOrder"
          FROM "Category" WHERE "isActive" = true AND "parentId" IS NULL
@@ -34,12 +37,13 @@ function loadStorefrontCategories(): Promise<StorefrontCategory[]> {
       HAVING COUNT(DISTINCT p."id") > 0
       ORDER BY v."sortOrder", v."title", v."id"
    `
+   return prisma.$queryRaw<StorefrontCategory[]>(storefrontCategorySql)
 }
 
 // Share a short-lived result across requests and deduplicate layout/listing reads.
 // Every existing catalog/category write invalidates CATALOG_TAG immediately.
 export const getStorefrontCategories = cache(
-   unstable_cache(loadStorefrontCategories, ['storefront-category-tree-v1'], {
+   unstable_cache(loadStorefrontCategories, [STOREFRONT_CATEGORY_TREE_V1], {
       revalidate: 60,
       tags: [CATALOG_TAG],
    })

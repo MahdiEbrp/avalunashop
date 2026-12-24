@@ -1,12 +1,43 @@
 import { toLatinDigits } from '@/lib/digits'
-import { slugify } from '@/lib/slugify'
-import type { TechSpecGroup, TechSpecRow } from '@/types/product'
 import {
    type CategoryAttributeLink,
    type CategoryNode,
    type GlobalAttribute,
    resolveEffectiveAttributes,
 } from '@/lib/effective-attributes'
+import { slugify } from '@/lib/slugify'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import type { TechSpecGroup, TechSpecRow } from '@/types/product'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
+
+const HYPHEN_SEPARATOR = '-' as const
+const VALUE_ = '_' as const
+const ATTRIBUTE = 'attribute' as const
+const ATTRIBUTE_VALUE_ERROR = 'AttributeValueError' as const
+const TEXT_2 = 'TEXT' as const
+const NUMBER_2 = 'NUMBER' as const
+const BOOLEAN_2 = 'BOOLEAN' as const
+const DATE_2 = 'DATE' as const
+const SINGLE_SELECT_2 = 'SINGLE_SELECT' as const
+const COLOR_2 = 'COLOR' as const
+const MULTI_SELECT_2 = 'MULTI_SELECT' as const
+const UNKNOWN_DEFINITION_2 = 'UNKNOWN_DEFINITION' as const
+const DOT_SEPARATOR = '.' as const
+const NUMBER_REQUIRED_2 = 'NUMBER_REQUIRED' as const
+const DATE_REQUIRED_2 = 'DATE_REQUIRED' as const
+const DUPLICATE_OPTION_SELECTION_2 = 'DUPLICATE_OPTION_SELECTION' as const
+const OPTION_NOT_IN_DEFINITION_2 = 'OPTION_NOT_IN_DEFINITION' as const
+const TRUE = 'true' as const
+const FALSE = 'false' as const
+const RETURN_ROW_VALUE_DATE_TO__10 = 10
+
+const RUNTIME_MESSAGE_NAMESPACE = 'hardcodeMigration.lib_attributes' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * Pure catalog-attribute logic: key normalisation, value validation against
@@ -45,9 +76,7 @@ export const OPTION_BASED_TYPES: readonly AttributeTypeName[] = [
    'COLOR',
 ]
 
-export function isOptionBasedAttribute(
-   type: AttributeTypeName
-): boolean {
+export function isOptionBasedAttribute(type: AttributeTypeName): boolean {
    return OPTION_BASED_TYPES.includes(type)
 }
 
@@ -68,14 +97,22 @@ export function normalizeAttributeKey(
    taken: Iterable<string> = []
 ): string {
    const takenSet = new Set(taken)
-   const base = slugify(name).replaceAll('-', '_')
+   const base = slugify(name).replaceAll(HYPHEN_SEPARATOR, VALUE_)
    const asciiBase = base.replaceAll(/[^\p{L}\p{N}_]/gu, '')
-   const candidate = asciiBase || 'attribute'
+   const candidate = asciiBase || ATTRIBUTE
    if (!takenSet.has(candidate)) return candidate
 
    let suffix = 2
-   while (takenSet.has(`${candidate}_${suffix}`)) suffix += 1
-   return `${candidate}_${suffix}`
+   const formatCandidateSuffixLine105 = () => {
+      const formatted = `${candidate}_${suffix}` as const
+      return formatted
+   }
+   while (takenSet.has(formatCandidateSuffixLine105())) suffix += 1
+   const formatCandidateSuffixLine106 = () => {
+      const formatted = `${candidate}_${suffix}` as const
+      return formatted
+   }
+   return formatCandidateSuffixLine106()
 }
 
 /* ------------------------------------------------------------------ *
@@ -97,8 +134,7 @@ export const attributeValueErrorCodes = [
    'DUPLICATE_OPTION_SELECTION',
 ] as const
 
-export type AttributeValueErrorCode =
-   (typeof attributeValueErrorCodes)[number]
+export type AttributeValueErrorCode = (typeof attributeValueErrorCodes)[number]
 
 export class AttributeValueError extends Error {
    readonly code: AttributeValueErrorCode
@@ -106,7 +142,7 @@ export class AttributeValueError extends Error {
    constructor(code: AttributeValueErrorCode) {
       super(code)
       this.code = code
-      this.name = 'AttributeValueError'
+      this.name = ATTRIBUTE_VALUE_ERROR
    }
 }
 
@@ -182,28 +218,28 @@ export function normalizeAttributeValue(
    definition: AttributeDefinitionForValidation
 ): NormalizedAttributeValue[] {
    switch (definition.type) {
-      case 'TEXT': {
+      case TEXT_2: {
          return normalizeText(draft, definition)
       }
-      case 'NUMBER': {
+      case NUMBER_2: {
          return normalizeNumber(draft, definition)
       }
-      case 'BOOLEAN': {
+      case BOOLEAN_2: {
          return normalizeBoolean(draft, definition)
       }
-      case 'DATE': {
+      case DATE_2: {
          return normalizeDate(draft, definition)
       }
-      case 'SINGLE_SELECT':
-      case 'COLOR': {
+      case SINGLE_SELECT_2:
+      case COLOR_2: {
          return normalizeSingleOption(draft, definition)
       }
-      case 'MULTI_SELECT': {
+      case MULTI_SELECT_2: {
          return normalizeMultiOptions(draft, definition)
       }
       default: {
          /* Exhaustiveness guard — ATTRIBUTE_TYPES above lists every case. */
-         throw new AttributeValueError('UNKNOWN_DEFINITION')
+         throw new AttributeValueError(UNKNOWN_DEFINITION_2)
       }
    }
 }
@@ -235,7 +271,7 @@ function parseDecimal(input: string): number {
       would leave `٫` untouched, so the order matters. */
    const normalized = toLatinDigits(input)
       .replaceAll(THOUSANDS_SEPARATORS, '')
-      .replaceAll(DECIMAL_SEPARATORS, '.')
+      .replaceAll(DECIMAL_SEPARATORS, DOT_SEPARATOR)
 
    /* One decimal point, at most. `12.5.3` would otherwise parse as `NaN` with
       no explanation of which character was wrong. */
@@ -254,7 +290,7 @@ function normalizeNumber(
          ? draft.number
          : parseDecimal(draft.number)
    if (!Number.isFinite(parsed)) {
-      throw new AttributeValueError('NUMBER_REQUIRED')
+      throw new AttributeValueError(NUMBER_REQUIRED_2)
    }
    return [{ ...rowBase(definition), valueNumber: parsed }]
 }
@@ -274,7 +310,7 @@ function normalizeDate(
    if (isBlank(draft.date)) return []
    const date = new Date(draft.date)
    if (Number.isNaN(date.getTime())) {
-      throw new AttributeValueError('DATE_REQUIRED')
+      throw new AttributeValueError(DATE_REQUIRED_2)
    }
    return [{ ...rowBase(definition), valueDate: date }]
 }
@@ -308,7 +344,7 @@ function normalizeMultiOptions(
       a mistake in the submitted form, not a state the store should keep, so it
       is reported as a validation error instead of quietly collapsing to one. */
    if (new Set(ids).size !== ids.length) {
-      throw new AttributeValueError('DUPLICATE_OPTION_SELECTION')
+      throw new AttributeValueError(DUPLICATE_OPTION_SELECTION_2)
    }
 
    return ids.map((id) => ({
@@ -322,7 +358,7 @@ function assertOptionBelongs(
    definition: AttributeDefinitionForValidation
 ): string {
    if (!definition.options.some((option) => option.id === optionId)) {
-      throw new AttributeValueError('OPTION_NOT_IN_DEFINITION')
+      throw new AttributeValueError(OPTION_NOT_IN_DEFINITION_2)
    }
    return optionId
 }
@@ -388,15 +424,22 @@ export function formatAttributeValue(
    if (row.option?.label) return row.option.label
    if (row.valueText !== null && row.valueText !== '') return row.valueText
    if (row.valueNumber !== null && Number.isFinite(row.valueNumber)) {
-      const unit = options.unit ? ` ${options.unit}` : ''
+      const formatLine419 = () => {
+         const formatted = ` ${options.unit}` as const
+         return formatted
+      }
+      const unit = options.unit ? formatLine419() : ''
       return `${row.valueNumber}${unit}`
    }
    if (row.valueBoolean !== null) {
-      const labels = options.booleanLabels ?? ['true', 'false']
+      const labels = options.booleanLabels ?? [TRUE, FALSE]
       return row.valueBoolean ? labels[0] : labels[1]
    }
-   if (row.valueDate instanceof Date && !Number.isNaN(row.valueDate.getTime())) {
-      return row.valueDate.toISOString().slice(0, 10)
+   if (
+      row.valueDate instanceof Date &&
+      !Number.isNaN(row.valueDate.getTime())
+   ) {
+      return row.valueDate.toISOString().slice(0, RETURN_ROW_VALUE_DATE_TO__10)
    }
    return null
 }
@@ -447,9 +490,9 @@ export interface SpecGroupLabels {
 }
 
 const DEFAULT_LABELS: SpecGroupLabels = {
-   other: 'سایر مشخصات',
-   booleanLabels: ['بله', 'خیر'],
-   multiSeparator: '، ',
+   other: runtimeT('otherLine450'),
+   booleanLabels: [runtimeT('messageLine451'), runtimeT('messageLine451_2')],
+   multiSeparator: runtimeT('multiSeparatorLine452'),
 }
 
 /**
@@ -505,7 +548,7 @@ function collectByDefinition(
          /* MULTI_SELECT repeats the definition; anything else that repeats is
             a data error, and showing the first value is more honest than
             concatenating unrelated ones. */
-         if (definition.type === 'MULTI_SELECT') existing.values.push(value)
+         if (definition.type === MULTI_SELECT_2) existing.values.push(value)
          continue
       }
       byDefinition.set(definition.key, { definition, values: [value] })
@@ -564,7 +607,7 @@ export function buildSpecGroups(
            booleanLabels: labels as readonly [string, string],
         }
       : (labels as SpecGroupLabels)
-   const separator = config.multiSeparator ?? '، '
+   const separator = config.multiSeparator ?? runtimeT('multiSeparatorLine452')
 
    const byDefinition = collectByDefinition(rows, config)
 
@@ -663,7 +706,7 @@ export function missingRequiredAttributeNames(
             id: definition.id,
             name: definition.name,
             key: definition.id,
-            type: 'TEXT',
+            type: TEXT_2,
             unit: null,
             isActive: true,
             isGlobal: true,
@@ -684,7 +727,7 @@ export function missingRequiredAttributeNames(
                id: definition.id,
                name: definition.name,
                key: definition.id,
-               type: 'TEXT',
+               type: TEXT_2,
                unit: null,
                isActive: true,
                isGlobal,

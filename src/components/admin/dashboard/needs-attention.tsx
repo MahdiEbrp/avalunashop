@@ -1,17 +1,28 @@
 import type { AttentionCounts } from '@/actions/get-admin-dashboard-overview'
 import { SectionError } from '@/components/admin/dashboard/section-error'
-import type { Settled } from '@/lib/settle'
 import { toFaDigits } from '@/lib/dashboard-range'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import type { Settled } from '@/lib/settle'
 import {
    CheckCircle2,
    CircleAlert,
    Hourglass,
+   type LucideIcon,
    Package,
    Truck,
-   type LucideIcon,
 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
+
+const CONTRACT_SECTION = 'section' as const
+const RETRY_TRANSLATION_KEY = 'retry' as const
+const CONTRACT_PENDING = 'pending' as const
+const ROUTE_ADMIN_ORDERS_PATH = '/admin/orders' as const
+const CONTRACT_DELAYED = 'delayed' as const
+const CONTRACT_FAILED_PAYMENTS = 'failed-payments' as const
+const ROUTE_ADMIN_PAYMENTS_PATH = '/admin/payments' as const
+const CONTRACT_LOW_STOCK = 'low-stock' as const
+const ROUTE_ADMIN_PRODUCTS_PATH = '/admin/products' as const
 
 interface AttentionChip {
    key: string
@@ -29,15 +40,15 @@ interface AttentionChip {
 export const NeedsAttention = ({
    result,
 }: Readonly<{ result: Settled<AttentionCounts> }>) => {
-   const t = useTranslations('adminDashboard.attention')
-   const tErrors = useTranslations('adminDashboard.errors')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminDashboard_attention)
+   const tErrors = useTranslations(MESSAGE_NAMESPACE.adminDashboard_errors)
 
    if (!result.ok) {
       return (
          <div className="rounded-md border border-border bg-card px-4 py-2.5">
             <SectionError
-               title={tErrors('section')}
-               retryLabel={tErrors('retry')}
+               title={tErrors(CONTRACT_SECTION)}
+               retryLabel={tErrors(RETRY_TRANSLATION_KEY)}
             />
          </div>
       )
@@ -46,31 +57,31 @@ export const NeedsAttention = ({
    const counts = result.data
    const chips: AttentionChip[] = [
       {
-         key: 'pending',
+         key: CONTRACT_PENDING,
          count: counts.pendingProcessing,
          label: t('pendingProcessing'),
-         href: '/admin/orders',
+         href: ROUTE_ADMIN_ORDERS_PATH,
          icon: Hourglass,
       },
       {
-         key: 'delayed',
+         key: CONTRACT_DELAYED,
          count: counts.delayedShipments,
          label: t('delayedShipments'),
-         href: '/admin/orders',
+         href: ROUTE_ADMIN_ORDERS_PATH,
          icon: Truck,
       },
       {
-         key: 'failed-payments',
+         key: CONTRACT_FAILED_PAYMENTS,
          count: counts.failedPayments,
          label: t('failedPayments'),
-         href: '/admin/payments',
+         href: ROUTE_ADMIN_PAYMENTS_PATH,
          icon: CircleAlert,
       },
       {
-         key: 'low-stock',
+         key: CONTRACT_LOW_STOCK,
          count: counts.lowStockProducts,
          label: t('lowStock'),
-         href: '/admin/products',
+         href: ROUTE_ADMIN_PRODUCTS_PATH,
          icon: Package,
       },
    ].filter((chip) => chip.count > 0)

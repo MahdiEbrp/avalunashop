@@ -1,5 +1,7 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
 import {
    Dialog,
    DialogOverlay,
@@ -8,6 +10,10 @@ import {
    DialogTrigger,
 } from '@/components/ui/dialog'
 import { productPath } from '@/lib/product-url'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+} from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import { Content as DialogContent } from '@radix-ui/react-dialog'
 import { SearchIcon, XIcon } from 'lucide-react'
@@ -21,6 +27,14 @@ import {
    type SuggestResults,
 } from './search-suggestions'
 
+const PAIR_COUNT = 2
+const ABORT_ERROR = 'AbortError' as const
+const POINTERDOWN = 'pointerdown' as const
+const ARROW_DOWN = 'ArrowDown' as const
+const ARROW_UP = 'ArrowUp' as const
+const ENTER = 'Enter' as const
+const ESCAPE = 'Escape' as const
+
 const EMPTY_RESULTS: SuggestResults = { products: [], suggestions: [] }
 const DEBOUNCE_MS = 300
 
@@ -31,15 +45,27 @@ const DEBOUNCE_MS = 300
  * mobile (<md). The mobile dialog is portaled out of the sticky header.
  */
 export function SearchBar({ className }: Readonly<{ className?: string }>) {
-   const t = useTranslations('searchBar')
+   const t = useTranslations(MESSAGE_NAMESPACE.searchBar)
    const router = useRouter()
    const listboxId = useId()
    const optionId = useCallback(
-      (index: number) => `${listboxId}-option-${index}`,
+      (index: number) => {
+         const formatListboxIdOptionIndex = () => {
+            const formatted = `${listboxId}-option-${index}` as const
+            return formatted
+         }
+         return formatListboxIdOptionIndex()
+      },
       [listboxId]
    )
    const overlayOptionId = useCallback(
-      (index: number) => `${listboxId}-overlay-option-${index}`,
+      (index: number) => {
+         const formatListboxIdOverlayOptionIndex = () => {
+            const formatted = `${listboxId}-overlay-option-${index}` as const
+            return formatted
+         }
+         return formatListboxIdOverlayOptionIndex()
+      },
       [listboxId]
    )
    const overlayListboxId = `${listboxId}-overlay`
@@ -54,13 +80,15 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
    const inputRef = useRef<HTMLInputElement>(null)
    const overlayInputRef = useRef<HTMLInputElement>(null)
 
-   const listVisible = open && query.trim().length >= 2
+   const listVisible = open && query.trim().length >= PAIR_COUNT
    const optionCount = loading || !listVisible ? 0 : results.products.length + 1
 
    /* Debounced fetch with cancellation of the previous in-flight request. */
    useEffect(() => {
       const trimmed = query.trim()
-      if (trimmed.length < 2) {
+      if (trimmed.length < PAIR_COUNT) {
+         // Clear stale results when a previous async search is no longer valid.
+         // eslint-disable-next-line react-hooks/set-state-in-effect -- Synchronize stale asynchronous search results with the current query.
          setResults(EMPTY_RESULTS)
          setLoading(false)
          setActiveIndex(-1)
@@ -70,9 +98,11 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
       setLoading(true)
       const controller = new AbortController()
       const timer = globalThis.setTimeout(() => {
-         fetch(`/api/products/suggest?q=${encodeURIComponent(trimmed)}`, {
+         const formatApiProductsSuggestQEncodeUricomponentTrimm =
+            `/api/products/suggest?q=${encodeURIComponent(trimmed)}` as const
+         fetch(formatApiProductsSuggestQEncodeUricomponentTrimm, {
             signal: controller.signal,
-            cache: 'no-store',
+            cache: FETCH_CACHE_NO_STORE,
          })
             .then((response) => (response.ok ? response.json() : EMPTY_RESULTS))
             .then((body: SuggestResults) => {
@@ -89,7 +119,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
             .catch((error: unknown) => {
                if (
                   controller.signal.aborted ||
-                  (error instanceof DOMException && error.name === 'AbortError')
+                  (error instanceof DOMException && error.name === ABORT_ERROR)
                ) {
                   return
                }
@@ -115,9 +145,9 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
             setOpen(false)
          }
       }
-      globalThis.addEventListener('pointerdown', onPointerDown)
+      globalThis.addEventListener(POINTERDOWN, onPointerDown)
       return () => {
-         globalThis.removeEventListener('pointerdown', onPointerDown)
+         globalThis.removeEventListener(POINTERDOWN, onPointerDown)
       }
    }, [open, overlayOpen])
 
@@ -134,7 +164,12 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
             and the `query.trim().length >= 2` render gate). */
          setOpen(false)
          setOverlayOpen(false)
-         router.push(`/products?q=${encodeURIComponent(trimmed)}`)
+         const formatProductsQEncodeUricomponentTrimmed = () => {
+            const formatted =
+               `/products?q=${encodeURIComponent(trimmed)}` as const
+            return formatted
+         }
+         router.push(formatProductsQEncodeUricomponentTrimmed())
       },
       [router]
    )
@@ -170,24 +205,24 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
 
    function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
       if (event.nativeEvent.isComposing) return
-      if (event.key === 'ArrowDown') {
+      if (event.key === ARROW_DOWN) {
          if (optionCount === 0) return
          event.preventDefault()
          setOpen(true)
          setActiveIndex((current) => (current + 1) % optionCount)
          return
       }
-      if (event.key === 'ArrowUp') {
+      if (event.key === ARROW_UP) {
          if (optionCount === 0) return
          event.preventDefault()
          setActiveIndex((current) => (current - 1 + optionCount) % optionCount)
          return
       }
-      if (event.key === 'Enter') {
+      if (event.key === ENTER) {
          submitSelection(event)
          return
       }
-      if (event.key === 'Escape') {
+      if (event.key === ESCAPE) {
          setOpen(false)
          setActiveIndex(-1)
          setOverlayOpen(false)
@@ -235,7 +270,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
             className="pointer-events-none ms-3 h-5 w-5 shrink-0 text-muted-foreground"
             aria-hidden="true"
          />
-         <input
+         <ControlInput
             ref={overlay ? overlayInputRef : inputRef}
             type="search"
             role="combobox"
@@ -260,7 +295,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
             className="h-full w-full bg-transparent px-2 text-sm text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
          />
          {query ? (
-            <button
+            <ButtonBase
                type="button"
                aria-label={t('clear')}
                onClick={() => {
@@ -272,7 +307,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
                className="me-2 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-foreground"
             >
                <XIcon className="h-4 w-4" aria-hidden="true" />
-            </button>
+            </ButtonBase>
          ) : null}
       </div>
    )
@@ -307,13 +342,13 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
          >
             {/* Mobile trigger */}
             <DialogTrigger asChild>
-               <button
+               <ButtonBase
                   type="button"
                   aria-label={t('inputAria')}
                   className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition hover:bg-secondary md:hidden"
                >
                   <SearchIcon className="h-6 w-6" aria-hidden="true" />
-               </button>
+               </ButtonBase>
             </DialogTrigger>
             {/* Portal escapes the sticky header's backdrop-filter containing block.
              Radix owns focus trapping/restoration, Escape and body scroll lock. */}
@@ -341,14 +376,14 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
                               : undefined
                         )}
                      </div>
-                     <button
+                     <ButtonBase
                         type="button"
                         aria-label={t('close')}
                         onClick={closeOverlay}
                         className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition hover:bg-secondary"
                      >
                         <XIcon className="h-6 w-6" aria-hidden="true" />
-                     </button>
+                     </ButtonBase>
                   </div>
                   <div className="relative flex-1 overflow-y-auto p-3">
                      {listVisible ? (

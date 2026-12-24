@@ -19,10 +19,14 @@
    from `process.cwd()`. The paths are built, which the filesystem rule flags by
    design; the walk never leaves the repository. */
 /* eslint-disable security/detect-non-literal-fs-filename -- repository-local walk */
-import { readdir, readFile } from 'node:fs/promises'
+import {
+   ROLE_MATRIX,
+   SECTIONS,
+   SYSTEM_ROLE_IDS,
+   hasPermission,
+} from '@/lib/permissions'
+import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
-
-import { ROLE_MATRIX, SECTIONS, SYSTEM_ROLE_IDS, hasPermission } from '@/lib/permissions'
 
 const ADMIN_API = path.join(process.cwd(), 'src/app/api/admin')
 
@@ -34,19 +38,31 @@ async function routeFiles(dir = ADMIN_API): Promise<string[]> {
    for (const entry of entries) {
       const full = path.join(dir, entry.name)
       if (entry.isDirectory()) found.push(...(await routeFiles(full)))
-      else if (entry.name === 'route.ts') found.push(path.relative(ADMIN_API, full))
+      else if (entry.name === 'route.ts')
+         found.push(path.relative(ADMIN_API, full))
    }
 
    return found
 }
 
 /** The (section, level) pairs a route guards on. */
+function resolveGuardToken(value: string, constants: Map<string, string>) {
+   return value.startsWith("'") ? value.slice(1, -1) : constants.get(value)
+}
+
 function guardsIn(source: string): { section: string; level: string }[] {
-   const pattern = /requirePermission\(\s*\w+\s*,\s*'([a-z-]+)'\s*,\s*'(read|write)'/g
-   return [...source.matchAll(pattern)].map((match) => ({
-      section: match[1],
-      level: match[2],
-   }))
+   const constants = new Map(
+      [...source.matchAll(/const\s+(\w+)\s*=\s*'([a-z-]+)'\s+as const/g)].map(
+         ([, name, value]) => [name, value]
+      )
+   )
+   const pattern =
+      /requirePermission\(\s*\w+\s*,\s*(\w+|'[a-z-]+')\s*,\s*(\w+|'read'|'write')/g
+   return [...source.matchAll(pattern)].flatMap((match) => {
+      const section = resolveGuardToken(match[1], constants)
+      const level = resolveGuardToken(match[2], constants)
+      return section && level ? [{ section, level }] : []
+   })
 }
 
 describe('the permission matrix', () => {
@@ -89,7 +105,9 @@ describe('the permission matrix', () => {
          administrator and the screen would look broken rather than forbidden. */
       const unreachable = SECTIONS.filter(
          (section) =>
-            !SYSTEM_ROLE_IDS.some((roleId) => hasPermission([roleId], section, 'write'))
+            !SYSTEM_ROLE_IDS.some((roleId) =>
+               hasPermission([roleId], section, 'write')
+            )
       )
 
       expect(unreachable).toEqual([])
@@ -110,7 +128,9 @@ describe('the permission matrix', () => {
          answer against, asserted directly: a missing entry here would be a
          route that opens for the wrong person. */
       const granted = ROLE_MATRIX.support ?? {}
-      const denied = SECTIONS.filter((section) => !hasPermission(['support'], section, 'read'))
+      const denied = SECTIONS.filter(
+         (section) => !hasPermission(['support'], section, 'read')
+      )
 
       for (const section of denied) {
          expect(granted[section]).toBeUndefined()

@@ -1,7 +1,19 @@
 import { addressFieldIssues, addressInputSchema } from '@/lib/address'
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
+
+const UNAUTHORIZED = 'Unauthorized' as const
+const ADDRESS_ID_IS_REQUIRED = 'addressId is required' as const
+const ADDRESS_NOT_FOUND_2 = 'ADDRESS_NOT_FOUND' as const
+const X_USER_ID = 'X-USER-ID' as const
+const PRIVATE_NO_STORE = 'private, no-store' as const
+const ADDRESS_GET_2 = '[ADDRESS_GET]' as const
+const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+const INVALID_ADDRESS_2 = 'INVALID_ADDRESS' as const
+const ADDRESS_PATCH_2 = '[ADDRESS_PATCH]' as const
+const ADDRESS_DELETE_2 = '[ADDRESS_DELETE]' as const
 
 /**
  * One saved address, scoped to its owner.
@@ -17,18 +29,15 @@ import { NextResponse } from 'next/server'
 type RouteContext = Readonly<{ params: Promise<{ addressId: string }> }>
 
 function unauthorized() {
-   return new NextResponse('Unauthorized', { status: 401 })
+   return new NextResponse(UNAUTHORIZED, { status: 401 })
 }
 
 function missingAddressId() {
-   return new NextResponse('addressId is required', { status: 400 })
+   return new NextResponse(ADDRESS_ID_IS_REQUIRED, { status: 400 })
 }
 
 function notFound() {
-   return NextResponse.json(
-      { message: 'ADDRESS_NOT_FOUND' },
-      { status: 404 }
-   )
+   return NextResponse.json({ message: ADDRESS_NOT_FOUND_2 }, { status: 404 })
 }
 
 async function readBody(req: Request) {
@@ -43,7 +52,7 @@ export async function GET(req: Request, { params }: RouteContext) {
    const { addressId } = await params
 
    try {
-      const userId = req.headers.get('X-USER-ID')
+      const userId = req.headers.get(X_USER_ID)
 
       if (!userId) return unauthorized()
       if (!addressId) return missingAddressId()
@@ -56,19 +65,19 @@ export async function GET(req: Request, { params }: RouteContext) {
       if (!address) return notFound()
 
       return NextResponse.json(address, {
-         headers: { 'Cache-Control': 'private, no-store' },
+         headers: { 'Cache-Control': PRIVATE_NO_STORE },
       })
    } catch (error) {
-      console.error('[ADDRESS_GET]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      console.error(ADDRESS_GET_2, error)
+      return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
    }
 }
 
-export async function PATCH(req: Request, { params }: RouteContext) {
+async function PATCHImpl(req: Request, { params }: RouteContext) {
    const { addressId } = await params
 
    try {
-      const userId = req.headers.get('X-USER-ID')
+      const userId = req.headers.get(X_USER_ID)
       if (!userId) return unauthorized()
       if (!addressId) return missingAddressId()
 
@@ -78,7 +87,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
       const body = await readBody(req)
       if (!body.ok) {
          return NextResponse.json(
-            { message: 'INVALID_ADDRESS' },
+            { message: INVALID_ADDRESS_2 },
             { status: 400 }
          )
       }
@@ -87,7 +96,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
       if (!parsed.success) {
          return NextResponse.json(
             {
-               message: 'INVALID_ADDRESS',
+               message: INVALID_ADDRESS_2,
                fields: addressFieldIssues(parsed.error.issues),
             },
             { status: 400 }
@@ -107,21 +116,21 @@ export async function PATCH(req: Request, { params }: RouteContext) {
       })
 
       return NextResponse.json(address, {
-         headers: { 'Cache-Control': 'private, no-store' },
+         headers: { 'Cache-Control': PRIVATE_NO_STORE },
       })
    } catch (error) {
       /* Validation happens above; anything thrown here is a database fault, so
          it must surface as a 500 rather than a client-side 400. */
-      console.error('[ADDRESS_PATCH]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      console.error(ADDRESS_PATCH_2, error)
+      return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
    }
 }
 
-export async function DELETE(req: Request, { params }: RouteContext) {
+async function DELETEImpl(req: Request, { params }: RouteContext) {
    const { addressId } = await params
 
    try {
-      const userId = req.headers.get('X-USER-ID')
+      const userId = req.headers.get(X_USER_ID)
       if (!userId) return unauthorized()
       if (!addressId) return missingAddressId()
 
@@ -137,7 +146,10 @@ export async function DELETE(req: Request, { params }: RouteContext) {
 
       return NextResponse.json({ deleted: true })
    } catch (error) {
-      console.error('[ADDRESS_DELETE]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      console.error(ADDRESS_DELETE_2, error)
+      return new NextResponse(INTERNAL_ERROR_MESSAGE, { status: 500 })
    }
 }
+
+export const PATCH = withBrowserMutationReceipt(PATCHImpl)
+export const DELETE = withBrowserMutationReceipt(DELETEImpl)

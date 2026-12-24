@@ -218,7 +218,7 @@ export async function createCheckoutOrder({ cookie, productId, userEmail }) {
    const order = await req('/api/orders', {
       method: 'POST',
       cookie,
-      body: { addressId: address.json.id },
+      body: { addressId: address.json.id, idempotencyKey: crypto.randomUUID() },
    })
    check(
       'bootstrap: checkout creates an order',

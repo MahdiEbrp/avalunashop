@@ -5,10 +5,22 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { format } from 'date-fns-jalali'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
+
+const REFUND_COMPLETED = 'RefundCompleted' as const
+const PP_DATE_FORMAT_NEW_DATE_RE = 'PP' as const
+const DENIED = 'Denied' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const HTTP_CONFLICT_STATUS = 409
+const LIMIT_5 = 5
 
 /** Orders in these states are past the point of no return for a refund request. */
 const REFUNDABLE_STATUSES = new Set(['Processing', 'Shipped', 'Delivered'])
@@ -35,7 +47,7 @@ interface RefundSectionProps {
    onChanged: () => void
 }
 
-const money = new Intl.NumberFormat('fa-IR')
+const money = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /**
  * Customer-facing refund request and status.
@@ -52,7 +64,7 @@ export function RefundSection({
    order,
    onChanged,
 }: Readonly<RefundSectionProps>) {
-   const t = useTranslations('refund')
+   const t = useTranslations(MESSAGE_NAMESPACE.refund)
    const [reason, setReason] = useState('')
    const [submitting, setSubmitting] = useState(false)
    const [error, setError] = useState('')
@@ -69,21 +81,27 @@ export function RefundSection({
          date to quote, which is why this uses its own copy. */
       if (!refund) return t('statusDeniedNoRequest')
 
-      if (order.status === 'RefundCompleted') {
+      if (order.status === REFUND_COMPLETED) {
          return t('statusCompleted', {
             amount: money.format(refund.amount),
-            date: format(new Date(refund.createdAt), 'PP'),
+            date: format(
+               new Date(refund.createdAt),
+               PP_DATE_FORMAT_NEW_DATE_RE
+            ),
          })
       }
-      if (order.status === 'Denied') {
+      if (order.status === DENIED) {
          return t('statusDenied', {
-            date: format(new Date(refund.createdAt), 'PP'),
+            date: format(
+               new Date(refund.createdAt),
+               PP_DATE_FORMAT_NEW_DATE_RE
+            ),
          })
       }
 
       return t('statusPending', {
          amount: money.format(refund.amount),
-         date: format(new Date(refund.createdAt), 'PP'),
+         date: format(new Date(refund.createdAt), PP_DATE_FORMAT_NEW_DATE_RE),
       })
    }
 
@@ -92,16 +110,21 @@ export function RefundSection({
       setError('')
 
       try {
+         const formatApiOrdersEncodeUricomponentOrderIdRefund = () => {
+            const formatted =
+               `/api/orders/${encodeURIComponent(order.id)}/refund` as const
+            return formatted
+         }
          const response = await fetch(
-            `/api/orders/${encodeURIComponent(order.id)}/refund`,
+            formatApiOrdersEncodeUricomponentOrderIdRefund(),
             {
-               method: 'POST',
-               headers: { 'Content-Type': 'application/json' },
+               method: HTTP_POST_METHOD,
+               headers: { 'Content-Type': JSON_CONTENT_TYPE },
                body: JSON.stringify({ reason: reason.trim() }),
             }
          )
 
-         if (response.status === 409) {
+         if (response.status === HTTP_CONFLICT_STATUS) {
             setError(t('errAlreadyRequested'))
             return
          }
@@ -175,7 +198,7 @@ export function RefundSection({
                      </p>
                   ) : null}
                   <Button
-                     disabled={submitting || reason.trim().length < 5}
+                     disabled={submitting || reason.trim().length < LIMIT_5}
                      onClick={() => {
                         void submitRefund()
                      }}

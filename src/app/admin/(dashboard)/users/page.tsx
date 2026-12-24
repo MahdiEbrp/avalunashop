@@ -15,6 +15,10 @@ import {
 import { hasPermission, isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import {
    ShieldCheckIcon,
    UserRoundIcon,
    UserRoundXIcon,
@@ -28,6 +32,23 @@ import { UsersFilters } from './components/filters'
 import { NewUserButton } from './components/new-user-button'
 import { SegmentTabs } from './components/segment-tabs'
 import { UsersTable } from './components/table'
+
+const USER_ID_HEADER = 'x-user-id' as const
+const CONTRACT_USERS = 'users' as const
+const WRITE_ACCESS = 'write' as const
+const CONTRACT_OWNER = 'owner' as const
+const CONTRACT_CUSTOMER = 'customer' as const
+const CONTRACT_TOTAL = 'total' as const
+const CONTRACT_CUSTOMERS = 'customers' as const
+const CONTRACT_OWNERS = 'owners' as const
+const CONTRACT_BANNED = 'banned' as const
+const STATUS_WARNING = 'warning' as const
+const CONTRACT_XLSX = 'xlsx' as const
+const CONTRACT_CSV_SEMICOLON = 'csv-semicolon' as const
+const CONTRACT_CSV = 'csv' as const
+const CONTRACT_ALL = 'all' as const
+const PREVIOUS_TRANSLATION_KEY = 'previous' as const
+const NEXT_TRANSLATION_KEY = 'next' as const
 
 export const dynamic = 'force-dynamic'
 export default async function UsersPage({
@@ -51,8 +72,8 @@ export default async function UsersPage({
       total,
       rows,
    ] = await Promise.all([
-      getTranslations('adminUsers'),
-      getTranslations('common'),
+      getTranslations(MESSAGE_NAMESPACE.adminUsers),
+      getTranslations(MESSAGE_NAMESPACE.common),
       headers(),
       prisma.user.count({ where: { roles: { none: {} } } }),
       prisma.user.count({ where: { roles: { some: {} } } }),
@@ -60,11 +81,11 @@ export default async function UsersPage({
       prisma.user.count({ where }),
       prisma.user.findMany(listArgs),
    ])
-   const currentAdmin = requestHeaders.get('x-user-id')
+   const currentAdmin = requestHeaders.get(USER_ID_HEADER)
    /* What the *reader* may do, decided once. The row menu renders only these;
       every link it produces still hits a route that re-checks. */
    const viewerRoles = currentAdmin ? await rolesOf(currentAdmin) : []
-   const canWrite = hasPermission(viewerRoles, 'users', 'write')
+   const canWrite = hasPermission(viewerRoles, CONTRACT_USERS, WRITE_ACCESS)
    const canErase = isPrimaryAdministrator(viewerRoles)
    /* The row's own actions. `view` needs only read, which the page already
       proved by rendering; the rest need `users` write. Erasing a customer is
@@ -79,7 +100,7 @@ export default async function UsersPage({
          `isCustomer`: an administrator may carry both labels (D4), and the
          install wizard's owner has `isCustomer: false`, so the flag alone
          would list them as a customer. */
-      type: user.roles.length > 0 ? ('owner' as const) : ('customer' as const),
+      type: user.roles.length > 0 ? CONTRACT_OWNER : CONTRACT_CUSTOMER,
       orders: user._count.orders,
       status: userStatusTone(user),
       canEdit: user.roles.length === 0 || user.id === currentAdmin,
@@ -93,7 +114,7 @@ export default async function UsersPage({
       }),
    }))
    const pages = Math.max(1, Math.ceil(total / USERS_PAGE_SIZE))
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    return (
       <div className="space-y-4 py-5 sm:py-6">
          <AdminPageHeader
@@ -103,33 +124,33 @@ export default async function UsersPage({
          <AdminStats
             items={[
                {
-                  id: 'total',
+                  id: CONTRACT_TOTAL,
                   label: t('statsTotal'),
                   value: nf.format(Number(totalUsers) + Number(totalAdmins)),
                   icon: UsersIcon,
                },
                {
-                  id: 'customers',
+                  id: CONTRACT_CUSTOMERS,
                   label: t('statsCustomers'),
                   value: nf.format(totalUsers),
                   icon: UserRoundIcon,
                },
                {
-                  id: 'owners',
+                  id: CONTRACT_OWNERS,
                   label: t('statsAdmins'),
                   value: nf.format(totalAdmins),
                   icon: ShieldCheckIcon,
                },
                {
-                  id: 'banned',
+                  id: CONTRACT_BANNED,
                   label: t('statsBanned'),
                   value: nf.format(banned),
-                  tone: 'warning',
+                  tone: STATUS_WARNING,
                   icon: UserRoundXIcon,
                },
             ]}
          />
-         <div className="flex justify-end gap-2">
+         <div className="flex flex-wrap justify-end gap-2 ps-1">
             {canWrite ? <NewUserButton canCreateAdmin={canErase} /> : null}
             <ExportMenu
                count={total}
@@ -139,11 +160,12 @@ export default async function UsersPage({
                }}
                endpoint="/api/admin/users/export"
                filename="users.csv"
+               formats={[CONTRACT_XLSX, CONTRACT_CSV_SEMICOLON, CONTRACT_CSV]}
                label={t('exportCsv', { count: nf.format(total) })}
             />
          </div>
          <SegmentTabs
-            active={query.type ?? 'all'}
+            active={query.type ?? CONTRACT_ALL}
             counts={{
                all: Number(totalUsers) + Number(totalAdmins),
                customers: totalUsers,
@@ -170,14 +192,14 @@ export default async function UsersPage({
                      className="rounded-lg border px-3 py-2"
                      href={usersPageUrl(params, query.page - 1)}
                   >
-                     {commonT('previous')}
+                     {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </Link>
                ) : (
                   <span
                      aria-disabled="true"
                      className="rounded-lg border px-3 py-2 text-muted-foreground/60"
                   >
-                     {commonT('previous')}
+                     {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </span>
                )}
                {query.page < pages ? (
@@ -185,14 +207,14 @@ export default async function UsersPage({
                      className="rounded-lg border px-3 py-2"
                      href={usersPageUrl(params, query.page + 1)}
                   >
-                     {commonT('next')}
+                     {commonT(NEXT_TRANSLATION_KEY)}
                   </Link>
                ) : (
                   <span
                      aria-disabled="true"
                      className="rounded-lg border px-3 py-2 text-muted-foreground/60"
                   >
-                     {commonT('next')}
+                     {commonT(NEXT_TRANSLATION_KEY)}
                   </span>
                )}
             </div>

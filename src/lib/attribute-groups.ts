@@ -1,6 +1,8 @@
 import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
 
+const CODE_ATTRIBUTE_GROUP_NOT_FOUND = 'ATTRIBUTE_GROUP_NOT_FOUND' as const
+
 /**
  * Shared validation for the `groupId` an attribute carries.
  *
@@ -24,7 +26,7 @@ export async function verifyGroupExists(
    if (group) return null
 
    return NextResponse.json(
-      { message: 'ATTRIBUTE_GROUP_NOT_FOUND' },
+      { message: CODE_ATTRIBUTE_GROUP_NOT_FOUND },
       { status: 422 }
    )
 }

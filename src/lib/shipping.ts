@@ -4,6 +4,27 @@ import type {
    CarrierCode as ShippingCarrierCodeName,
    ShippingCarrierProvider,
 } from '@/lib/providers/shipping-carrier'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
+
+const CARRIER_CALCULATED = 'CarrierCalculated' as const
+const FLAT_RATE = 'FlatRate' as const
+const PERSIAN_REGION_LOCALE = 'fa-IR' as const
+const CITY_NOT_SUPPORTED_2 = 'CITY_NOT_SUPPORTED' as const
+const CARRIER_QUOTE_UNAVAILABLE_2 = 'CARRIER_QUOTE_UNAVAILABLE' as const
+const FREE = 'Free' as const
+const FREE_ABOVE = 'FreeAbove' as const
+const PERCENT_SCALE = 100
+const FAKE = 'fake' as const
+const CARRIER_CITY_CODE_MISSING_2 = 'CARRIER_CITY_CODE_MISSING' as const
+
+const RUNTIME_MESSAGE_NAMESPACE = 'hardcodeMigration.lib_shipping' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 export type ShippingMethodType =
    'FlatRate' | 'Free' | 'FreeAbove' | 'CarrierCalculated'
@@ -19,7 +40,7 @@ export type EditableShippingMethodType = Exclude<
 export function editableMethodType(
    type: ShippingMethodType
 ): EditableShippingMethodType {
-   return type === 'CarrierCalculated' ? 'FlatRate' : type
+   return type === CARRIER_CALCULATED ? FLAT_RATE : type
 }
 
 export interface ShippingMethodQuoteInput {
@@ -47,11 +68,11 @@ export interface ShippingQuote {
    and both keyboards reach real users. Folding them (plus ZWNJ and tatweel)
    keeps "كرج" and "کرج" the same city. */
 const LETTER_FOLDS: readonly (readonly [RegExp, string])[] = [
-   [/[يیۍ]/g, 'ی'],
-   [/[كک]/g, 'ک'],
-   [/[أإآٱ]/g, 'ا'],
-   [/[ةۀ]/g, 'ه'],
-   [/ؤ/g, 'و'],
+   [/[يیۍ]/g, runtimeT('messageLine50')],
+   [/[كک]/g, runtimeT('messageLine51')],
+   [/[أإآٱ]/g, runtimeT('messageLine52')],
+   [/[ةۀ]/g, runtimeT('messageLine53')],
+   [/ؤ/g, runtimeT('messageLine54')],
    [/\u0640/g, ''],
    [/\u200C/g, ''],
 ]
@@ -86,7 +107,7 @@ export function normalizeCity(city?: string | null) {
    for (const [pattern, replacement] of LETTER_FOLDS)
       value = value.replaceAll(pattern, replacement)
 
-   return value.toLocaleLowerCase('fa-IR')
+   return value.toLocaleLowerCase(PERSIAN_REGION_LOCALE)
 }
 
 /**
@@ -144,7 +165,7 @@ export function quoteShipping(
       ((method.allowedCityIds?.length ?? 0) > 0 &&
          !method.allowedCityIds?.includes(location.cityId))
    ) {
-      return { available: false, amount: 0, reason: 'CITY_NOT_SUPPORTED' }
+      return { available: false, amount: 0, reason: CITY_NOT_SUPPORTED_2 }
    }
    if (
       method.allowedCities.length > 0 &&
@@ -152,24 +173,24 @@ export function quoteShipping(
          (allowed) => normalizeCity(allowed) === normalizeCity(city)
       )
    ) {
-      return { available: false, amount: 0, reason: 'CITY_NOT_SUPPORTED' }
+      return { available: false, amount: 0, reason: CITY_NOT_SUPPORTED_2 }
    }
 
-   if (method.type === 'CarrierCalculated') {
+   if (method.type === CARRIER_CALCULATED) {
       /* The synchronous quote cannot await a carrier. Callers that can await
          use `quoteShippingWithCarrier`; this branch stays for the ones that
          cannot, and it refuses rather than guessing a price. */
       return {
          available: false,
          amount: 0,
-         reason: 'CARRIER_QUOTE_UNAVAILABLE',
+         reason: CARRIER_QUOTE_UNAVAILABLE_2,
       }
    }
 
-   if (method.type === 'Free') return { available: true, amount: 0 }
+   if (method.type === FREE) return { available: true, amount: 0 }
 
    if (
-      method.type === 'FreeAbove' &&
+      method.type === FREE_ABOVE &&
       discountedSubtotal >= (method.freeAbove ?? Infinity)
    ) {
       return { available: true, amount: 0 }
@@ -194,11 +215,13 @@ export function calculateDiscountedSubtotal(
    )
    const productDiscount = Math.min(total, Math.max(0, rawProductDiscount))
    const afterProductDiscount = Math.max(0, total - productDiscount)
-   const percent = coupon ? Math.min(100, Math.max(0, coupon.percent)) : 0
+   const percent = coupon
+      ? Math.min(PERCENT_SCALE, Math.max(0, coupon.percent))
+      : 0
    const couponDiscount = coupon
       ? Math.min(
            afterProductDiscount,
-           roundToman(afterProductDiscount * (percent / 100)),
+           roundToman(afterProductDiscount * (percent / PERCENT_SCALE)),
            roundToman(coupon.maxDiscountAmount)
         )
       : 0
@@ -269,7 +292,7 @@ export async function quoteShippingWithCarrier(
       returned `CARRIER_QUOTE_UNAVAILABLE` on every call. City and subtotal rules
       still apply, so they are evaluated here rather than through
       `quoteShipping`. */
-   if (method.type !== 'CarrierCalculated') {
+   if (method.type !== CARRIER_CALCULATED) {
       return quoteShipping(method, city, discountedSubtotal)
    }
 
@@ -285,7 +308,7 @@ export async function quoteShippingWithCarrier(
       ((method.allowedCityIds?.length ?? 0) > 0 &&
          !method.allowedCityIds?.includes(location.cityId))
    ) {
-      return { available: false, amount: 0, reason: 'CITY_NOT_SUPPORTED' }
+      return { available: false, amount: 0, reason: CITY_NOT_SUPPORTED_2 }
    }
    if (
       method.allowedCities.length > 0 &&
@@ -293,7 +316,7 @@ export async function quoteShippingWithCarrier(
          (allowed) => normalizeCity(allowed) === normalizeCity(city)
       )
    ) {
-      return { available: false, amount: 0, reason: 'CITY_NOT_SUPPORTED' }
+      return { available: false, amount: 0, reason: CITY_NOT_SUPPORTED_2 }
    }
 
    /* A carrier method with no carrier is a row nothing can price. Refusing is
@@ -302,17 +325,17 @@ export async function quoteShippingWithCarrier(
       return {
          available: false,
          amount: 0,
-         reason: 'CARRIER_QUOTE_UNAVAILABLE',
+         reason: CARRIER_QUOTE_UNAVAILABLE_2,
       }
    }
 
    // Fake carriers are local test services; real carrier codes must be sourced.
    const code = method.carrierCityCode
-   if (method.carrier.provider.name !== 'fake' && !code)
+   if (method.carrier.provider.name !== FAKE && !code)
       return {
          available: false,
          amount: 0,
-         reason: 'CARRIER_CITY_CODE_MISSING',
+         reason: CARRIER_CITY_CODE_MISSING_2,
       }
    try {
       const quote = await method.carrier.provider.quote({
@@ -327,7 +350,7 @@ export async function quoteShippingWithCarrier(
       return {
          available: false,
          amount: 0,
-         reason: 'CARRIER_QUOTE_UNAVAILABLE',
+         reason: CARRIER_QUOTE_UNAVAILABLE_2,
       }
    }
 }

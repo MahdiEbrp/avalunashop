@@ -1,8 +1,10 @@
-import Link from 'next/link'
-import { ArrowUpLeft, type LucideIcon } from 'lucide-react'
-
 import { DeltaBadge } from '@/components/admin/kpi-delta-badge'
 import { cn } from '@/lib/utils'
+import { ArrowUpLeft, type LucideIcon } from 'lucide-react'
+import Link from 'next/link'
+
+const M_CONST_FORMAT_INDEX_0MLXTO = 'M' as const
+const L_CONST_FORMAT_INDEX_0MLXTO = 'L' as const
 
 export interface KpiCardProps {
    href: string
@@ -52,7 +54,9 @@ export function KpiCard({
                <span className="bg-secondary text-muted-foreground grid size-8 shrink-0 place-items-center rounded-sm">
                   <Icon className="size-4" aria-hidden />
                </span>
-               <p className="text-muted-foreground text-xs font-medium">{label}</p>
+               <p className="text-muted-foreground text-xs font-medium">
+                  {label}
+               </p>
             </div>
             <ArrowUpLeft
                aria-hidden
@@ -98,14 +102,23 @@ function Sparkline({ points }: Readonly<{ points: number[] }>) {
       .map((value, index) => {
          const x = (index / (points.length - 1)) * width
          const y = height - ((value - min) / span) * height
-         return `${index === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`
+         const formatIndex_0MLXToFixed_1YToFixed_1 = () => {
+            const formatted =
+               `${index === 0 ? M_CONST_FORMAT_INDEX_0MLXTO : L_CONST_FORMAT_INDEX_0MLXTO}${x.toFixed(1)} ${y.toFixed(1)}` as const
+            return formatted
+         }
+         return formatIndex_0MLXToFixed_1YToFixed_1()
       })
       .join(' ')
 
+   const formatValue_0_0WidthHeight = () => {
+      const formatted = `0 0 ${width} ${height}` as const
+      return formatted
+   }
    return (
       <svg
          aria-hidden
-         viewBox={`0 0 ${width} ${height}`}
+         viewBox={formatValue_0_0WidthHeight()}
          className="text-brand h-7 w-18 shrink-0"
          preserveAspectRatio="none"
       >

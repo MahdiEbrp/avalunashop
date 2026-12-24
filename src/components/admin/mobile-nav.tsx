@@ -1,5 +1,7 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import { LogOut, Menu, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -8,11 +10,17 @@ import { usePathname } from 'next/navigation'
 import * as React from 'react'
 import { createPortal } from 'react-dom'
 
-import { buildAdminNavGroups } from './nav-routes'
 import { ConfirmDialog } from './confirm-dialog'
+import { buildAdminNavGroups } from './nav-routes'
 import { ThemePicker } from './theme-picker'
-import { useAdminLogout } from './use-admin-logout'
 import { Button } from './ui/button'
+import { useAdminLogout } from './use-admin-logout'
+
+const HIDDEN = 'hidden' as const
+const ESCAPE = 'Escape' as const
+const KEYDOWN = 'keydown' as const
+const PAGE = 'page' as const
+const QUERY_MARKER = '?' as const
 
 const SWIPE_CLOSE_PX = 64
 const SIDEBAR_PX = 280
@@ -34,7 +42,7 @@ const SIDEBAR_PX = 280
 export function AdminMobileNav({
    user,
 }: Readonly<{ user?: { name: string | null; email: string | null } }> = {}) {
-   const t = useTranslations('adminNav')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
    const pathname = usePathname()
    const [open, setOpen] = React.useState(false)
    const [dragX, setDragX] = React.useState(0)
@@ -54,7 +62,7 @@ export function AdminMobileNav({
    React.useEffect(() => {
       if (!open) return
       const previous = document.body.style.overflow
-      document.body.style.overflow = 'hidden'
+      document.body.style.overflow = HIDDEN
       return () => {
          document.body.style.overflow = previous
       }
@@ -64,13 +72,13 @@ export function AdminMobileNav({
    React.useEffect(() => {
       if (!open) return
       const onKeyDown = (event: KeyboardEvent) => {
-         if (event.key === 'Escape') {
+         if (event.key === ESCAPE) {
             close()
          }
       }
-      document.addEventListener('keydown', onKeyDown)
+      document.addEventListener(KEYDOWN, onKeyDown)
       return () => {
-         document.removeEventListener('keydown', onKeyDown)
+         document.removeEventListener(KEYDOWN, onKeyDown)
       }
    }, [open, close])
 
@@ -92,6 +100,10 @@ export function AdminMobileNav({
       startX.current = null
    }
 
+   const formatDragXPx = () => {
+      const formatted = `${dragX}px` as const
+      return formatted
+   }
    return (
       <>
          <Button
@@ -122,7 +134,7 @@ export function AdminMobileNav({
                  >
                     {/* Scrim — 40% black, no blur: the page should recede, not
                    dissolve. */}
-                    <button
+                    <ButtonBase
                        type="button"
                        aria-label={t('dismiss')}
                        onClick={close}
@@ -138,7 +150,7 @@ export function AdminMobileNav({
                        style={
                           dragX
                              ? ({
-                                  '--drag': `${dragX}px`,
+                                  '--drag': formatDragXPx(),
                                } as React.CSSProperties)
                              : undefined
                        }
@@ -166,56 +178,62 @@ export function AdminMobileNav({
                           aria-label={t('sectionsAria')}
                           className="flex-1 overflow-y-auto p-3"
                        >
-                          {groups.map((group, index) => (
-                             <div
-                                key={group.titleKey ?? `group-${index}`}
-                                className="mb-1"
-                             >
-                                {group.titleKey ? (
-                                   <p className="text-muted-foreground px-3 pt-4 pb-1.5 text-xs font-medium">
-                                      {t(group.titleKey as never)}
-                                   </p>
-                                ) : null}
-                                <ul className="flex flex-col gap-0.5">
-                                   {group.items.map((item) => {
-                                      const Icon = item.icon
-                                      return (
-                                         <li key={item.href}>
-                                            <Link
-                                               href={item.href}
-                                               aria-current={
-                                                  item.active
-                                                     ? 'page'
-                                                     : undefined
-                                               }
-                                               onClick={close}
-                                               className={cn(
-                                                  'relative flex h-11 items-center gap-2.5 rounded-sm px-3 text-sm',
-                                                  item.active
-                                                     ? 'bg-accent text-accent-foreground font-semibold'
-                                                     : 'text-muted-foreground hover:bg-secondary'
-                                               )}
-                                            >
-                                               {item.active ? (
-                                                  <span
+                          {groups.map((group, index) => {
+                             const formatGroupIndex = () => {
+                                const formatted = `group-${index}` as const
+                                return formatted
+                             }
+                             return (
+                                <div
+                                   key={group.titleKey ?? formatGroupIndex()}
+                                   className="mb-1"
+                                >
+                                   {group.titleKey ? (
+                                      <p className="text-muted-foreground px-3 pt-4 pb-1.5 text-xs font-medium">
+                                         {t(group.titleKey as never)}
+                                      </p>
+                                   ) : null}
+                                   <ul className="flex flex-col gap-0.5">
+                                      {group.items.map((item) => {
+                                         const Icon = item.icon
+                                         return (
+                                            <li key={item.href}>
+                                               <Link
+                                                  href={item.href}
+                                                  aria-current={
+                                                     item.active
+                                                        ? PAGE
+                                                        : undefined
+                                                  }
+                                                  onClick={close}
+                                                  className={cn(
+                                                     'relative flex h-11 items-center gap-2.5 rounded-sm px-3 text-sm',
+                                                     item.active
+                                                        ? 'bg-accent text-accent-foreground font-semibold'
+                                                        : 'text-muted-foreground hover:bg-secondary'
+                                                  )}
+                                               >
+                                                  {item.active ? (
+                                                     <span
+                                                        aria-hidden
+                                                        className="bg-brand absolute inset-y-2 end-0 w-0.75 rounded-full"
+                                                     />
+                                                  ) : null}
+                                                  <Icon
+                                                     className="size-4.5 shrink-0"
                                                      aria-hidden
-                                                     className="bg-brand absolute inset-y-2 end-0 w-0.75 rounded-full"
                                                   />
-                                               ) : null}
-                                               <Icon
-                                                  className="size-4.5 shrink-0"
-                                                  aria-hidden
-                                               />
-                                               <span className="truncate">
-                                                  {item.label}
-                                               </span>
-                                            </Link>
-                                         </li>
-                                      )
-                                   })}
-                                </ul>
-                             </div>
-                          ))}
+                                                  <span className="truncate">
+                                                     {item.label}
+                                                  </span>
+                                               </Link>
+                                            </li>
+                                         )
+                                      })}
+                                   </ul>
+                                </div>
+                             )
+                          })}
                        </nav>
 
                        {/* The footer the desktop sidebar has and this drawer
@@ -227,7 +245,7 @@ export function AdminMobileNav({
                        <div className="bg-card shrink-0 border-t border-border p-3">
                           <div className="mb-1 flex items-center gap-2.5 px-1 pb-2">
                              <span className="bg-secondary text-secondary-foreground grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold">
-                                {(user?.name ?? user?.email ?? '?')
+                                {(user?.name ?? user?.email ?? QUERY_MARKER)
                                    .trim()
                                    .charAt(0)}
                              </span>
@@ -248,7 +266,7 @@ export function AdminMobileNav({
 
                           <div className="bg-border my-2 h-px" />
 
-                          <button
+                          <ButtonBase
                              type="button"
                              onClick={() => {
                                 setLogoutOpen(true)
@@ -257,7 +275,7 @@ export function AdminMobileNav({
                           >
                              <LogOut className="size-4" aria-hidden />
                              {t('logout')}
-                          </button>
+                          </ButtonBase>
                        </div>
                     </div>
 

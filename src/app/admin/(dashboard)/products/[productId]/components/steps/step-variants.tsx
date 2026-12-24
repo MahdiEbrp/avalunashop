@@ -1,6 +1,7 @@
 'use client'
 
 import type { OptionAxisDraft } from '@/lib/product-wizard'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import {
    exceedsVariantCap,
    rebuildVariantRows,
@@ -11,11 +12,11 @@ import type { UseFormReturn } from 'react-hook-form'
 
 import type { ProductFormValues } from '../wizard-schema'
 import { structureKeyOf } from './lib/attribute-form-logic'
-import {
-   type VariantRowDraft,
-   VariantMatrix,
-} from './variant-matrix'
 import { VariantAxes } from './variant-axes'
+import { VariantMatrix, type VariantRowDraft } from './variant-matrix'
+
+const CONTRACT_OPTIONS = 'options' as const
+const CONTRACT_VARIANTS = 'variants' as const
 
 interface StepVariantsProps {
    form: UseFormReturn<ProductFormValues>
@@ -32,18 +33,18 @@ interface StepVariantsProps {
  * change — which is only true when they are in the same step.
  */
 export function StepVariants({ form, disabled }: Readonly<StepVariantsProps>) {
-   const t = useTranslations('adminProducts')
-   const axes = form.watch('options') ?? []
-   const variants = form.watch('variants') ?? []
+   const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
+   const axes = form.watch(CONTRACT_OPTIONS) ?? []
+   const variants = form.watch(CONTRACT_VARIANTS) ?? []
    /* The draft stores definition *ids*, not names, so this step cannot tell
       whether an axis repeats a spec attribute. That check belongs to the specs
       step, which holds the fetched definitions; here the names are checked
       against each other only. */
 
    const setOptions = (next: OptionAxisDraft[]) => {
-      const current = form.getValues('variants') ?? []
-      const previousOptions = form.getValues('options') ?? []
-      form.setValue('options', next, { shouldDirty: true })
+      const current = form.getValues(CONTRACT_VARIANTS) ?? []
+      const previousOptions = form.getValues(CONTRACT_OPTIONS) ?? []
+      form.setValue(CONTRACT_OPTIONS, next, { shouldDirty: true })
 
       /* Check the cap BEFORE materialising the matrix. `rebuildVariantRows`
          allocates one row per combination, so asking «did that exceed the
@@ -64,12 +65,12 @@ export function StepVariants({ form, disabled }: Readonly<StepVariantsProps>) {
          structureKeyOf(next) === structureKeyOf(previousOptions)
             ? refreshVariantRowValues(next, current)
             : rebuildVariantRows(next, current)
-      form.setValue('variants', rows, { shouldDirty: true })
+      form.setValue(CONTRACT_VARIANTS, rows, { shouldDirty: true })
    }
 
    const patchVariant = (rowIndex: number, patch: Partial<VariantRowDraft>) => {
       form.setValue(
-         'variants',
+         CONTRACT_VARIANTS,
          variants.map((row, index) =>
             index === rowIndex ? { ...row, ...patch } : row
          ),
@@ -80,8 +81,7 @@ export function StepVariants({ form, disabled }: Readonly<StepVariantsProps>) {
    const axisTitles = axes
       .map((axis: OptionAxisDraft) => axis.title.trim())
       .filter((title: string) => title.length > 0)
-   const duplicateAxis =
-      axisTitles.length !== new Set(axisTitles).size
+   const duplicateAxis = axisTitles.length !== new Set(axisTitles).size
 
    return (
       <div className="space-y-6">

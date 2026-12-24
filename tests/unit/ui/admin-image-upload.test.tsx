@@ -107,6 +107,32 @@ describe('admin image upload', () => {
       expect(fileInput()).not.toBeNull()
    })
 
+   it('pins the Cloudinary destination for the media library and enables multiple images', async () => {
+      serveSources({ blob: true, cloudinary: true })
+      await renderUploader({
+         source: 'cloudinary',
+         multiple: true,
+         showGallery: false,
+      })
+
+      expect(screen.queryByRole('combobox')).toBeNull()
+      expect(fileInput()).toBeNull()
+      expect(widgetState.options).toMatchObject({ multiple: true })
+      expect(
+         screen.getByRole('button', { name: 'آپلود چندفایلی Cloudinary' })
+      ).toBeEnabled()
+   })
+
+   it('does not silently switch to Blob if the pinned Cloudinary destination is unavailable', async () => {
+      serveSources({ blob: true, cloudinary: false })
+      await renderUploader({ source: 'cloudinary', showGallery: false })
+
+      expect(
+         screen.getByRole('button', { name: /آپلود تصویر غیرفعال است/ })
+      ).toBeDisabled()
+      expect(fileInput()).toBeNull()
+   })
+
    it('asks which destination when both are configured', async () => {
       serveSources({ blob: true, cloudinary: true })
 

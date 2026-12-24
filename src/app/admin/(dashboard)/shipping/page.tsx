@@ -1,16 +1,29 @@
 'use client'
+
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FiltersCard } from '@/components/admin/filters-card'
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
+import { SelectField } from '@/components/ui/select-field'
 import { useSyncedState } from '@/hooks/use-synced-state'
+import {
+   FETCH_CACHE_NO_STORE,
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import messages from '@/message/fa.json'
 import {
    CheckCircle2Icon,
    PackageIcon,
    PlusIcon,
+   SearchXIcon,
    TruckIcon,
    XCircleIcon,
 } from 'lucide-react'
@@ -20,6 +33,65 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 
 import { CarrierMappings } from './components/carrier-mappings'
+
+const PERSIAN_LOCALE = 'fa' as const
+const ADMIN_SHIPPING = 'adminShipping' as const
+const COMMON = 'common' as const
+const ERR_READ_FAILED = 'errReadFailed' as const
+const ERR_SAVE_FAILED = 'errSaveFailed' as const
+const ERR_INVALID = 'errInvalid' as const
+const ERR_CODE_EXISTS = 'errCodeExists' as const
+const ERR_NOT_FOUND = 'errNotFound' as const
+const ERR_THRESHOLD_REQUIRED = 'errThresholdRequired' as const
+const ERR_THRESHOLD_NOT_APPLICABLE = 'errThresholdNotApplicable' as const
+const ERR_CARRIER_UNAVAILABLE = 'errCarrierUnavailable' as const
+const TYPE_FLAT_RATE = 'typeFlatRate' as const
+const TYPE_FREE = 'typeFree' as const
+const TYPE_FREE_ABOVE = 'typeFreeAbove' as const
+const TYPE_CARRIER = 'typeCarrier' as const
+const FREE = 'Free' as const
+const FREE_2 = 'free' as const
+const FREE_ABOVE = 'FreeAbove' as const
+const FREE_ABOVE_SUMMARY = 'freeAboveSummary' as const
+const PERSIAN_REGION_LOCALE = 'fa-IR' as const
+const TOMAN = 'toman' as const
+const STRING_CONST_URL_QUERY_PARAMS = 'q' as const
+const STATUS = 'status' as const
+const TYPE = 'type' as const
+const ACTIVE = 'active' as const
+const INACTIVE = 'inactive' as const
+const FLAT_RATE = 'FlatRate' as const
+const CARRIER_CALCULATED = 'CarrierCalculated' as const
+const PAGE = 'page' as const
+const CONST_TOTAL_PAGES_MATH_MA_12 = 12
+const ADMIN_SHIPPING_2 = '/admin/shipping' as const
+const API_ADMIN_SHIPPING_METHODS = '/api/admin/shipping-methods' as const
+const SHIPPING_METHODS_READ_FAILED_2 = 'SHIPPING_METHODS_READ_FAILED' as const
+const HTTP_PATCH_METHOD = 'PATCH' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const SHIPPING_METHOD_SAVE_FAILED_2 = 'SHIPPING_METHOD_SAVE_FAILED' as const
+const HTTP_DELETE_METHOD = 'DELETE' as const
+const EXPORT_COUNT = 'exportCount' as const
+const XLSX = 'xlsx' as const
+const CSV_SEMICOLON = 'csv-semicolon' as const
+const STRING_FORMATS_XLSX_CSV_S = 'csv' as const
+const TOTAL = 'total' as const
+const SUCCESS = 'success' as const
+const ORDERS = 'orders' as const
+const ALERT = 'alert' as const
+const NO_RESULTS = 'no-results' as const
+const NO_DATA = 'no-data' as const
+const LIST_SEPARATOR = 'listSeparator' as const
+const PREVIOUS = 'previous' as const
+const NEXT = 'next' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_shipping_page' as const
+const runtimeT = createTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 interface Method {
    id: string
@@ -36,26 +108,26 @@ interface Method {
 }
 
 const shippingStaticT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'adminShipping',
+   namespace: ADMIN_SHIPPING,
 })
 const commonStaticT = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LOCALE,
    messages,
-   namespace: 'common',
+   namespace: COMMON,
 })
 
 /* The API answers with stable codes; the operator reads Persian. */
 const MESSAGES: Record<string, string> = {
-   SHIPPING_METHODS_READ_FAILED: shippingStaticT('errReadFailed'),
-   SHIPPING_METHOD_SAVE_FAILED: shippingStaticT('errSaveFailed'),
-   INVALID_SHIPPING_METHOD: shippingStaticT('errInvalid'),
-   SHIPPING_METHOD_CODE_EXISTS: shippingStaticT('errCodeExists'),
-   SHIPPING_METHOD_NOT_FOUND: shippingStaticT('errNotFound'),
-   FREE_THRESHOLD_REQUIRED: shippingStaticT('errThresholdRequired'),
-   FREE_THRESHOLD_NOT_APPLICABLE: shippingStaticT('errThresholdNotApplicable'),
-   CARRIER_RATE_UNAVAILABLE: shippingStaticT('errCarrierUnavailable'),
+   SHIPPING_METHODS_READ_FAILED: shippingStaticT(ERR_READ_FAILED),
+   SHIPPING_METHOD_SAVE_FAILED: shippingStaticT(ERR_SAVE_FAILED),
+   INVALID_SHIPPING_METHOD: shippingStaticT(ERR_INVALID),
+   SHIPPING_METHOD_CODE_EXISTS: shippingStaticT(ERR_CODE_EXISTS),
+   SHIPPING_METHOD_NOT_FOUND: shippingStaticT(ERR_NOT_FOUND),
+   FREE_THRESHOLD_REQUIRED: shippingStaticT(ERR_THRESHOLD_REQUIRED),
+   FREE_THRESHOLD_NOT_APPLICABLE: shippingStaticT(ERR_THRESHOLD_NOT_APPLICABLE),
+   CARRIER_RATE_UNAVAILABLE: shippingStaticT(ERR_CARRIER_UNAVAILABLE),
 }
 
 const messageFor = (code: string, fallback: string) =>
@@ -65,22 +137,24 @@ const inputClass =
    'w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary'
 const methodLabel = (type: Method['type']) =>
    ({
-      FlatRate: shippingStaticT('typeFlatRate'),
-      Free: shippingStaticT('typeFree'),
-      FreeAbove: shippingStaticT('typeFreeAbove'),
-      CarrierCalculated: shippingStaticT('typeCarrier'),
+      FlatRate: shippingStaticT(TYPE_FLAT_RATE),
+      Free: shippingStaticT(TYPE_FREE),
+      FreeAbove: shippingStaticT(TYPE_FREE_ABOVE),
+      CarrierCalculated: shippingStaticT(TYPE_CARRIER),
    })[type]
 
 function priceLabel(method: Method) {
-   if (method.type === 'Free') return shippingStaticT('free')
-   if (method.type === 'FreeAbove') {
-      return shippingStaticT('freeAboveSummary', {
-         threshold: (method.freeAbove ?? 0).toLocaleString('fa-IR'),
-         amount: method.amount.toLocaleString('fa-IR'),
+   if (method.type === FREE) return shippingStaticT(FREE_2)
+   if (method.type === FREE_ABOVE) {
+      return shippingStaticT(FREE_ABOVE_SUMMARY, {
+         threshold: (method.freeAbove ?? 0).toLocaleString(
+            PERSIAN_REGION_LOCALE
+         ),
+         amount: method.amount.toLocaleString(PERSIAN_REGION_LOCALE),
       })
    }
-   return commonStaticT('toman', {
-      amount: method.amount.toLocaleString('fa-IR'),
+   return commonStaticT(TOMAN, {
+      amount: method.amount.toLocaleString(PERSIAN_REGION_LOCALE),
    })
 }
 
@@ -93,19 +167,21 @@ export default function ShippingPage() {
 }
 
 function ShippingContent() {
-   const t = useTranslations('adminShipping')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminShipping)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
    const params = useSearchParams()
-   const urlQuery = params.get('q') ?? ''
+   const urlQuery = params.get(STRING_CONST_URL_QUERY_PARAMS) ?? ''
    const [query, setQuery] = useSyncedState(urlQuery)
-   const status = params.get('status') ?? ''
-   const type = params.get('type') ?? ''
+   const status = params.get(STATUS) ?? ''
+   const type = params.get(TYPE) ?? ''
    const activeCount =
       Number(Boolean(urlQuery)) +
-      Number(status === 'active' || status === 'inactive') +
+      Number(status === ACTIVE || status === INACTIVE) +
       Number(
-         ['FlatRate', 'Free', 'FreeAbove', 'CarrierCalculated'].includes(type)
+         (
+            [FLAT_RATE, FREE, FREE_ABOVE, CARRIER_CALCULATED] as string[]
+         ).includes(type)
       )
    const [methods, setMethods] = useState<Method[]>([])
    const [loading, setLoading] = useState(true)
@@ -113,24 +189,34 @@ function ShippingContent() {
    const [error, setError] = useState(false)
 
    const filtered = methods.filter((method) => {
-      const matchesQuery = `${method.title} ${method.code}`
+      const formatMethodTitleMethodCodeLine182 = () => {
+         const formatted = `${method.title} ${method.code}` as const
+         return formatted
+      }
+      const matchesQuery = formatMethodTitleMethodCodeLine182()
          .toLocaleLowerCase()
          .includes(urlQuery.trim().toLocaleLowerCase())
       const matchesStatus =
-         (status !== 'active' && status !== 'inactive') ||
-         method.isActive === (status === 'active')
+         (status !== ACTIVE && status !== INACTIVE) ||
+         method.isActive === (status === ACTIVE)
       const matchesType =
-         !['FlatRate', 'Free', 'FreeAbove', 'CarrierCalculated'].includes(
-            type
-         ) || method.type === type
+         !(
+            [FLAT_RATE, FREE, FREE_ABOVE, CARRIER_CALCULATED] as string[]
+         ).includes(type) || method.type === type
       return matchesQuery && matchesStatus && matchesType
    })
-   const rawPage = Number(params.get('page'))
+   const rawPage = Number(params.get(PAGE))
    const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1
-   const totalPages = Math.max(1, Math.ceil(filtered.length / 12))
-   const visible = filtered.slice((page - 1) * 12, page * 12)
+   const totalPages = Math.max(
+      1,
+      Math.ceil(filtered.length / CONST_TOTAL_PAGES_MATH_MA_12)
+   )
+   const visible = filtered.slice(
+      (page - 1) * CONST_TOTAL_PAGES_MATH_MA_12,
+      page * CONST_TOTAL_PAGES_MATH_MA_12
+   )
    const activeMethods = methods.filter((method) => method.isActive).length
-   const nf = new Intl.NumberFormat('fa-IR')
+   const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
    function updateUrl(changes: Record<string, string>) {
       const next = new URLSearchParams(params.toString())
@@ -139,18 +225,22 @@ function ShippingContent() {
          else next.delete(key)
       }
       const search = next.toString()
-      router.push(search ? `/admin/shipping?${search}` : '/admin/shipping')
+      const formatAdminShippingLine208 = () => {
+         const formatted = `/admin/shipping?${search}` as const
+         return formatted
+      }
+      router.push(search ? formatAdminShippingLine208() : ADMIN_SHIPPING_2)
    }
 
    const load = useCallback(async () => {
       setLoading(true)
       try {
-         const response = await fetch('/api/admin/shipping-methods', {
-            cache: 'no-store',
+         const response = await fetch(API_ADMIN_SHIPPING_METHODS, {
+            cache: FETCH_CACHE_NO_STORE,
          })
          const data = await response.json()
          if (!response.ok)
-            throw new Error(data.message || 'SHIPPING_METHODS_READ_FAILED')
+            throw new Error(data.message || SHIPPING_METHODS_READ_FAILED_2)
          setMethods(data)
          setError(false)
       } catch (error_) {
@@ -173,15 +263,17 @@ function ShippingContent() {
 
    async function toggle(method: Method) {
       try {
-         const response = await fetch(
-            `/api/admin/shipping-methods/${method.id}`,
-            {
-               method: 'PATCH',
-               headers: { 'content-type': 'application/json' },
-               body: JSON.stringify({ isActive: !method.isActive }),
-            }
-         )
-         if (!response.ok) throw new Error('SHIPPING_METHOD_SAVE_FAILED')
+         const formatApiAdminShippingMethodsLine243 = () => {
+            const formatted =
+               `/api/admin/shipping-methods/${method.id}` as const
+            return formatted
+         }
+         const response = await fetch(formatApiAdminShippingMethodsLine243(), {
+            method: HTTP_PATCH_METHOD,
+            headers: { 'content-type': JSON_CONTENT_TYPE },
+            body: JSON.stringify({ isActive: !method.isActive }),
+         })
+         if (!response.ok) throw new Error(SHIPPING_METHOD_SAVE_FAILED_2)
          await load()
       } catch {
          setMessage(t('errToggleFailed'))
@@ -199,11 +291,12 @@ function ShippingContent() {
       /* v8 ignore next -- the confirm button only exists while a method is pending; the guard is defensive */
       if (!method) return
       try {
-         const response = await fetch(
-            `/api/admin/shipping-methods/${method.id}`,
-            { method: 'DELETE' }
-         )
-         if (!response.ok) throw new Error('SHIPPING_METHOD_SAVE_FAILED')
+         const formatApiAdminShippingMethodsLine269 =
+            `/api/admin/shipping-methods/${method.id}` as const
+         const response = await fetch(formatApiAdminShippingMethodsLine269, {
+            method: HTTP_DELETE_METHOD,
+         })
+         if (!response.ok) throw new Error(SHIPPING_METHOD_SAVE_FAILED_2)
          setMessage(t('disabledSuccess'))
          await load()
       } catch {
@@ -217,44 +310,61 @@ function ShippingContent() {
       }
    }
 
+   const formatPendingDisableTitleTConfirmDisableLine595 = () => {
+      const formatted =
+         `${pendingDisable?.title ?? ''} — ${t('confirmDisable')}` as const
+      return formatted
+   }
    return (
       <main className="space-y-4 py-5 sm:py-6" dir="rtl">
          <AdminPageHeader
             title={t('title')}
             description={t('subtitle')}
             actions={
-               <Button asChild>
-                  <Link href="/admin/shipping/new">
-                     <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
-                     {t('addMethod')}
-                  </Link>
-               </Button>
+               <>
+                  <ExportMenu
+                     count={filtered.length}
+                     endpoint="/api/admin/shipping-methods/export"
+                     filename="shipping-methods.csv"
+                     label={commonT(EXPORT_COUNT, {
+                        count: nf.format(filtered.length),
+                     })}
+                     formats={[XLSX, CSV_SEMICOLON, STRING_FORMATS_XLSX_CSV_S]}
+                     params={{ q: urlQuery, status, type }}
+                  />
+                  <Button asChild>
+                     <Link href="/admin/shipping/new">
+                        <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
+                        {t('addMethod')}
+                     </Link>
+                  </Button>
+               </>
             }
          />
          <CarrierMappings />
          <AdminStats
             items={[
                {
-                  id: 'total',
+                  id: TOTAL,
                   label: t('statsTotal'),
                   value: nf.format(methods.length),
                   icon: TruckIcon,
                },
                {
-                  id: 'active',
+                  id: ACTIVE,
                   label: t('statsActive'),
                   value: nf.format(activeMethods),
-                  tone: 'success',
+                  tone: SUCCESS,
                   icon: CheckCircle2Icon,
                },
                {
-                  id: 'inactive',
+                  id: INACTIVE,
                   label: t('statsInactive'),
                   value: nf.format(methods.length - activeMethods),
                   icon: XCircleIcon,
                },
                {
-                  id: 'orders',
+                  id: ORDERS,
                   label: t('statsOrders'),
                   value: nf.format(
                      methods.reduce(
@@ -274,7 +384,7 @@ function ShippingContent() {
 
          {message && (
             <p
-               role={error ? 'alert' : 'status'}
+               role={error ? ALERT : STATUS}
                className="rounded-lg border p-3 text-sm"
             >
                {message}
@@ -291,7 +401,7 @@ function ShippingContent() {
             >
                <label className="space-y-1 text-sm">
                   <span>{t('filterSearch')}</span>
-                  <input
+                  <ControlInput
                      className={inputClass}
                      value={query}
                      onChange={(event) => {
@@ -301,7 +411,7 @@ function ShippingContent() {
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('filterStatus')}</span>
-                  <select
+                  <SelectField
                      className={inputClass}
                      value={status}
                      onChange={(event) => {
@@ -311,11 +421,11 @@ function ShippingContent() {
                      <option value="">{t('filterAll')}</option>
                      <option value="active">{t('active')}</option>
                      <option value="inactive">{t('inactive')}</option>
-                  </select>
+                  </SelectField>
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('filterType')}</span>
-                  <select
+                  <SelectField
                      className={inputClass}
                      value={type}
                      onChange={(event) => {
@@ -329,7 +439,7 @@ function ShippingContent() {
                      <option value="CarrierCalculated">
                         {t('typeCarrier')}
                      </option>
-                  </select>
+                  </SelectField>
                </label>
                <div className="flex gap-2 sm:col-span-3">
                   <Button type="submit" size="sm">
@@ -341,7 +451,7 @@ function ShippingContent() {
                      variant="outline"
                      onClick={() => {
                         setQuery('')
-                        router.push('/admin/shipping')
+                        router.push(ADMIN_SHIPPING_2)
                      }}
                   >
                      {t('clearFilters')}
@@ -357,9 +467,26 @@ function ShippingContent() {
                <p className="text-sm text-muted-foreground">{t('loading')}</p>
             )}
             {!loading && filtered.length === 0 && (
-               <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-                  {activeCount ? t('noMatches') : t('empty')}
-               </p>
+               <AdminEmptyState
+                  icon={activeCount ? SearchXIcon : TruckIcon}
+                  title={activeCount ? t('noMatches') : t('empty')}
+                  variant={activeCount ? NO_RESULTS : NO_DATA}
+                  action={
+                     activeCount ? (
+                        <Button asChild size="sm" variant="outline">
+                           <Link href="/admin/shipping">
+                              {t('clearFilters')}
+                           </Link>
+                        </Button>
+                     ) : (
+                        <Button asChild size="sm">
+                           <Link href="/admin/shipping/new">
+                              {t('addMethod')}
+                           </Link>
+                        </Button>
+                     )
+                  }
+               />
             )}
             {!loading && visible.length > 0 && (
                <div className="bg-card overflow-x-auto rounded-lg border border-border">
@@ -374,86 +501,95 @@ function ShippingContent() {
                      <span>{t('columnActions')}</span>
                   </div>
                   <div className="divide-y divide-border">
-                     {visible.map((method) => (
-                        <article
-                           key={method.id}
-                           className="grid gap-3 p-4 transition-colors hover:bg-muted/30 md:grid-cols-5 md:items-center"
-                        >
-                           <div className="min-w-0 space-y-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                 <h3 className="font-semibold">
-                                    {method.title}
-                                 </h3>
-                                 <span className="rounded-full border px-2 py-0.5 text-xs">
-                                    {method.isActive
-                                       ? t('active')
-                                       : t('inactive')}
-                                 </span>
+                     {visible.map((method) => {
+                        const formatAdminShippingLine521 = () => {
+                           const formatted =
+                              `/admin/shipping/${method.id}` as const
+                           return formatted
+                        }
+                        return (
+                           <article
+                              key={method.id}
+                              className="grid gap-3 p-4 transition-colors hover:bg-muted/30 md:grid-cols-5 md:items-center"
+                           >
+                              <div className="min-w-0 space-y-1">
+                                 <div className="flex flex-wrap items-center gap-2">
+                                    <h3 className="font-semibold">
+                                       {method.title}
+                                    </h3>
+                                    <span className="rounded-full border px-2 py-0.5 text-xs">
+                                       {method.isActive
+                                          ? t('active')
+                                          : t('inactive')}
+                                    </span>
+                                 </div>
+                                 <p className="text-xs text-muted-foreground">
+                                    {method.code}
+                                    {runtimeT('textLine431')}
+                                    {methodLabel(method.type)}
+                                 </p>
                               </div>
+                              <p className="text-sm">{priceLabel(method)}</p>
                               <p className="text-xs text-muted-foreground">
-                                 {method.code} · {methodLabel(method.type)}
+                                 {method.allowedCities.length > 0
+                                    ? method.allowedCities.join(
+                                         commonT(LIST_SEPARATOR)
+                                      )
+                                    : t('allCities')}{' '}
+                                 <span className="md:hidden">
+                                    {runtimeT('textLine441')}{' '}
+                                    {t('relatedOrders', {
+                                       count: method._count?.orders ?? 0,
+                                    })}
+                                 </span>
                               </p>
-                           </div>
-                           <p className="text-sm">{priceLabel(method)}</p>
-                           <p className="text-xs text-muted-foreground">
-                              {method.allowedCities.length > 0
-                                 ? method.allowedCities.join(
-                                      commonT('listSeparator')
-                                   )
-                                 : t('allCities')}{' '}
-                              <span className="md:hidden">
-                                 ·{' '}
+                              <p className="hidden text-sm text-muted-foreground md:block">
                                  {t('relatedOrders', {
                                     count: method._count?.orders ?? 0,
                                  })}
-                              </span>
-                           </p>
-                           <p className="hidden text-sm text-muted-foreground md:block">
-                              {t('relatedOrders', {
-                                 count: method._count?.orders ?? 0,
-                              })}
-                           </p>
-                           <div className="flex flex-wrap gap-2">
-                              {method.type === 'CarrierCalculated' ? (
-                                 <button
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                 {method.type === CARRIER_CALCULATED ? (
+                                    <ButtonBase
+                                       type="button"
+                                       disabled
+                                       className="rounded-lg border px-3 py-2 text-xs opacity-40"
+                                    >
+                                       {t('edit')}
+                                    </ButtonBase>
+                                 ) : (
+                                    <Link
+                                       href={formatAdminShippingLine521()}
+                                       className="rounded-lg border px-3 py-2 text-xs"
+                                    >
+                                       {t('edit')}
+                                    </Link>
+                                 )}
+                                 <ButtonBase
                                     type="button"
-                                    disabled
-                                    className="rounded-lg border px-3 py-2 text-xs opacity-40"
-                                 >
-                                    {t('edit')}
-                                 </button>
-                              ) : (
-                                 <Link
-                                    href={`/admin/shipping/${method.id}`}
+                                    onClick={() => {
+                                       void toggle(method)
+                                    }}
                                     className="rounded-lg border px-3 py-2 text-xs"
                                  >
-                                    {t('edit')}
-                                 </Link>
-                              )}
-                              <button
-                                 type="button"
-                                 onClick={() => {
-                                    void toggle(method)
-                                 }}
-                                 className="rounded-lg border px-3 py-2 text-xs"
-                              >
-                                 {method.isActive
-                                    ? t('deactivate')
-                                    : t('activate')}
-                              </button>
-                              <button
-                                 type="button"
-                                 onClick={() => {
-                                    setPendingDisable(method)
-                                 }}
-                                 disabled={!method.isActive}
-                                 className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40"
-                              >
-                                 {t('deleteStop')}
-                              </button>
-                           </div>
-                        </article>
-                     ))}
+                                    {method.isActive
+                                       ? t('deactivate')
+                                       : t('activate')}
+                                 </ButtonBase>
+                                 <ButtonBase
+                                    type="button"
+                                    onClick={() => {
+                                       setPendingDisable(method)
+                                    }}
+                                    disabled={!method.isActive}
+                                    className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40"
+                                 >
+                                    {t('deleteStop')}
+                                 </ButtonBase>
+                              </div>
+                           </article>
+                        )
+                     })}
                   </div>
                </div>
             )}
@@ -473,7 +609,7 @@ function ShippingContent() {
                         updateUrl({ page: String(page - 1) })
                      }}
                   >
-                     {commonT('previous')}
+                     {commonT(PREVIOUS)}
                   </Button>
                   <Button
                      variant="outline"
@@ -483,7 +619,7 @@ function ShippingContent() {
                         updateUrl({ page: String(page + 1) })
                      }}
                   >
-                     {commonT('next')}
+                     {commonT(NEXT)}
                   </Button>
                </div>
             </div>
@@ -498,7 +634,7 @@ function ShippingContent() {
             title={t('deleteStop')}
             description={
                pendingDisable
-                  ? `${pendingDisable.title} — ${t('confirmDisable')}`
+                  ? formatPendingDisableTitleTConfirmDisableLine595()
                   : t('confirmDisable')
             }
             confirmLabel={t('deleteStop')}

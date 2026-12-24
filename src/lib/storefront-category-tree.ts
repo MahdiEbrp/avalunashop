@@ -1,5 +1,7 @@
 import { collectSubtreeIds } from '@/lib/category-tree'
 
+const PRODUCTS_QUERY_PREFIX = '/products?'
+
 export interface StorefrontCategory {
    iconName?: import('@/lib/content-schema').ContentIconName
    id: string
@@ -51,5 +53,5 @@ export function resolveStorefrontCategory(
 }
 
 export function categoryHref(id: string): string {
-   return `/products?${new URLSearchParams({ category: id }).toString()}`
+   return `${PRODUCTS_QUERY_PREFIX}${new URLSearchParams({ category: id }).toString()}`
 }

@@ -1,18 +1,47 @@
+import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { MAX_TOMAN } from '@/lib/money'
-import { requirePermission, forbidden } from '@/lib/require-permission'
 import prisma from '@/lib/prisma'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
-const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
+const PERSIAN_LANGUAGE = 'fa' as const
+const MESSAGE_NAMESPACE_API = 'api' as const
+const MIN_PROMO_CODE_LENGTH = 3
+const MAX_PROMO_CODE_LENGTH = 40
+const MAX_DESCRIPTION_240 = 240
+const PERCENT_SCALE_100 = 100
+const MAX_STOCK_1000000 = 1_000_000
+const MAX_MAX_USES_PER_USER_1000 = 1000
+const CONTRACT_DISCOUNTCODEENDAFTERSTART = 'discountCodeEndAfterStart' as const
+const DATE_ENDDATE_FORMAT = 'endDate' as const
+const CONTRACT_CODES = 'codes' as const
+const WRITE_ACCESS = 'write' as const
+const CODE_INVALID_DISCOUNT_CODE = 'INVALID_DISCOUNT_CODE' as const
+const SORT_DESCENDING = 'desc' as const
+const PRIVATE_NO_STORE_HEADER = 'private, no-store' as const
+const CODE_ADMIN_DISCOUNT_CODES_GET = '[ADMIN_DISCOUNT_CODES_GET]' as const
+const CODE_DISCOUNT_CODES_READ_FAILED = 'DISCOUNT_CODES_READ_FAILED' as const
+const CONTRACT_CODE = 'code' as const
+const CONTRACT_P2002 = 'P2002' as const
+const CODE_DISCOUNT_CODE_ALREADY_EXISTS =
+   'DISCOUNT_CODE_ALREADY_EXISTS' as const
+const CODE_ADMIN_DISCOUNT_CODES_POST = '[ADMIN_DISCOUNT_CODES_POST]' as const
+const CODE_DISCOUNT_CODE_CREATE_FAILED = 'DISCOUNT_CODE_CREATE_FAILED' as const
+
+const apiT = createTranslator({
+   locale: PERSIAN_LANGUAGE,
+   messages,
+   namespace: MESSAGE_NAMESPACE_API,
+})
 
 const codeSchema = z
    .string()
    .trim()
-   .min(3)
-   .max(40)
+   .min(MIN_PROMO_CODE_LENGTH)
+   .max(MAX_PROMO_CODE_LENGTH)
    .regex(/^[A-Z0-9_-]+$/)
 
 const createSchema = z
@@ -20,34 +49,44 @@ const createSchema = z
       code: z
          .string()
          .trim()
-         .min(3)
-         .max(40)
+         .min(MIN_PROMO_CODE_LENGTH)
+         .max(MAX_PROMO_CODE_LENGTH)
          .transform((value) => value.toUpperCase())
          .pipe(codeSchema),
-      description: z.string().trim().max(240).optional().nullable(),
-      percent: z.number().int().min(1).max(100),
-      stock: z.number().int().min(0).max(1_000_000),
+      description: z
+         .string()
+         .trim()
+         .max(MAX_DESCRIPTION_240)
+         .optional()
+         .nullable(),
+      percent: z.number().int().min(1).max(PERCENT_SCALE_100),
+      stock: z.number().int().min(0).max(MAX_STOCK_1000000),
       maxDiscountAmount: z.number().int().positive().max(MAX_TOMAN),
       /* Optional so the admin panel can save a code before the operator thinks
          about floors and caps; the defaults are the safe ones (no floor, one
          redemption per customer). */
       minOrderAmount: z.number().int().min(0).max(MAX_TOMAN).optional(),
-      maxUsesPerUser: z.number().int().min(0).max(1000).optional(),
+      maxUsesPerUser: z
+         .number()
+         .int()
+         .min(0)
+         .max(MAX_MAX_USES_PER_USER_1000)
+         .optional(),
       startDate: z.iso.datetime().transform((value) => new Date(value)),
       endDate: z.iso.datetime().transform((value) => new Date(value)),
    })
    .refine((value) => value.endDate > value.startDate, {
-      message: apiT('discountCodeEndAfterStart'),
-      path: ['endDate'],
+      message: apiT(CONTRACT_DISCOUNTCODEENDAFTERSTART),
+      path: [DATE_ENDDATE_FORMAT],
    })
 
 async function authorized(req: Request) {
-   return Boolean(await requirePermission(req, 'codes', 'write'))
+   return Boolean(await requirePermission(req, CONTRACT_CODES, WRITE_ACCESS))
 }
 
 function invalidBody() {
    return NextResponse.json(
-      { message: 'INVALID_DISCOUNT_CODE' },
+      { message: CODE_INVALID_DISCOUNT_CODE },
       { status: 400 }
    )
 }
@@ -59,7 +98,7 @@ export async function GET(req: Request) {
 
    try {
       const codes = await prisma.discountCode.findMany({
-         orderBy: { createdAt: 'desc' },
+         orderBy: { createdAt: SORT_DESCENDING },
          select: {
             id: true,
             code: true,
@@ -77,18 +116,18 @@ export async function GET(req: Request) {
       })
 
       return NextResponse.json(codes, {
-         headers: { 'Cache-Control': 'private, no-store' },
+         headers: { 'Cache-Control': PRIVATE_NO_STORE_HEADER },
       })
    } catch (error) {
-      console.error('[ADMIN_DISCOUNT_CODES_GET]', error)
+      console.error(CODE_ADMIN_DISCOUNT_CODES_GET, error)
       return NextResponse.json(
-         { message: 'DISCOUNT_CODES_READ_FAILED' },
+         { message: CODE_DISCOUNT_CODES_READ_FAILED },
          { status: 500 }
       )
    }
 }
 
-export async function POST(req: Request) {
+async function POSTImpl(req: Request) {
    if (!(await authorized(req))) {
       return forbidden()
    }
@@ -134,18 +173,20 @@ export async function POST(req: Request) {
       if (
          typeof error === 'object' &&
          error !== null &&
-         'code' in error &&
-         error.code === 'P2002'
+         CONTRACT_CODE in error &&
+         error.code === CONTRACT_P2002
       ) {
          return NextResponse.json(
-            { message: 'DISCOUNT_CODE_ALREADY_EXISTS' },
+            { message: CODE_DISCOUNT_CODE_ALREADY_EXISTS },
             { status: 409 }
          )
       }
-      console.error('[ADMIN_DISCOUNT_CODES_POST]', error)
+      console.error(CODE_ADMIN_DISCOUNT_CODES_POST, error)
       return NextResponse.json(
-         { message: 'DISCOUNT_CODE_CREATE_FAILED' },
+         { message: CODE_DISCOUNT_CODE_CREATE_FAILED },
          { status: 500 }
       )
    }
 }
+
+export const POST = withBrowserMutationReceipt(POSTImpl)

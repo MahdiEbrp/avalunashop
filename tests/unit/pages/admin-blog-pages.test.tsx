@@ -47,9 +47,19 @@ describe('admin blog pages', () => {
          searchParams: Promise.resolve({ page: '2', q: 'guide' }),
       })
       render(page)
-      expect(screen.getByText('راهنما')).toBeInTheDocument()
-      expect(screen.getByText('نویسنده')).toBeInTheDocument()
-      expect(screen.getByText('published')).toBeInTheDocument()
+      expect(screen.getByRole('table')).toHaveTextContent('راهنما')
+      expect(screen.getByRole('table')).toHaveTextContent('نویسنده')
+      expect(screen.getByRole('table')).toHaveTextContent('published')
+      expect(screen.getByRole('table').parentElement).toHaveClass(
+         'hidden',
+         'md:block'
+      )
+      const cards = document.querySelectorAll('ul[class~="md:hidden"] > li')
+      expect(cards).toHaveLength(1)
+      expect(cards[0]).toHaveTextContent('راهنما')
+      expect(
+         cards[0].querySelector('a[href="/admin/blogs/guide"]')
+      ).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'قبلی' })).toHaveAttribute(
          'href',
          '/admin/blogs?page=1&q=guide'

@@ -1,6 +1,12 @@
+import {
+   DISCOUNT_PERCENT_MAX,
+   STOREFRONT_MESSAGE_NAMESPACE,
+   STORE_LOCALE,
+} from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import { useTranslations } from 'next-intl'
 
-const faDigits = new Intl.NumberFormat('fa-IR', { useGrouping: false })
+const faDigits = new Intl.NumberFormat(STORE_LOCALE, { useGrouping: false })
 
 /**
  * The round crimson discount badge laid over product images. `percent` is a
@@ -13,8 +19,9 @@ export function DiscountBadge({
    percent: number
    className?: string
 }>) {
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.storefrontAssets)
    if (!Number.isFinite(percent) || percent <= 0) return null
-   const safe = Math.min(100, Math.round(percent))
+   const safe = Math.min(DISCOUNT_PERCENT_MAX, Math.round(percent))
 
    return (
       <span
@@ -23,7 +30,8 @@ export function DiscountBadge({
             className
          )}
       >
-         {faDigits.format(safe)}٪
+         {faDigits.format(safe)}
+         {t('percentSign')}
       </span>
    )
 }

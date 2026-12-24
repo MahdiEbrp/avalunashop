@@ -1,25 +1,31 @@
 'use client'
+import { ControlInput } from '@/components/ui/control-input'
 import { isSafeContentLink } from '@/lib/content-schema'
+import { useTranslations } from 'next-intl'
 import { useId } from 'react'
 
+const LINK_PICKER_NAMESPACE = 'linkPicker'
+const CONTENT_ROUTES_ID_PREFIX = 'store-content-routes-'
+const REACT_ID_SEPARATOR = ':'
+
 const suggestions = [
-   ['خانه', '/'],
-   ['محصولات', '/products'],
-   ['درباره ما', '/about'],
-   ['تماس با ما', '/contact'],
-   ['پرسش‌های متداول', '/faq'],
-   ['سبد خرید', '/cart'],
-   ['حساب کاربری', '/profile'],
-   ['پیگیری سفارش', '/profile/orders'],
-   ['شرایط استفاده', '/terms'],
-   ['حریم خصوصی', '/privacy'],
-   ['ارسال', '/shipping'],
-   ['بازگشت', '/returns'],
+   ['home', '/'],
+   ['products', '/products'],
+   ['about', '/about'],
+   ['contact', '/contact'],
+   ['faq', '/faq'],
+   ['cart', '/cart'],
+   ['profile', '/profile'],
+   ['orders', '/profile/orders'],
+   ['terms', '/terms'],
+   ['privacy', '/privacy'],
+   ['shipping', '/shipping'],
+   ['returns', '/returns'],
 ] as const
 export function LinkPicker({
    value,
    onChange,
-   label = 'پیوند امن',
+   label,
    disabled = false,
 }: Readonly<{
    value: string
@@ -27,13 +33,15 @@ export function LinkPicker({
    label?: string
    disabled?: boolean
 }>) {
+   const t = useTranslations(LINK_PICKER_NAMESPACE)
+   const accessibleLabel = label ?? t('label')
    const safe = isSafeContentLink(value)
-   const listId = `store-content-routes-${useId().replaceAll(':', '')}`
+   const listId = `${CONTENT_ROUTES_ID_PREFIX}${useId().replaceAll(REACT_ID_SEPARATOR, '')}`
    return (
       <label className="block">
-         <span>{label}</span>
-         <input
-            aria-label={label}
+         <span>{accessibleLabel}</span>
+         <ControlInput
+            aria-label={accessibleLabel}
             disabled={disabled}
             list={listId}
             dir="ltr"
@@ -48,18 +56,14 @@ export function LinkPicker({
          <datalist id={listId}>
             {suggestions.map(([title, href]) => (
                <option key={href} value={href}>
-                  {title}
+                  {t(title)}
                </option>
             ))}
          </datalist>
          {value.length > 0 && !safe ? (
-            <span className="text-xs text-destructive">
-               فقط مسیر داخلی با یک / یا نشانی HTTPS معتبر پذیرفته می‌شود.
-            </span>
+            <span className="text-xs text-destructive">{t('invalid')}</span>
          ) : (
-            <span className="text-xs text-muted-foreground">
-               مسیر داخلی یا HTTPS امن وارد کنید.
-            </span>
+            <span className="text-xs text-muted-foreground">{t('hint')}</span>
          )}
       </label>
    )

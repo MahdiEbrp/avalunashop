@@ -1,14 +1,19 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
 import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import { CheckIcon, CircleIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 
+const PERSIAN_LANGUAGE = 'fa' as const
+const MESSAGE_NAMESPACE_ADMINPRODUCTS = 'adminProducts' as const
+const PERSIAN_FORMAT_LOCALE = 'fa-IR' as const
+
 const t = createTranslator({
-   locale: 'fa',
+   locale: PERSIAN_LANGUAGE,
    messages,
-   namespace: 'adminProducts',
+   namespace: MESSAGE_NAMESPACE_ADMINPRODUCTS,
 })
 
 export interface ReadinessItem {
@@ -39,7 +44,10 @@ export function ReadinessChecklist({
    const total = items.length
 
    return (
-      <section aria-labelledby="readiness-heading" className="flex flex-col gap-2">
+      <section
+         aria-labelledby="readiness-heading"
+         className="flex flex-col gap-2"
+      >
          <div className="flex items-baseline justify-between gap-2">
             <h2
                id="readiness-heading"
@@ -53,8 +61,8 @@ export function ReadinessChecklist({
                   : /* `next-intl` formats raw numbers with Latin digits; the
                        rest of the admin passes Persian digits in by hand. */
                     t('readinessCount', {
-                       done: done.toLocaleString('fa-IR'),
-                       total: total.toLocaleString('fa-IR'),
+                       done: done.toLocaleString(PERSIAN_FORMAT_LOCALE),
+                       total: total.toLocaleString(PERSIAN_FORMAT_LOCALE),
                     })}
             </span>
          </div>
@@ -62,7 +70,7 @@ export function ReadinessChecklist({
          <ul className="flex flex-col gap-0.5">
             {items.map((item) => (
                <li key={item.label}>
-                  <button
+                  <ButtonBase
                      type="button"
                      onClick={() => {
                         onJump(item.stepId)
@@ -92,7 +100,7 @@ export function ReadinessChecklist({
                      <span className="sr-only">
                         {item.done ? t('readinessDone') : t('readinessPending')}
                      </span>
-                  </button>
+                  </ButtonBase>
                </li>
             ))}
          </ul>

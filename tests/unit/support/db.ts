@@ -30,8 +30,10 @@ export interface PrismaMock {
    productOptionValue: TableMock
    productVariant: TableMock
    mediaAsset: TableMock
+   contactInquiry: TableMock
    variantOptionValue: TableMock
    order: TableMock
+   browserMutationReceipt: TableMock
    orderItem: TableMock
    payment: TableMock
    address: TableMock
@@ -85,8 +87,10 @@ const TABLES = [
    'productOptionValue',
    'productVariant',
    'mediaAsset',
+   'contactInquiry',
    'variantOptionValue',
    'order',
+   'browserMutationReceipt',
    'orderItem',
    'payment',
    'address',

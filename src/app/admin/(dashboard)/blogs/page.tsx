@@ -1,9 +1,39 @@
+import { AdminEmptyState } from '@/components/admin/shared/empty-state'
+import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
+import { ControlInput } from '@/components/ui/control-input'
 import { blogPublicationLabel } from '@/lib/admin/blog-schema'
+import { buildBlogWhere, parseBlogsQuery } from '@/lib/admin/blogs'
 import prisma from '@/lib/prisma'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import { BookOpenIcon, SearchXIcon } from 'lucide-react'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
+
+const SORT_DESCENDING = 'desc' as const
+const SORT_ASCENDING = 'asc' as const
+const SKIP_PAGE_25 = 25
+const XLSX = 'xlsx' as const
+const CSV_SEMICOLON = 'csv-semicolon' as const
+const STRING_FORMATS_XLSX_CSV_S = 'csv' as const
+const EMPTY_VALUE_MARKER = '—' as const
+const NO_RESULTS = 'no-results' as const
+const NO_DATA = 'no-data' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_blogs_page' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 export const dynamic = 'force-dynamic'
 
@@ -16,41 +46,54 @@ export default async function BlogsAdminPage({
       Number.isSafeInteger(requestedPage) && requestedPage > 0
          ? requestedPage
          : 1
-   const query = params.q?.trim().slice(0, 120) ?? ''
-   const where = query
-      ? {
-           OR: [
-              { title: { contains: query, mode: 'insensitive' as const } },
-              { slug: { contains: query, mode: 'insensitive' as const } },
-           ],
-        }
-      : {}
+   const query = parseBlogsQuery(params)
+   const where = buildBlogWhere(query)
    const [t, total, posts] = await Promise.all([
-      getTranslations('adminBlogs'),
+      getTranslations(MESSAGE_NAMESPACE.adminBlogs),
       prisma.blog.count({ where }),
       prisma.blog.findMany({
          where,
          include: { author: { select: { name: true } } },
-         orderBy: [{ updatedAt: 'desc' }, { slug: 'asc' }],
-         skip: (page - 1) * 25,
+         orderBy: [{ updatedAt: SORT_DESCENDING }, { slug: SORT_ASCENDING }],
+         skip: (page - 1) * SKIP_PAGE_25,
          take: 25,
       }),
    ])
-   const pages = Math.max(1, Math.ceil(total / 25))
+   const pages = Math.max(1, Math.ceil(total / SKIP_PAGE_25))
    const now = new Date()
+   const formatAdminBlogsPageLine223 = () => {
+      const formatted =
+         `/admin/blogs?page=${page - 1}&q=${encodeURIComponent(query)}` as const
+      return formatted
+   }
+   const formatAdminBlogsPageLine230 = () => {
+      const formatted =
+         `/admin/blogs?page=${page + 1}&q=${encodeURIComponent(query)}` as const
+      return formatted
+   }
    return (
       <main className="space-y-5 py-5 sm:py-6">
          <AdminPageHeader
             title={t('title')}
             description={t('description')}
             actions={
-               <Button asChild>
-                  <Link href="/admin/blogs/new">{t('newPost')}</Link>
-               </Button>
+               <>
+                  <ExportMenu
+                     count={total}
+                     endpoint="/api/admin/blogs/export"
+                     filename="blogs.csv"
+                     label={t('exportCsvCount', { count: String(total) })}
+                     formats={[XLSX, CSV_SEMICOLON, STRING_FORMATS_XLSX_CSV_S]}
+                     params={{ q: query }}
+                  />
+                  <Button asChild>
+                     <Link href="/admin/blogs/new">{t('newPost')}</Link>
+                  </Button>
+               </>
             }
          />
          <form className="flex gap-2" action="/admin/blogs">
-            <input
+            <ControlInput
                className="h-10 min-w-0 flex-1 rounded-md border border-input bg-card px-3 text-sm"
                name="q"
                defaultValue={query}
@@ -62,90 +105,164 @@ export default async function BlogsAdminPage({
             </Button>
          </form>
          {posts.length > 0 ? (
-            <div className="overflow-x-auto rounded-xl border border-border bg-card">
-               <table className="w-full text-start text-sm">
-                  <thead className="border-b border-border text-muted-foreground">
-                     <tr>
-                        <th className="p-3">{t('titleLabel')}</th>
-                        <th className="p-3">{t('authorLabel')}</th>
-                        <th className="p-3">{t('status')}</th>
-                        <th className="p-3">{t('createdAt')}</th>
-                        <th className="p-3" />
-                     </tr>
-                  </thead>
-                  <tbody>
-                     {posts.map((post) => (
-                        <tr
-                           key={post.slug}
-                           className="border-b border-border last:border-0"
-                        >
-                           <td className="p-3">
-                              <Link
-                                 className="font-semibold hover:underline"
-                                 href={`/admin/blogs/${encodeURIComponent(post.slug)}`}
-                              >
-                                 {post.title}
-                              </Link>
-                              <div className="text-xs text-muted-foreground">
-                                 /{post.slug}
-                              </div>
-                           </td>
-                           <td className="p-3">{post.author.name ?? '—'}</td>
-                           <td className="p-3">
-                              {t(
-                                 blogPublicationLabel(
-                                    post.isPublished,
-                                    post.publishedAt,
-                                    now
-                                 )
-                              )}
-                           </td>
-                           <td className="p-3">
-                              {new Intl.DateTimeFormat('fa-IR').format(
-                                 post.createdAt
-                              )}
-                           </td>
-                           <td className="p-3">
-                              <Link
-                                 className="text-primary underline-offset-4 hover:underline"
-                                 href={`/admin/blogs/${encodeURIComponent(post.slug)}`}
-                              >
-                                 {t('edit')}
-                              </Link>
-                           </td>
+            <div className="space-y-2">
+               <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
+                  <table className="w-full text-start text-sm">
+                     <thead className="border-b border-border text-muted-foreground">
+                        <tr>
+                           <th className="p-3">{t('titleLabel')}</th>
+                           <th className="p-3">{t('authorLabel')}</th>
+                           <th className="p-3">{t('status')}</th>
+                           <th className="p-3">{t('createdAt')}</th>
+                           <th className="p-3" />
                         </tr>
-                     ))}
-                  </tbody>
-               </table>
+                     </thead>
+                     <tbody>
+                        {posts.map((post) => {
+                           const formatAdminBlogsLine112 = () => {
+                              const formatted =
+                                 `/admin/blogs/${encodeURIComponent(post.slug)}` as const
+                              return formatted
+                           }
+                           const formatAdminBlogsLine137 =
+                              `/admin/blogs/${encodeURIComponent(post.slug)}` as const
+                           return (
+                              <tr
+                                 key={post.slug}
+                                 className="border-b border-border last:border-0"
+                              >
+                                 <td className="p-3">
+                                    <Link
+                                       className="font-semibold hover:underline"
+                                       href={formatAdminBlogsLine112()}
+                                    >
+                                       {post.title}
+                                    </Link>
+                                    <div className="text-xs text-muted-foreground">
+                                       {runtimeT('textLine99')}
+                                       {post.slug}
+                                    </div>
+                                 </td>
+                                 <td className="p-3">
+                                    {post.author.name ?? EMPTY_VALUE_MARKER}
+                                 </td>
+                                 <td className="p-3">
+                                    {t(
+                                       blogPublicationLabel(
+                                          post.isPublished,
+                                          post.publishedAt,
+                                          now
+                                       )
+                                    )}
+                                 </td>
+                                 <td className="p-3">
+                                    {new Intl.DateTimeFormat(
+                                       PERSIAN_FORMAT_LOCALE
+                                    ).format(post.createdAt)}
+                                 </td>
+                                 <td className="p-3">
+                                    <Link
+                                       className="text-primary underline-offset-4 hover:underline"
+                                       href={formatAdminBlogsLine137}
+                                    >
+                                       {t('edit')}
+                                    </Link>
+                                 </td>
+                              </tr>
+                           )
+                        })}
+                     </tbody>
+                  </table>
+               </div>
+               <ul className="grid gap-2 md:hidden">
+                  {posts.map((post) => {
+                     const blogHref = `/admin/blogs/${encodeURIComponent(post.slug)}`
+                     return (
+                        <li
+                           key={post.slug}
+                           className="rounded-lg border border-border bg-card p-3"
+                        >
+                           <Link
+                              className="block break-words font-semibold hover:underline"
+                              href={blogHref}
+                           >
+                              {post.title}
+                           </Link>
+                           <p className="mt-1 break-all text-xs text-muted-foreground">
+                              {runtimeT('textLine99')}
+                              {post.slug}
+                           </p>
+                           <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                              <span>
+                                 {post.author.name ?? EMPTY_VALUE_MARKER}
+                              </span>
+                              <span>
+                                 {t(
+                                    blogPublicationLabel(
+                                       post.isPublished,
+                                       post.publishedAt,
+                                       now
+                                    )
+                                 )}
+                              </span>
+                              <time dateTime={post.createdAt.toISOString()}>
+                                 {new Intl.DateTimeFormat(
+                                    PERSIAN_FORMAT_LOCALE
+                                 ).format(post.createdAt)}
+                              </time>
+                           </div>
+                           <Button
+                              asChild
+                              size="sm"
+                              variant="ghost"
+                              className="mt-2 min-h-11"
+                           >
+                              <Link href={blogHref}>{t('edit')}</Link>
+                           </Button>
+                        </li>
+                     )
+                  })}
+               </ul>
             </div>
          ) : (
-            <p className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">
-               {t('empty')}
-            </p>
+            <AdminEmptyState
+               icon={query ? SearchXIcon : BookOpenIcon}
+               title={query ? t('emptyFiltered') : t('empty')}
+               variant={query ? NO_RESULTS : NO_DATA}
+               action={
+                  query ? (
+                     <Button asChild size="sm" variant="outline">
+                        <Link href="/admin/blogs">{t('filterClear')}</Link>
+                     </Button>
+                  ) : (
+                     <Button asChild size="sm">
+                        <Link href="/admin/blogs/new">{t('newPost')}</Link>
+                     </Button>
+                  )
+               }
+            />
          )}
          <nav
             aria-label={t('title')}
             className="flex items-center justify-between"
          >
             <span className="text-sm text-muted-foreground">
-               {page} / {pages}
+               {page}
+               {runtimeT('textLine202')}
+               {pages}
             </span>
             <div className="flex gap-2">
                {page > 1 ? (
                   <Button asChild variant="outline">
-                     <Link
-                        href={`/admin/blogs?page=${page - 1}&q=${encodeURIComponent(query)}`}
-                     >
-                        قبلی
+                     <Link href={formatAdminBlogsPageLine223()}>
+                        {runtimeT('textLine209')}
                      </Link>
                   </Button>
                ) : null}
                {page < pages ? (
                   <Button asChild variant="outline">
-                     <Link
-                        href={`/admin/blogs?page=${page + 1}&q=${encodeURIComponent(query)}`}
-                     >
-                        بعدی
+                     <Link href={formatAdminBlogsPageLine230()}>
+                        {runtimeT('textLine218')}
                      </Link>
                   </Button>
                ) : null}

@@ -1,9 +1,14 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
+import {
+   DISMISSED_SESSION_VALUE,
+   STOREFRONT_MESSAGE_NAMESPACE,
+} from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { SmartphoneIcon, XIcon } from 'lucide-react'
-import Link from 'next/link'
 import { useTranslations } from 'next-intl'
+import Link from 'next/link'
 import { useState, useSyncExternalStore } from 'react'
 
 const STORAGE_KEY = 'avalunashop:app-install-dismissed'
@@ -19,7 +24,10 @@ const subscribeNoop = () => unsubscribeNoop
 
 function getSnapshot(): boolean {
    try {
-      return globalThis.sessionStorage?.getItem(STORAGE_KEY) === '1'
+      return (
+         globalThis.sessionStorage?.getItem(STORAGE_KEY) ===
+         DISMISSED_SESSION_VALUE
+      )
    } catch {
       /* Storage blocked — keep showing the bar. */
       return false
@@ -33,7 +41,7 @@ function getServerSnapshot(): boolean {
 /** Persisted dismissal; local state covers browsers where storage is blocked. */
 function dismiss() {
    try {
-      globalThis.sessionStorage?.setItem(STORAGE_KEY, '1')
+      globalThis.sessionStorage?.setItem(STORAGE_KEY, DISMISSED_SESSION_VALUE)
    } catch {
       /* Storage blocked — the bar just reappears next mount. */
    }
@@ -43,8 +51,10 @@ function dismiss() {
  * Mobile-only «install the app» bar with a link to the real /install wizard.
  * Dismissal persists for the session only. Hidden at ≥md entirely.
  */
-export function AppInstallBanner({ className }: Readonly<{ className?: string }>) {
-   const t = useTranslations('appInstall')
+export function AppInstallBanner({
+   className,
+}: Readonly<{ className?: string }>) {
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.appInstall)
    const [dismissedLocally, setDismissedLocally] = useState(false)
    const dismissedThisSession = useSyncExternalStore(
       subscribeNoop,
@@ -84,7 +94,7 @@ export function AppInstallBanner({ className }: Readonly<{ className?: string }>
          >
             {t('action')}
          </Link>
-         <button
+         <ButtonBase
             type="button"
             aria-label={t('dismiss')}
             onClick={() => {
@@ -94,7 +104,7 @@ export function AppInstallBanner({ className }: Readonly<{ className?: string }>
             className="absolute end-1.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-foreground"
          >
             <XIcon className="h-4 w-4" aria-hidden="true" />
-         </button>
+         </ButtonBase>
       </div>
    )
 }

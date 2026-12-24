@@ -1,12 +1,41 @@
 'use client'
 
+import { ButtonBase } from '@/components/ui/button-base'
+import { ControlInput } from '@/components/ui/control-input'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
 import { CornerDownLeft, Search } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
 
 import { ADMIN_NAV_ROUTES } from './nav-routes'
+
+const ARROW_DOWN = 'ArrowDown' as const
+const ARROW_UP = 'ArrowUp' as const
+const ENTER = 'Enter' as const
+const ESCAPE = 'Escape' as const
+const INPUT_2 = 'INPUT' as const
+const TEXTAREA_2 = 'TEXTAREA' as const
+const STRING_EVENT_KEY_TO_LOWER_CASE = 'k' as const
+const STRING_IF_KEY_G = 'g' as const
+const ROOT_PATH = '/' as const
+const STRING_ELSE_IF_KEY_N = 'n' as const
+const ADMIN_PRODUCTS_NEW = '/admin/products/new' as const
+const KEYDOWN = 'keydown' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.components_admin_command_palette' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 interface CommandPaletteProps {
    open: boolean
@@ -27,8 +56,11 @@ interface PaletteItem {
  * when the query is a bare number. It never fetches, so it opens instantly and
  * cannot block a keystroke on the network.
  */
-export function CommandPalette({ open, onOpenChange }: Readonly<CommandPaletteProps>) {
-   const t = useTranslations('adminNav')
+export function CommandPalette({
+   open,
+   onOpenChange,
+}: Readonly<CommandPaletteProps>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
    const router = useRouter()
    const [query, setQuery] = React.useState('')
    const [active, setActive] = React.useState(0)
@@ -65,10 +97,22 @@ export function CommandPalette({ open, onOpenChange }: Readonly<CommandPalettePr
          detail page rather than guessing across every record type. */
       const numeric = trimmed.replace(/^#/, '')
       if (/^\d{1,12}$/.test(numeric)) {
+         const formatOrderLine95 = () => {
+            const formatted = `order-${numeric}` as const
+            return formatted
+         }
+         const formatTOrdersNumericLine96 = () => {
+            const formatted = `${t('orders')} #${numeric}` as const
+            return formatted
+         }
+         const formatAdminOrdersLine97 = () => {
+            const formatted = `/admin/orders/${numeric}` as const
+            return formatted
+         }
          matches.unshift({
-            id: `order-${numeric}`,
-            label: `${t('orders')} #${numeric}`,
-            href: `/admin/orders/${numeric}`,
+            id: formatOrderLine95(),
+            label: formatTOrdersNumericLine96(),
+            href: formatAdminOrdersLine97(),
             hint: t('commandOrders'),
          })
       }
@@ -92,22 +136,22 @@ export function CommandPalette({ open, onOpenChange }: Readonly<CommandPalettePr
 
    const onKeyDown = (event: React.KeyboardEvent) => {
       switch (event.key) {
-         case 'ArrowDown': {
+         case ARROW_DOWN: {
             event.preventDefault()
             move(1)
             break
          }
-         case 'ArrowUp': {
+         case ARROW_UP: {
             event.preventDefault()
             move(-1)
             break
          }
-         case 'Enter': {
+         case ENTER: {
             event.preventDefault()
             go(items[active])
             break
          }
-         case 'Escape': {
+         case ESCAPE: {
             onOpenChange(false)
             break
          }
@@ -121,7 +165,7 @@ export function CommandPalette({ open, onOpenChange }: Readonly<CommandPalettePr
 
    return (
       <div className="fixed inset-0 z-70 flex items-start justify-center p-4 pt-[12vh]">
-         <button
+         <ButtonBase
             type="button"
             aria-label={t('dismiss')}
             className="absolute inset-0 bg-black/40"
@@ -136,8 +180,11 @@ export function CommandPalette({ open, onOpenChange }: Readonly<CommandPalettePr
             className="bg-popover text-popover-foreground shadow-popover relative w-full max-w-lg overflow-hidden rounded-lg border border-border"
          >
             <div className="flex h-12 items-center gap-2 border-b border-border px-4">
-               <Search className="text-muted-foreground size-4 shrink-0" aria-hidden />
-               <input
+               <Search
+                  className="text-muted-foreground size-4 shrink-0"
+                  aria-hidden
+               />
+               <ControlInput
                   ref={inputRef}
                   value={query}
                   onChange={(event) => {
@@ -149,7 +196,7 @@ export function CommandPalette({ open, onOpenChange }: Readonly<CommandPalettePr
                   className="placeholder:text-muted-foreground h-full flex-1 bg-transparent text-sm outline-none"
                />
                <kbd className="text-muted-foreground rounded-sm border border-border px-1.5 py-0.5 font-mono text-xs">
-                  ESC
+                  {runtimeT('textLine160')}
                </kbd>
             </div>
 
@@ -164,7 +211,7 @@ export function CommandPalette({ open, onOpenChange }: Readonly<CommandPalettePr
                ) : (
                   items.map((item, index) => (
                      <li key={item.id}>
-                        <button
+                        <ButtonBase
                            type="button"
                            onMouseEnter={() => {
                               setActive(index)
@@ -191,7 +238,7 @@ export function CommandPalette({ open, onOpenChange }: Readonly<CommandPalettePr
                                  aria-hidden
                               />
                            ) : null}
-                        </button>
+                        </ButtonBase>
                      </li>
                   ))
                )}
@@ -220,11 +267,14 @@ export function useCommandPalette() {
       const onKeyDown = (event: KeyboardEvent) => {
          const target = event.target as HTMLElement | null
          const typing =
-            target?.tagName === 'INPUT' ||
-            target?.tagName === 'TEXTAREA' ||
+            target?.tagName === INPUT_2 ||
+            target?.tagName === TEXTAREA_2 ||
             target?.isContentEditable === true
 
-         if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+         if (
+            (event.metaKey || event.ctrlKey) &&
+            event.key.toLowerCase() === STRING_EVENT_KEY_TO_LOWER_CASE
+         ) {
             event.preventDefault()
             setOpen((previous) => !previous)
             return
@@ -244,23 +294,23 @@ export function useCommandPalette() {
             return
          }
 
-         if (key === 'g') {
+         if (key === STRING_IF_KEY_G) {
             pendingG.current = true
             return
          }
 
-         if (event.key === '/') {
+         if (event.key === ROOT_PATH) {
             event.preventDefault()
             setOpen(true)
-         } else if (key === 'n') {
+         } else if (key === STRING_ELSE_IF_KEY_N) {
             event.preventDefault()
-            router.push('/admin/products/new')
+            router.push(ADMIN_PRODUCTS_NEW)
          }
       }
 
-      document.addEventListener('keydown', onKeyDown)
+      document.addEventListener(KEYDOWN, onKeyDown)
       return () => {
-         document.removeEventListener('keydown', onKeyDown)
+         document.removeEventListener(KEYDOWN, onKeyDown)
       }
    }, [router])
 

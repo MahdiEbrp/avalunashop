@@ -2,11 +2,42 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { SelectField } from '@/components/ui/select-field'
 import { SYSTEM_ROLE_IDS } from '@/lib/permissions'
-import { useTranslations } from 'next-intl'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import hardcodeMessages from '@/message/fa.json'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
 import { toast } from 'react-hot-toast'
+
+const API_ADMIN_OWNERS = '/api/admin/owners' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const ALREADY_ADMIN_2 = 'ALREADY_ADMIN' as const
+const EMAIL_TAKEN_2 = 'EMAIL_TAKEN' as const
+const PASSWORD_TOO_SHORT_2 = 'PASSWORD_TOO_SHORT' as const
+const ROLE_TOO_HIGH_2 = 'ROLE_TOO_HIGH' as const
+const INVITE_DELIVERY_FAILED_2 = 'INVITE_DELIVERY_FAILED' as const
+const ADMIN_USERS = '/admin/users' as const
+const NAME = 'name' as const
+const EMAIL = 'email' as const
+const PHONE = 'phone' as const
+const PASSWORD = 'password' as const
+const ROLE_ID = 'roleId' as const
+const CANCEL = 'cancel' as const
+
+const RUNTIME_MESSAGE_NAMESPACE =
+   'hardcodeMigration.app_admin_dashboard_users_owners_new_invite_form' as const
+const runtimeT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: RUNTIME_MESSAGE_NAMESPACE,
+})
 
 /**
  * Creating an administrator: name, one way to reach them, a role, and a
@@ -59,13 +90,17 @@ const EMPTY: FormState = {
 }
 
 export function InviteAdminForm() {
-   const t = useTranslations('adminUsers')
-   const commonT = useTranslations('common')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
    const [form, setForm] = React.useState<FormState>(EMPTY)
-   const [errors, setErrors] = React.useState<Partial<Record<keyof FormState, string>>>({})
+   const [errors, setErrors] = React.useState<
+      Partial<Record<keyof FormState, string>>
+   >({})
    const [pending, setPending] = React.useState(false)
-   const [recoveryCodes, setRecoveryCodes] = React.useState<string[] | null>(null)
+   const [recoveryCodes, setRecoveryCodes] = React.useState<string[] | null>(
+      null
+   )
 
    const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
       setForm((current) => ({ ...current, [key]: value }))
@@ -75,9 +110,9 @@ export function InviteAdminForm() {
    const submit = async (event: { preventDefault: () => void }) => {
       event.preventDefault()
       const nextErrors: Partial<Record<keyof FormState, string>> = {}
-      if (!form.name.trim()) nextErrors.name = 'نام لازم است.'
+      if (!form.name.trim()) nextErrors.name = runtimeT('messageLine84')
       if (!form.email.trim() && !form.phone.trim()) {
-         nextErrors.email = 'دست‌کم یکی از ایمیل یا شمارهٔ موبایل لازم است.'
+         nextErrors.email = runtimeT('messageLine86')
       }
       if (Object.keys(nextErrors).length > 0) {
          setErrors(nextErrors)
@@ -86,9 +121,9 @@ export function InviteAdminForm() {
 
       setPending(true)
       try {
-         const response = await fetch('/api/admin/owners', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
+         const response = await fetch(API_ADMIN_OWNERS, {
+            method: HTTP_POST_METHOD,
+            headers: { 'content-type': JSON_CONTENT_TYPE },
             body: JSON.stringify({
                name: form.name,
                email: form.email.trim() || undefined,
@@ -103,23 +138,23 @@ export function InviteAdminForm() {
                message?: string
             }
             switch (payload.message) {
-               case 'ALREADY_ADMIN': {
-                  setErrors({ email: 'این ایمیل از قبل دسترسی مدیریت دارد.' })
+               case ALREADY_ADMIN_2: {
+                  setErrors({ email: runtimeT('emailLine113') })
                   break
                }
-               case 'EMAIL_TAKEN': {
-                  setErrors({ email: 'این ایمیل برای یک مشتری ثبت شده است.' })
+               case EMAIL_TAKEN_2: {
+                  setErrors({ email: runtimeT('emailLine117') })
                   break
                }
-               case 'PASSWORD_TOO_SHORT': {
+               case PASSWORD_TOO_SHORT_2: {
                   setErrors({ password: t('passwordTooShort') })
                   break
                }
-               case 'ROLE_TOO_HIGH': {
+               case ROLE_TOO_HIGH_2: {
                   toast.error(t('roleTooHigh'))
                   break
                }
-               case 'INVITE_DELIVERY_FAILED': {
+               case INVITE_DELIVERY_FAILED_2: {
                   toast.error(t('inviteDeliveryFailed'))
                   break
                }
@@ -143,7 +178,11 @@ export function InviteAdminForm() {
          }
 
          toast.success(t('inviteSent'))
-         router.push(`/admin/users/owners/${created.id}`)
+         const formatAdminUsersOwnersLine175 = () => {
+            const formatted = `/admin/users/owners/${created.id}` as const
+            return formatted
+         }
+         router.push(formatAdminUsersOwnersLine175())
       } catch {
          toast.error(t('inviteFailed'))
       } finally {
@@ -155,14 +194,19 @@ export function InviteAdminForm() {
       return (
          <div className="space-y-4">
             <div>
-               <h2 className="text-sm font-semibold">{t('recoveryCodesTitle')}</h2>
+               <h2 className="text-sm font-semibold">
+                  {t('recoveryCodesTitle')}
+               </h2>
                <p className="mt-0.5 text-xs text-muted-foreground">
                   {t('recoveryCodesHint')}
                </p>
             </div>
             <ul className="grid grid-cols-2 gap-2 font-mono text-sm" dir="ltr">
                {recoveryCodes.map((code) => (
-                  <li key={code} className="rounded-md bg-secondary/60 px-2 py-1">
+                  <li
+                     key={code}
+                     className="rounded-md bg-secondary/60 px-2 py-1"
+                  >
                      {code}
                   </li>
                ))}
@@ -171,7 +215,7 @@ export function InviteAdminForm() {
                <Button
                   type="button"
                   onClick={() => {
-                     router.push('/admin/users')
+                     router.push(ADMIN_USERS)
                   }}
                >
                   {t('recoveryCodesDone')}
@@ -188,18 +232,22 @@ export function InviteAdminForm() {
                <label className="block space-y-1">
                   <span>
                      {t('fullNameLabel')}
-                     <span className="text-destructive"> *</span>
+                     <span className="text-destructive">
+                        {runtimeT('textLine202')}
+                     </span>
                   </span>
                   <Input
                      value={form.name}
                      aria-invalid={Boolean(errors.name)}
                      onChange={(event) => {
-                        set('name', event.target.value)
+                        set(NAME, event.target.value)
                      }}
                   />
                </label>
                {errors.name ? (
-                  <span className="block text-xs text-destructive">{errors.name}</span>
+                  <span className="block text-xs text-destructive">
+                     {errors.name}
+                  </span>
                ) : null}
             </div>
 
@@ -211,7 +259,7 @@ export function InviteAdminForm() {
                      value={form.email}
                      aria-invalid={Boolean(errors.email)}
                      onChange={(event) => {
-                        set('email', event.target.value)
+                        set(EMAIL, event.target.value)
                      }}
                   />
                </label>
@@ -234,7 +282,7 @@ export function InviteAdminForm() {
                      inputMode="tel"
                      value={form.phone}
                      onChange={(event) => {
-                        set('phone', event.target.value)
+                        set(PHONE, event.target.value)
                      }}
                   />
                </label>
@@ -250,7 +298,7 @@ export function InviteAdminForm() {
                      value={form.password}
                      aria-invalid={Boolean(errors.password)}
                      onChange={(event) => {
-                        set('password', event.target.value)
+                        set(PASSWORD, event.target.value)
                      }}
                   />
                </label>
@@ -263,11 +311,11 @@ export function InviteAdminForm() {
 
             <label className="space-y-1 text-sm">
                <span>{t('roleLabel')}</span>
-               <select
+               <SelectField
                   className="h-10 w-full rounded-md border bg-background px-3 text-sm"
                   value={form.roleId}
                   onChange={(event) => {
-                     set('roleId', event.target.value)
+                     set(ROLE_ID, event.target.value)
                   }}
                >
                   {SYSTEM_ROLE_IDS.map((roleId) => (
@@ -275,7 +323,7 @@ export function InviteAdminForm() {
                         {t(roleLabelKey(roleId))}
                      </option>
                   ))}
-               </select>
+               </SelectField>
             </label>
          </div>
 
@@ -288,10 +336,10 @@ export function InviteAdminForm() {
                type="button"
                variant="ghost"
                onClick={() => {
-                  router.push('/admin/users')
+                  router.push(ADMIN_USERS)
                }}
             >
-               {commonT('cancel')}
+               {commonT(CANCEL)}
             </Button>
             <Button type="submit" disabled={pending}>
                {pending ? t('sending') : t('sendInvite')}

@@ -1,10 +1,24 @@
 'use client'
 
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
-import { useRouter } from 'next/navigation'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
+import { useRouter } from 'next/navigation'
 import * as React from 'react'
 import { toast } from 'react-hot-toast'
+
+const API_ADMIN_USERS_BULK_PATH = '/api/admin/users/bulk' as const
+const HTTP_POST_METHOD = 'POST' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const CONTRACT_BAN = 'ban' as const
+const CONTRACT_UNBAN = 'unban' as const
+const CONTRACT_VERIFY = 'verify' as const
+const CONTRACT_OUTLINE = 'outline' as const
+const CONTRACT_SECONDARY = 'secondary' as const
 
 /**
  * The bar that appears once rows are selected.
@@ -36,26 +50,19 @@ const ACTION_KEYS = {
 type BulkAction = keyof typeof ACTION_KEYS
 
 export function BulkBar({ selectedIds, onClear }: Readonly<BulkBarProps>) {
-   const t = useTranslations('adminUsers')
+   const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    const router = useRouter()
    const [pending, setPending] = React.useState<BulkAction | null>(null)
+   const [confirmBan, setConfirmBan] = React.useState(false)
 
    if (selectedIds.length === 0) return null
 
    const run = async (action: BulkAction) => {
-      /* A ban is not reversible in one click the way unverify is; asking first
-         is the difference between a mis-click and a support ticket. */
-      if (action === 'ban' && !globalThis.confirm(t('bulkBanConfirm', {
-         count: new Intl.NumberFormat('fa-IR').format(selectedIds.length),
-      }))) {
-         return
-      }
-
       setPending(action)
       try {
-         const response = await fetch('/api/admin/users/bulk', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
+         const response = await fetch(API_ADMIN_USERS_BULK_PATH, {
+            method: HTTP_POST_METHOD,
+            headers: { 'content-type': JSON_CONTENT_TYPE },
             body: JSON.stringify({ ids: selectedIds, action }),
          })
 
@@ -72,8 +79,12 @@ export function BulkBar({ selectedIds, onClear }: Readonly<BulkBarProps>) {
             different fact from «۴۳ انجام شد» and the operator needs the first.*/
          toast.success(
             t('bulkDone', {
-               changed: new Intl.NumberFormat('fa-IR').format(result.changed),
-               skipped: new Intl.NumberFormat('fa-IR').format(result.skipped),
+               changed: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+                  result.changed
+               ),
+               skipped: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+                  result.skipped
+               ),
             })
          )
          onClear()
@@ -93,24 +104,50 @@ export function BulkBar({ selectedIds, onClear }: Readonly<BulkBarProps>) {
       >
          <span className="text-sm font-medium">
             {t('bulkSelected', {
-               count: new Intl.NumberFormat('fa-IR').format(selectedIds.length),
+               count: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+                  selectedIds.length
+               ),
             })}
          </span>
-         {(['ban', 'unban', 'verify'] as const).map((action) => (
-            <Button
-               key={action}
-               type="button"
-               size="sm"
-               variant={action === 'ban' ? 'outline' : 'secondary'}
-               disabled={pending !== null}
-               onClick={() => void run(action)}
-            >
-               {t(ACTION_KEYS[action])}
-            </Button>
-         ))}
+         {([CONTRACT_BAN, CONTRACT_UNBAN, CONTRACT_VERIFY] as const).map(
+            (action) => (
+               <Button
+                  key={action}
+                  type="button"
+                  size="sm"
+                  variant={
+                     action === CONTRACT_BAN
+                        ? CONTRACT_OUTLINE
+                        : CONTRACT_SECONDARY
+                  }
+                  disabled={pending !== null}
+                  onClick={() => {
+                     if (action === CONTRACT_BAN) setConfirmBan(true)
+                     else void run(action)
+                  }}
+               >
+                  {t(ACTION_KEYS[action])}
+               </Button>
+            )
+         )}
          <Button type="button" size="sm" variant="ghost" onClick={onClear}>
             {t('bulkClear')}
          </Button>
+         <ConfirmDialog
+            open={confirmBan}
+            onOpenChange={setConfirmBan}
+            title={t('bulkBan')}
+            description={t('bulkBanConfirm', {
+               count: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+                  selectedIds.length
+               ),
+            })}
+            confirmLabel={t('bulkBan')}
+            onConfirm={() => {
+               setConfirmBan(false)
+               void run(CONTRACT_BAN)
+            }}
+         />
       </div>
    )
 }
