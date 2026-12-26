@@ -152,6 +152,19 @@ function isPublic(pathname: string, method: string): boolean {
       return true
    }
 
+   /* Custom icons render as `<img>` in the storefront drawer (guests) and
+      the admin panel (admin cookie only, which this proxy does not read
+      for non-admin APIs) — behind auth every one is a broken image. The
+      bytes were allowlist-sanitized at upload and the route serves them
+      with a sandbox CSP + nosniff, so the read is public like any image;
+      upload/delete stay on the permission-gated admin route. */
+   if (
+      method === HTTP_GET_METHOD &&
+      /^\/api\/icons\/[a-z0-9]{8,64}$/i.test(pathname)
+   ) {
+      return true
+   }
+
    if (pathname === API_SUBSCRIPTION_EMAIL && method === HTTP_DELETE_METHOD) {
       return true
    }

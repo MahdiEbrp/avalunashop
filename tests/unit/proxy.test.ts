@@ -99,6 +99,34 @@ describe('proxy — public routes & CSRF guard', () => {
       expect(response.headers.get('location')).toBeNull()
    })
 
+   it('lets custom icon images through without a token', async () => {
+      /* `<img src="/api/icons/<id>">` renders in the drawer for guests and
+         in the admin panel where only the admin cookie exists — neither
+         carries the user token this proxy reads for non-admin APIs, so a
+         non-public icon route answers 401 JSON and every custom icon is a
+         broken image. The bytes are allowlist-sanitized at upload and
+         served with a sandbox CSP, so the read is public like any image. */
+      const response = await proxy(request('/api/icons/clx1234567890abcdef'))
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get('x-middleware-next')).toBe('1')
+   })
+
+   it('keeps icon writes and look-alike paths behind auth', async () => {
+      const write = await proxy(
+         request('/api/icons/clx1234567890abcdef', { method: 'POST' })
+      )
+      expect(write.status).toBe(401)
+
+      const lookalike = await proxy(request('/api/iconsXYZ/clx1234567890'))
+      expect(lookalike.status).toBe(401)
+
+      const nested = await proxy(
+         request('/api/icons/clx1234567890abcdef/extra')
+      )
+      expect(nested.status).toBe(401)
+   })
+
    it('still forwards the request id headers for public routes', async () => {
       const response = await proxy(request('/api/health'))
 
