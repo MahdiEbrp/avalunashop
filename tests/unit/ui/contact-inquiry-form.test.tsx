@@ -37,6 +37,18 @@ describe('public contact inquiry form', () => {
       )
    })
 
+   it('keeps the honeypot clipped in place instead of shifting the page', () => {
+      const { container } = render(<ContactInquiryForm />)
+      const honeypot = container.querySelector('input[name="website"]')
+      const label = honeypot?.closest('label')
+      /* A huge negative offset (-left-2500) widened the RTL document and
+         mobile browsers opened /contact on the blank area left of the
+         content; sr-only clips the field without moving it. */
+      expect(label?.className).toContain('sr-only')
+      expect(label?.className).not.toMatch(/-left-|-right-/)
+      expect(container.querySelector('.opacity-0')).toBeNull()
+   })
+
    it('shows a recoverable error when the request fails', async () => {
       vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
       render(<ContactInquiryForm />)

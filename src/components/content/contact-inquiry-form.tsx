@@ -114,11 +114,10 @@ export function ContactInquiryForm() {
                className="w-full resize-y rounded-xl border-transparent bg-muted/60 px-4 py-3 leading-8 transition-colors focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none focus-visible:ring-0"
             />
          </label>
-         <label
-            aria-hidden="true"
-            className="absolute -left-2500 h-px w-px overflow-hidden"
-            tabIndex={-1}
-         >
+         {/* Honeypot. sr-only, never a huge negative offset: -left-2500
+             stretched the RTL document ~10000px left of the content and
+             mobile browsers opened /contact on that blank pale area. */}
+         <label aria-hidden="true" className="sr-only" tabIndex={-1}>
             {t('website')}
             <ControlInput name="website" tabIndex={-1} autoComplete="off" />
          </label>

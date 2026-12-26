@@ -430,6 +430,78 @@ describe('drawer magazine entry and magazine naming', () => {
       ).toBe(false)
    })
 
+   it('does not backfill when the saved drawer already links the magazine under a variant href', () => {
+      for (const href of [
+         '/blog/',
+         '/blog?utm_source=menu',
+         'https://www.avalunashop.ir/blog',
+      ]) {
+         const saved = {
+            ...defaultContent,
+            menus: {
+               ...defaultContent.menus,
+               drawer: defaultContent.menus.drawer.map((item) =>
+                  item.href === '/blog'
+                     ? { ...item, id: 'mag', label: 'مجله آوالونا', href }
+                     : item
+               ),
+            },
+         }
+         expect(withDrawerBlog(saved)).toBe(saved)
+         expect(
+            visibleMenu(saved, 'drawer').filter((item) =>
+               item.label.includes('مجله')
+            )
+         ).toHaveLength(1)
+      }
+   })
+
+   it('collapses an existing duplicate magazine entry, keeping the admin label', () => {
+      const saved = {
+         ...defaultContent,
+         menus: {
+            ...defaultContent.menus,
+            drawer: [
+               ...defaultContent.menus.drawer,
+               {
+                  id: 'mag',
+                  label: 'مجله آوالونا',
+                  href: '/blog/',
+                  icon: 'book' as const,
+                  visible: true,
+                  sortOrder: defaultContent.menus.drawer.length,
+                  group: '',
+                  action: 'link' as const,
+               },
+            ].map((item) =>
+               item.href === '/blog' ? { ...item, id: 'drawer-blog' } : item
+            ),
+         },
+      }
+      const deduped = withDrawerBlog(saved)
+      const magazine = visibleMenu(deduped, 'drawer').filter((item) =>
+         item.label.includes('مجله')
+      )
+      expect(magazine).toHaveLength(1)
+      expect(magazine[0].label).toBe('مجله آوالونا')
+      expect(contentSchema.safeParse(deduped).success).toBe(true)
+   })
+
+   it('respects a hidden magazine item under a variant href', () => {
+      const hidden = {
+         ...defaultContent,
+         menus: {
+            ...defaultContent.menus,
+            drawer: defaultContent.menus.drawer.map((item) =>
+               item.href === '/blog'
+                  ? { ...item, href: '/blog/', visible: false }
+                  : item
+            ),
+         },
+      }
+      expect(withDrawerBlog(hidden)).toBe(hidden)
+   })
+
    it('names the magazine after the brand, not آی‌والا', () => {
       expect(messages.home.magTitle).toBe('مجله آوالونا | مجله سبک زندگی')
       expect(messages.mainNav.blog).toBe('مجله آوالونا')

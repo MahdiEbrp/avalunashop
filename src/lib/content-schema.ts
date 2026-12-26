@@ -578,16 +578,75 @@ export const defaultContent: StorefrontContent = {
    categoryIcons: {},
 }
 /**
+ * The path a menu href points at, for comparing entries: '/blog/',
+ * '/blog?utm=x' and 'https://www.avalunashop.ir/blog' are all the magazine.
+ * Exact-string comparison missed the saved production entry (labelled
+ * «مجله آوالونا» under a variant href) and backfilled a second «مجله».
+ */
+function menuHrefPath(href: string): string {
+   let path = href.trim()
+   try {
+      path = new URL(path).pathname
+   } catch {
+      path = path.split(/[?#]/u, 1)[0]
+   }
+   try {
+      path = decodeURIComponent(path)
+   } catch {
+      /* keep the raw path */
+   }
+   if (!path.startsWith(ROOT_PATH)) path = `${ROOT_PATH}${path}`
+   while (path.length > 1 && path.endsWith(ROOT_PATH)) path = path.slice(0, -1)
+   return path
+}
+
+const isBackfilledBlogItem = (item: ContentMenuItem) => {
+   if (item.id === 'drawer-blog') return true
+   if (!item.id.startsWith('drawer-blog-')) return false
+   const suffix = item.id.slice('drawer-blog-'.length)
+   return suffix.length > 0 && Number.isInteger(Number(suffix))
+}
+
+/**
  * Saved drawer menus predate the blog entry (the default drawer never had
  * one, unlike header/footer), so a stored document would keep the magazine
  * out of the hamburger menu forever. Backfill it on read — after the shop
  * link when present — without touching the admin's other items, order, or
- * labels. An existing /blog item, even a hidden one, is respected as-is:
- * hiding it in the panel is how the admin removes it.
+ * labels. An existing magazine item under any label or href variant, even a
+ * hidden one, is respected as-is: hiding it in the panel is how the admin
+ * removes it. If duplicates already slipped in (backfill plus the admin's
+ * own entry), keep the admin's and drop the rest.
  */
 export function withDrawerBlog(content: StorefrontContent): StorefrontContent {
    const drawer = content.menus.drawer
-   if (drawer.some((item) => item.href === BLOG)) return content
+   const blogItems = drawer.filter((item) => menuHrefPath(item.href) === BLOG)
+   if (blogItems.length === 1) return content
+   if (blogItems.length > 1) {
+      const keep =
+         blogItems.find(
+            (item) => !isBackfilledBlogItem(item) && item.visible
+         ) ??
+         blogItems.find((item) => !isBackfilledBlogItem(item)) ??
+         blogItems.find((item) => item.visible) ??
+         blogItems[0]
+      const deduped = [...drawer]
+         .toSorted(
+            (a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id)
+         )
+         .filter(
+            (item) => menuHrefPath(item.href) !== BLOG || item.id === keep.id
+         )
+      return {
+         ...content,
+         menus: {
+            ...content.menus,
+            drawer: deduped.map((item, index) => ({
+               ...item,
+               sortOrder: index,
+            })),
+         },
+      }
+   }
    const ids = new Set(drawer.map((item) => item.id))
    let id = 'drawer-blog'
    let suffix = 2
@@ -608,7 +667,9 @@ export function withDrawerBlog(content: StorefrontContent): StorefrontContent {
    const ordered = [...drawer].toSorted(
       (a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id)
    )
-   const shopIndex = ordered.findIndex((item) => item.href === PRODUCTS)
+   const shopIndex = ordered.findIndex(
+      (item) => menuHrefPath(item.href) === PRODUCTS
+   )
    ordered.splice(
       shopIndex === -1 ? ordered.length : shopIndex + 1,
       0,
