@@ -31,9 +31,10 @@ import {
    FETCH_CACHE_NO_STORE,
    MESSAGE_NAMESPACE,
 } from '@/lib/runtime-contracts'
+import messages from '@/message/fa.json'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { createTranslator, useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { type Resolver, useForm, useWatch } from 'react-hook-form'
@@ -60,8 +61,18 @@ const DASH_SEPARATOR = '— ' as const
 
 const NO_PARENT = '__root__'
 
+const categoriesT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'adminCategories',
+})
+
 const formSchema = z.object({
-   title: z.string().trim().min(PAIR_COUNT).max(PERCENT_SCALE),
+   title: z
+      .string()
+      .trim()
+      .min(PAIR_COUNT, categoriesT('titleRequired'))
+      .max(PERCENT_SCALE, categoriesT('titleRequired')),
    description: z
       .string()
       .max(HTTP_INTERNAL_ERROR_STATUS)
@@ -312,7 +323,15 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                                  name="title"
                                  render={({ field }) => (
                                     <FormItem>
-                                       <FormLabel>{t('nameLabel')}</FormLabel>
+                                       <FormLabel>
+                                          {t('nameLabel')}
+                                          <span
+                                             aria-hidden="true"
+                                             className="text-destructive"
+                                          >
+                                             {' *'}
+                                          </span>
+                                       </FormLabel>
                                        <FormControl>
                                           <Input
                                              disabled={loading}

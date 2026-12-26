@@ -22,9 +22,10 @@ import {
    FETCH_CACHE_NO_STORE,
    MESSAGE_NAMESPACE,
 } from '@/lib/runtime-contracts'
+import messages from '@/message/fa.json'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { createTranslator, useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -44,13 +45,19 @@ const GENERIC_ERROR = 'genericError' as const
 const HTTP_DELETE_METHOD = 'DELETE' as const
 const BRAND_DELETE_FAILED = 'Brand delete failed' as const
 
+const brandsT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'adminBrands',
+})
+
 const formSchema = z.object({
    /* `trim()` runs before `min(2)`, so a title of two spaces is rejected
       rather than saved and then rejected by the API. */
-   title: z.string().trim().min(PAIR_COUNT),
+   title: z.string().trim().min(PAIR_COUNT, brandsT('titleRequired')),
    description: z
       .string()
-      .max(HTTP_INTERNAL_ERROR_STATUS)
+      .max(HTTP_INTERNAL_ERROR_STATUS, brandsT('descriptionTooLong'))
       .nullable()
       .optional(),
    logo: z
@@ -210,10 +217,19 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                                  name="title"
                                  render={({ field }) => (
                                     <FormItem>
-                                       <FormLabel>{t('titleLabel')}</FormLabel>
+                                       <FormLabel>
+                                          {t('titleLabel')}
+                                          <span
+                                             aria-hidden="true"
+                                             className="text-destructive"
+                                          >
+                                             {' *'}
+                                          </span>
+                                       </FormLabel>
                                        <FormControl>
                                           <Input
                                              disabled={loading}
+                                             aria-required="true"
                                              placeholder={t('colTitle')}
                                              {...field}
                                           />
@@ -268,6 +284,9 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                                        <FormControl>
                                           <MediaField
                                              layout="stacked"
+                                             previewAspect="square"
+                                             previewFit="contain"
+                                             hideHint
                                              disabled={loading}
                                              value={
                                                 field.value ? [field.value] : []
@@ -309,9 +328,84 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                                        {watched.title}
                                     </p>
                                     <p className="truncate text-sm text-muted-foreground">
-                                       {watched.description}
+                                       {watched.description ||
+                                          wizardT('notSet')}
                                     </p>
                                  </div>
+                              </div>
+                              <dl className="grid gap-4 rounded-2xl bg-muted/50 p-4 text-sm sm:grid-cols-2">
+                                 <div className="min-w-0">
+                                    <dt className="text-xs text-muted-foreground">
+                                       {t('reviewSlug')}
+                                    </dt>
+                                    <dd
+                                       dir="ltr"
+                                       className="truncate text-end font-medium"
+                                    >
+                                       {`/products?brand=${encodeURIComponent(watched.title ?? '')}`}
+                                    </dd>
+                                 </div>
+                                 <div>
+                                    <dt className="text-xs text-muted-foreground">
+                                       {t('reviewStatus')}
+                                    </dt>
+                                    <dd className="font-medium">
+                                       {t('reviewStatusLive')}
+                                    </dd>
+                                 </div>
+                                 <div>
+                                    <dt className="text-xs text-muted-foreground">
+                                       {t('descriptionLabel')}
+                                    </dt>
+                                    <dd className="font-medium">
+                                       {watched.description ||
+                                          wizardT('notSet')}
+                                    </dd>
+                                 </div>
+                                 <div>
+                                    <dt className="text-xs text-muted-foreground">
+                                       {t('reviewLogo')}
+                                    </dt>
+                                    <dd className="font-medium">
+                                       {watched.logo
+                                          ? t('reviewLogoSet')
+                                          : t('reviewLogoMissing')}
+                                    </dd>
+                                 </div>
+                              </dl>
+                              <div className="flex flex-wrap items-end gap-6 rounded-2xl bg-muted/50 p-4">
+                                 <figure className="grid justify-items-center gap-2">
+                                    <BrandMark
+                                       title={watched.title || t('colTitle')}
+                                       logo={watched.logo || null}
+                                       className="size-5 rounded-md"
+                                    />
+                                    <figcaption className="text-xs text-muted-foreground">
+                                       {t('previewCardSize')}
+                                    </figcaption>
+                                 </figure>
+                                 <figure className="grid justify-items-center gap-2">
+                                    <span className="flex h-14 w-24 items-center justify-center rounded-2xl bg-white px-2 py-1.5 ring-1 ring-border">
+                                       <BrandMark
+                                          title={watched.title || t('colTitle')}
+                                          logo={watched.logo || null}
+                                          className="h-full w-full rounded-none shadow-none ring-0"
+                                       />
+                                    </span>
+                                    <figcaption className="text-xs text-muted-foreground">
+                                       {t('previewStripSize')}
+                                    </figcaption>
+                                 </figure>
+                                 <figure className="grid justify-items-center gap-2">
+                                    <BrandMark
+                                       title={watched.title || t('colTitle')}
+                                       logo={watched.logo || null}
+                                       className="size-14 rounded-2xl"
+                                    />
+                                    <figcaption className="text-xs text-muted-foreground">
+                                       {t('previewAdminSize')}
+                                    </figcaption>
+                                 </figure>
                               </div>
                            </div>
                         ),

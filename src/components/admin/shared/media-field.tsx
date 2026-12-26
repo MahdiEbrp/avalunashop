@@ -9,6 +9,10 @@ import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 
 const STACKED = 'stacked' as const
+const SQUARE = 'square' as const
+const CONTAIN = 'contain' as const
+const VIDEO = 'video' as const
+const COVER = 'cover' as const
 const INLINE = 'inline' as const
 const PREVIEW_SIZES = '(min-width: 768px) 50vw, 100vw' as const
 
@@ -29,6 +33,12 @@ interface MediaFieldProps {
     * used to shrink to a side thumbnail and stagger the buttons.
     */
    layout?: 'inline' | 'stacked'
+   /** Stacked preview shape; square for logos, matching their real uses. */
+   previewAspect?: 'video' | 'square'
+   /** Logos must not crop: contain on a white plaque like the storefront. */
+   previewFit?: 'cover' | 'contain'
+   /** Caller shows its own guidance; drop the generic duplicated hint. */
+   hideHint?: boolean
 }
 
 /** Shared upload-and-reuse field for admin image inputs. */
@@ -40,6 +50,9 @@ export function MediaField({
    showGallery = true,
    showLibrary = true,
    layout = INLINE,
+   previewAspect = VIDEO,
+   previewFit = COVER,
+   hideHint = false,
 }: Readonly<MediaFieldProps>) {
    const t = useTranslations(MESSAGE_NAMESPACE.common)
 
@@ -47,13 +60,23 @@ export function MediaField({
       const preview = value[0]
       return (
          <div className="grid min-w-0 gap-3">
-            <div className="relative aspect-video w-full min-w-0 overflow-hidden rounded-xl bg-muted">
+            <div
+               className={
+                  previewAspect === SQUARE
+                     ? 'relative mx-auto aspect-square w-full max-w-72 min-w-0 overflow-hidden rounded-xl bg-white ring-1 ring-border'
+                     : 'relative aspect-video w-full min-w-0 overflow-hidden rounded-xl bg-muted'
+               }
+            >
                {preview ? (
                   <>
                      <Image
                         fill
                         sizes={PREVIEW_SIZES}
-                        className="object-cover"
+                        className={
+                           previewFit === CONTAIN
+                              ? 'object-contain p-4'
+                              : 'object-cover'
+                        }
                         alt={t('uploadedImageAlt')}
                         src={preview}
                      />
@@ -94,9 +117,11 @@ export function MediaField({
                   </div>
                ) : null}
             </div>
-            <p className="text-xs text-muted-foreground">
-               {t('mediaFieldHint')}
-            </p>
+            {hideHint ? null : (
+               <p className="text-xs text-muted-foreground">
+                  {t('mediaFieldHint')}
+               </p>
+            )}
          </div>
       )
    }
@@ -115,7 +140,11 @@ export function MediaField({
                <MediaPicker disabled={disabled} onSelect={onChange} />
             ) : null}
          </div>
-         <p className="text-xs text-muted-foreground">{t('mediaFieldHint')}</p>
+         {hideHint ? null : (
+            <p className="text-xs text-muted-foreground">
+               {t('mediaFieldHint')}
+            </p>
+         )}
       </div>
    )
 }

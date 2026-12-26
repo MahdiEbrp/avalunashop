@@ -10,7 +10,15 @@ import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { type ReactNode, type SyntheticEvent, useState } from 'react'
+import {
+   type ReactElement,
+   type ReactNode,
+   type SyntheticEvent,
+   cloneElement,
+   isValidElement,
+   useId,
+   useState,
+} from 'react'
 import { toast } from 'react-hot-toast'
 
 const PERSIAN_LOCALE = 'fa' as const
@@ -78,14 +86,42 @@ function Field({
    label,
    children,
    className,
-}: Readonly<{ label: string; children: ReactNode; className?: string }>) {
+   required = false,
+   error,
+}: Readonly<{
+   label: string
+   children: ReactNode
+   className?: string
+   required?: boolean
+   error?: string
+}>) {
+   const controlId = useId()
    return (
-      <label className={cn('block', className)}>
-         <span className="mb-1.5 block text-2xs leading-4 font-medium text-muted-foreground">
-            {label}
+      <div className={cn('block', className)}>
+         {/* Mark beside the label text, not inside it, so the accessible
+             name stays exactly the label. */}
+         <span className="mb-1.5 flex items-center text-2xs leading-4 font-medium text-muted-foreground">
+            <label htmlFor={controlId}>{label}</label>
+            {required ? (
+               <span aria-hidden="true" className="text-destructive">
+                  {' *'}
+               </span>
+            ) : null}
          </span>
-         {children}
-      </label>
+         {isValidElement(children)
+            ? cloneElement(children as ReactElement<{ id?: string }>, {
+                 id: controlId,
+              })
+            : children}
+         {error ? (
+            <span
+               role="alert"
+               className="mt-1.5 block text-xs font-medium text-destructive"
+            >
+               {error}
+            </span>
+         ) : null}
+      </div>
    )
 }
 
@@ -117,6 +153,7 @@ export function CodeForm() {
    const [form, setForm] = useState(initialForm)
    const [from, setFrom] = useState('')
    const [to, setTo] = useState('')
+   const [attempted, setAttempted] = useState<ReadonlySet<string>>(new Set())
 
    const isDirty =
       JSON.stringify(form) !== JSON.stringify(initialForm) ||
@@ -133,6 +170,33 @@ export function CodeForm() {
       Boolean(from && to) &&
       Number(form.stock) >= 0 &&
       Number(form.maxUsesPerUser) >= 0
+
+   /* Field-level Persian reasons, shown after «ادامه» is refused — never a
+      silent gate. */
+   const pricingErrors = {
+      code:
+         form.code.trim().length >= 3 ? undefined : codesT('errCodeRequired'),
+      percent:
+         Number(form.percent) >= 1 && Number(form.percent) <= 100
+            ? undefined
+            : codesT('errPercentRange'),
+      maxDiscountAmount:
+         Number(form.maxDiscountAmount) >= 1
+            ? undefined
+            : codesT('errMaxAmount'),
+      minOrderAmount:
+         Number(form.minOrderAmount) >= 0 ? undefined : codesT('errMinOrder'),
+   }
+   const validityErrors = {
+      stock: Number(form.stock) >= 0 ? undefined : codesT('errStock'),
+      maxUsesPerUser:
+         Number(form.maxUsesPerUser) >= 0 ? undefined : codesT('errMaxUses'),
+      validity: from && to ? undefined : codesT('errValidityRequired'),
+   }
+   const attempt = (id: string, valid: boolean) => {
+      setAttempted((previous) => new Set(previous).add(id))
+      return valid
+   }
 
    async function createCode(event: SyntheticEvent<HTMLFormElement>) {
       event.preventDefault()
@@ -210,11 +274,19 @@ export function CodeForm() {
                   {
                      id: 'pricing',
                      label: wizardT('pricing'),
-                     validate: () => pricingValid,
-                     hasError: !pricingValid,
+                     validate: () => attempt('pricing', pricingValid),
+                     hasError: attempted.has('pricing') && !pricingValid,
                      content: (
                         <div className="grid gap-4 md:grid-cols-2">
-                           <Field label={codesT(CODE_LABEL)}>
+                           <Field
+                              label={codesT(CODE_LABEL)}
+                              required
+                              error={
+                                 attempted.has('pricing')
+                                    ? pricingErrors.code
+                                    : undefined
+                              }
+                           >
                               <Input
                                  required
                                  dir="ltr"
@@ -232,7 +304,15 @@ export function CodeForm() {
                                  className="h-10 uppercase"
                               />
                            </Field>
-                           <Field label={codesT(PERCENT_LABEL)}>
+                           <Field
+                              label={codesT(PERCENT_LABEL)}
+                              required
+                              error={
+                                 attempted.has('pricing')
+                                    ? pricingErrors.percent
+                                    : undefined
+                              }
+                           >
                               <Input
                                  required
                                  type="number"
@@ -244,7 +324,15 @@ export function CodeForm() {
                                  className="h-10"
                               />
                            </Field>
-                           <Field label={codesT(MAX_AMOUNT_LABEL)}>
+                           <Field
+                              label={codesT(MAX_AMOUNT_LABEL)}
+                              required
+                              error={
+                                 attempted.has('pricing')
+                                    ? pricingErrors.maxDiscountAmount
+                                    : undefined
+                              }
+                           >
                               <Input
                                  required
                                  type="number"
@@ -255,7 +343,15 @@ export function CodeForm() {
                                  className="h-10"
                               />
                            </Field>
-                           <Field label={codesT(MIN_ORDER_AMOUNT_LABEL)}>
+                           <Field
+                              label={codesT(MIN_ORDER_AMOUNT_LABEL)}
+                              required
+                              error={
+                                 attempted.has('pricing')
+                                    ? pricingErrors.minOrderAmount
+                                    : undefined
+                              }
+                           >
                               <Input
                                  required
                                  type="number"
@@ -272,11 +368,19 @@ export function CodeForm() {
                   {
                      id: 'validity',
                      label: wizardT('validity'),
-                     validate: () => validityValid,
-                     hasError: !validityValid,
+                     validate: () => attempt('validity', validityValid),
+                     hasError: attempted.has('validity') && !validityValid,
                      content: (
                         <div className="grid gap-4 md:grid-cols-2">
-                           <Field label={codesT(STOCK_LABEL)}>
+                           <Field
+                              label={codesT(STOCK_LABEL)}
+                              required
+                              error={
+                                 attempted.has('validity')
+                                    ? validityErrors.stock
+                                    : undefined
+                              }
+                           >
                               <Input
                                  required
                                  type="number"
@@ -287,7 +391,15 @@ export function CodeForm() {
                                  className="h-10"
                               />
                            </Field>
-                           <Field label={codesT(MAX_USES_PER_USER_LABEL)}>
+                           <Field
+                              label={codesT(MAX_USES_PER_USER_LABEL)}
+                              required
+                              error={
+                                 attempted.has('validity')
+                                    ? validityErrors.maxUsesPerUser
+                                    : undefined
+                              }
+                           >
                               <Input
                                  required
                                  type="number"
@@ -301,6 +413,12 @@ export function CodeForm() {
                            <Field
                               label={codesT(VALIDITY_LABEL)}
                               className="md:col-span-2"
+                              required
+                              error={
+                                 attempted.has('validity')
+                                    ? validityErrors.validity
+                                    : undefined
+                              }
                            >
                               <JalaliDateRangeField
                                  value={{ from: from || null, to: to || null }}

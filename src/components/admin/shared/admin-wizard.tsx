@@ -20,6 +20,8 @@ export interface AdminWizardStep {
    /** Gate for leaving this step forward; omit when nothing to validate. */
    validate?: () => Promise<boolean> | boolean
    hasError?: boolean
+   /** Persian reason shown when «ادامه» is refused; a generic one is used otherwise. */
+   validationMessage?: string
 }
 
 interface AdminWizardProps {
@@ -72,6 +74,7 @@ export function AdminWizard({
    const [furthest, setFurthest] = React.useState(
       editMode ? steps.length - 1 : 0
    )
+   const [refusedStep, setRefusedStep] = React.useState<string | null>(null)
    const last = steps.length - 1
    const current = Math.min(stepIndex, last)
 
@@ -82,14 +85,45 @@ export function AdminWizard({
 
    const advance = async () => {
       const step = steps[current]
-      if (step.validate && !(await step.validate())) return
+      if (step.validate && !(await step.validate())) {
+         /* Never refuse silently: the operator must see why «ادامه» did
+            nothing, even when the form only returns a boolean. */
+         setRefusedStep(step.id)
+         return
+      }
+      setRefusedStep(null)
       const next = Math.min(current + 1, last)
       setFurthest((previous) => Math.max(previous, next))
       setStepIndex(next)
    }
 
    return (
-      <div className={cn('grid min-w-0 gap-5', className)}>
+      /* Enter-to-advance is a keyboard shortcut on the fields inside,
+         not an interactive element of its own. */
+      // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- keyboard shortcut for inner fields, not an interactive element
+      <div
+         className={cn('grid min-w-0 gap-5', className)}
+         onKeyDown={(event) => {
+            /* Enter inside a field would submit the whole form from an
+               early step, skipping the review; treat it as «ادامه». */
+            if (
+               event.key !== 'Enter' ||
+               current >= last ||
+               event.defaultPrevented
+            ) {
+               return
+            }
+            const target = event.target as HTMLElement
+            if (
+               target.tagName === 'INPUT' &&
+               (target as HTMLInputElement).type !== 'checkbox' &&
+               (target as HTMLInputElement).type !== 'radio'
+            ) {
+               event.preventDefault()
+               void advance()
+            }
+         }}
+      >
          <WizardStepper
             steps={steps.map((step) => ({ id: step.id, label: step.label }))}
             current={current}
@@ -106,6 +140,14 @@ export function AdminWizard({
                total: nf.format(steps.length),
             })}
          </p>
+         {refusedStep === steps[current].id ? (
+            <p
+               role="alert"
+               className="rounded-xl bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive"
+            >
+               {steps[current].validationMessage ?? t('stepIncomplete')}
+            </p>
+         ) : null}
          <section
             aria-label={steps[current].label}
             className="min-w-0 rounded-2xl bg-card p-4 shadow-sm sm:p-6"

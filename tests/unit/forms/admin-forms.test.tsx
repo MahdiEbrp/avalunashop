@@ -361,7 +361,7 @@ describe('admin BrandForm', () => {
       await screen.findByRole('button', { name: 'بارگذاری تصویر' })
       expect(
          screen.getByText(
-            'از کتابخانه رسانه انتخاب کنید یا تصویر تازه‌ای بارگذاری کنید.'
+            'مربع ۵۱۲×۵۱۲ پیکسل پیشنهاد می‌شود؛ PNG با پس‌زمینهٔ شفاف بهتر دیده می‌شود. لوگو در فروشگاه روی پلاک سفید و بدون برش نمایش داده می‌شود.'
          )
       ).toBeInTheDocument()
       expect(
