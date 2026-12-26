@@ -11,6 +11,7 @@ import {
    MAX_VARIANT_OPTIONS,
    type VariantPlanErrorCode,
    planVariantSync,
+   variantStockTotal,
 } from '@/lib/variants'
 
 const CONTRACT_CATALOGSYNCERROR = 'CatalogSyncError' as const
@@ -551,6 +552,22 @@ export async function syncProductVariants(
       plan,
       new Map(existing.map((row) => [row.id, row.valueKeys]))
    )
+
+   /* Derived mirror: with variants, Product.stock is never typed by hand —
+      it is the sum of the available variants, so admin list/filters/counts
+      (which read the column) agree with the storefront. Removing the last
+      variant leaves the column at the derived 0 until the admin sets a
+      plain stock again. */
+   const remaining = await tx.productVariant.findMany({
+      where: { productId },
+      select: { stock: true, isAvailable: true },
+   })
+   if (remaining.length > 0) {
+      await tx.product.update({
+         where: { id: productId },
+         data: { stock: variantStockTotal(remaining) },
+      })
+   }
 }
 
 /**

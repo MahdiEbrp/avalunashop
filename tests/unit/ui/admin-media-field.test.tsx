@@ -23,6 +23,18 @@ vi.mock('@/components/admin/shared/image-upload', () => ({
 }))
 
 describe('MediaField', () => {
+   it('aligns upload and library controls on one baseline row', () => {
+      render(<MediaField value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+      const row = screen.getByRole('button', {
+         name: 'upload mock',
+      }).parentElement
+      expect(row?.className).toContain('items-stretch')
+      expect(row?.className).toContain('min-h-11')
+      expect(
+         screen.getByRole('button', { name: 'کتابخانهٔ رسانه' }).className
+      ).toContain('min-h-11')
+   })
+
    it('offers the shared library beside the uploader', () => {
       render(<MediaField value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
       expect(

@@ -34,6 +34,7 @@ import {
 } from '@/lib/product-seo'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import { variantStockTotal } from '@/lib/variants'
 import hardcodeMessages from '@/message/fa.json'
 import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { revalidateTag } from 'next/cache'
@@ -268,10 +269,17 @@ async function POSTImpl(req: Request) {
                keywords: input.keywords ?? [],
                price: input.price,
                discount: input.discount,
-               /* With variants, per-variant stock is the source of truth; the
-                  product column keeps the submitted value for backwards
-                  compatibility but sales read `resolveEffectiveSale`. */
-               stock: input.stock,
+               /* With variants, stock is derived: the column mirrors the
+                  sum of available variant stock (syncProductVariants keeps
+                  it in step afterwards). */
+               stock: hasVariants
+                  ? variantStockTotal(
+                       (input.variants ?? []).map((variant) => ({
+                          stock: variant.stock ?? 0,
+                          isAvailable: variant.isAvailable !== false,
+                       }))
+                    )
+                  : input.stock,
                status,
                isFeatured: input.isFeatured,
                isAvailable: input.isAvailable,

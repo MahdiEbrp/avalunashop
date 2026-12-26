@@ -13,6 +13,7 @@ import {
    resolveEffectiveSale,
    resolveVariantSale,
    selectVariantForSelection,
+   variantStockTotal,
    variantTitleOf,
 } from '@/lib/variants'
 
@@ -71,6 +72,20 @@ describe('lib/variants — combinations', () => {
       expect(exceedsVariantCap(options)).toBe(true)
       expect(countCombinations([{ values: big }])).toBe(50)
       expect(exceedsVariantCap([{ values: big }])).toBe(false)
+   })
+})
+
+describe('lib/variants — derived stock total', () => {
+   it('sums available variant stock only', () => {
+      expect(
+         variantStockTotal([
+            { stock: 5, isAvailable: true },
+            { stock: 7, isAvailable: true },
+            { stock: 100, isAvailable: false },
+         ])
+      ).toBe(12)
+      expect(variantStockTotal([])).toBe(0)
+      expect(variantStockTotal(null)).toBe(0)
    })
 })
 

@@ -1,8 +1,8 @@
 'use client'
 
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import ImageUpload from '@/components/admin/shared/image-upload'
 import { MediaPicker } from '@/components/admin/shared/media-picker'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 
 interface MediaFieldProps {
@@ -28,7 +28,7 @@ export function MediaField({
 
    return (
       <div className="space-y-3">
-         <div className="flex flex-wrap items-center gap-2">
+         <div className="flex min-h-11 flex-wrap items-stretch gap-2 [&_button]:min-h-11">
             <ImageUpload
                disabled={disabled}
                onChange={onChange}

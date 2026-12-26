@@ -12,6 +12,7 @@ import {
 import { getPriceBreakdown } from '@/lib/price'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { formatter } from '@/lib/utils'
+import { variantStockTotal } from '@/lib/variants'
 import { useTranslations } from 'next-intl'
 import type { UseFormReturn } from 'react-hook-form'
 
@@ -32,7 +33,18 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
    const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
    const price = form.watch(CONTRACT_PRICE) || 0
    const discount = form.watch(CONTRACT_DISCOUNT) || 0
-   const stock = form.watch(CONTRACT_STOCK) || 0
+   const variants = form.watch('variants') ?? []
+   const hasVariants = variants.length > 0
+   /* With variants, stock is derived — the sum of variant stock — and the
+      manual field becomes a read-only mirror of that sum. */
+   const stock = hasVariants
+      ? variantStockTotal(
+           variants.map((variant) => ({
+              stock: variant.stock ?? 0,
+              isAvailable: variant.isAvailable !== false,
+           }))
+        )
+      : form.watch(CONTRACT_STOCK) || 0
    const breakdown = getPriceBreakdown(price, Math.min(discount, price))
 
    return (
@@ -93,17 +105,22 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
                      <FormLabel>{t('stockLabel')}</FormLabel>
                      <FormControl>
                         <PersianNumberInput
-                           disabled={disabled}
+                           disabled={disabled || hasVariants}
                            placeholder={t('stockPlaceholder')}
                            name={field.name}
                            ref={field.ref}
                            onBlur={field.onBlur}
-                           value={field.value}
+                           value={hasVariants ? stock : field.value}
                            onValueChange={(value) => {
                               field.onChange(value ?? 0)
                            }}
                         />
                      </FormControl>
+                     {hasVariants ? (
+                        <FormDescription>
+                           {t('stockDerivedFromVariants')}
+                        </FormDescription>
+                     ) : null}
                      <FormMessage />
                   </FormItem>
                )}

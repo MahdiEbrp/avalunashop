@@ -43,10 +43,16 @@ export function releasePendingOrder(orderId: string, paymentId?: string) {
                /* Variant lines restore VARIANT stock (its source of truth).
                   `updateMany`, not `update`: the variant may have been deleted
                   since the order — history must not fail the release. */
-               await tx.productVariant.updateMany({
+               const restored = await tx.productVariant.updateMany({
                   where: { id: item.variantId },
                   data: { stock: { increment: item.count } },
                })
+               if (restored.count === 1) {
+                  await tx.product.updateMany({
+                     where: { id: item.productId },
+                     data: { stock: { increment: item.count } },
+                  })
+               }
                continue
             }
             await tx.product.update({

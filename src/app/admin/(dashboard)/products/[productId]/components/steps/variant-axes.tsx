@@ -39,6 +39,8 @@ export function VariantAxes({
    onChange,
 }: Readonly<VariantAxesProps>) {
    const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
+   const hasSizeAxis = axes.some((axis) => axis.title.trim() === 'سایز')
+   const hasColorAxis = axes.some((axis) => axis.title.trim() === 'رنگ')
 
    return (
       <>
@@ -127,18 +129,70 @@ export function VariantAxes({
             </div>
          ))}
 
-         <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={disabled}
-            onClick={() => {
-               onChange([...axes, { title: '', values: [{ value: '' }] }])
-            }}
-         >
-            <Plus className="h-4 w-4" />
-            {t('addAxis')}
-         </Button>
+         <div className="flex flex-wrap items-center gap-2">
+            {/* One-tap attribute axes: the two axes almost every product
+                needs, pre-filled with editable values so the matrix below
+                generates immediately. Hidden once that axis exists. */}
+            {hasSizeAxis ? null : (
+               <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="min-h-11"
+                  disabled={disabled}
+                  onClick={() => {
+                     onChange([
+                        ...axes,
+                        {
+                           title: 'سایز',
+                           values: ['S', 'M', 'L', 'XL'].map((value) => ({
+                              value,
+                           })),
+                        },
+                     ])
+                  }}
+               >
+                  <Plus className="h-4 w-4" />
+                  {t('variantsPresetSize')}
+               </Button>
+            )}
+            {hasColorAxis ? null : (
+               <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="min-h-11"
+                  disabled={disabled}
+                  onClick={() => {
+                     onChange([
+                        ...axes,
+                        {
+                           title: 'رنگ',
+                           values: ['مشکی', 'سفید'].map((value) => ({
+                              value,
+                           })),
+                        },
+                     ])
+                  }}
+               >
+                  <Plus className="h-4 w-4" />
+                  {t('variantsPresetColor')}
+               </Button>
+            )}
+            <Button
+               type="button"
+               variant="outline"
+               size="sm"
+               className="min-h-11"
+               disabled={disabled}
+               onClick={() => {
+                  onChange([...axes, { title: '', values: [{ value: '' }] }])
+               }}
+            >
+               <Plus className="h-4 w-4" />
+               {t('addAxis')}
+            </Button>
+         </div>
       </>
    )
 }

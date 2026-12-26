@@ -47,6 +47,27 @@ const Probe = ({
 const box = (label: string) => screen.getByLabelText(label)
 
 describe('StepPricing', () => {
+   it('shows derived read-only stock from variants', () => {
+      render(
+         <Harness
+            defaults={{
+               stock: 999,
+               variants: [
+                  { values: ['S'], stock: 5, isAvailable: true },
+                  { values: ['M'], stock: 7, isAvailable: true },
+                  { values: ['L'], stock: 100, isAvailable: false },
+               ],
+            }}
+         />
+      )
+      const stockBox = box('موجودی انبار')
+      expect(stockBox).toBeDisabled()
+      expect(stockBox).toHaveValue('۱۲')
+      expect(
+         screen.getByText(/از مجموع موجودی تنوع‌ها محاسبه می‌شود/)
+      ).toBeVisible()
+   })
+
    it('computes the final price and the saving from the two boxes', () => {
       render(<Harness defaults={{ price: 250_000, discount: 50_000 }} />)
 
@@ -94,9 +115,7 @@ describe('StepPricing', () => {
 
    it('reads a discount typed in Persian digits', async () => {
       const events = user()
-      render(
-         <Harness defaults={{ price: 250_000 }} probes={['discount']} />
-      )
+      render(<Harness defaults={{ price: 250_000 }} probes={['discount']} />)
 
       await events.type(box('تخفیف (تومان)'), '۵۰٬۰۰۰')
 
@@ -171,12 +190,8 @@ describe('StepPricing', () => {
       )
 
       await events.click(screen.getByRole('checkbox', { name: 'محصول ویژه' }))
-      await events.click(
-         screen.getByRole('checkbox', { name: 'ارسال سریع' })
-      )
-      await events.click(
-         screen.getByRole('checkbox', { name: 'محصول فیزیکی' })
-      )
+      await events.click(screen.getByRole('checkbox', { name: 'ارسال سریع' }))
+      await events.click(screen.getByRole('checkbox', { name: 'محصول فیزیکی' }))
 
       expect(screen.getByTestId('isFeatured')).toHaveTextContent('true')
       expect(screen.getByTestId('isFastDelivery')).toHaveTextContent('true')
@@ -189,8 +204,14 @@ describe('StepPricing', () => {
       expect(box('قیمت (تومان)')).toBeDisabled()
       expect(box('تخفیف (تومان)')).toBeDisabled()
       expect(box('موجودی انبار')).toBeDisabled()
-      expect(screen.getByRole('checkbox', { name: 'محصول ویژه' })).toBeDisabled()
-      expect(screen.getByRole('checkbox', { name: 'ارسال سریع' })).toBeDisabled()
-      expect(screen.getByRole('checkbox', { name: 'محصول فیزیکی' })).toBeDisabled()
+      expect(
+         screen.getByRole('checkbox', { name: 'محصول ویژه' })
+      ).toBeDisabled()
+      expect(
+         screen.getByRole('checkbox', { name: 'ارسال سریع' })
+      ).toBeDisabled()
+      expect(
+         screen.getByRole('checkbox', { name: 'محصول فیزیکی' })
+      ).toBeDisabled()
    })
 })

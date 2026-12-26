@@ -122,10 +122,16 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
                if (item.variantId) {
                   /* Variant sales return VARIANT stock; `updateMany` so a
                      since-deleted variant cannot fail the refund. */
-                  await tx.productVariant.updateMany({
+                  const restored = await tx.productVariant.updateMany({
                      where: { id: item.variantId },
                      data: { stock: { increment: item.count } },
                   })
+                  if (restored.count === 1) {
+                     await tx.product.updateMany({
+                        where: { id: item.productId },
+                        data: { stock: { increment: item.count } },
+                     })
+                  }
                   continue
                }
                await tx.product.update({
