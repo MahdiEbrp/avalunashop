@@ -800,7 +800,11 @@
       "apply": "اعمال",
       "previousMonth": "ماه قبل",
       "nextMonth": "ماه بعد",
-      "selectRange": "انتخاب بازه زمانی"
+      "selectRange": "انتخاب بازه زمانی",
+      "clear": "پاک‌کردن بازه",
+      "clearFrom": "حذف تاریخ شروع",
+      "clearTo": "حذف تاریخ پایان",
+      "unlimited": "بدون محدودیت زمانی"
     },
     "prevPeriod": "نسبت به دوره قبل",
     "attention": {
@@ -1004,7 +1008,11 @@
     "dragToReorder": "برای جابه‌جایی بکشید",
     "reorderSavedToast": "ترتیب بنرها ذخیره شد.",
     "categoriesDescCategory": "بنر در صفحهٔ این دسته‌ها نمایش داده می‌شود؛ بدون انتخاب، در همهٔ دسته‌ها.",
-    "categoriesDescOther": "فقط برای پیوند پیش‌فرض استفاده می‌شود؛ محل نمایش را بالا انتخاب کنید."
+    "categoriesDescOther": "فقط برای پیوند پیش‌فرض استفاده می‌شود؛ محل نمایش را بالا انتخاب کنید.",
+    "schedulePlaceholder": "بدون محدودیت زمانی",
+    "scheduleNext7": "۷ روز آینده",
+    "scheduleNext30": "۳۰ روز آینده",
+    "scheduleFromToday": "از امروز"
   },
   "adminBlogs": {
     "exportCsvCount": "خروجی ({count} مورد)",

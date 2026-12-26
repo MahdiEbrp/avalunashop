@@ -1,6 +1,6 @@
 'use client'
 
-import { JalaliDateField } from '@/components/admin/shared/jalali-date-field'
+import { JalaliDateRangeField } from '@/components/admin/shared/jalali-date-range-field'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
@@ -22,6 +22,7 @@ import {
 } from '@/lib/banners'
 import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
+import { addDays, format } from 'date-fns'
 import { TriangleAlertIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import Image from 'next/image'
@@ -311,53 +312,74 @@ export function placementLabel(placement: BannerPlacement): string {
    return t(PLACEMENT_KEYS[placement].label as never)
 }
 
-function ScheduleField({
+function ScheduleRangeField({
    form,
-   name,
-   label,
    disabled,
 }: Readonly<{
    form: UseFormReturn<BannerFormValues>
-   name: 'startsAt' | 'endsAt'
-   label: string
    disabled: boolean
 }>) {
+   const startsAt = form.watch('startsAt')
+   const endsAt = form.watch('endsAt')
+   const scheduleError = form.formState.errors.endsAt?.message
+   const today = format(new Date(), 'yyyy-MM-dd')
+   const setRange = (from: string | null, to: string | null) => {
+      form.setValue('startsAt', from, {
+         shouldDirty: true,
+         shouldValidate: true,
+      })
+      form.setValue('endsAt', to, { shouldDirty: true, shouldValidate: true })
+   }
    return (
-      <FormField
-         control={form.control}
-         name={name}
-         render={({ field }) => (
-            <FormItem className="min-w-0">
-               <FormLabel>{label}</FormLabel>
-               <FormControl>
-                  <div className="flex flex-wrap items-center gap-2">
-                     <JalaliDateField
-                        value={field.value ?? undefined}
-                        disabled={disabled}
-                        label={label}
-                        onChange={(iso) => {
-                           field.onChange(iso ?? null)
-                        }}
-                     />
-                     {field.value ? (
-                        <Button
-                           type="button"
-                           size="sm"
-                           variant="ghost"
-                           disabled={disabled}
-                           onClick={() => {
-                              field.onChange(null)
-                           }}
-                        >
-                           {t('scheduleClear')}
-                        </Button>
-                     ) : null}
-                  </div>
-               </FormControl>
-               <FormMessage />
-            </FormItem>
-         )}
-      />
+      <div className="grid min-w-0 gap-1.5">
+         <JalaliDateRangeField
+            value={{ from: startsAt ?? null, to: endsAt ?? null }}
+            onChange={({ from, to }) => {
+               setRange(from, to)
+            }}
+            label={t('scheduleLabel')}
+            placeholder={t('schedulePlaceholder')}
+            disabled={disabled}
+            clearable
+            allowPartial
+            allowFutureDays
+            triggerClassName="min-h-11 w-full"
+            presets={[
+               {
+                  key: 'next7',
+                  label: t('scheduleNext7'),
+                  onSelect: () => {
+                     setRange(
+                        today,
+                        format(addDays(new Date(), 6), 'yyyy-MM-dd')
+                     )
+                  },
+               },
+               {
+                  key: 'next30',
+                  label: t('scheduleNext30'),
+                  onSelect: () => {
+                     setRange(
+                        today,
+                        format(addDays(new Date(), 29), 'yyyy-MM-dd')
+                     )
+                  },
+               },
+               {
+                  key: 'fromToday',
+                  label: t('scheduleFromToday'),
+                  onSelect: () => {
+                     setRange(today, null)
+                  },
+               },
+            ]}
+         />
+         {scheduleError ? (
+            <p role="alert" className="text-xs text-destructive">
+               {scheduleError}
+            </p>
+         ) : null}
+      </div>
    )
 }
 
@@ -475,20 +497,7 @@ export function BannerStepDisplay({
                {t('scheduleLabel')}
             </legend>
             <p className="text-xs text-muted-foreground">{t('scheduleDesc')}</p>
-            <div className="grid min-w-0 gap-5 sm:grid-cols-2">
-               <ScheduleField
-                  form={form}
-                  name="startsAt"
-                  label={t('startsAtLabel')}
-                  disabled={disabled}
-               />
-               <ScheduleField
-                  form={form}
-                  name="endsAt"
-                  label={t('endsAtLabel')}
-                  disabled={disabled}
-               />
-            </div>
+            <ScheduleRangeField form={form} disabled={disabled} />
          </fieldset>
 
          <div className="grid min-w-0 gap-5 sm:grid-cols-2">
