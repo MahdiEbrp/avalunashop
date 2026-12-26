@@ -492,7 +492,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                               <dl className="grid gap-4 rounded-2xl bg-muted/50 p-4 sm:grid-cols-2">
                                  <ReviewRow
                                     label={t('nameLabel')}
-                                    value={watched.title}
+                                    value={watched.title ?? ''}
                                  />
                                  <ReviewRow
                                     label={t('parentLabel')}
