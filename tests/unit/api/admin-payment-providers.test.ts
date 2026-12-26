@@ -164,7 +164,9 @@ describe('POST /api/admin/payment-providers', () => {
    })
 
    it('rejects a code with no registered adapter', async () => {
-      const response = await POST(json({ ...validBody, code: 'zarinpal' }, ADMIN))
+      const response = await POST(
+         json({ ...validBody, code: 'zarinpal' }, ADMIN)
+      )
 
       expect(response.status).toBe(400)
       expect(prismaMock.paymentProvider.create).not.toHaveBeenCalled()
@@ -174,7 +176,10 @@ describe('POST /api/admin/payment-providers', () => {
       /* The fake has no credentials to seal, so demanding one would make the
          local gateway impossible to configure through the panel. */
       const response = await POST(
-         json({ ...validBody, code: 'fake', mode: 'Fake', sandbox: true }, ADMIN)
+         json(
+            { ...validBody, code: 'fake', mode: 'Fake', sandbox: true },
+            ADMIN
+         )
       )
 
       expect(response.status).toBe(201)
@@ -182,6 +187,48 @@ describe('POST /api/admin/payment-providers', () => {
          data: Record<string, unknown>
       }
       expect(call.data).toMatchObject({ code: 'fake', mode: 'Fake' })
+   })
+
+   it('rejects the fake code labelled Live, the production bypass', async () => {
+      /* Adapter selection is by `code`; this row used to be storable and
+         then settled checkouts with no money moving. */
+      const response = await POST(
+         json(
+            {
+               title: 'درگاه آزمایشی',
+               code: 'fake',
+               mode: 'Live',
+               merchantKey: 'k',
+            },
+            ADMIN
+         )
+      )
+
+      expect(response.status).toBe(400)
+      await expect(response.json()).resolves.toEqual({
+         message: 'INVALID_PAYMENT_PROVIDER',
+      })
+      expect(prismaMock.paymentProvider.create).not.toHaveBeenCalled()
+   })
+
+   it('rejects a live code labelled Fake', async () => {
+      const response = await POST(
+         json({ title: 'تاباپی', code: 'tabapay', mode: 'Fake' }, ADMIN)
+      )
+
+      expect(response.status).toBe(400)
+      expect(prismaMock.paymentProvider.create).not.toHaveBeenCalled()
+   })
+
+   it('refuses to store the fake at all in production', async () => {
+      vi.stubEnv('NODE_ENV', 'production')
+
+      const response = await POST(
+         json({ title: 'درگاه آزمایشی', code: 'fake', mode: 'Fake' }, ADMIN)
+      )
+
+      expect(response.status).toBe(400)
+      expect(prismaMock.paymentProvider.create).not.toHaveBeenCalled()
    })
 
    it('seals a typed merchant key', async () => {
@@ -407,7 +454,7 @@ describe('PATCH /api/admin/payment-providers/[providerId]', () => {
          data: Record<string, unknown>
       }
       expect(call_.data.credentialsEncrypted).toBe(stored)
-    })
+   })
 
    it('activates the fake with no stored key', async () => {
       /* The panel's own switch for the local gateway. Without the exemption it
@@ -428,6 +475,48 @@ describe('PATCH /api/admin/payment-providers/[providerId]', () => {
             data: expect.objectContaining({ isActive: true }),
          })
       )
+   })
+
+   it('refuses to activate a fake row disguised with mode Live', async () => {
+      prismaMock.paymentProvider.findUnique.mockResolvedValue(
+         providerRow({
+            code: 'fake',
+            mode: 'Live',
+            credentialsEncrypted: encryptSettingSecret(
+               'k',
+               TABAPAY_SECRET_PURPOSE
+            ),
+         })
+      )
+
+      const response = await PATCH(
+         json({ isActive: true }, ADMIN),
+         call({ providerId: 'gw1' })
+      )
+
+      expect(response.status).toBe(400)
+      expect(prismaMock.paymentProvider.update).not.toHaveBeenCalled()
+   })
+
+   it('refuses to activate the fake in production, but allows renaming it', async () => {
+      vi.stubEnv('NODE_ENV', 'production')
+      prismaMock.paymentProvider.findUnique.mockResolvedValue(
+         providerRow({ code: 'fake', mode: 'Fake', credentialsEncrypted: null })
+      )
+
+      const activation = await PATCH(
+         json({ isActive: true }, ADMIN),
+         call({ providerId: 'gw1' })
+      )
+      expect(activation.status).toBe(400)
+      expect(prismaMock.paymentProvider.update).not.toHaveBeenCalled()
+
+      /* Disarming or tidying the row is not arming it. */
+      const rename = await PATCH(
+         json({ title: 'نام تازه' }, ADMIN),
+         call({ providerId: 'gw1' })
+      )
+      expect(rename.status).toBe(200)
    })
 
    it('refuses to activate a provider whose stored key is unreadable', async () => {
@@ -468,7 +557,7 @@ describe('PATCH /api/admin/payment-providers/[providerId]', () => {
 
       expect(response.status).toBe(400)
       expect(prismaMock.paymentProvider.update).not.toHaveBeenCalled()
-    })
+   })
 
    it('writes an explicit deactivation without needing a key', async () => {
       const response = await PATCH(
@@ -582,7 +671,7 @@ describe('DELETE /api/admin/payment-providers/[providerId]', () => {
             data: { isActive: false },
          })
       )
-    })
+   })
 
    it('answers a missing provider with 404', async () => {
       prismaMock.paymentProvider.findUnique.mockResolvedValue(null)

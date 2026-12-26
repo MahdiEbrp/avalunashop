@@ -29,6 +29,7 @@ function userWith(roleIds: string[], isActive = true) {
    return {
       id: 'u1',
       isActive,
+      isBanned: false,
       roles: roleIds.map((roleId) => ({ roleId })),
    }
 }
@@ -75,6 +76,15 @@ describe('adminActor', () => {
       expect(await adminActor(request())).toBeNull()
    })
 
+   it('answers null for a banned account even with a valid token', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({
+         ...userWith(['admin']),
+         isBanned: true,
+      })
+
+      expect(await adminActor(request())).toBeNull()
+   })
+
    it('treats a database failure as a closed door', async () => {
       prismaMock.user.findUnique.mockRejectedValue(
          new Error('connection reset')
@@ -93,7 +103,7 @@ describe('adminActor', () => {
       }
       expect(
          Object.keys(select).toSorted((a, b) => a.localeCompare(b))
-      ).toEqual(['id', 'isActive', 'roles'])
+      ).toEqual(['id', 'isActive', 'isBanned', 'roles'])
    })
 })
 

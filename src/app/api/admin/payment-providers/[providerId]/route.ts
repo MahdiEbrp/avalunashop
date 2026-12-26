@@ -10,6 +10,7 @@ import {
 } from '@/lib/admin/payment-providers'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
+import { paymentProviderConfigError } from '@/lib/providers/payment'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -68,6 +69,47 @@ async function isAdmin(req: Request) {
    )
 }
 
+/**
+ * Why this row may not be switched on, or `null` to proceed.
+ *
+ * Activating is the moment a stored row starts settling checkouts, so it
+ * re-checks what create enforces: a fake row — however its mode column
+ * reads — must not switch on in production, and a code/mode mismatch must
+ * not switch on anywhere. Renaming or disabling such a row stays allowed;
+ * only arming it is refused. A live gateway also needs a key the server
+ * can actually decrypt; a fake has no key by design, so it is exempt — the
+ * same rule `POST` applies, for the same reason.
+ */
+function activationRefusal(
+   existing: { code: string | null; mode: string },
+   nextActive: boolean,
+   credentialsEncrypted: string | null
+): Response | null {
+   if (!nextActive) return null
+
+   if (
+      existing.code &&
+      paymentProviderConfigError(
+         existing.code,
+         existing.mode as 'Live' | 'Fake'
+      )
+   ) {
+      return NextResponse.json(
+         { message: CODE_INVALID_PAYMENT_PROVIDER },
+         { status: 400 }
+      )
+   }
+
+   if (
+      existing.mode === CONTRACT_LIVE &&
+      !credentialsReadable(credentialsEncrypted)
+   ) {
+      return credentialRejection()
+   }
+
+   return null
+}
+
 async function PATCHImpl(req: Request, { params }: Context) {
    if (!(await isAdmin(req))) return forbidden()
    const { providerId } = await params
@@ -94,17 +136,12 @@ async function PATCHImpl(req: Request, { params }: Context) {
       }
 
       const nextActive = input.isActive ?? existing.isActive
-      /* Switching a live gateway on requires a key the server can actually
-         decrypt; switching it off never does. A fake has no key by design, so it
-         is exempt — the same rule `POST` applies, for the same reason: without it
-         the local gateway cannot be switched on at all. */
-      if (
-         nextActive &&
-         existing.mode === CONTRACT_LIVE &&
-         !credentialsReadable(credentialsEncrypted)
-      ) {
-         return credentialRejection()
-      }
+      const refusal = activationRefusal(
+         existing,
+         nextActive,
+         credentialsEncrypted
+      )
+      if (refusal) return refusal
 
       /* Only a change that can break in-flight checkouts needs the guard: a
          rename or a description edit is harmless while a payment is open. */

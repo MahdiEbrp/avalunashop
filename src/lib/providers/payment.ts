@@ -20,6 +20,8 @@ import { type ProviderMode, isFakeAllowed } from '@/lib/providers/mode'
 const SORT_ASCENDING = 'asc' as const
 const FAKE = 'fake' as const
 const TABAPAY = 'tabapay' as const
+const FAKE_MODE = 'Fake' as const
+const PRODUCTION = 'production' as const
 
 /** What a created payment hands back to the route. */
 export interface CreatedPayment {
@@ -68,12 +70,38 @@ export function adapterForMode(
    mode: ProviderMode,
    nodeEnv: string | undefined = process.env.NODE_ENV
 ): PaymentAdapterCode {
-   /* A live adapter is always allowed. A fake one never is in production — see
-      `isFakeAllowed`, which throws rather than falling back. */
+   /* The adapter is chosen by `code`, so `code` is what the production gate
+      must judge. Checking `mode` alone let a row stored as
+      `code='fake', mode='Live'` — which the admin API happily accepted,
+      `Live` being its default — settle orders for free in production. A
+      fake code is therefore treated as fake whatever the mode column says,
+      and `isFakeAllowed` throws rather than falling back. */
    const formatPaymentCode = `payment:${code}` as const
-   isFakeAllowed(formatPaymentCode, mode, nodeEnv)
+   isFakeAllowed(formatPaymentCode, code === FAKE ? FAKE_MODE : mode, nodeEnv)
 
    return code
+}
+
+/**
+ * Why a stored (or about-to-be-stored) provider row may not be used, or
+ * `null` when it may.
+ *
+ * `code` and `mode` describe the same decision twice, so they must agree:
+ * the fake adapter only in `Fake` mode, a live adapter only in `Live` mode.
+ * And the fake is never usable in production, whatever either column says.
+ * The admin write paths refuse a row this rejects; `adapterForMode` remains
+ * the runtime gate for a row that was hand-edited into the table anyway.
+ */
+export function paymentProviderConfigError(
+   code: string,
+   mode: ProviderMode,
+   nodeEnv: string | undefined = process.env.NODE_ENV
+): 'FAKE_PROVIDER_FORBIDDEN_IN_PRODUCTION' | 'CODE_MODE_MISMATCH' | null {
+   if (code === FAKE && nodeEnv === PRODUCTION) {
+      return 'FAKE_PROVIDER_FORBIDDEN_IN_PRODUCTION'
+   }
+   if ((code === FAKE) !== (mode === FAKE_MODE)) return 'CODE_MODE_MISMATCH'
+   return null
 }
 
 /**
@@ -104,10 +132,10 @@ export async function resolvePaymentAdapter(
    for (const row of rows) {
       const code = row.code as PaymentAdapterCode
 
-      /* `isFakeAllowed` throws in production, which is the intent: a row that
+      /* `adapterForMode` throws for a fake row in production — including
+         one disguised with `mode='Live'` — which is the intent: a row that
          should never be there must stop the request, not be skipped. */
-      const formatPaymentCode = `payment:${code}` as const
-      isFakeAllowed(formatPaymentCode, row.mode, nodeEnv)
+      adapterForMode(code, row.mode, nodeEnv)
 
       if (code === FAKE) {
          return { adapter: new FakePaymentAdapter(), providerId: row.id }

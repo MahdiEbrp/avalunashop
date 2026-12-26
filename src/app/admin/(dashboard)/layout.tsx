@@ -1,7 +1,9 @@
 import { AdminSidebar } from '@/components/admin/admin-sidebar'
 import { getSessionUserForLayout } from '@/components/admin/session-user'
 import { verifyJWT } from '@/lib/jwt'
+import { hasPermission, highestRank } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
+import { adminActorById } from '@/lib/require-permission'
 import { ADMIN_TOKEN_COOKIE, USER_TOKEN_COOKIE } from '@/lib/session'
 import { isSessionRevoked } from '@/lib/session-store'
 import { cookies, headers } from 'next/headers'
@@ -15,6 +17,8 @@ const ADMIN_ROLE = 'admin' as const
 const CONTRACT_REFRESH = 'refresh' as const
 const ROUTE_ADMIN_LOGIN_PATH = '/admin/login' as const
 const CONTRACT_PENDINGPAYMENT = 'PendingPayment' as const
+const ORDERS = 'orders' as const
+const READ = 'read' as const
 
 async function verifyAdminLayoutAccess(): Promise<{
    ok: boolean
@@ -66,7 +70,16 @@ export default async function DashboardLayout({
 }>) {
    const access = await verifyAdminLayoutAccess()
 
-   if (!access.ok) {
+   if (!access.ok || !access.sub) {
+      redirect(ROUTE_ADMIN_LOGIN_PATH)
+   }
+
+   /* A live token is not a live account. Roles, `isActive` and `isBanned`
+      are re-read here so a demoted, deactivated or banned staffer loses the
+      panel on the next request, not at token expiry — the section layouts
+      then decide which parts of it this actor may see. */
+   const actor = await adminActorById(access.sub)
+   if (!actor || highestRank(actor.roles) === 0) {
       redirect(ROUTE_ADMIN_LOGIN_PATH)
    }
 
@@ -78,10 +91,13 @@ export default async function DashboardLayout({
          a `= 0` default and nothing ever passed it, so the badge could not
          appear however many orders were waiting. Counted here, in the layout
          that already runs on every admin page, rather than in each screen.
-         A failure is not worth failing the shell over: the pill is a hint. */
-      prisma.order
-         .count({ where: { status: CONTRACT_PENDINGPAYMENT } })
-         .catch(() => 0),
+         A failure is not worth failing the shell over: the pill is a hint.
+         Staff without the orders section do not get the count at all. */
+      hasPermission(actor.roles, ORDERS, READ)
+         ? prisma.order
+              .count({ where: { status: CONTRACT_PENDINGPAYMENT } })
+              .catch(() => 0)
+         : Promise.resolve(0),
    ])
 
    return (

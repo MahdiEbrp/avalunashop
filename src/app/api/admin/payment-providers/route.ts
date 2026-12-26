@@ -7,7 +7,10 @@ import {
 } from '@/lib/admin/payment-providers'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
-import { PAYMENT_ADAPTER_CODES } from '@/lib/providers/payment'
+import {
+   PAYMENT_ADAPTER_CODES,
+   paymentProviderConfigError,
+} from '@/lib/providers/payment'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { NextResponse } from 'next/server'
@@ -96,6 +99,17 @@ async function POSTImpl(req: Request) {
 
    try {
       const input = providerSchema.parse(await req.json())
+
+      /* `code` and `mode` must agree, and the fake is never storable in
+         production: `code='fake'` with the default `mode='Live'` used to
+         pass this endpoint and then settle checkouts for free, because
+         adapter selection is by code. Refuse the row, not just its use. */
+      if (paymentProviderConfigError(input.code, input.mode)) {
+         return NextResponse.json(
+            { message: CODE_INVALID_PAYMENT_PROVIDER },
+            { status: 400 }
+         )
+      }
 
       /* A fake adapter has no credentials to protect: it never leaves the
          process. Requiring a merchant key for it would be a lie about what the

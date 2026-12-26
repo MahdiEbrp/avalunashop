@@ -514,6 +514,7 @@ describe('dashboard shell', () => {
    })
 
    it('renders the redesigned premium dashboard with live data', async () => {
+      setHeaders({ 'x-user-role': 'admin', 'x-user-id': 'owner-1' })
       const range = resolveDashboardRange({})
       const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000)
       const paidAt = daysAgo(2)
@@ -680,6 +681,7 @@ describe('dashboard shell', () => {
    })
 
    it('renders with no search params at all', async () => {
+      setHeaders({ 'x-user-role': 'admin', 'x-user-id': 'owner-1' })
       prismaMock.order.findMany.mockResolvedValue([])
       prismaMock.product.count.mockResolvedValue(3)
       prismaMock.shippingMethod.count.mockResolvedValue(1)
@@ -692,7 +694,34 @@ describe('dashboard shell', () => {
       ).toBeInTheDocument()
    })
 
+   it('hides sales widgets from catalogue staff on the dashboard home', async () => {
+      /* The home page is open to every staff role, but revenue and recent
+         orders are `orders`-section data: catalogue staff get the catalogue
+         counters, not the takings. */
+      setHeaders({ 'x-user-role': 'admin', 'x-user-id': 'catalog-1' })
+      prismaMock.user.findUnique.mockResolvedValue({
+         id: 'catalog-1',
+         isActive: true,
+         isBanned: false,
+         roles: [{ roleId: 'catalog' }],
+      })
+      prismaMock.product.count.mockResolvedValue(3)
+      prismaMock.shippingMethod.count.mockResolvedValue(1)
+      prismaMock.paymentProvider.count.mockResolvedValue(1)
+
+      render(await AdminDashboard({}))
+
+      expect(
+         screen.getByRole('heading', { level: 1, name: /سلام، امروز/ })
+      ).toBeInTheDocument()
+      expect(screen.queryByText('درآمد فروش')).toBeNull()
+      expect(screen.queryByText('سفارش‌های اخیر')).toBeNull()
+      expect(screen.queryByText('نیازمند توجه')).toBeNull()
+      expect(screen.getByText('موجودی فروشگاه')).toBeInTheDocument()
+   })
+
    it('honours a valid custom range from the URL', async () => {
+      setHeaders({ 'x-user-role': 'admin', 'x-user-id': 'owner-1' })
       const range = resolveDashboardRange({
          range: 'custom',
          from: '2026-11-01',
@@ -731,6 +760,7 @@ describe('dashboard shell', () => {
    })
 
    it('shows the setup checklist instead of zeros for a brand-new store', async () => {
+      setHeaders({ 'x-user-role': 'admin', 'x-user-id': 'owner-1' })
       prismaMock.order.findMany.mockResolvedValue([])
       prismaMock.product.count.mockResolvedValue(0)
       prismaMock.order.count.mockResolvedValue(0)
@@ -748,6 +778,7 @@ describe('dashboard shell', () => {
    })
 
    it('keeps the page alive when the revenue query fails', async () => {
+      setHeaders({ 'x-user-role': 'admin', 'x-user-id': 'owner-1' })
       const range = resolveDashboardRange({})
       const paidAt = new Date(Date.now() - 2 * 86_400_000)
 

@@ -50,7 +50,8 @@ const payment = (over: Record<string, unknown> = {}) => ({
 /* Reached directly rather than through `resolvePaymentAdapter()!`: the resolver
    is mocked, and asserting non-null on its return is both noise and, per the
    lint rules, forbidden. */
-const verify = vi.fn<(input: { token: string; amountRial: number }) => Promise<boolean>>()
+const verify =
+   vi.fn<(input: { token: string; amountRial: number }) => Promise<boolean>>()
 
 const callback = (query = 'token=fake_token&outcome=success') =>
    fakeCallbackGET(
@@ -82,11 +83,24 @@ beforeEach(() => {
 })
 
 describe('GET /api/payments/fake/callback', () => {
+   it('refuses to settle anything in production, resolver or no resolver', async () => {
+      vi.stubEnv('NODE_ENV', 'production')
+
+      const response = await callback()
+
+      expect(response.status).toBe(303)
+      expect(locationOf(response)).toBe('/checkout?payment=failed')
+      expect(resolvePaymentAdapter).not.toHaveBeenCalled()
+      expect(completePendingOrder).not.toHaveBeenCalled()
+   })
+
    it('settles a successful payment and thanks the customer', async () => {
       const response = await callback()
 
       expect(response.status).toBe(303)
-      expect(locationOf(response)).toBe('/checkout?payment=success&orderId=order-1')
+      expect(locationOf(response)).toBe(
+         '/checkout?payment=success&orderId=order-1'
+      )
       expect(completePendingOrder).toHaveBeenCalledWith('order-1', 'payment-1')
    })
 
@@ -105,9 +119,9 @@ describe('GET /api/payments/fake/callback', () => {
 
       expect(releasePendingOrder).toHaveBeenCalledWith('order-1', 'payment-1')
       expect(completePendingOrder).not.toHaveBeenCalled()
-      expect(locationOf(await callback('token=fake_token&outcome=failed'))).toContain(
-         'payment=failed'
-      )
+      expect(
+         locationOf(await callback('token=fake_token&outcome=failed'))
+      ).toContain('payment=failed')
    })
 
    it('releases when the adapter refuses the token', async () => {
@@ -164,16 +178,22 @@ describe('GET /api/payments/fake/callback', () => {
 
       const response = await callback()
 
-      expect(locationOf(response)).toBe('/checkout?payment=success&orderId=order-1')
+      expect(locationOf(response)).toBe(
+         '/checkout?payment=success&orderId=order-1'
+      )
       expect(completePendingOrder).not.toHaveBeenCalled()
    })
 
    it('refuses a payment that is not processing', async () => {
-      prismaMock.payment.findUnique.mockResolvedValue(payment({ status: 'Failed' }))
+      prismaMock.payment.findUnique.mockResolvedValue(
+         payment({ status: 'Failed' })
+      )
 
       const response = await callback()
 
-      expect(locationOf(response)).toBe('/checkout?payment=failed&orderId=order-1')
+      expect(locationOf(response)).toBe(
+         '/checkout?payment=failed&orderId=order-1'
+      )
    })
 
    it('refuses a token that belongs to no payment', async () => {
@@ -187,11 +207,15 @@ describe('GET /api/payments/fake/callback', () => {
    it('leaves the reservation alone when the payable is not whole Toman', async () => {
       /* Pre-migration data. Releasing on it would give away stock for a payment
          that may well have been made; "pending" is the safe answer. */
-      prismaMock.payment.findUnique.mockResolvedValue(payment({ payable: 12_000.5 }))
+      prismaMock.payment.findUnique.mockResolvedValue(
+         payment({ payable: 12_000.5 })
+      )
 
       const response = await callback()
 
-      expect(locationOf(response)).toBe('/checkout?payment=pending&orderId=order-1')
+      expect(locationOf(response)).toBe(
+         '/checkout?payment=pending&orderId=order-1'
+      )
       expect(releasePendingOrder).not.toHaveBeenCalled()
       expect(completePendingOrder).not.toHaveBeenCalled()
    })
@@ -213,7 +237,9 @@ describe('GET /api/payments/fake/callback', () => {
          back to the order they were paying for. */
       const response = await callback()
 
-      expect(locationOf(response)).toBe('/checkout?payment=pending&orderId=order-1')
+      expect(locationOf(response)).toBe(
+         '/checkout?payment=pending&orderId=order-1'
+      )
    })
 
    it('verifies against the amount computed from the stored payable', async () => {

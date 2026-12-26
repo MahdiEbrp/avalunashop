@@ -489,14 +489,23 @@ export async function completeInstallation(
          })
       }
 
+      /* `primaryOwnerId` is what makes the primary-owner guards live: the
+         account the wizard created cannot be demoted, banned, deleted or
+         re-contacted by anyone else. Leaving it null — as this upsert used
+         to — left every one of those guards dead on wizard-installed shops. */
       await tx.installationState.upsert({
          where: { id: INSTALLATION_STATE_ID },
          create: {
             id: INSTALLATION_STATE_ID,
             completedAt: now,
             version: APP_VERSION,
+            primaryOwnerId: owner.id,
          },
-         update: { completedAt: now, version: APP_VERSION },
+         update: {
+            completedAt: now,
+            version: APP_VERSION,
+            primaryOwnerId: owner.id,
+         },
       })
 
       return { ownerId: owner.id, completedAt: now }

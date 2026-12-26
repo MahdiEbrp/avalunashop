@@ -15,13 +15,16 @@ import {
    TABAPAY_MAX_RIAL,
    TABAPAY_MIN_RIAL,
    adapterForMode,
+   paymentProviderConfigError,
    resolvePaymentAdapter,
 } from '@/lib/providers/payment'
 import { TabapayPaymentAdapter } from '@/lib/providers/tabapay-adapter'
 
 import { prismaMock, resetPrismaMock } from '../support/db'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 
 /* `tabapay-adapter` pulls in the gateway client, which needs the settings-crypto
    native binding and cannot load under the test runner. The adapter's own
@@ -112,6 +115,18 @@ describe('resolvePaymentAdapter', () => {
       )
    })
 
+   it('refuses a fake row disguised with mode Live in production', async () => {
+      /* The bypass: adapter selection is by `code`, so checking `mode`
+         alone waved this row through and checkout settled for free. */
+      prismaMock.paymentProvider.findMany.mockResolvedValue([
+         row({ code: 'fake', mode: 'Live' }),
+      ])
+
+      await expect(resolvePaymentAdapter('production')).rejects.toThrow(
+         'FAKE_PROVIDER_FORBIDDEN_IN_PRODUCTION:payment:fake'
+      )
+   })
+
    it('allows a live row in production', async () => {
       prismaMock.paymentProvider.findMany.mockResolvedValue([
          row({ code: 'tabapay', mode: 'Live' }),
@@ -146,6 +161,41 @@ describe('adapterForMode', () => {
    it('refuses a fake adapter in production', () => {
       expect(() => adapterForMode('fake', 'Fake', 'production')).toThrow(
          'FAKE_PROVIDER_FORBIDDEN_IN_PRODUCTION:payment:fake'
+      )
+   })
+
+   it('refuses a fake code in production whatever the mode column says', () => {
+      expect(() => adapterForMode('fake', 'Live', 'production')).toThrow(
+         'FAKE_PROVIDER_FORBIDDEN_IN_PRODUCTION:payment:fake'
+      )
+   })
+})
+
+describe('paymentProviderConfigError', () => {
+   it('accepts consistent rows outside production', () => {
+      expect(
+         paymentProviderConfigError('fake', 'Fake', 'development')
+      ).toBeNull()
+      expect(
+         paymentProviderConfigError('tabapay', 'Live', 'production')
+      ).toBeNull()
+   })
+
+   it('rejects code/mode mismatches in any environment', () => {
+      expect(paymentProviderConfigError('fake', 'Live', 'development')).toBe(
+         'CODE_MODE_MISMATCH'
+      )
+      expect(paymentProviderConfigError('tabapay', 'Fake', 'development')).toBe(
+         'CODE_MODE_MISMATCH'
+      )
+   })
+
+   it('rejects the fake in production however it is labelled', () => {
+      expect(paymentProviderConfigError('fake', 'Fake', 'production')).toBe(
+         'FAKE_PROVIDER_FORBIDDEN_IN_PRODUCTION'
+      )
+      expect(paymentProviderConfigError('fake', 'Live', 'production')).toBe(
+         'FAKE_PROVIDER_FORBIDDEN_IN_PRODUCTION'
       )
    })
 })

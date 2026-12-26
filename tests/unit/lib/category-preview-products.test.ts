@@ -13,6 +13,14 @@ it('does not query when there are no visible leaf roots', async () => {
    expect(prismaMock.$queryRaw).not.toHaveBeenCalled()
 })
 
+it('answers a promise even with no leaves, so callers may .catch() it', async () => {
+   /* Regression: this used to return a bare `[]`, and the storefront
+      layout's `.catch()` threw on a fresh install with zero categories. */
+   const result = getCategoryPreviewProducts([])
+   expect(result).toBeInstanceOf(Promise)
+   await expect(result.catch(() => ['fallback'])).resolves.toEqual([])
+})
+
 it('executes production SQL: four per leaf without global starvation, availability gate and stable tie ordering', async () => {
    const db = new PGlite()
    try {

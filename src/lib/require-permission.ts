@@ -61,19 +61,33 @@ export async function adminActor(req: Request): Promise<AdminActor | null> {
    const id = req.headers.get(USER_ID_HEADER)
    if (!id) return null
 
+   return adminActorById(id)
+}
+
+/**
+ * The same live-account lookup, for callers that already hold a verified
+ * subject id rather than a `Request` — the admin page guard and the dashboard
+ * layout, whose identity comes from the proxy headers or the session cookie.
+ *
+ * Roles, `isActive` and `isBanned` are re-read on every call: a demotion,
+ * deactivation or ban must take effect immediately, not when the token the
+ * account already holds happens to expire.
+ */
+export async function adminActorById(id: string): Promise<AdminActor | null> {
    try {
       const user = await prisma.user.findUnique({
          where: { id },
          select: {
             id: true,
             isActive: true,
+            isBanned: true,
             roles: { select: { roleId: true } },
          },
       })
 
-      /* A deactivated account keeps its rows but loses its access immediately,
-         without waiting for the token to expire. */
-      if (!user?.isActive) return null
+      /* A deactivated or banned account keeps its rows but loses its access
+         immediately, without waiting for the token to expire. */
+      if (!user?.isActive || user.isBanned) return null
 
       return { id: user.id, roles: user.roles.map((entry) => entry.roleId) }
    } catch {

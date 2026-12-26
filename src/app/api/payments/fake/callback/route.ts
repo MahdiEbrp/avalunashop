@@ -20,6 +20,7 @@ const SUCCESS = 'success' as const
 const PROCESSING = 'Processing' as const
 const PENDING = 'pending' as const
 const FAKE_CALLBACK_2 = '[FAKE_CALLBACK]' as const
+const PRODUCTION = 'production' as const
 
 /**
  * The fake gateway's callback, mirroring TabaPay's.
@@ -49,6 +50,11 @@ function checkoutRedirect(
 }
 
 export async function GET(request: Request) {
+   /* Defence in depth: `resolvePaymentAdapter` already refuses a fake row
+      in production, but this route settles orders, so it says so itself
+      rather than depending on a resolver two calls away. */
+   if (process.env.NODE_ENV === PRODUCTION) return checkoutRedirect(FAILED)
+
    const url = new URL(request.url)
    const token = url.searchParams.get(TOKEN)
    const outcome = url.searchParams.get(OUTCOME)
