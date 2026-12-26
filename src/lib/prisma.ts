@@ -1,9 +1,9 @@
 import { PrismaPg } from '@prisma/adapter-pg'
 
 import { PrismaClient } from '../generated/prisma/client'
+import { resolveDatabasePoolMax } from './database-pool-size'
 import { normalizeDatabaseUrl } from './database-url'
 
-const MAX_DATABASE_POOL_SIZE = 100
 const CONTRACT_PRODUCTION = 'production' as const
 
 /* Sensitive authentication hashes and encrypted gateway credentials are omitted
@@ -30,22 +30,12 @@ export const GLOBAL_SENSITIVE_OMIT = {
  * (`?pgbouncer=true` / Neon's pooled endpoint). Set `DATABASE_POOL_MAX` and keep
  * `DATABASE_URL` pointed at the pooler; `docs/release-runbook.md` covers it.
  */
-const DEFAULT_POOL_MAX = 10
-
-function poolMax(): number {
-   const raw = Number.parseInt(process.env.DATABASE_POOL_MAX ?? '', 10)
-
-   return Number.isInteger(raw) && raw >= 1 && raw <= MAX_DATABASE_POOL_SIZE
-      ? raw
-      : DEFAULT_POOL_MAX
-}
-
 // Prisma 7 requires a driver adapter instead of a `url` in the schema.
 const createPrismaClient = () =>
    new PrismaClient({
       adapter: new PrismaPg({
          connectionString: normalizeDatabaseUrl(process.env.DATABASE_URL),
-         max: poolMax(),
+         max: resolveDatabasePoolMax(process.env.DATABASE_POOL_MAX),
          idleTimeoutMillis: 30_000,
       }),
       omit: GLOBAL_SENSITIVE_OMIT,

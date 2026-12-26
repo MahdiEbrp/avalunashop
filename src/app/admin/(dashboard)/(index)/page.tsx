@@ -39,22 +39,24 @@ const RANGE_THRESHOLD_6 = 6
 export const dynamic = 'force-dynamic'
 
 type DashboardRange = ReturnType<typeof resolveDashboardRange>
-type Translator = Awaited<ReturnType<typeof getTranslations>>
 
 interface DashboardHeaderProps {
-   t: Translator
+   greeting: string
    range: DashboardRange
    fromIso?: string
    toIso?: string
 }
 
 /* ۱) خوشامد + انتخاب بازه */
-function DashboardHeader({ t, range, fromIso, toIso }: Readonly<DashboardHeaderProps>) {
+function DashboardHeader({
+   greeting,
+   range,
+   fromIso,
+   toIso,
+}: Readonly<DashboardHeaderProps>) {
    return (
       <header className="flex flex-wrap items-center justify-between gap-3">
-         <h1 className="text-2xl font-semibold tracking-normal">
-            {t('greeting', { date: greetingDateLabel() })}
-         </h1>
+         <h1 className="text-2xl font-semibold tracking-normal">{greeting}</h1>
          <RangeSelector range={range.key} from={fromIso} to={toIso} />
       </header>
    )
@@ -172,6 +174,7 @@ export default async function DashboardPage({
    const params = (await searchParams) ?? {}
    const range = resolveDashboardRange(params)
    const t = await getTranslations(MESSAGE_NAMESPACE.adminDashboard)
+   const greeting = t('greeting', { date: greetingDateLabel() })
 
    /* Every query is settled independently: one broken query surfaces as an
       inline card error, never as a broken page. */
@@ -196,7 +199,7 @@ export default async function DashboardPage({
          <div className="flex-col">
             <div className="flex-1 space-y-5 pb-12">
                <DashboardHeader
-                  t={t}
+                  greeting={greeting}
                   range={range}
                   fromIso={fromIso}
                   toIso={toIso}
@@ -230,7 +233,7 @@ export default async function DashboardPage({
       <div className="flex-col">
          <div className="flex-1 space-y-5 pb-12">
             <DashboardHeader
-               t={t}
+               greeting={greeting}
                range={range}
                fromIso={fromIso}
                toIso={toIso}
