@@ -184,6 +184,17 @@ describe('settings table', () => {
       expect(screen.getAllByText('تنظیم نشده').length).toBeGreaterThan(0)
    })
 
+   it('opens the row menu inward so it is not clipped off the left edge', async () => {
+      const user = setup()
+
+      await openMenu(user, 'store-name')
+
+      /* The trigger sits at the inline end (left in RTL); align="end"
+         opened the menu past the screen edge on mobile. */
+      const menu = await screen.findByRole('menu')
+      expect(menu).toHaveAttribute('data-align', 'start')
+   })
+
    it('does not offer delete for a key the code reads, but does for an own key', async () => {
       const user = setup()
 

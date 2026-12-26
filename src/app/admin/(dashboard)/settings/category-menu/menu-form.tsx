@@ -4,13 +4,13 @@ import { Checkbox } from '@/components/admin/ui/checkbox'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSyncedState } from '@/hooks/use-synced-state'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import type { CategoryMenuSetting } from '@/lib/category-menu'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 
-const BEFOREUNLOAD = 'beforeunload' as const
 const API_ADMIN_SETTINGS_CATEGORY_MENU_PATH =
    '/api/admin/settings/category-menu' as const
 const CONTRACT_PUT = 'PUT' as const
@@ -22,6 +22,7 @@ const CONTRACT_ALERT = 'alert' as const
 const CONTRACT_STATUS = 'status' as const
 const CONTRACT_SAVING = 'saving' as const
 const CONTRACT_SAVE = 'save' as const
+const LEAVE_WITHOUT_SAVING_CONFIRM = 'leaveWithoutSavingConfirm' as const
 
 export function CategoryMenuForm({
    categories,
@@ -51,16 +52,8 @@ export function CategoryMenuForm({
    const [result, setResult] = useState<'saved' | 'error' | null>(null)
    const dirty = JSON.stringify(entries) !== JSON.stringify(source)
 
-   useEffect(() => {
-      if (!dirty) return
-      const warn = (event: BeforeUnloadEvent) => {
-         event.preventDefault()
-      }
-      globalThis.addEventListener(BEFOREUNLOAD, warn)
-      return () => {
-         globalThis.removeEventListener(BEFOREUNLOAD, warn)
-      }
-   }, [dirty])
+   const settingsT = useTranslations(MESSAGE_NAMESPACE.adminSettings)
+   useUnsavedChangesGuard(dirty, settingsT(LEAVE_WITHOUT_SAVING_CONFIRM))
 
    function change(id: string, patch: Partial<CategoryMenuSetting>) {
       setResult(null)

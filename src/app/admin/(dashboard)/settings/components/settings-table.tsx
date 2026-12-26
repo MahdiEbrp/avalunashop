@@ -431,8 +431,16 @@ export function SettingsTable({
                                        />
                                     </Button>
                                  </DropdownMenuTrigger>
+                                 {/* The trigger sits at the inline end
+                                     (the left edge in RTL). align="end"
+                                     opened the menu past that edge and
+                                     clipped it off-screen on mobile;
+                                     "start" opens it inward, and the
+                                     collision padding keeps it on-screen
+                                     at any width. */}
                                  <DropdownMenuContent
-                                    align="end"
+                                    align="start"
+                                    collisionPadding={8}
                                     className="w-44"
                                  >
                                     <DropdownMenuItem

@@ -2,15 +2,15 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { IconPicker } from '@/components/content/icon-picker'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import type { ContentDocument, ContentIconName } from '@/lib/content-schema'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 const API_ADMIN_SETTINGS_CONTENT = '/api/admin/settings/content' as const
 const HTTP_PUT_METHOD = 'PUT' as const
 const JSON_CONTENT_TYPE = 'application/json' as const
-const BEFOREUNLOAD = 'beforeunload' as const
 
 interface CategoryIconChoice {
    id: string
@@ -33,12 +33,7 @@ export function CategoryIconsForm({
       JSON.stringify(document.content.categoryIcons) !==
       JSON.stringify(saved.content.categoryIcons)
 
-   useEffect(() => {
-      if (!dirty) return
-      const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); }
-      globalThis.addEventListener(BEFOREUNLOAD, warn)
-      return () => { globalThis.removeEventListener(BEFOREUNLOAD, warn); }
-   }, [dirty])
+   useUnsavedChangesGuard(dirty, t('leaveWithoutSavingConfirm'))
 
    async function save() {
       setSaving(true)
@@ -104,7 +99,9 @@ export function CategoryIconsForm({
                      value={
                         document.content.categoryIcons[category.id] ?? 'none'
                      }
-                     onChange={(icon) => { update(category.id, icon); }}
+                     onChange={(icon) => {
+                        update(category.id, icon)
+                     }}
                   />
                </label>
             ))}
@@ -120,7 +117,7 @@ export function CategoryIconsForm({
                disabled={!dirty || saving}
                onClick={() => void save()}
             >
-               {saving ? t('saving') : t('saveSection')}
+               {saving ? t('saving') : t('saveCategoryIcons')}
             </Button>
             {dirty ? (
                <span className="text-xs text-muted-foreground">

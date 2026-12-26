@@ -21,9 +21,16 @@ export async function SettingsLayout({
    return (
       <div className="grid min-w-0 gap-6 lg:grid-cols-4" dir="rtl">
          <nav aria-label={t('settingsNavAria')} className="min-w-0">
-            <div className="flex gap-2 overflow-x-auto pb-2 lg:sticky lg:top-4 lg:block lg:space-y-4 lg:overflow-visible">
+            {/* Mobile: one horizontally scrollable pill row. The groups
+                themselves must be rows too — a group rendered as a column
+                stacked its items into several rows, pushed the last
+                destinations off-screen and clipped their labels. */}
+            <div className="scrollbar-none flex max-w-full gap-2 overflow-x-auto pb-2 lg:sticky lg:top-4 lg:block lg:space-y-4 lg:overflow-visible">
                {groups.map((group) => (
-                  <div key={group.id} className="shrink-0 space-y-1">
+                  <div
+                     key={group.id}
+                     className="flex shrink-0 gap-2 lg:block lg:space-y-1"
+                  >
                      <h2 className="hidden px-3 text-xs font-bold text-muted-foreground lg:block">
                         {t(group.titleKey)}
                      </h2>
@@ -36,7 +43,7 @@ export async function SettingsLayout({
                                  ? CURRENT_PAGE_ARIA
                                  : undefined
                            }
-                           className="flex whitespace-nowrap rounded-lg px-3 py-2 text-xs text-foreground hover:bg-secondary aria-[current=page]:bg-secondary aria-[current=page]:font-bold lg:whitespace-normal"
+                           className="flex shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs text-foreground hover:bg-secondary aria-[current=page]:bg-secondary aria-[current=page]:font-bold lg:whitespace-normal"
                         >
                            {t(item.titleKey)}
                         </Link>

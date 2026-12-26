@@ -1,9 +1,14 @@
 'use client'
 import { Button } from '@/components/ui/button'
 import { ControlInput } from '@/components/ui/control-input'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import hardcodeMessages from '@/message/fa.json'
-import { createTranslator as createRuntimeTranslator } from 'next-intl'
+import {
+   createTranslator as createRuntimeTranslator,
+   useTranslations,
+} from 'next-intl'
 import { useEffect, useState } from 'react'
 
 const API_ADMIN_SETTINGS = '/api/admin/settings' as const
@@ -37,12 +42,8 @@ export function AuthPolicyForm() {
    const [message, setMessage] = useState('')
    const dirty = ready && JSON.stringify(policy) !== JSON.stringify(savedPolicy)
 
-   useEffect(() => {
-      if (!dirty) return
-      const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); }
-      globalThis.addEventListener('beforeunload', warn)
-      return () => { globalThis.removeEventListener('beforeunload', warn); }
-   }, [dirty])
+   const settingsT = useTranslations(MESSAGE_NAMESPACE.adminSettings)
+   useUnsavedChangesGuard(dirty, settingsT('leaveWithoutSavingConfirm'))
    useEffect(() => {
       const controller = new AbortController()
       fetch(API_ADMIN_SETTINGS, { signal: controller.signal })

@@ -120,7 +120,7 @@ describe('owner content settings editing workflow', () => {
          .setup({ pointerEventsCheck: 0 })
          .click(await screen.findByRole('option', { name: 'درباره ما' }))
       expect(firstLink).toHaveTextContent('درباره ما')
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات این بخش' }))
       await waitFor(() => {
          expect(globalThis.fetch).toHaveBeenCalled()
       })
@@ -154,7 +154,7 @@ describe('owner content settings editing workflow', () => {
       fireEvent.change(screen.getByRole('textbox', { name: 'عنوان گروه 1' }), {
          target: { value: 'پشتیبانی کاربران' },
       })
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات این بخش' }))
       await waitFor(() => {
          expect(globalThis.fetch).toHaveBeenCalled()
       })
@@ -179,7 +179,7 @@ describe('owner content settings editing workflow', () => {
          fireEvent.click(screen.getByRole('button', { name: 'افزودن گروه' }))
       }
       expect(screen.getByRole('button', { name: 'افزودن گروه' })).toBeDisabled()
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات این بخش' }))
       await waitFor(() => {
          expect(globalThis.fetch).toHaveBeenCalled()
       })
@@ -231,7 +231,7 @@ describe('owner content settings editing workflow', () => {
       })
       fireEvent.change(dateInputs[0], { target: { value: '' } })
       fireEvent.change(dateInputs[1], { target: { value: '' } })
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات این بخش' }))
       await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalledTimes(1); })
       openTab('منوها')
       const headerPreview = screen.getByRole('navigation', {
@@ -272,7 +272,7 @@ describe('owner content settings editing workflow', () => {
             .getAllByRole('button', { name: 'جابجایی به پایین' })
             .at(-1)!
       )
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات این بخش' }))
       await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalledTimes(2); })
       openTab('فوتر')
       const footerSection = screen.getByRole('heading', {
@@ -293,7 +293,7 @@ describe('owner content settings editing workflow', () => {
       expect(
          screen.getAllByRole('navigation', { name: /پیش‌نمایش/ })
       ).toHaveLength(1)
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات این بخش' }))
       await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalledTimes(3); })
       openTab('منوها')
       expect(
@@ -382,7 +382,7 @@ describe('owner content settings editing workflow', () => {
             .getAllByRole('button', { name: 'حذف نشان' })
             .at(-1)!
       )
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات این بخش' }))
       expect(
          await screen.findByText('تغییرات این بخش ذخیره شد.')
       ).toBeInTheDocument()
@@ -467,7 +467,7 @@ describe('owner content settings editing workflow', () => {
       fireEvent.click(
          within(shortcutsGroup).getByRole('button', { name: 'پایین' })
       )
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات این بخش' }))
       await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalledTimes(1); })
 
       openTab('صفحات متنی')
@@ -535,7 +535,7 @@ describe('owner content settings editing workflow', () => {
       ).toBeDisabled()
       expect(faqGroup).toBeInTheDocument()
 
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات این بخش' }))
       expect(
          await screen.findByText('تغییرات این بخش ذخیره شد.')
       ).toBeInTheDocument()
@@ -557,7 +557,7 @@ describe('owner content settings editing workflow', () => {
       })
 
       openTab('صفحات متنی')
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات این بخش' }))
       await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalledTimes(2); })
       const [, request] = vi.mocked(globalThis.fetch).mock.calls[1]
       if (typeof request?.body !== 'string')
@@ -602,7 +602,7 @@ describe('owner content settings editing workflow', () => {
       fireEvent.click(
          screen.getAllByRole('button', { name: 'افزودن پیوند' })[0]
       )
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات این بخش' }))
       expect(
          await screen.findByText('ذخیره ناموفق: ذخیره انجام نشد')
       ).toBeInTheDocument()
@@ -622,7 +622,7 @@ describe('owner content settings editing workflow', () => {
       expect(screen.queryByLabelText('متن اطلاعیه')).toBeNull()
       openTab('اطلاعیه')
       expect(screen.getByLabelText('متن اطلاعیه')).toHaveValue('متن جدید')
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات این بخش' }))
       await waitFor(() => {
          expect(screen.queryByText('تغییرات ذخیره‌نشده دارید')).toBeNull()
       })
@@ -644,7 +644,7 @@ describe('owner content settings editing workflow', () => {
       fireEvent.change(screen.getByLabelText('متن اطلاعیه'), {
          target: { value: 'ویرایش برای آزمون تعارض' },
       })
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات این بخش' }))
       expect(
          await screen.findByText('ذخیره ناموفق: CONTENT_CONFLICT')
       ).toBeInTheDocument()
@@ -675,7 +675,7 @@ describe('owner content settings editing workflow', () => {
       fireEvent.change(screen.getAllByLabelText('عنوان')[0], {
          target: { value: 'تغییر آزمایشی' },
       })
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات این بخش' }))
       expect(await screen.findByText('ذخیره ناموفق')).toBeInTheDocument()
    })
    it('does not permit hiding or removing the cart, category and account actions', () => {
