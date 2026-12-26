@@ -25,9 +25,7 @@ export default async function ContactPage() {
          )}
          extra={
             <>
-               <div className="rounded-xl border border-border p-4">
-                  <ContactDetails extended />
-               </div>
+               <ContactDetails extended />
                <ContactInquiryForm />
             </>
          }

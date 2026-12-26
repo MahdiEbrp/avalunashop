@@ -2,6 +2,7 @@ import {
    type ContentDocument,
    contentSchema,
    defaultContent,
+   withDrawerBlog,
 } from '@/lib/content-schema'
 import prisma from '@/lib/prisma'
 import { unstable_cache } from 'next/cache'
@@ -33,7 +34,10 @@ export async function readContentDocument(): Promise<ContentDocument> {
    if (!row) return emptyContentDocument
    if (row.kind !== CONTRACT_SETTING || !row.isActive)
       throw new Error(CODE_INVALID_CONTENT_DOCUMENT)
-   return contentDocumentSchema.parse(JSON.parse(row.value ?? CONTRACT_NULL))
+   const document = contentDocumentSchema.parse(
+      JSON.parse(row.value ?? CONTRACT_NULL)
+   )
+   return { ...document, content: withDrawerBlog(document.content) }
 }
 export const getStorefrontContent = unstable_cache(
    async () => {

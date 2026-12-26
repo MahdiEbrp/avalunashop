@@ -100,7 +100,7 @@ export function MobileCategoryDrawer({
             <ContentMenu
                region="drawer"
                className="flex flex-col"
-               itemClassName="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-secondary"
+               itemClassName="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-secondary"
             />
          </nav>
       </Drawer>

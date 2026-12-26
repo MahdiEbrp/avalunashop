@@ -56,9 +56,9 @@ export function ContactInquiryForm() {
          onSubmit={(event) => {
             void submit(event)
          }}
-         className="mt-6 space-y-4 rounded-xl border border-border p-4"
+         className="space-y-4 rounded-3xl bg-card p-6 shadow-sm sm:p-8"
       >
-         <h2 className="text-lg font-semibold">{t('heading')}</h2>
+         <h2 className="text-xl font-bold">{t('heading')}</h2>
          <label className="block space-y-1">
             <span>{t('name')}</span>
             <ControlInput
@@ -67,7 +67,7 @@ export function ContactInquiryForm() {
                minLength={FIELD_LIMITS.nameMin}
                maxLength={FIELD_LIMITS.nameMax}
                autoComplete="name"
-               className="w-full rounded-md border border-input bg-card px-3 py-2"
+               className="h-11 w-full rounded-xl border-transparent bg-muted/60 px-4 shadow-none transition-colors focus-visible:border-transparent focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none focus-visible:ring-0"
             />
          </label>
          <div className="grid gap-4 sm:grid-cols-2">
@@ -78,7 +78,7 @@ export function ContactInquiryForm() {
                   type="email"
                   maxLength={FIELD_LIMITS.emailMax}
                   autoComplete="email"
-                  className="w-full rounded-md border border-input bg-card px-3 py-2"
+                  className="h-11 w-full rounded-xl border-transparent bg-muted/60 px-4 shadow-none transition-colors focus-visible:border-transparent focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none focus-visible:ring-0"
                />
             </label>
             <label className="block space-y-1">
@@ -88,7 +88,7 @@ export function ContactInquiryForm() {
                   type="tel"
                   maxLength={FIELD_LIMITS.phoneMax}
                   autoComplete="tel"
-                  className="w-full rounded-md border border-input bg-card px-3 py-2"
+                  className="h-11 w-full rounded-xl border-transparent bg-muted/60 px-4 shadow-none transition-colors focus-visible:border-transparent focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none focus-visible:ring-0"
                />
             </label>
          </div>
@@ -100,7 +100,7 @@ export function ContactInquiryForm() {
                required
                minLength={FIELD_LIMITS.subjectMin}
                maxLength={FIELD_LIMITS.subjectMax}
-               className="w-full rounded-md border border-input bg-card px-3 py-2"
+               className="h-11 w-full rounded-xl border-transparent bg-muted/60 px-4 shadow-none transition-colors focus-visible:border-transparent focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none focus-visible:ring-0"
             />
          </label>
          <label className="block space-y-1">
@@ -111,7 +111,7 @@ export function ContactInquiryForm() {
                minLength={FIELD_LIMITS.messageMin}
                maxLength={FIELD_LIMITS.messageMax}
                rows={FIELD_LIMITS.messageRows}
-               className="w-full rounded-md border border-input bg-card px-3 py-2"
+               className="w-full resize-y rounded-xl border-transparent bg-muted/60 px-4 py-3 leading-8 transition-colors focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none focus-visible:ring-0"
             />
          </label>
          <label
@@ -125,7 +125,7 @@ export function ContactInquiryForm() {
          <ButtonBase
             type="submit"
             disabled={pending}
-            className="rounded-md bg-primary px-4 py-2 text-primary-foreground disabled:opacity-60"
+            className="inline-flex min-h-11 items-center rounded-full bg-primary px-6 font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
          >
             {pending ? t('submitting') : t('submit')}
          </ButtonBase>

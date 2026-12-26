@@ -102,6 +102,7 @@ export const CONTENT_ICONS = [
    'zap',
    'instagram',
    'link',
+   'book',
 ] as const
 export type ContentIconName = (typeof CONTENT_ICONS)[number]
 export function isSafeContentLink(value: string) {
@@ -533,6 +534,7 @@ export const defaultContent: StorefrontContent = {
             PRODUCTS,
             STRING_RUNTIME_T_MESSAGE_LINE36_2,
          ],
+         [runtimeT('drawerBlog'), BLOG, 'book'],
          [runtimeT('titleLine134'), ABOUT, INFO],
          [runtimeT('messageLine367'), CONTACT, PHONE],
          [runtimeT('messageLine374'), STRING_RUNTIME_T_MESSAGE_LINE37, HELP],
@@ -574,6 +576,51 @@ export const defaultContent: StorefrontContent = {
    socials: [],
    trust: [],
    categoryIcons: {},
+}
+/**
+ * Saved drawer menus predate the blog entry (the default drawer never had
+ * one, unlike header/footer), so a stored document would keep the magazine
+ * out of the hamburger menu forever. Backfill it on read — after the shop
+ * link when present — without touching the admin's other items, order, or
+ * labels. An existing /blog item, even a hidden one, is respected as-is:
+ * hiding it in the panel is how the admin removes it.
+ */
+export function withDrawerBlog(content: StorefrontContent): StorefrontContent {
+   const drawer = content.menus.drawer
+   if (drawer.some((item) => item.href === BLOG)) return content
+   const ids = new Set(drawer.map((item) => item.id))
+   let id = 'drawer-blog'
+   let suffix = 2
+   while (ids.has(id)) {
+      id = `drawer-blog-${suffix}`
+      suffix++
+   }
+   const blogItem: ContentMenuItem = {
+      id,
+      label: runtimeT('drawerBlog'),
+      href: BLOG,
+      icon: 'book',
+      visible: true,
+      sortOrder: 0,
+      group: '',
+      action: LINK,
+   }
+   const ordered = [...drawer].toSorted(
+      (a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id)
+   )
+   const shopIndex = ordered.findIndex((item) => item.href === PRODUCTS)
+   ordered.splice(
+      shopIndex === -1 ? ordered.length : shopIndex + 1,
+      0,
+      blogItem
+   )
+   return {
+      ...content,
+      menus: {
+         ...content.menus,
+         drawer: ordered.map((item, index) => ({ ...item, sortOrder: index })),
+      },
+   }
 }
 export function visibleMenu(content: StorefrontContent, region: ContentRegion) {
    return content.menus[region]

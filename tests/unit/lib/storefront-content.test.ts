@@ -6,8 +6,10 @@ import {
    defaultContent,
    isSafeContentLink,
    visibleMenu,
+   withDrawerBlog,
 } from '@/lib/content-schema'
 import { storefrontStructuredData } from '@/lib/storefront-structured-data'
+import messages from '@/message/fa.json'
 
 describe('safe storefront content contract', () => {
    it('accepts internal paths and credential-free HTTPS links, including encoded route segments', () => {
@@ -372,4 +374,65 @@ describe('individual public metadata channels', () => {
          ).toMatchObject({ contactPoint: expected })
       }
    )
+})
+
+describe('drawer magazine entry and magazine naming', () => {
+   it('includes the magazine in the default drawer menu after the shop link', () => {
+      const drawer = visibleMenu(defaultContent, 'drawer')
+      expect(drawer.map((item) => item.href)).toEqual([
+         '/',
+         '/products',
+         '/blog',
+         '/about',
+         '/contact',
+         '/faq',
+      ])
+      expect(drawer[2]).toMatchObject({ label: 'مجله', icon: 'book' })
+   })
+
+   it('backfills the magazine into a saved drawer without touching admin items', () => {
+      const saved = {
+         ...defaultContent,
+         menus: {
+            ...defaultContent.menus,
+            drawer: defaultContent.menus.drawer
+               .filter((item) => item.href !== '/blog')
+               .map((item, index) =>
+                  item.href === '/about'
+                     ? { ...item, label: 'دربارهٔ ما', sortOrder: index }
+                     : { ...item, sortOrder: index }
+               ),
+         },
+      }
+      const backfilled = withDrawerBlog(saved)
+      expect(
+         visibleMenu(backfilled, 'drawer').map((item) => item.href)
+      ).toEqual(['/', '/products', '/blog', '/about', '/contact', '/faq'])
+      expect(
+         backfilled.menus.drawer.find((item) => item.href === '/about')?.label
+      ).toBe('دربارهٔ ما')
+      expect(contentSchema.safeParse(backfilled).success).toBe(true)
+   })
+
+   it('respects an existing hidden magazine item instead of re-adding it', () => {
+      const hidden = {
+         ...defaultContent,
+         menus: {
+            ...defaultContent.menus,
+            drawer: defaultContent.menus.drawer.map((item) =>
+               item.href === '/blog' ? { ...item, visible: false } : item
+            ),
+         },
+      }
+      expect(withDrawerBlog(hidden)).toBe(hidden)
+      expect(
+         visibleMenu(hidden, 'drawer').some((item) => item.href === '/blog')
+      ).toBe(false)
+   })
+
+   it('names the magazine after the brand, not آی‌والا', () => {
+      expect(messages.home.magTitle).toBe('مجله آوالونا | مجله سبک زندگی')
+      expect(messages.mainNav.blog).toBe('مجله آوالونا')
+      expect(JSON.stringify(messages)).not.toContain('آی‌والا')
+   })
 })

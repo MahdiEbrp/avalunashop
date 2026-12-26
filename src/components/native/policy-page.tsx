@@ -3,6 +3,7 @@ import type { EditablePageId } from '@/lib/content-schema'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { getStorefrontContent } from '@/lib/storefront-content'
 import hardcodeMessages from '@/message/fa.json'
+import { ChevronDownIcon } from 'lucide-react'
 import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
 
@@ -63,10 +64,16 @@ function renderPolicySections(sections: PolicySectionData[], faq = false) {
          return (
             <section
                key={section.id ?? formatSectionTitleIndexLine55()}
-               className="space-y-2"
+               className="space-y-3 rounded-3xl bg-card p-6 shadow-sm sm:p-8"
             >
-               <h2 className="text-lg font-bold">{section.title}</h2>
-               <p className="whitespace-pre-line text-sm leading-8 text-muted-foreground">
+               <h2 className="flex items-center gap-3 text-xl font-bold">
+                  <span
+                     aria-hidden="true"
+                     className="h-6 w-1 shrink-0 rounded-full bg-primary"
+                  />
+                  {section.title}
+               </h2>
+               <p className="whitespace-pre-line text-base leading-9 text-muted-foreground">
                   {section.body}
                </p>
             </section>
@@ -89,12 +96,16 @@ function renderPolicySections(sections: PolicySectionData[], faq = false) {
             return (
                <details
                   key={section.id ?? formatSectionTitleIndexLine75()}
-                  className="group rounded-xl border border-border bg-card p-4"
+                  className="group rounded-3xl bg-card shadow-sm transition-colors open:bg-accent/40"
                >
-                  <summary className="cursor-pointer font-bold marker:text-primary">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-6 py-4 text-base font-bold">
                      {section.title}
+                     <ChevronDownIcon
+                        aria-hidden="true"
+                        className="h-5 w-5 shrink-0 text-primary transition-transform duration-300 group-open:rotate-180"
+                     />
                   </summary>
-                  <p className="mt-3 whitespace-pre-line text-sm leading-8 text-muted-foreground">
+                  <p className="whitespace-pre-line px-6 pb-6 text-base leading-9 text-muted-foreground">
                      {section.body}
                   </p>
                </details>
@@ -181,26 +192,26 @@ export async function PolicyPage({
                ),
             }}
          />
-         <div dir="rtl" className="mx-auto max-w-3xl px-4 py-10">
-            <header className="mb-8 space-y-2">
-               <h1 className="text-3xl font-bold leading-relaxed">
+         <div dir="rtl" className="mx-auto max-w-4xl px-4 py-8 sm:py-12">
+            <header className="mb-6 space-y-4 rounded-3xl bg-accent px-6 py-10 text-accent-foreground sm:px-10">
+               <h1 className="text-3xl font-extrabold leading-snug sm:text-4xl">
                   {pageTitle}
                </h1>
-               <p className="text-sm leading-7 text-muted-foreground">
-                  {intro}
-               </p>
+               <p className="max-w-2xl text-base leading-8">{intro}</p>
                {showUpdated && dateLabel ? (
-                  <p className="text-xs text-muted-foreground">{dateLabel}</p>
+                  <p className="inline-flex rounded-full bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+                     {dateLabel}
+                  </p>
                ) : null}
             </header>
 
-            <div className="space-y-6">
+            <div className="space-y-4">
                {renderPolicySections(pageSections, namespace === FAQ_PAGE)}
                {extra}
             </div>
 
             {namespace === CONTACT_PAGE ? null : (
-               <footer className="mt-10 space-y-1 rounded-xl border border-border bg-muted/40 p-4 text-sm leading-7">
+               <footer className="mt-6 space-y-1 rounded-3xl bg-muted/50 p-6 text-sm leading-7 sm:p-8">
                   <ContactDetails />
                </footer>
             )}
