@@ -75,6 +75,7 @@ export default async function BrandsPage({
          select: {
             id: true,
             title: true,
+            logo: true,
             _count: { select: { products: true } },
          },
          skip: (query.page - 1) * BRANDS_PAGE_SIZE,
