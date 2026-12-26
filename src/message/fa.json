@@ -1163,7 +1163,7 @@
       "descriptionLabel": "توضیحات",
       "descriptionPlaceholder": "توضیحات برند",
       "logoLabel": "لوگوی برند",
-      "logoHint": "از کتابخانه رسانه انتخاب کنید یا تصویر تازه‌ای بارگذاری کنید.",
+      "logoHint": "مربع ۵۱۲×۵۱۲ پیکسل پیشنهاد می‌شود؛ PNG با پس‌زمینهٔ شفاف بهتر دیده می‌شود. لوگو در فروشگاه روی پلاک سفید و بدون برش نمایش داده می‌شود.",
       "titleHint": "همین نام در فهرست برندها و کنار محصولات دیده می‌شود.",
       "descriptionHint": "اختیاری؛ یک یا دو جمله دربارهٔ برند.",
       "colActions": "عملیات",
@@ -1190,7 +1190,18 @@
       "brandsEmptyTitle": "برندی پیدا نشد",
       "brandsEmptyDescription": "با تغییر فیلترها می‌توانید برندها را پیدا کنید.",
       "brandsEmptyClear": "پاک‌کردن فیلترها",
-      "productsCount": "{count} محصول"
+      "productsCount": "{count} محصول",
+      "titleRequired": "نام برند را وارد کنید (حداقل ۲ نویسه).",
+      "descriptionTooLong": "توضیحات حداکثر ۵۰۰ نویسه است.",
+      "reviewSlug": "نشانی در فروشگاه",
+      "reviewStatus": "وضعیت نمایش",
+      "reviewStatusLive": "فعال — در فروشگاه نمایش داده می‌شود",
+      "reviewLogo": "لوگو",
+      "reviewLogoSet": "ثبت شده",
+      "reviewLogoMissing": "ثبت نشده — حرف اول نام نمایش داده می‌شود",
+      "previewCardSize": "اندازهٔ کارت محصول",
+      "previewStripSize": "اندازهٔ نوار برندها در صفحهٔ اصلی",
+      "previewAdminSize": "اندازهٔ فهرست ادمین"
    },
    "adminAttributes": {
       "categoryAttributesTitle": "ویژگی‌های این دسته",
@@ -1434,7 +1445,8 @@
       "cancel": "انصراف",
       "saving": "در حال ذخیره...",
       "saveChanges": "ذخیره",
-      "create": "ایجاد"
+      "create": "ایجاد",
+      "titleRequired": "نام دسته‌بندی را وارد کنید (۲ تا ۱۰۰ نویسه)."
    },
    "adminProducts": {
       "emptyVariantValue": "—",
@@ -2251,7 +2263,14 @@
       "newDescription": "ساخت کد تخفیف جدید برای کمپین‌ها",
       "newBack": "بازگشت به کدهای تخفیف",
       "validityLabel": "بازه اعتبار",
-      "validityPlaceholder": "انتخاب بازه…"
+      "validityPlaceholder": "انتخاب بازه…",
+      "errCodeRequired": "کد تخفیف را وارد کنید (حداقل ۳ نویسه).",
+      "errPercentRange": "درصد تخفیف باید بین ۱ تا ۱۰۰ باشد؛ ۰٪ معتبر نیست.",
+      "errMaxAmount": "حداکثر مبلغ تخفیف باید دست‌کم ۱ تومان باشد.",
+      "errMinOrder": "حداقل مبلغ سفارش نمی‌تواند منفی باشد.",
+      "errValidityRequired": "بازهٔ اعتبار را انتخاب کنید؛ هر دو تاریخ شروع و پایان لازم است.",
+      "errStock": "تعداد قابل استفاده نمی‌تواند منفی باشد.",
+      "errMaxUses": "سقف استفادهٔ هر کاربر نمی‌تواند منفی باشد."
    },
    "adminShortcuts": {
       "title": "میانبرهای دسته‌بندی",
@@ -4109,6 +4128,7 @@
       "enabled": "فعال",
       "disabled": "غیرفعال",
       "hidden": "پنهان",
-      "notSet": "ثبت نشده"
+      "notSet": "ثبت نشده",
+      "stepIncomplete": "این مرحله کامل نیست؛ فیلدهای مشخص‌شده را بررسی کنید و دوباره ادامه دهید."
    }
 }
