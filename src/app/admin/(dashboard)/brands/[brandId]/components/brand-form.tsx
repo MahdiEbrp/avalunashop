@@ -27,7 +27,7 @@ import { Trash } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'react-hot-toast'
 import * as z from 'zod'
 
@@ -94,6 +94,8 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
          logo: '',
       },
    })
+
+   const watched = useWatch({ control: form.control })
 
    const wizardT = useTranslations(MESSAGE_NAMESPACE.adminWizard)
    useUnsavedChangesGuard(
@@ -298,16 +300,16 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                               </p>
                               <div className="flex items-center gap-3 rounded-2xl bg-muted/50 p-4">
                                  <BrandMark
-                                    title={form.watch('title') || t('colTitle')}
-                                    logo={form.watch('logo') || null}
+                                    title={watched.title || t('colTitle')}
+                                    logo={watched.logo || null}
                                     className="size-14 rounded-2xl"
                                  />
                                  <div className="min-w-0">
                                     <p className="truncate font-bold">
-                                       {form.watch('title')}
+                                       {watched.title}
                                     </p>
                                     <p className="truncate text-sm text-muted-foreground">
-                                       {form.watch('description')}
+                                       {watched.description}
                                     </p>
                                  </div>
                               </div>
