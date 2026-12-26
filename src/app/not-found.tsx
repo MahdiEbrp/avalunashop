@@ -1,28 +1,30 @@
+import { NotFoundContent } from '@/components/layout/not-found-content'
+import { StorefrontShell } from '@/components/layout/storefront-shell'
+import { loadNotFoundExtras } from '@/lib/not-found-extras'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
-import { Button } from '@/components/ui/button'
-import { CompassIcon } from 'lucide-react'
-import { useTranslations } from 'next-intl'
-import Link from 'next/link'
+import type { Metadata } from 'next'
+import { getTranslations } from 'next-intl/server'
 
-/* A 404 that keeps the visitor inside the shop instead of dead-ending. */
-export default function NotFound() {
-   const t = useTranslations(MESSAGE_NAMESPACE.notFound)
+export async function generateMetadata(): Promise<Metadata> {
+   const t = await getTranslations(MESSAGE_NAMESPACE.notFound)
+   return { title: t('metaTitle') }
+}
+
+/**
+ * Global 404 for unmatched URLs. Next renders this file inside the root
+ * layout only — an unknown path never enters the `(store)` route group —
+ * so the storefront shell (header/nav, footer, mobile nav) is rendered
+ * here explicitly; otherwise this would be the one shop screen with no
+ * menu or footer. Missing products/posts hit `(store)/not-found.tsx`
+ * instead, and missing admin rows hit the admin segment's own boundary,
+ * so the shell is never doubled and never leaks into the panel.
+ */
+export default async function NotFound() {
+   const extras = await loadNotFoundExtras()
 
    return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
-         <CompassIcon className="h-10 w-10 text-foreground/40" aria-hidden />
-         <h1 className="text-2xl font-semibold tracking-normal">{t('title')}</h1>
-         <p className="max-w-md text-sm text-foreground/70">
-            {t('description')}
-         </p>
-         <div className="flex gap-2">
-            <Button asChild>
-               <Link href="/products">{t('browseProducts')}</Link>
-            </Button>
-            <Button asChild variant="outline">
-               <Link href="/">{t('backHome')}</Link>
-            </Button>
-         </div>
-      </div>
+      <StorefrontShell>
+         <NotFoundContent extras={extras} />
+      </StorefrontShell>
    )
 }
