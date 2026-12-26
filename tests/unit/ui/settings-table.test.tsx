@@ -8,8 +8,8 @@
  * has no delete option while an operator's own key does.
  */
 import {
-   SettingsTable,
    type SettingRowView,
+   SettingsTable,
 } from '@/app/admin/(dashboard)/settings/components/settings-table'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -114,12 +114,16 @@ const keyInput = (dialog: HTMLElement) => {
    return found
 }
 
-const openMenu = async (user: ReturnType<typeof userEvent.setup>, key: string) => {
+const openMenu = async (
+   user: ReturnType<typeof userEvent.setup>,
+   key: string
+) => {
    const row = screen.getByTestId(`setting-${key}`)
    /* The last labelled button in the row is the menu trigger: a readable
       setting's reveal button comes first in the DOM. */
-   const triggers = [...row.querySelectorAll<HTMLButtonElement>('button[aria-label]')]
-   const trigger = triggers.at(-1)
+   const trigger = row.querySelector<HTMLButtonElement>(
+      'button[aria-haspopup="menu"]'
+   )
    if (!trigger) throw new Error(`no menu trigger in row ${key}`)
 
    await user.click(trigger)
@@ -132,7 +136,26 @@ describe('settings table', () => {
       expect(screen.getByTestId('setting-store-name')).toBeInTheDocument()
       expect(screen.getByTestId('setting-smtp-password')).toBeInTheDocument()
       /* The group is a heading, not a column that repeats. */
-      expect(screen.getByRole('heading', { name: 'store' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('heading', { name: 'فروشگاه' })
+      ).toBeInTheDocument()
+      expect(screen.queryByText('owner-1')).not.toBeInTheDocument()
+      expect(screen.getAllByText('شناسهٔ فنی')).toHaveLength(4)
+   })
+
+   it('searches by the localized name or technical key without exposing identifiers', async () => {
+      const user = setup()
+      const search = screen.getByRole('searchbox', {
+         name: 'جستجو در کلیدها و تنظیمات',
+      })
+      await user.type(search, 'sms-api-key')
+      expect(screen.getByTestId('setting-sms-api-key')).toBeInTheDocument()
+      expect(screen.queryByTestId('setting-store-name')).not.toBeInTheDocument()
+
+      await user.clear(search)
+      await user.type(search, 'نام فروشگاه')
+      expect(screen.getByTestId('setting-store-name')).toBeInTheDocument()
+      expect(screen.queryByText('owner-1')).not.toBeInTheDocument()
    })
 
    it('shows a readable setting value once revealed', async () => {
@@ -174,7 +197,9 @@ describe('settings table', () => {
       await user.keyboard('{Escape}')
 
       await openMenu(user, 'my-own-key')
-      expect(await screen.findByRole('menuitem', { name: /حذف/ })).toBeInTheDocument()
+      expect(
+         await screen.findByRole('menuitem', { name: /حذف/ })
+      ).toBeInTheDocument()
    })
 
    it('opens an empty value field when editing a secret', async () => {
@@ -237,7 +262,9 @@ describe('settings table', () => {
             expect.objectContaining({ method: 'POST' })
          )
       })
-      expect(fetchBody(fetchMock, callWithMethod(fetchMock, 'POST'))).toMatchObject({
+      expect(
+         fetchBody(fetchMock, callWithMethod(fetchMock, 'POST'))
+      ).toMatchObject({
          key: 'new-key',
          value: 'new-value',
       })
@@ -313,7 +340,9 @@ describe('settings table', () => {
       await user.click(screen.getByRole('button', { name: 'حذف کن' }))
 
       await waitFor(() => {
-         expect(fetchBody(fetchMock, callWithMethod(fetchMock, 'DELETE'))).toEqual({ key: 'my-own-key' })
+         expect(
+            fetchBody(fetchMock, callWithMethod(fetchMock, 'DELETE'))
+         ).toEqual({ key: 'my-own-key' })
       })
    })
 
@@ -335,7 +364,9 @@ describe('settings table', () => {
    })
 
    it('says the encryption key is missing rather than "failed"', async () => {
-      withFetch([{ json: { message: 'ENCRYPTION_KEY_NOT_CONFIGURED' }, status: 503 }])
+      withFetch([
+         { json: { message: 'ENCRYPTION_KEY_NOT_CONFIGURED' }, status: 503 },
+      ])
       const user = setup()
 
       await user.click(screen.getByRole('button', { name: /افزودن/ }))
@@ -361,7 +392,9 @@ describe('settings table', () => {
          needs to see that the row did not record when it changed. */
       setup([{ ...firstRow(), updatedAt: 'not-a-date' }])
 
-      expect(screen.getByTestId('setting-store-name').textContent).toContain('—')
+      expect(screen.getByTestId('setting-store-name').textContent).toContain(
+         '—'
+      )
    })
 
    it('draws a dash for an empty setting value', async () => {
@@ -369,7 +402,9 @@ describe('settings table', () => {
 
       await user.click(screen.getByRole('button', { name: 'نمایش مقدار' }))
 
-      expect(screen.getByTestId('setting-store-name').textContent).toContain('—')
+      expect(screen.getByTestId('setting-store-name').textContent).toContain(
+         '—'
+      )
    })
 
    it('closes the value again when the hide button is used', async () => {
@@ -441,7 +476,9 @@ describe('settings table', () => {
 
       await openMenu(user, 'store-name')
       await user.click(await screen.findByRole('menuitem', { name: /ویرایش/ }))
-      await user.click(await screen.findByRole('button', { name: 'ذخیره تغییرات' }))
+      await user.click(
+         await screen.findByRole('button', { name: 'ذخیره تغییرات' })
+      )
 
       expect(
          await screen.findByText('ذخیره تنظیمات ناموفق بود.')
@@ -479,7 +516,9 @@ describe('settings table', () => {
 
       await openMenu(user, 'store-name')
       await user.click(await screen.findByRole('menuitem', { name: /ویرایش/ }))
-      await user.click(await screen.findByRole('button', { name: 'ذخیره تغییرات' }))
+      await user.click(
+         await screen.findByRole('button', { name: 'ذخیره تغییرات' })
+      )
 
       /* A rejection has no code, so the generic line stands in — the dialog
          must not close on it. */
@@ -555,7 +594,8 @@ describe('settings table', () => {
       await user.selectOptions(kind, 'secret')
       /* The field turns into a password box once the kind says secret. */
       const secretInput = dialog.querySelector('input[type="password"]')
-      if (!secretInput) throw new Error('value field did not become a password box')
+      if (!secretInput)
+         throw new Error('value field did not become a password box')
       await user.type(secretInput, 'sk-live')
       await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
@@ -589,9 +629,7 @@ describe('settings table', () => {
       await user.type(keyInput(dialog), 'BAD KEY')
       await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
-      expect(
-         await screen.findByText(/کلید معتبر نیست/)
-      ).toBeInTheDocument()
+      expect(await screen.findByText(/کلید معتبر نیست/)).toBeInTheDocument()
    })
 
    it('closes the delete dialog on the dialog own close control', async () => {
@@ -613,9 +651,9 @@ describe('settings table', () => {
          hold one; the cell must read as empty rather than print "undefined". */
       setup([{ ...firstRow(), value: null }])
 
-      expect(screen.getByTestId('setting-store-name').textContent).not.toContain(
-         'undefined'
-      )
+      expect(
+         screen.getByTestId('setting-store-name').textContent
+      ).not.toContain('undefined')
    })
 
    it('opens an empty value field when editing a setting with no value', async () => {
@@ -639,7 +677,9 @@ describe('settings table', () => {
 
       await openMenu(user, 'store-name')
       await user.click(await screen.findByRole('menuitem', { name: /ویرایش/ }))
-      await user.click(await screen.findByRole('button', { name: 'ذخیره تغییرات' }))
+      await user.click(
+         await screen.findByRole('button', { name: 'ذخیره تغییرات' })
+      )
 
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -656,9 +696,7 @@ describe('settings table', () => {
       await user.type(keyInput(dialog), 'smtp-password')
       await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
-      expect(
-         await screen.findByText(/کلید سیستمی است/)
-      ).toBeInTheDocument()
+      expect(await screen.findByText(/کلید سیستمی است/)).toBeInTheDocument()
    })
 
    it('still reports a refusal whose body carries no message', async () => {
@@ -669,7 +707,9 @@ describe('settings table', () => {
 
       await openMenu(user, 'store-name')
       await user.click(await screen.findByRole('menuitem', { name: /ویرایش/ }))
-      await user.click(await screen.findByRole('button', { name: 'ذخیره تغییرات' }))
+      await user.click(
+         await screen.findByRole('button', { name: 'ذخیره تغییرات' })
+      )
 
       expect(
          await screen.findByText('ذخیره تنظیمات ناموفق بود.')
@@ -697,7 +737,9 @@ describe('settings table', () => {
 
       await openMenu(user, 'store-name')
       await user.click(await screen.findByRole('menuitem', { name: /ویرایش/ }))
-      await user.click(await screen.findByRole('button', { name: 'ذخیره تغییرات' }))
+      await user.click(
+         await screen.findByRole('button', { name: 'ذخیره تغییرات' })
+      )
 
       expect(
          await screen.findByText('ذخیره تنظیمات ناموفق بود.')

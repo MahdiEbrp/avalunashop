@@ -33,20 +33,31 @@ export function AuthPolicyForm() {
       authBlockedMessage: '',
    })
    const [ready, setReady] = useState(false)
+   const [savedPolicy, setSavedPolicy] = useState(policy)
    const [message, setMessage] = useState('')
+   const dirty = ready && JSON.stringify(policy) !== JSON.stringify(savedPolicy)
+
+   useEffect(() => {
+      if (!dirty) return
+      const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); }
+      globalThis.addEventListener('beforeunload', warn)
+      return () => { globalThis.removeEventListener('beforeunload', warn); }
+   }, [dirty])
    useEffect(() => {
       const controller = new AbortController()
       fetch(API_ADMIN_SETTINGS, { signal: controller.signal })
          .then(async (response) => {
             if (!response.ok) throw new Error(runtimeT('messageLine26'))
             const data = await response.json()
-            setPolicy({
+            const current = {
                loginEnabled: data.loginEnabled,
                signupEnabled: data.signupEnabled,
                emailLoginEnabled: data.emailLoginEnabled,
                phoneLoginEnabled: data.phoneLoginEnabled,
                authBlockedMessage: data.authBlockedMessage,
-            })
+            }
+            setPolicy(current)
+            setSavedPolicy(current)
             setReady(true)
          })
          .catch(() => {
@@ -70,6 +81,7 @@ export function AuthPolicyForm() {
                      headers: { 'content-type': JSON_CONTENT_TYPE },
                      body: JSON.stringify(policy),
                   })
+                  if (response.ok) setSavedPolicy(policy)
                   setMessage(
                      response.ok
                         ? runtimeT('messageLine59')
@@ -116,8 +128,17 @@ export function AuthPolicyForm() {
                }}
             />
          </label>
-         <Button disabled={!ready}>{runtimeT('textLine102')}</Button>
-         {message ? <p role="status">{message}</p> : null}
+         <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border bg-background/95 p-3 backdrop-blur">
+            <Button disabled={!ready || !dirty}>
+               {runtimeT('textLine102')}
+            </Button>
+            {dirty ? (
+               <span className="text-xs text-muted-foreground">
+                  {runtimeT('unsavedLine103')}
+               </span>
+            ) : null}
+            {message ? <p role="status">{message}</p> : null}
+         </div>
       </form>
    )
 }

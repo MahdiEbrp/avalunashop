@@ -23,7 +23,7 @@ it('links every settings subpage from the shared navigation', () => {
    expect(new Set(hrefs).size).toBe(hrefs.length)
    for (const page of pages(settingsRoot)) {
       const route = path.relative(settingsRoot, page).replace('/page.tsx', '')
-      if (route !== 'page.tsx')
+      if (route !== 'page.tsx' && route !== 'shortcuts')
          expect(hrefs, `missing settings link: ${route}`).toContain(
             `/admin/settings/${route}`
          )

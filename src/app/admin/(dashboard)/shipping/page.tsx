@@ -341,7 +341,6 @@ function ShippingContent() {
                </>
             }
          />
-         <CarrierMappings />
          <AdminStats
             items={[
                {
@@ -624,6 +623,18 @@ function ShippingContent() {
                </div>
             </div>
          </section>
+
+         <details className="rounded-xl border bg-card p-4">
+            <summary className="cursor-pointer text-sm font-semibold">
+               {t('advancedMappingTools')}
+            </summary>
+            <p className="mt-2 text-sm text-muted-foreground">
+               {t('advancedMappingDescription')}
+            </p>
+            <div className="mt-4">
+               <CarrierMappings />
+            </div>
+         </details>
 
          <ConfirmDialog
             open={pendingDisable !== null}

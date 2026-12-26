@@ -30,7 +30,10 @@
     "reset": "بازگشت به پیش‌فرض (نیازمند ذخیره)",
     "limit": "ویرایش هم‌زمان بیش از ۵۰۰ دسته پشتیبانی نمی‌شود.",
     "more": "بیشتر…",
-    "less": "نمایش کمتر"
+    "less": "نمایش کمتر",
+    "menuPlacementTitle": "دسته‌بندی‌های منوی فروشگاه",
+    "homeShortcutsTitle": "دسته‌بندی‌های صفحهٔ اصلی",
+    "unsaved": "تغییرات ذخیره‌نشده دارید."
   },
   "site": {
     "name": "آوالونا شاپ",
@@ -2024,7 +2027,8 @@
       "shirt": "پوشاک",
       "sparkles": "درخشش",
       "home": "خانه"
-    }
+    },
+    "unsaved": "تغییرات ذخیره‌نشده دارید."
   },
   "adminSettings": {
     "hubDescription": "بخش‌های فروشگاه را از یکجا مدیریت کنید.",
@@ -2117,7 +2121,28 @@
     "statsTotal": "همهٔ تنظیمات",
     "statsSecrets": "کلیدها و توکن‌ها",
     "statsFromEnv": "روی متغیر محیطی",
-    "statsMissing": "تنظیم‌نشده"
+    "statsMissing": "تنظیم‌نشده",
+    "contentSearchLabel": "جستجو در بخش‌های محتوای فروشگاه",
+    "contentSearchPlaceholder": "مثلاً اینستاگرام، منو، صفحهٔ تماس...",
+    "contentSearchEmpty": "بخشی با این عبارت پیدا نشد.",
+    "saveSection": "ذخیره تغییرات",
+    "sectionSaved": "تغییرات این بخش ذخیره شد.",
+    "categoryIconsTitle": "آیکن دسته‌ها",
+    "categoryIconsDescription": "آیکن هر دسته در منوها و نمایش‌های فروشگاه را از اینجا انتخاب کنید.",
+    "categoryIconLabel": "آیکن {category}",
+    "categoryIconsEmpty": "دسته‌ای برای تنظیم آیکن وجود ندارد.",
+    "keysSearchLabel": "جستجو در کلیدها و تنظیمات",
+    "keysSearchPlaceholder": "نام یا کلید تنظیم را جستجو کنید...",
+    "keysSearchEmpty": "تنظیمی با این عبارت پیدا نشد.",
+    "technicalKey": "شناسهٔ فنی",
+    "groupStore": "فروشگاه",
+    "groupPayment": "پرداخت",
+    "groupMail": "ایمیل",
+    "groupSms": "پیامک",
+    "groupShipping": "ارسال",
+    "groupSecurity": "امنیت",
+    "groupGeneral": "عمومی",
+    "groupOther": "سایر"
   },
   "adminShipping": {
     "errReadFailed": "دریافت روش‌های ارسال انجام نشد.",
@@ -2201,7 +2226,9 @@
     "mappingContent": "محتوای نگاشت",
     "mappingJsonExample": "{\"version\":1,\"carrierCode\":\"Post\",\"mappings\":[]}",
     "validateOnly": "اعتبارسنجی بدون ذخیره",
-    "saveMapping": "ثبت نگاشت اعتبارسنجی‌شده"
+    "saveMapping": "ثبت نگاشت اعتبارسنجی‌شده",
+    "advancedMappingTools": "ابزارهای فنی نگاشت شهرها",
+    "advancedMappingDescription": "این ابزار فقط برای ورود یا خروج فایل استاندارد نگاشت شرکت‌های حمل است؛ برای تعریف هزینه و روش ارسال روزمره از فرم‌های بالای صفحه استفاده کنید."
   },
   "refund": {
     "heading": "درخواست بازگشت وجه",
@@ -3486,7 +3513,8 @@
       "textLine69": "سیاست ورود و ثبت‌نام",
       "textLine70": " این محدودیت‌ها شامل ورود مستقل مدیر نمی‌شوند. ",
       "textLine86": " پیام غیرفعال بودن ",
-      "textLine102": "ذخیره سیاست ورود"
+      "textLine102": "ذخیره سیاست ورود",
+      "unsavedLine103": "تغییرات ذخیره‌نشده دارید."
     },
     "app_admin_dashboard_shipping_components_shipping_form": {
       "textLine279": " استان‌های تحت پوشش (خالی = همه) ",

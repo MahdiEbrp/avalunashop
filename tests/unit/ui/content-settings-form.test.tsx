@@ -61,6 +61,27 @@ describe('owner content settings editing workflow', () => {
             }),
       })
    })
+   it('filters content sections by words such as Instagram and jumps to contact fields', async () => {
+      const user = userEvent.setup()
+      render(<ContentSettingsForm initialDocument={initial} categories={[]} />)
+
+      await user.type(
+         screen.getByRole('searchbox', {
+            name: 'جستجو در بخش‌های محتوای فروشگاه',
+         }),
+         'اینستاگرام'
+      )
+      const contactTab = screen.getByRole('button', {
+         name: 'تماس و شبکه‌های اجتماعی',
+      })
+      expect(contactTab).toBeInTheDocument()
+      expect(
+         screen.queryByRole('button', { name: 'اطلاعیه' })
+      ).not.toBeInTheDocument()
+      await user.click(contactTab)
+      expect(screen.getByLabelText('ایمیل')).toBeInTheDocument()
+   })
+
    it('keeps group controls exclusive to footer, adds/reorders/hides groups and saves group IDs', async () => {
       render(<ContentSettingsForm initialDocument={initial} categories={[]} />)
       openTab('منوها')
@@ -210,6 +231,8 @@ describe('owner content settings editing workflow', () => {
       })
       fireEvent.change(dateInputs[0], { target: { value: '' } })
       fireEvent.change(dateInputs[1], { target: { value: '' } })
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalledTimes(1); })
       openTab('منوها')
       const headerPreview = screen.getByRole('navigation', {
          name: 'پیش‌نمایش سربرگ',
@@ -249,6 +272,8 @@ describe('owner content settings editing workflow', () => {
             .getAllByRole('button', { name: 'جابجایی به پایین' })
             .at(-1)!
       )
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalledTimes(2); })
       openTab('فوتر')
       const footerSection = screen.getByRole('heading', {
          name: 'پیوندهای پابرگ',
@@ -268,11 +293,12 @@ describe('owner content settings editing workflow', () => {
       expect(
          screen.getAllByRole('navigation', { name: /پیش‌نمایش/ })
       ).toHaveLength(1)
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalledTimes(3); })
       openTab('منوها')
-      expect(screen.getByLabelText('آیکن دسته آزمایشی')).toBeInTheDocument()
-      fireEvent.change(screen.getByLabelText('آیکن دسته آزمایشی'), {
-         target: { value: 'bag' },
-      })
+      expect(
+         screen.queryByLabelText('آیکن دسته آزمایشی')
+      ).not.toBeInTheDocument()
       openTab('تماس و شبکه‌های اجتماعی')
       fireEvent.change(screen.getByLabelText('ایمیل'), {
          target: { value: 'owner@example.test' },
@@ -358,7 +384,7 @@ describe('owner content settings editing workflow', () => {
       )
       fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       expect(
-         await screen.findByText('تغییرات ذخیره شد و در فروشگاه اعمال می‌شود.')
+         await screen.findByText('تغییرات این بخش ذخیره شد.')
       ).toBeInTheDocument()
       expect(globalThis.fetch).toHaveBeenCalledWith(
          '/api/admin/settings/content',
@@ -441,6 +467,8 @@ describe('owner content settings editing workflow', () => {
       fireEvent.click(
          within(shortcutsGroup).getByRole('button', { name: 'پایین' })
       )
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalledTimes(1); })
 
       openTab('صفحات متنی')
       fireEvent.change(screen.getByLabelText('عنوان درباره ما'), {
@@ -509,15 +537,15 @@ describe('owner content settings editing workflow', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       expect(
-         await screen.findByText('تغییرات ذخیره شد و در فروشگاه اعمال می‌شود.')
+         await screen.findByText('تغییرات این بخش ذخیره شد.')
       ).toBeInTheDocument()
-      const [, request] = vi.mocked(globalThis.fetch).mock.calls[0]
-      if (typeof request?.body !== 'string')
-         throw new Error('Expected JSON request body')
-      const payload = JSON.parse(request.body) as {
+      const [, homeRequest] = vi.mocked(globalThis.fetch).mock.calls[0]
+      if (typeof homeRequest?.body !== 'string')
+         throw new Error('Expected homepage JSON request body')
+      const homePayload = JSON.parse(homeRequest.body) as {
          content: typeof defaultContent
       }
-      const hero = payload.content.homepage.sections.find(
+      const hero = homePayload.content.homepage.sections.find(
          (section) => section.id === 'hero'
       )
       expect(hero).toMatchObject({
@@ -527,6 +555,16 @@ describe('owner content settings editing workflow', () => {
          href: '/products',
          linkLabel: 'دیدن محصولات',
       })
+
+      openTab('صفحات متنی')
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalledTimes(2); })
+      const [, request] = vi.mocked(globalThis.fetch).mock.calls[1]
+      if (typeof request?.body !== 'string')
+         throw new Error('Expected JSON request body')
+      const payload = JSON.parse(request.body) as {
+         content: typeof defaultContent
+      }
       const aboutPage = payload.content.pages.about
       expect(aboutPage).toBeDefined()
       if (!aboutPage) throw new Error('Expected edited about page')
@@ -561,6 +599,9 @@ describe('owner content settings editing workflow', () => {
       )
       openTab('منوها')
       expect(screen.getAllByText('مورد نمایانی وجود ندارد.')).toHaveLength(1)
+      fireEvent.click(
+         screen.getAllByRole('button', { name: 'افزودن پیوند' })[0]
+      )
       fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       expect(
          await screen.findByText('ذخیره ناموفق: ذخیره انجام نشد')
@@ -586,7 +627,8 @@ describe('owner content settings editing workflow', () => {
          expect(screen.queryByText('تغییرات ذخیره‌نشده دارید')).toBeNull()
       })
       const request = vi.mocked(globalThis.fetch).mock.calls[0][1]
-      if (typeof request?.body !== 'string') throw new Error('Missing JSON body')
+      if (typeof request?.body !== 'string')
+         throw new Error('Missing JSON body')
       expect(JSON.parse(request.body)).toMatchObject({
          revision: 'test-revision',
          content: { announcement: { text: 'متن جدید' } },
@@ -599,6 +641,9 @@ describe('owner content settings editing workflow', () => {
          json: () => Promise.resolve({ message: 'CONTENT_CONFLICT' }),
       })
       render(<ContentSettingsForm initialDocument={initial} categories={[]} />)
+      fireEvent.change(screen.getByLabelText('متن اطلاعیه'), {
+         target: { value: 'ویرایش برای آزمون تعارض' },
+      })
       fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       expect(
          await screen.findByText('ذخیره ناموفق: CONTENT_CONFLICT')
@@ -627,6 +672,9 @@ describe('owner content settings editing workflow', () => {
       expect(
          screen.getAllByRole('button', { name: 'افزودن پیوند' })[0]
       ).toBeDisabled()
+      fireEvent.change(screen.getAllByLabelText('عنوان')[0], {
+         target: { value: 'تغییر آزمایشی' },
+      })
       fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       expect(await screen.findByText('ذخیره ناموفق')).toBeInTheDocument()
    })

@@ -27,6 +27,7 @@ import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import type messages from '@/message/fa.json'
 import hardcodeMessages from '@/message/fa.json'
+import { Search } from 'lucide-react'
 import {
    createTranslator as createRuntimeTranslator,
    useTranslations,
@@ -88,6 +89,74 @@ const tabNames: Record<ContentTab, keyof typeof messages.adminSettings> = {
    contact: 'tabContact',
 }
 
+const tabSearchTerms: Record<ContentTab, string[]> = {
+   announcement: ['اعلان', 'اطلاعیه', 'پیام', 'بنر', 'announcement'],
+   menus: ['منو', 'سربرگ', 'کشویی', 'ناوبری', 'menu', 'navigation'],
+   footer: ['فوتر', 'پابرگ', 'پیوند', 'گروه', 'footer'],
+   pages: ['صفحه', 'متن', 'درباره', 'قوانین', 'پرسش', 'html', 'mdx', 'pages'],
+   home: ['خانه', 'صفحه اصلی', 'بخش', 'سکشن', 'home', 'homepage'],
+   contact: [
+      'تماس',
+      'تلفن',
+      'ایمیل',
+      'اینستاگرام',
+      'شبکه اجتماعی',
+      'نشانی',
+      'instagram',
+      'email',
+      'phone',
+      'social',
+      'contact',
+      'address',
+   ],
+}
+
+function mergeTabDocument(
+   target: ContentDocument,
+   source: ContentDocument,
+   tab: ContentTab
+): ContentDocument {
+   const content = { ...target.content }
+   switch (tab) {
+      case ANNOUNCEMENT: {
+         content.announcement = source.content.announcement
+         break
+      }
+      case MENUS: {
+         content.menus = {
+            ...content.menus,
+            header: source.content.menus.header,
+            drawer: source.content.menus.drawer,
+            bottom: source.content.menus.bottom,
+         }
+         break
+      }
+      case FOOTER: {
+         content.menus = {
+            ...content.menus,
+            footer: source.content.menus.footer,
+         }
+         content.footerGroups = source.content.footerGroups
+         break
+      }
+      case PAGES: {
+         content.pages = source.content.pages
+         break
+      }
+      case HOME: {
+         content.homepage = source.content.homepage
+         break
+      }
+      case CONTACT: {
+         content.contact = source.content.contact
+         content.socials = source.content.socials
+         content.trust = source.content.trust
+         break
+      }
+   }
+   return { ...target, content }
+}
+
 const menuLimits: Record<ContentRegion, number> = {
    header: 30,
    drawer: 30,
@@ -127,12 +196,11 @@ function newItem(i: number, group = ''): ContentMenuItem {
 }
 export function ContentSettingsForm({
    initialDocument,
-   categories,
    pageDefaults = {},
    initialTab = ANNOUNCEMENT,
 }: Readonly<{
    initialDocument: ContentDocument
-   categories: { id: string; title: string }[]
+   categories?: { id: string; title: string }[]
    pageDefaults?: Partial<Record<EditablePageId, EditablePage>>
    initialTab?: ContentTab
 }>) {
@@ -140,7 +208,19 @@ export function ContentSettingsForm({
    const [tab, setTab] = useState<ContentTab>(initialTab)
    const [document, setDocument] = useState(initialDocument)
    const [saved, setSaved] = useState(initialDocument)
+   const [search, setSearch] = useState('')
    const dirty = JSON.stringify(document) !== JSON.stringify(saved)
+   const dirtyForTab =
+      JSON.stringify(mergeTabDocument(saved, document, tab)) !==
+      JSON.stringify(saved)
+   const normalizedSearch = search.trim().toLocaleLowerCase('fa')
+   const visibleTabs = CONTENT_TABS.filter((candidate) => {
+      if (!normalizedSearch) return true
+      const searchable = [t(tabNames[candidate]), ...tabSearchTerms[candidate]]
+         .join(' ')
+         .toLocaleLowerCase('fa')
+      return searchable.includes(normalizedSearch)
+   })
    useEffect(() => {
       const onBack = () => {
          setTab(
@@ -264,16 +344,23 @@ export function ContentSettingsForm({
       setBusy(true)
       setNotice('')
       try {
+         const sectionDocument = mergeTabDocument(saved, document, tab)
          const r = await fetch(API_ADMIN_SETTINGS_CONTENT, {
             method: HTTP_PUT_METHOD,
             headers: { 'Content-Type': JSON_CONTENT_TYPE },
-            body: JSON.stringify(document),
+            body: JSON.stringify(sectionDocument),
          })
-         const body = await r.json()
+         const body = (await r.json()) as ContentDocument & { message?: string }
          if (!r.ok) throw new Error(body.message ?? runtimeT('messageLine222'))
-         setSaved(body)
-         setDocument(body)
-         setNotice(runtimeT('setNoticeLine225'))
+         setSaved((current) => ({
+            ...mergeTabDocument(current, body, tab),
+            revision: body.revision,
+         }))
+         setDocument((current) => ({
+            ...mergeTabDocument(current, body, tab),
+            revision: body.revision,
+         }))
+         setNotice(t('sectionSaved'))
       } catch (error) {
          setNotice(
             error instanceof Error
@@ -287,11 +374,30 @@ export function ContentSettingsForm({
    const c = document.content
    return (
       <div className="space-y-6">
+         <div className="relative block max-w-xl">
+            <label htmlFor="content-section-search" className="sr-only">
+               {t('contentSearchLabel')}
+            </label>
+            <Search
+               className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+               aria-hidden
+            />
+            <Input
+               id="content-section-search"
+               type="search"
+               value={search}
+               onChange={(event) => {
+                  setSearch(event.target.value)
+               }}
+               placeholder={t('contentSearchPlaceholder')}
+               className="pe-9"
+            />
+         </div>
          <nav
             aria-label={t('contentTabsAria')}
             className="flex gap-2 overflow-x-auto pb-2"
          >
-            {CONTENT_TABS.map((next) => (
+            {visibleTabs.map((next) => (
                <Button
                   key={next}
                   type="button"
@@ -303,8 +409,20 @@ export function ContentSettingsForm({
                   className="shrink-0"
                >
                   {t(tabNames[next])}
+                  {JSON.stringify(mergeTabDocument(saved, document, next)) ===
+                  JSON.stringify(saved) ? null : (
+                     <span
+                        className="ms-1 size-1.5 rounded-full bg-primary"
+                        aria-hidden
+                     />
+                  )}
                </Button>
             ))}
+            {visibleTabs.length === 0 ? (
+               <p className="px-1 text-sm text-muted-foreground" role="status">
+                  {t('contentSearchEmpty')}
+               </p>
+            ) : null}
          </nav>
          {tab === ANNOUNCEMENT && (
             <section className="space-y-4 rounded-xl border bg-card p-5">
@@ -701,34 +819,6 @@ export function ContentSettingsForm({
                   ))}
                </section>
             ))}
-         {tab === MENUS && (
-            <section className="space-y-3 rounded-xl border bg-card p-5">
-               <h2 className="text-lg font-bold">{runtimeT('textLine633')}</h2>
-               <p className="text-sm text-muted-foreground">
-                  {runtimeT('textLine634')}
-               </p>
-               {categories.map((cat) => (
-                  <label
-                     key={cat.id}
-                     className="flex items-center justify-between gap-3 border-b py-2"
-                  >
-                     {cat.title}
-                     <IconPicker
-                        label={runtimeT('formatLine645', { value0: cat.title })}
-                        value={c.categoryIcons[cat.id] ?? NONE}
-                        onChange={(icon) => {
-                           patchContent({
-                              categoryIcons: {
-                                 ...c.categoryIcons,
-                                 [cat.id]: icon,
-                              },
-                           })
-                        }}
-                     />
-                  </label>
-               ))}
-            </section>
-         )}
          {tab === HOME && (
             <HomeSectionsEditor
                sections={c.homepage.sections}
@@ -796,17 +886,15 @@ export function ContentSettingsForm({
                }}
             />
          )}
-         <div className="sticky bottom-0 flex items-center gap-3 settings-save-bar rounded-xl border bg-background/95 p-3 shadow">
+         <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-background/95 p-3 shadow backdrop-blur">
             <Button
                type="button"
-               disabled={busy}
+               disabled={busy || !dirtyForTab}
                onClick={() => {
                   void save()
                }}
             >
-               {busy
-                  ? runtimeT('messageLine731')
-                  : runtimeT('messageLine731_2')}
+               {busy ? t('saving') : t('saveSection')}
             </Button>
             {dirty && (
                <span className="text-xs text-muted-foreground">
