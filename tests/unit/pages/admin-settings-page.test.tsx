@@ -38,7 +38,7 @@ const row = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
    resetPrismaMock()
-   setHeaders({ 'x-user-id': 'owner-1' })
+   setHeaders({ 'x-user-id': 'owner-1', 'x-user-role': 'admin' })
    prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'owner' }])
    prismaMock.appSetting.findMany.mockResolvedValue([])
    prismaMock.taxRate.count.mockResolvedValue(2)
@@ -121,6 +121,13 @@ describe('settings hub and advanced editor', () => {
 
    it('does not hand the editor to a reader with no settings write', async () => {
       prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'support' }])
+      /* The hub reads the actor (roles included) from `User`, not `UserRole`. */
+      prismaMock.user.findUnique.mockResolvedValue({
+         id: 'owner-1',
+         isActive: true,
+         isBanned: false,
+         roles: [{ roleId: 'support' }],
+      })
 
       await expect(AdvancedSettingsPage()).rejects.toThrow('NEXT_NOT_FOUND')
       render(await SettingsPage())
@@ -142,14 +149,11 @@ describe('settings hub and advanced editor', () => {
 
    it('treats a request with no user header as having no roles', async () => {
       /* The proxy stamps `x-user-id` on every admin request; a direct call
-         without it must fall through to "no roles" rather than read the db
-         with an empty id. */
+         without it has no staff identity, so even the hub is a 404 rather
+         than an empty nav. */
       setHeaders({})
 
       await expect(AdvancedSettingsPage()).rejects.toThrow('NEXT_NOT_FOUND')
-      render(await SettingsPage())
-      expect(
-         screen.queryByRole('link', { name: /کلیدها و تنظیمات/ })
-      ).toBeNull()
+      await expect(SettingsPage()).rejects.toThrow('NEXT_NOT_FOUND')
    })
 })

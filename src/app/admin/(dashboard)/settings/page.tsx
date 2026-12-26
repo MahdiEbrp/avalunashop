@@ -1,25 +1,23 @@
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
-import { rolesOf } from '@/lib/admin-scope'
 import { visibleSettingsNav } from '@/lib/admin/settings-nav'
+import { requireAdminPageActor } from '@/lib/require-admin-page'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Settings2 } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
-import { headers } from 'next/headers'
 import Link from 'next/link'
-
-const USER_ID_HEADER = 'x-user-id' as const
 
 export const dynamic = 'force-dynamic'
 
 export default async function SettingsPage() {
-   const [t, requestHeaders] = await Promise.all([
+   /* The hub itself is navigation, filtered per section below; the pages it
+      links to carry their own guards. It still requires a live staff
+      account — a deactivated staffer gets no hub either. */
+   const [t, actor] = await Promise.all([
       getTranslations(MESSAGE_NAMESPACE.adminSettings),
-      headers(),
+      requireAdminPageActor(),
    ])
-   const currentAdmin = requestHeaders.get(USER_ID_HEADER)
-   const roles = currentAdmin ? await rolesOf(currentAdmin) : []
-   const groups = visibleSettingsNav(roles)
+   const groups = visibleSettingsNav(actor.roles)
    return (
       <div className="min-w-0 max-w-full space-y-6 py-5 sm:py-6" dir="rtl">
          <AdminPageHeader
