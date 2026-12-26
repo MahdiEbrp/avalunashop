@@ -16,7 +16,8 @@
     "readMore": "ادامه مطلب",
     "percentSign": "٪",
     "scoreOutOfTen": "از ۱۰",
-    "verdictSeparator": ": "
+    "verdictSeparator": ": ",
+    "readingTime": "{minutes} دقیقه مطالعه"
   },
   "adminCategoryMenu": {
     "title": "منوی دسته‌بندی‌ها",
@@ -424,7 +425,9 @@
     "viewProduct": "مشاهده محصول"
   },
   "blogCard": {
-    "imageAlt": "تصویر مقاله"
+    "imageAlt": "تصویر مقاله",
+    "readMore": "ادامه مطلب",
+    "readingTime": "{minutes} دقیقه مطالعه"
   },
   "carousel": {
     "previous": "قبلی",

@@ -1,3 +1,4 @@
+import { BlogPostCard, type BlogPost } from '@/components/native/BlogCard'
 import ArticleToc from '@/components/native/mdx/ArticleToc'
 import {
    type ArticleHeading,
@@ -14,7 +15,6 @@ import { useTranslations } from 'next-intl'
    compiles and renders on the server. */
 import { compileMDX } from 'next-mdx-remote/rsc'
 import Image from 'next/image'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 const SORT_DESCENDING = 'desc' as const
@@ -30,7 +30,7 @@ function loadBlog(slug: string) {
          isPublished: true,
          OR: [{ publishedAt: null }, { publishedAt: { lte: now } }],
       },
-      include: { author: { select: { name: true } } },
+      include: { author: { select: { name: true, avatar: true } } },
    })
 }
 
@@ -55,7 +55,7 @@ export default async function Blog({
          isPublished: true,
          OR: [{ publishedAt: null }, { publishedAt: { lte: new Date() } }],
       },
-      include: { author: { select: { name: true } } },
+      include: { author: { select: { name: true, avatar: true } } },
       orderBy: [{ createdAt: SORT_DESCENDING }, { slug: SORT_ASCENDING }],
       take: 3,
    })
@@ -190,63 +190,17 @@ function Content({
 
 function Recomendations({
    recommendations,
-}: Readonly<{
-   recommendations: {
-      slug: string
-      title: string
-      image: string | null
-      author: { name: string | null } | null
-   }[]
-}>) {
+}: Readonly<{ recommendations: BlogPost[] }>) {
    const t = useTranslations(MESSAGE_NAMESPACE.blog)
 
    return (
       <aside>
          <h2 className="mb-3 text-lg font-bold">{t('relatedArticles')}</h2>
-         {recommendations.map(
-            (rec: {
-               slug: string
-               title: string
-               image: string | null
-               author: { name: string | null } | null
-            }) => {
-               const { slug, author, title, image } = rec
-
-               const formatBlogSlug = () => {
-                  const formatted = `/blog/${slug}` as const
-                  return formatted
-               }
-               return (
-                  <div key={slug} className="mb-4 w-full">
-                     <Link href={formatBlogSlug()}>
-                        <div className="w-full overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-                           <div className="relative h-40 w-full bg-muted">
-                              {image ? (
-                                 <Image
-                                    className="object-cover"
-                                    src={image}
-                                    alt={t('coverImageAlt')}
-                                    fill
-                                    sizes="(min-width: 1000px) 30vw, 50vw"
-                                 />
-                              ) : null}
-                           </div>
-                           <div className="p-5">
-                              <div className="w-full">
-                                 <h5 className="mb-3 font-medium leading-7 tracking-normal text-foreground">
-                                    {title}
-                                 </h5>
-                                 <p className="block text-sm text-muted-foreground">
-                                    <span>{author?.name}</span>
-                                 </p>
-                              </div>
-                           </div>
-                        </div>
-                     </Link>
-                  </div>
-               )
-            }
-         )}
+         <div className="grid gap-4">
+            {recommendations.map((rec) => (
+               <BlogPostCard key={rec.slug} post={rec} />
+            ))}
+         </div>
       </aside>
    )
 }
