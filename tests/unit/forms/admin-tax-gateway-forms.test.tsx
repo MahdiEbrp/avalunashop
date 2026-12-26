@@ -1,9 +1,9 @@
 import EditGatewayPage from '@/app/admin/(dashboard)/gateways/[providerId]/page'
-import NewGatewayPage from '@/app/admin/(dashboard)/gateways/new/page'
 import { GatewayForm } from '@/app/admin/(dashboard)/gateways/components/gateway-form'
+import NewGatewayPage from '@/app/admin/(dashboard)/gateways/new/page'
 import EditTaxPage from '@/app/admin/(dashboard)/tax/[taxRateId]/page'
-import NewTaxPage from '@/app/admin/(dashboard)/tax/new/page'
 import { TaxForm } from '@/app/admin/(dashboard)/tax/components/tax-form'
+import NewTaxPage from '@/app/admin/(dashboard)/tax/new/page'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'react-hot-toast'
@@ -32,7 +32,16 @@ afterEach(() => {
    routerMock.push.mockClear()
 })
 
-const submit = () => screen.getByRole('button', { name: /افزودن|ذخیره تغییرات|در حال ذخیره/ })
+const submit = () =>
+   screen.getByRole('button', { name: /افزودن|ذخیره تغییرات|در حال ذخیره/ })
+
+/* The forms are wizards now: fields live on steps, submit on the review. */
+const advance = async (
+   user: ReturnType<typeof userEvent.setup>,
+   label: string
+) => {
+   await user.click(screen.getByRole('button', { name: `ادامه: ${label}` }))
+}
 
 describe('tax form', () => {
    it('creates a rate, converting a percentage to a fraction', async () => {
@@ -41,8 +50,13 @@ describe('tax form', () => {
 
       render(<TaxForm />)
 
-      await user.type(screen.getByLabelText('عنوان نرخ'), 'مالیات بر ارزش افزوده')
+      await user.type(
+         screen.getByLabelText('عنوان نرخ'),
+         'مالیات بر ارزش افزوده'
+      )
+      await advance(user, 'قیمت و شرایط')
       await user.type(screen.getByLabelText('نرخ (درصد)'), '9')
+      await advance(user, 'بازبینی و ذخیره')
       await user.click(submit())
 
       await waitFor(() => {
@@ -60,7 +74,8 @@ describe('tax form', () => {
       expect(routerMock.push).toHaveBeenCalledWith('/admin/tax')
    })
 
-   it('loads an existing rate as a percentage', () => {
+   it('loads an existing rate as a percentage', async () => {
+      const user = userEvent.setup()
       render(
          <TaxForm
             initialData={{
@@ -73,6 +88,7 @@ describe('tax form', () => {
          />
       )
 
+      await advance(user, 'قیمت و شرایط')
       expect(screen.getByDisplayValue('8.25')).toBeInTheDocument()
       expect(screen.getByDisplayValue('2')).toBeInTheDocument()
       expect(screen.getByLabelText(/ارسال/)).not.toBeChecked()
@@ -94,6 +110,8 @@ describe('tax form', () => {
          />
       )
 
+      await advance(user, 'قیمت و شرایط')
+      await advance(user, 'بازبینی و ذخیره')
       await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {
@@ -111,7 +129,9 @@ describe('tax form', () => {
       render(<TaxForm />)
 
       await user.type(screen.getByLabelText('عنوان نرخ'), 'عوارض')
+      await advance(user, 'قیمت و شرایط')
       await user.type(screen.getByLabelText('نرخ (درصد)'), '5')
+      await advance(user, 'بازبینی و ذخیره')
       await user.click(submit())
 
       await waitFor(() => {
@@ -128,7 +148,9 @@ describe('tax form', () => {
       render(<TaxForm />)
 
       await user.type(screen.getByLabelText('عنوان نرخ'), 'عوارض')
+      await advance(user, 'قیمت و شرایط')
       await user.type(screen.getByLabelText('نرخ (درصد)'), '5')
+      await advance(user, 'بازبینی و ذخیره')
       await user.click(submit())
 
       await waitFor(() => {
@@ -145,8 +167,10 @@ describe('tax form', () => {
       render(<TaxForm />)
 
       await user.type(screen.getByLabelText('عنوان نرخ'), 'عوارض')
+      await advance(user, 'قیمت و شرایط')
       await user.type(screen.getByLabelText('نرخ (درصد)'), '3')
       await user.clear(screen.getByLabelText(/اولویت/))
+      await advance(user, 'بازبینی و ذخیره')
       await user.click(submit())
 
       await waitFor(() => {
@@ -162,7 +186,9 @@ describe('tax form', () => {
       render(<TaxForm />)
 
       await user.type(screen.getByLabelText('عنوان نرخ'), 'عوارض')
+      await advance(user, 'قیمت و شرایط')
       await user.type(screen.getByLabelText('نرخ (درصد)'), '5')
+      await advance(user, 'بازبینی و ذخیره')
       await user.click(submit())
 
       await waitFor(() => {
@@ -179,7 +205,9 @@ describe('tax form', () => {
       render(<TaxForm />)
 
       await user.type(screen.getByLabelText('عنوان نرخ'), 'عوارض')
+      await advance(user, 'قیمت و شرایط')
       await user.type(screen.getByLabelText('نرخ (درصد)'), '5')
+      await advance(user, 'بازبینی و ذخیره')
       await user.click(submit())
 
       await waitFor(() => {
@@ -196,10 +224,12 @@ describe('tax form', () => {
       render(<TaxForm />)
 
       await user.type(screen.getByLabelText('عنوان نرخ'), 'عوارض')
+      await advance(user, 'قیمت و شرایط')
       await user.type(screen.getByLabelText('نرخ (درصد)'), '2.5')
       await user.clear(screen.getByLabelText(/اولویت/))
       await user.type(screen.getByLabelText(/اولویت/), '4')
       await user.click(screen.getByLabelText(/ارسال/))
+      await advance(user, 'بازبینی و ذخیره')
       await user.click(submit())
 
       await waitFor(() => {
@@ -210,6 +240,19 @@ describe('tax form', () => {
          priority: 4,
          appliesToShipping: false,
       })
+   })
+
+   it('blocks advancing past an empty title', async () => {
+      const user = userEvent.setup()
+      render(<TaxForm />)
+
+      await advance(user, 'قیمت و شرایط')
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+         'اطلاعات نرخ مالیات معتبر نیست.'
+      )
+      expect(screen.getByLabelText('عنوان نرخ')).toBeInTheDocument()
+      expect(screen.queryByLabelText('نرخ (درصد)')).not.toBeInTheDocument()
    })
 
    it('sends the operator back to the list from cancel', () => {
@@ -230,8 +273,13 @@ describe('gateway form', () => {
       render(<GatewayForm />)
 
       await user.type(screen.getByLabelText('عنوان نمایشی'), 'زرین‌پال')
+      await advance(user, 'اتصال')
       await user.type(screen.getByLabelText(/کلید مرچنت/), 'secret-key')
       await user.click(screen.getByRole('checkbox', { name: /فعال باشد/ }))
+      await advance(user, 'بازبینی و ذخیره')
+      /* The review step masks the key instead of echoing the secret. */
+      expect(screen.queryByText(/secret-key/)).not.toBeInTheDocument()
+      expect(screen.getByText('••••••••')).toBeInTheDocument()
       await user.click(submit())
 
       await waitFor(() => {
@@ -267,6 +315,11 @@ describe('gateway form', () => {
          />
       )
 
+      await advance(user, 'اتصال')
+      expect(
+         screen.getByPlaceholderText('برای تغییر کلید، مقدار جدید را وارد کنید')
+      ).toBeInTheDocument()
+      await advance(user, 'بازبینی و ذخیره')
       await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {
@@ -274,12 +327,10 @@ describe('gateway form', () => {
       })
       /* An empty field means "keep the stored secret", not "erase it". */
       expect(fetchBody(fetchMock)).not.toHaveProperty('merchantKey')
-      expect(
-         screen.getByPlaceholderText('برای تغییر کلید، مقدار جدید را وارد کنید')
-      ).toBeInTheDocument()
    })
 
-   it('prefills the stored provider fields', () => {
+   it('prefills the stored provider fields', async () => {
+      const user = userEvent.setup()
       render(
          <GatewayForm
             initialData={{
@@ -297,6 +348,7 @@ describe('gateway form', () => {
       expect(screen.getByDisplayValue('TabaPay')).toBeInTheDocument()
       expect(screen.getByDisplayValue('درگاه اصلی')).toBeInTheDocument()
       expect(screen.getByDisplayValue('https://tabapay.ir')).toBeInTheDocument()
+      await advance(user, 'اتصال')
       expect(
          screen.getByPlaceholderText('کلید مرچنت را وارد کنید')
       ).toBeInTheDocument()
@@ -323,6 +375,8 @@ describe('gateway form', () => {
          />
       )
 
+      await advance(user, 'اتصال')
+      await advance(user, 'بازبینی و ذخیره')
       await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {
@@ -341,6 +395,8 @@ describe('gateway form', () => {
       render(<GatewayForm />)
 
       await user.type(screen.getByLabelText('عنوان نمایشی'), 'زرین‌پال')
+      await advance(user, 'اتصال')
+      await advance(user, 'بازبینی و ذخیره')
       await user.click(submit())
 
       await waitFor(() => {
@@ -354,7 +410,10 @@ describe('gateway form', () => {
       const user = userEvent.setup()
       withFetch([
          {
-            json: { message: 'GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID' },
+            json: {
+               message:
+                  'GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID',
+            },
             status: 400,
          },
       ])
@@ -362,8 +421,10 @@ describe('gateway form', () => {
       render(<GatewayForm />)
 
       await user.type(screen.getByLabelText('عنوان نمایشی'), 'زرین‌پال')
+      await advance(user, 'اتصال')
       await user.type(screen.getByLabelText(/کلید مرچنت/), 'k')
       await user.click(screen.getByRole('checkbox', { name: /فعال باشد/ }))
+      await advance(user, 'بازبینی و ذخیره')
       await user.click(submit())
 
       await waitFor(() => {
@@ -380,6 +441,8 @@ describe('gateway form', () => {
       render(<GatewayForm />)
 
       await user.type(screen.getByLabelText('عنوان نمایشی'), 'زرین‌پال')
+      await advance(user, 'اتصال')
+      await advance(user, 'بازبینی و ذخیره')
       await user.click(submit())
 
       await waitFor(() => {
@@ -396,6 +459,8 @@ describe('gateway form', () => {
       render(<GatewayForm />)
 
       await user.type(screen.getByLabelText('عنوان نمایشی'), 'زرین‌پال')
+      await advance(user, 'اتصال')
+      await advance(user, 'بازبینی و ذخیره')
       await user.click(submit())
 
       await waitFor(() => {
@@ -412,6 +477,8 @@ describe('gateway form', () => {
       render(<GatewayForm />)
 
       await user.type(screen.getByLabelText('عنوان نمایشی'), 'زرین‌پال')
+      await advance(user, 'اتصال')
+      await advance(user, 'بازبینی و ذخیره')
       await user.click(submit())
 
       await waitFor(() => {
@@ -428,9 +495,14 @@ describe('gateway form', () => {
       render(<GatewayForm />)
 
       await user.type(screen.getByLabelText('عنوان نمایشی'), 'زرین‌پال')
-      await user.type(screen.getByLabelText('وب‌سایت درگاه (اختیاری)'), 'https://zarinpal.com')
+      await user.type(
+         screen.getByLabelText('وب‌سایت درگاه (اختیاری)'),
+         'https://zarinpal.com'
+      )
       await user.type(screen.getByLabelText('توضیحات (اختیاری)'), 'درگاه اصلی')
+      await advance(user, 'اتصال')
       await user.click(screen.getByRole('checkbox', { name: /حالت آزمایشی/ }))
+      await advance(user, 'بازبینی و ذخیره')
       await user.click(submit())
 
       await waitFor(() => {
@@ -495,6 +567,7 @@ describe('the tax and gateway route files', () => {
       )
 
       expect(screen.getByDisplayValue('عوارض')).toBeInTheDocument()
+      await advance(userEvent.setup(), 'قیمت و شرایط')
       expect(screen.getByDisplayValue('7')).toBeInTheDocument()
    })
 
@@ -513,10 +586,13 @@ describe('the tax and gateway route files', () => {
       })
 
       render(
-         await EditGatewayPage({ params: Promise.resolve({ providerId: 'g1' }) })
+         await EditGatewayPage({
+            params: Promise.resolve({ providerId: 'g1' }),
+         })
       )
 
       expect(screen.getByDisplayValue('TabaPay')).toBeInTheDocument()
+      await advance(userEvent.setup(), 'اتصال')
       /* A stored-but-unreadable blob still counts as "not configured". */
       expect(
          screen.getByPlaceholderText('کلید مرچنت را وارد کنید')
@@ -533,7 +609,8 @@ describe('the tax and gateway route files', () => {
    })
 
    it('maps a stored provider row into the form shape', async () => {
-      const { serializeProvider } = await import('@/lib/admin/payment-providers')
+      const { serializeProvider } =
+         await import('@/lib/admin/payment-providers')
 
       /* `credentialsEncrypted` never reaches the client: the page only learns
          whether a readable key exists. */

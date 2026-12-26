@@ -148,6 +148,12 @@ describe('category form failure', () => {
          'Shoes'
       )
       await user().click(
+         screen.getByRole('button', { name: 'ادامه: نمایش' })
+      )
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
+      await user().click(
          screen.getByRole('button', { name: 'ایجاد دسته‌بندی' })
       )
 

@@ -2,6 +2,7 @@
 
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Button } from '@/components/admin/ui/button'
+import { BrandMark } from '@/components/brand-mark'
 import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import { PencilIcon, SearchXIcon, TagIcon, XIcon } from 'lucide-react'
@@ -27,6 +28,7 @@ export interface BrandColumn {
    id: string
    title: string
    products: number
+   logo?: string | null
 }
 
 const brandsT = createTranslator({
@@ -141,8 +143,11 @@ export function BrandTable({
                         className="group align-middle transition-colors hover:bg-muted/40"
                      >
                         <td className="max-w-64 px-3 py-2 font-semibold">
-                           <span className="block truncate" title={item.title}>
-                              {item.title}
+                           <span className="flex min-w-0 items-center gap-2.5">
+                              <BrandMark title={item.title} logo={item.logo} />
+                              <span className="truncate" title={item.title}>
+                                 {item.title}
+                              </span>
                            </span>
                         </td>
                         <td className="px-3 py-2 tabular-nums text-muted-foreground">
@@ -164,6 +169,7 @@ export function BrandTable({
                   key={item.id}
                   className="flex min-w-0 items-start gap-3 rounded-lg border border-border bg-card p-3"
                >
+                  <BrandMark title={item.title} logo={item.logo} />
                   <div className="min-w-0 flex-1">
                      <div className="flex items-start justify-between gap-2">
                         <span className="min-w-0 truncate text-sm font-semibold">

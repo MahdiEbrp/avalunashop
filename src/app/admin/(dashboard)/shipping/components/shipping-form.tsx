@@ -1,5 +1,6 @@
 'use client'
 
+import { AdminWizard } from '@/components/admin/shared/admin-wizard'
 import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import {
@@ -9,9 +10,12 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
-import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import { createTranslator, useTranslations } from 'next-intl'
 import Link from 'next/link'
@@ -107,6 +111,14 @@ const emptyDraft: Draft = {
 const inputClass =
    'w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary'
 
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
+
+/* An empty numeric field keeps its old meaning (zero on save); a filled one
+   must be a non-negative integer, as the native step/min used to enforce. */
+const isNonNegativeInt = (value: string) =>
+   value.trim() === '' ||
+   (Number.isInteger(Number(value)) && Number(value) >= 0)
+
 export interface ShippingFormData {
    id: string
    code: string
@@ -158,8 +170,46 @@ export function ShippingForm({
    const [saving, setSaving] = useState(false)
    const [message, setMessage] = useState('')
 
+   const wizardT = useTranslations(MESSAGE_NAMESPACE.adminWizard)
+   const [initialDraft] = useState(draft)
+   const [attempted, setAttempted] = useState<ReadonlySet<string>>(new Set())
+   useUnsavedChangesGuard(
+      JSON.stringify(draft) !== JSON.stringify(initialDraft) && !saving,
+      commonT('unsavedChanges')
+   )
+
+   const codeValid = draft.code
+      .trim()
+      .toLowerCase()
+      .split('-')
+      .every((part) => /^[a-z0-9]+$/.test(part))
+   const basicValid =
+      codeValid &&
+      draft.title.trim().length >= 2 &&
+      draft.title.trim().length <= 100 &&
+      draft.description.length <= 500
+   const pricingValid =
+      isNonNegativeInt(draft.amount) &&
+      isNonNegativeInt(draft.sortOrder) &&
+      (draft.type !== FREE_ABOVE ||
+         (draft.freeAbove.trim() !== '' && isNonNegativeInt(draft.freeAbove)))
+
+   const validateStep = (id: string, valid: boolean) => {
+      setAttempted((previous) => new Set(previous).add(id))
+      setMessage(valid ? '' : t('errInvalid'))
+      return valid
+   }
+
    async function save(event: SubmitEvent) {
       event.preventDefault()
+      /* Only the review step is mounted at submit time, so the native
+         required/pattern checks of earlier steps no longer run; re-check
+         every step here instead of sending an invalid payload. */
+      if (!basicValid || !pricingValid) {
+         setAttempted(new Set(['basic', 'pricing']))
+         setMessage(t('errInvalid'))
+         return
+      }
       setSaving(true)
       setMessage('')
 
@@ -211,6 +261,56 @@ export function ShippingForm({
       }
    }
 
+   const typeLabels: Record<Draft['type'], string> = {
+      FlatRate: t('typeFlatRate'),
+      Free: t('typeFree'),
+      FreeAbove: t('typeFreeAbove'),
+   }
+   const coverageSummary = [
+      ...(draft.allowedProvinceIds.length > 0
+         ? [
+              t('coverageSelectedProvinces', {
+                 count: nf.format(draft.allowedProvinceIds.length),
+              }),
+           ]
+         : []),
+      ...(draft.allowedCityIds.length > 0
+         ? [
+              t('coverageSelectedCities', {
+                 count: nf.format(draft.allowedCityIds.length),
+              }),
+           ]
+         : []),
+      ...draft.legacyAllowedCities,
+   ].join('، ')
+   const reviewRows: [string, string][] = [
+      [t('codeLabel'), draft.code.trim().toLowerCase()],
+      [t('displayTitleLabel'), draft.title.trim()],
+      [t('typeLabel'), typeLabels[draft.type]],
+      [
+         t('amountLabel'),
+         draft.type === FREE ? t('free') : nf.format(Number(draft.amount || 0)),
+      ],
+      ...(draft.type === FREE_ABOVE
+         ? [
+              [
+                 t('freeAboveLabel'),
+                 nf.format(Number(draft.freeAbove || 0)),
+              ] as [string, string],
+           ]
+         : []),
+      [t('sortOrderLabel'), nf.format(Number(draft.sortOrder || 0))],
+      [t('coverageLabel'), coverageSummary || t('coverageAll')],
+      ...(draft.description.trim()
+         ? [
+              [t('descriptionLabel'), draft.description.trim()] as [
+                 string,
+                 string,
+              ],
+           ]
+         : []),
+   ]
+
    return (
       <main className="space-y-4 py-5 sm:py-6" dir="rtl">
          <AdminPageHeader
@@ -224,151 +324,228 @@ export function ShippingForm({
                {message}
             </p>
          )}
-         <section className="scroll-mt-6 rounded-xl border border-border bg-card p-5">
-            <form
-               onSubmit={(event) => {
-                  void save(event)
-               }}
-               className="grid gap-4 sm:grid-cols-2"
-            >
-               <label className="space-y-1 text-sm">
-                  <span>{t('codeLabel')}</span>
-                  <ControlInput
-                     className={inputClass}
-                     required
-                     pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-                     value={draft.code}
-                     onChange={(event) => {
-                        setDraft({ ...draft, code: event.target.value })
-                     }}
-                  />
-               </label>
-               <label className="space-y-1 text-sm">
-                  <span>{t('displayTitleLabel')}</span>
-                  <ControlInput
-                     className={inputClass}
-                     required
-                     minLength={2}
-                     maxLength={100}
-                     value={draft.title}
-                     onChange={(event) => {
-                        setDraft({ ...draft, title: event.target.value })
-                     }}
-                  />
-               </label>
-               <label className="space-y-1 text-sm">
-                  <span>{t('typeLabel')}</span>
-                  <Select
-                     dir="rtl"
-                     value={draft.type}
-                     onValueChange={(value) => {
-                        setDraft({
-                           ...draft,
-                           type: value as Draft['type'],
-                        })
-                     }}
-                  >
-                     <SelectTrigger
-                        aria-label={t('typeLabel')}
-                        className="h-10 w-full border-0 bg-muted shadow-none focus:ring-0 focus:ring-offset-0 focus-visible:bg-accent data-[state=open]:bg-accent"
-                     >
-                        <SelectValue />
-                     </SelectTrigger>
-                     <SelectContent>
-                        <SelectItem value="FlatRate">
-                           {t('typeFlatRate')}
-                        </SelectItem>
-                        <SelectItem value="Free">{t('typeFree')}</SelectItem>
-                        <SelectItem value="FreeAbove">
-                           {t('typeFreeAbove')}
-                        </SelectItem>
-                     </SelectContent>
-                  </Select>
-               </label>
-               <label className="space-y-1 text-sm">
-                  <span>{t('amountLabel')}</span>
-                  <ControlInput
-                     className={inputClass}
-                     type="number"
-                     min="0"
-                     step="1"
-                     value={draft.amount}
-                     disabled={draft.type === FREE}
-                     onChange={(event) => {
-                        setDraft({ ...draft, amount: event.target.value })
-                     }}
-                  />
-               </label>
-               {draft.type === FREE_ABOVE && (
-                  <label className="space-y-1 text-sm">
-                     <span>{t('freeAboveLabel')}</span>
-                     <ControlInput
-                        className={inputClass}
-                        type="number"
-                        min="0"
-                        step="1"
-                        required
-                        value={draft.freeAbove}
-                        onChange={(event) => {
-                           setDraft({ ...draft, freeAbove: event.target.value })
-                        }}
-                     />
-                  </label>
-               )}
-               <label className="space-y-1 text-sm">
-                  <span>{t('sortOrderLabel')}</span>
-                  <ControlInput
-                     className={inputClass}
-                     type="number"
-                     min="0"
-                     step="1"
-                     value={draft.sortOrder}
-                     onChange={(event) => {
-                        setDraft({ ...draft, sortOrder: event.target.value })
-                     }}
-                  />
-               </label>
-               <CoveragePicker
-                  provinceIds={draft.allowedProvinceIds}
-                  cityIds={draft.allowedCityIds}
-                  legacyCities={draft.legacyAllowedCities}
-                  onChange={(next) => {
-                     setDraft({
-                        ...draft,
-                        allowedProvinceIds: next.provinceIds,
-                        allowedCityIds: next.cityIds,
-                        legacyAllowedCities: next.legacyCities,
-                     })
-                  }}
-               />
-               <label className="space-y-1 text-sm sm:col-span-2">
-                  <span>{t('descriptionLabel')}</span>
-                  <ControlInput
-                     className={inputClass}
-                     value={draft.description}
-                     onChange={(event) => {
-                        setDraft({ ...draft, description: event.target.value })
-                     }}
-                     maxLength={500}
-                  />
-               </label>
-               <div className="flex gap-2 sm:col-span-2">
-                  <ButtonBase
-                     type="submit"
-                     disabled={saving}
-                     className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-                  >
-                     {submitLabel(saving, editingId)}
-                  </ButtonBase>
-                  <Link
-                     href="/admin/shipping"
-                     className="rounded-lg border px-5 py-2 text-sm"
-                  >
-                     {commonT(CANCEL)}
-                  </Link>
-               </div>
-            </form>
-         </section>
+         <form
+            onSubmit={(event) => {
+               void save(event)
+            }}
+            className="grid gap-4"
+         >
+            {/* Each step's content is keyed so switching steps remounts it:
+                otherwise React reuses the first field's DOM node for the
+                next step's first field and carries focus/value state over. */}
+            <AdminWizard
+               editMode={Boolean(editingId)}
+               loading={saving}
+               submitLabel={submitLabel(saving, editingId)}
+               steps={[
+                  {
+                     id: 'basic',
+                     label: wizardT('basicInfo'),
+                     validate: () => validateStep('basic', basicValid),
+                     hasError: attempted.has('basic') && !basicValid,
+                     content: (
+                        <div key="basic" className="grid gap-4 sm:grid-cols-2">
+                           <label className="space-y-1 text-sm">
+                              <span>{t('codeLabel')}</span>
+                              <ControlInput
+                                 className={inputClass}
+                                 required
+                                 pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+                                 value={draft.code}
+                                 onChange={(event) => {
+                                    setDraft({
+                                       ...draft,
+                                       code: event.target.value,
+                                    })
+                                 }}
+                              />
+                           </label>
+                           <label className="space-y-1 text-sm">
+                              <span>{t('displayTitleLabel')}</span>
+                              <ControlInput
+                                 className={inputClass}
+                                 required
+                                 minLength={2}
+                                 maxLength={100}
+                                 value={draft.title}
+                                 onChange={(event) => {
+                                    setDraft({
+                                       ...draft,
+                                       title: event.target.value,
+                                    })
+                                 }}
+                              />
+                           </label>
+                           <label className="space-y-1 text-sm sm:col-span-2">
+                              <span>{t('descriptionLabel')}</span>
+                              <ControlInput
+                                 className={inputClass}
+                                 value={draft.description}
+                                 onChange={(event) => {
+                                    setDraft({
+                                       ...draft,
+                                       description: event.target.value,
+                                    })
+                                 }}
+                                 maxLength={500}
+                              />
+                           </label>
+                        </div>
+                     ),
+                  },
+                  {
+                     id: 'pricing',
+                     label: wizardT('pricing'),
+                     validate: () => validateStep('pricing', pricingValid),
+                     hasError: attempted.has('pricing') && !pricingValid,
+                     content: (
+                        <div
+                           key="pricing"
+                           className="grid gap-4 sm:grid-cols-2"
+                        >
+                           <label className="space-y-1 text-sm">
+                              <span>{t('typeLabel')}</span>
+                              <Select
+                                 dir="rtl"
+                                 value={draft.type}
+                                 onValueChange={(value) => {
+                                    setDraft({
+                                       ...draft,
+                                       type: value as Draft['type'],
+                                    })
+                                 }}
+                              >
+                                 <SelectTrigger
+                                    aria-label={t('typeLabel')}
+                                    className="h-10 w-full border-0 bg-muted shadow-none focus:ring-0 focus:ring-offset-0 focus-visible:bg-accent data-[state=open]:bg-accent"
+                                 >
+                                    <SelectValue />
+                                 </SelectTrigger>
+                                 <SelectContent>
+                                    <SelectItem value="FlatRate">
+                                       {t('typeFlatRate')}
+                                    </SelectItem>
+                                    <SelectItem value="Free">
+                                       {t('typeFree')}
+                                    </SelectItem>
+                                    <SelectItem value="FreeAbove">
+                                       {t('typeFreeAbove')}
+                                    </SelectItem>
+                                 </SelectContent>
+                              </Select>
+                           </label>
+                           <label className="space-y-1 text-sm">
+                              <span>{t('amountLabel')}</span>
+                              <ControlInput
+                                 className={inputClass}
+                                 type="number"
+                                 min="0"
+                                 step="1"
+                                 value={draft.amount}
+                                 disabled={draft.type === FREE}
+                                 onChange={(event) => {
+                                    setDraft({
+                                       ...draft,
+                                       amount: event.target.value,
+                                    })
+                                 }}
+                              />
+                           </label>
+                           {draft.type === FREE_ABOVE && (
+                              <label className="space-y-1 text-sm">
+                                 <span>{t('freeAboveLabel')}</span>
+                                 <ControlInput
+                                    className={inputClass}
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    required
+                                    value={draft.freeAbove}
+                                    onChange={(event) => {
+                                       setDraft({
+                                          ...draft,
+                                          freeAbove: event.target.value,
+                                       })
+                                    }}
+                                 />
+                              </label>
+                           )}
+                           <label className="space-y-1 text-sm">
+                              <span>{t('sortOrderLabel')}</span>
+                              <ControlInput
+                                 className={inputClass}
+                                 type="number"
+                                 min="0"
+                                 step="1"
+                                 value={draft.sortOrder}
+                                 onChange={(event) => {
+                                    setDraft({
+                                       ...draft,
+                                       sortOrder: event.target.value,
+                                    })
+                                 }}
+                              />
+                           </label>
+                        </div>
+                     ),
+                  },
+                  {
+                     id: 'coverage',
+                     label: wizardT('coverage'),
+                     content: (
+                        <CoveragePicker
+                           key="coverage"
+                           provinceIds={draft.allowedProvinceIds}
+                           cityIds={draft.allowedCityIds}
+                           legacyCities={draft.legacyAllowedCities}
+                           onChange={(next) => {
+                              setDraft({
+                                 ...draft,
+                                 allowedProvinceIds: next.provinceIds,
+                                 allowedCityIds: next.cityIds,
+                                 legacyAllowedCities: next.legacyCities,
+                              })
+                           }}
+                        />
+                     ),
+                  },
+                  {
+                     id: 'review',
+                     label: wizardT('review'),
+                     content: (
+                        <div key="review" className="grid gap-4">
+                           <p className="text-sm text-muted-foreground">
+                              {wizardT('checkBeforeSave')}
+                           </p>
+                           <dl className="grid gap-3 sm:grid-cols-2">
+                              {reviewRows.map(([label, value]) => (
+                                 <div
+                                    key={label}
+                                    className="rounded-2xl bg-muted/50 p-4"
+                                 >
+                                    <dt className="text-xs text-muted-foreground">
+                                       {label}
+                                    </dt>
+                                    <dd className="mt-1 break-words text-sm font-medium">
+                                       {value}
+                                    </dd>
+                                 </div>
+                              ))}
+                           </dl>
+                        </div>
+                     ),
+                  },
+               ]}
+            />
+            <div>
+               <Link
+                  href="/admin/shipping"
+                  className="inline-block rounded-lg border px-5 py-2 text-sm"
+               >
+                  {commonT(CANCEL)}
+               </Link>
+            </div>
+         </form>
       </main>
    )
 }

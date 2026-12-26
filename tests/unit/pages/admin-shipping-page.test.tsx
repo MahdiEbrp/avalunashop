@@ -16,6 +16,22 @@ import { routerMock } from '../support/navigation'
 
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn() } }))
 
+/* The form is a wizard now: fields live on steps, submit on the review. */
+async function nextStep(label: string) {
+   const user = userEvent.setup()
+   await user.click(screen.getByRole('button', { name: `ادامه: ${label}` }))
+}
+
+async function fillBasic(code = 'post', title = 'پست') {
+   fireEvent.change(screen.getByLabelText('کد یکتا (انگلیسی)'), {
+      target: { value: code },
+   })
+   fireEvent.change(screen.getByLabelText('عنوان نمایشی'), {
+      target: { value: title },
+   })
+   await nextStep('قیمت و شرایط')
+}
+
 /* Radix Select: open the combobox, then pick the option by its label. */
 async function chooseOption(comboboxName: string, optionName: string) {
    const user = userEvent.setup()
@@ -193,9 +209,11 @@ describe('admin shipping page', () => {
       fireEvent.change(screen.getByLabelText('عنوان نمایشی'), {
          target: { value: 'پست' },
       })
+      await nextStep('قیمت و شرایط')
       fireEvent.change(screen.getByLabelText('هزینه ارسال (تومان)'), {
          target: { value: '45000' },
       })
+      await nextStep('پوشش و هزینه')
       fireEvent.change(screen.getByLabelText('جستجوی استان یا شهر'), {
          target: { value: 'تهران' },
       })
@@ -204,6 +222,8 @@ describe('admin shipping page', () => {
          target: { value: 'کرج' },
       })
       fireEvent.click(screen.getByLabelText('کرج'))
+      await nextStep('بازبینی و ذخیره')
+      expect(screen.getByText('پست')).toBeInTheDocument()
       fireEvent.submit(screen.getByRole('button', { name: 'افزودن روش ارسال' }))
 
       await waitFor(() => {
@@ -229,6 +249,7 @@ describe('admin shipping page', () => {
 
    it('reveals the threshold field only for the free-above type', async () => {
       render(<ShippingForm />)
+      await fillBasic()
 
       expect(
          screen.queryByLabelText(/حداقل مبلغ سفارش/)
@@ -244,6 +265,7 @@ describe('admin shipping page', () => {
 
    it('disables the amount field for a free method', async () => {
       render(<ShippingForm />)
+      await fillBasic()
 
       await chooseOption('نوع روش ارسال', 'ارسال رایگان')
 
@@ -261,6 +283,9 @@ describe('admin shipping page', () => {
       fireEvent.change(screen.getByLabelText('عنوان نمایشی'), {
          target: { value: 'پست نو' },
       })
+      await nextStep('قیمت و شرایط')
+      await nextStep('پوشش و هزینه')
+      await nextStep('بازبینی و ذخیره')
       fireEvent.submit(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {
@@ -285,6 +310,9 @@ describe('admin shipping page', () => {
       stubFetch(jsonResponse({ message: 'SHIPPING_METHOD_CODE_EXISTS' }, false))
 
       render(<ShippingForm />)
+      await fillBasic()
+      await nextStep('پوشش و هزینه')
+      await nextStep('بازبینی و ذخیره')
 
       fireEvent.submit(screen.getByRole('button', { name: 'افزودن روش ارسال' }))
 
@@ -297,6 +325,9 @@ describe('admin shipping page', () => {
       stubFetch(Promise.reject(new Error('boom')))
 
       render(<ShippingForm />)
+      await fillBasic()
+      await nextStep('پوشش و هزینه')
+      await nextStep('بازبینی و ذخیره')
 
       fireEvent.submit(screen.getByRole('button', { name: 'افزودن روش ارسال' }))
 
@@ -461,6 +492,7 @@ describe('admin shipping page — remaining branches', () => {
       fireEvent.change(screen.getByLabelText('عنوان نمایشی'), {
          target: { value: 'آستانه' },
       })
+      await nextStep('قیمت و شرایط')
       await chooseOption('نوع روش ارسال', 'رایگان بالاتر از مبلغ مشخص')
       fireEvent.change(screen.getByLabelText(/حداقل مبلغ سفارش/), {
          target: { value: '500000' },
@@ -471,6 +503,8 @@ describe('admin shipping page — remaining branches', () => {
       fireEvent.change(screen.getByLabelText(/اولویت نمایش/), {
          target: { value: '' },
       })
+      await nextStep('پوشش و هزینه')
+      await nextStep('بازبینی و ذخیره')
       fireEvent.submit(screen.getByRole('button', { name: 'افزودن روش ارسال' }))
 
       await waitFor(() => {
@@ -489,6 +523,9 @@ describe('admin shipping page — remaining branches', () => {
       stubFetch(jsonResponse({}, false))
 
       render(<ShippingForm />)
+      await fillBasic()
+      await nextStep('پوشش و هزینه')
+      await nextStep('بازبینی و ذخیره')
 
       fireEvent.submit(screen.getByRole('button', { name: 'افزودن روش ارسال' }))
 
@@ -501,6 +538,9 @@ describe('admin shipping page — remaining branches', () => {
       stubFetch(rejectWith('boom'))
 
       render(<ShippingForm />)
+      await fillBasic()
+      await nextStep('پوشش و هزینه')
+      await nextStep('بازبینی و ذخیره')
 
       fireEvent.submit(screen.getByRole('button', { name: 'افزودن روش ارسال' }))
 
@@ -509,7 +549,7 @@ describe('admin shipping page — remaining branches', () => {
       )
    })
 
-   it('loads a method without description, with a threshold and no order count into the form', () => {
+   it('loads a method without description, with a threshold and no order count into the form', async () => {
       render(
          <ShippingForm
             initialData={{
@@ -522,17 +562,18 @@ describe('admin shipping page — remaining branches', () => {
       )
 
       expect(screen.getByLabelText('توضیحات (اختیاری)')).toHaveValue('')
-      expect(screen.getByLabelText(/حداقل مبلغ سفارش/)).toHaveValue(250_000)
 
       /* Editing updates every draft field, including the plain text ones. */
       fireEvent.change(screen.getByLabelText('توضیحات (اختیاری)'), {
          target: { value: 'توضیح' },
       })
+      expect(screen.getByLabelText('توضیحات (اختیاری)')).toHaveValue('توضیح')
+
+      await nextStep('قیمت و شرایط')
+      expect(screen.getByLabelText(/حداقل مبلغ سفارش/)).toHaveValue(250_000)
       fireEvent.change(screen.getByLabelText(/اولویت نمایش/), {
          target: { value: '7' },
       })
-
-      expect(screen.getByLabelText('توضیحات (اختیاری)')).toHaveValue('توضیح')
       expect(screen.getByLabelText(/اولویت نمایش/)).toHaveValue(7)
    })
 
@@ -680,8 +721,24 @@ describe('disable dialog dismissal', () => {
    })
 })
 
-it('edits province and city coverage using canonical IDs', () => {
+it('blocks advancing past an empty basic step', async () => {
    render(<ShippingForm />)
+
+   await nextStep('قیمت و شرایط')
+
+   expect(screen.getByRole('alert')).toHaveTextContent(
+      'اطلاعات روش ارسال معتبر نیست.'
+   )
+   expect(screen.getByLabelText('کد یکتا (انگلیسی)')).toBeInTheDocument()
+   expect(
+      screen.queryByLabelText('هزینه ارسال (تومان)')
+   ).not.toBeInTheDocument()
+})
+
+it('edits province and city coverage using canonical IDs', async () => {
+   render(<ShippingForm />)
+   await fillBasic()
+   await nextStep('پوشش و هزینه')
    fireEvent.change(screen.getByLabelText('جستجوی استان یا شهر'), {
       target: { value: 'تهران' },
    })

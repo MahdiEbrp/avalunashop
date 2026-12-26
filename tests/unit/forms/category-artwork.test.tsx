@@ -86,8 +86,12 @@ it('saves a newly selected image through the real create route', async () => {
    const user = userEvent.setup()
    render(<CategoryForm initialData={null} />)
    await user.type(screen.getByPlaceholderText('نام دسته‌بندی'), 'کفش')
+   await user.click(screen.getByRole('button', { name: 'ادامه: نمایش' }))
    await user.click(
       screen.getByRole('button', { name: 'انتخاب تصویر آزمایشی' })
+   )
+   await user.click(
+      screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
    )
    await user.click(screen.getByRole('button', { name: 'ایجاد دسته‌بندی' }))
    await waitFor(() => {
@@ -103,8 +107,12 @@ it('saves a newly selected image through the real create route', async () => {
 it('preserves the existing image while editing another field', async () => {
    const user = userEvent.setup()
    render(<CategoryForm initialData={row} />)
+   await user.click(screen.getByRole('button', { name: 'نمایش' }))
    expect(screen.getByLabelText('تصویر انتخاب‌شده')).toHaveTextContent(
       '/categories/old.webp'
+   )
+   await user.click(
+      screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
    )
    await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
    await waitFor(() => {
@@ -121,7 +129,11 @@ it.each([
 ])('persists replacement/removal: %s', async (action, image) => {
    const user = userEvent.setup()
    render(<CategoryForm initialData={row} />)
+   await user.click(screen.getByRole('button', { name: 'نمایش' }))
    await user.click(screen.getByRole('button', { name: action }))
+   await user.click(
+      screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+   )
    await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
    await waitFor(() => {
       expect(prismaMock.category.update).toHaveBeenCalledWith({
@@ -149,6 +161,7 @@ it('can cancel category deletion without dropping its image', async () => {
    await user.click(screen.getByRole('button', { name: 'حذف' }))
    await user.click(screen.getByRole('button', { name: 'انصراف' }))
    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+   await user.click(screen.getByRole('button', { name: 'نمایش' }))
    expect(screen.getByLabelText('تصویر انتخاب‌شده')).toHaveTextContent(
       '/categories/old.webp'
    )

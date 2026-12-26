@@ -30,6 +30,27 @@ vi.mock('react-hot-toast', () => ({
 
 const group = { id: 'g1', name: 'مشخصات کلی' }
 
+/* Attribute wizard: مشخصات → تنظیمات/مقادیر → بازبینی و ذخیره. */
+const toSecondStep = async (
+   user: ReturnType<typeof userEvent.setup>,
+   second = 'تنظیمات'
+) => {
+   await user.click(screen.getByRole('button', { name: `ادامه: ${second}` }))
+}
+const toReview = async (
+   user: ReturnType<typeof userEvent.setup>,
+   second = 'تنظیمات'
+) => {
+   await toSecondStep(user, second)
+   await user.click(
+      screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+   )
+}
+const typeName = async (user: ReturnType<typeof userEvent.setup>) => {
+   await user.type(screen.getByPlaceholderText('مثلاً اندازهٔ صفحه‌نمایش'), 'جنس')
+}
+
+
 const okJson = (body: unknown) => () =>
    Promise.resolve({ ok: true, json: () => Promise.resolve(body) })
 const failing = (code: string) => () =>
@@ -169,7 +190,9 @@ describe('new attribute page', () => {
       expect(
          screen.getByPlaceholderText('مثلاً اندازهٔ صفحه‌نمایش')
       ).toHaveValue('')
-      expect(screen.getByRole('button', { name: 'ساختن ویژگی' })).toBeEnabled()
+      expect(
+         screen.getByRole('button', { name: 'ادامه: تنظیمات' })
+      ).toBeEnabled()
    })
 })
 
@@ -278,6 +301,10 @@ describe('attribute detail page', () => {
          })
       )
 
+      await userEvent
+         .setup()
+         .click(screen.getByRole('button', { name: 'مقادیر' }))
+
       /* «در ۴ محصول استفاده شده» is what stops the operator from deleting an
          option that would come back as a 409 otherwise. */
       expect(
@@ -335,7 +362,7 @@ describe('category detail page', () => {
       )
 
       expect(screen.getByText('ویژگی‌های این دسته')).toBeInTheDocument()
-      expect(screen.getByRole('listitem')).toHaveTextContent('وزن')
+      expect(screen.getByText('وزن')).toBeInTheDocument()
       expect(screen.getByRole('checkbox', { name: 'الزامی' })).toBeChecked()
    })
 
@@ -366,10 +393,8 @@ describe('category detail page', () => {
 
       /* A linked attribute with no section renders its name and nothing
          where the group line would be — the row is still usable. */
-      expect(screen.getByRole('listitem')).toHaveTextContent('وزن')
-      expect(screen.getByRole('listitem').textContent).not.toContain(
-         'مشخصات کلی'
-      )
+      expect(screen.getByText('وزن')).toBeInTheDocument()
+      expect(screen.queryByText('مشخصات کلی')).not.toBeInTheDocument()
    })
 
    it('404s for a category that no longer exists', async () => {
@@ -560,6 +585,7 @@ describe('attribute form', () => {
       )
       /* Typing the key by hand stops the field deriving it from the name. */
       await user.type(screen.getByPlaceholderText('screen_size'), 'material')
+      await toReview(user)
       await user.click(screen.getByRole('button', { name: 'ساختن ویژگی' }))
 
       const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
@@ -587,6 +613,7 @@ describe('attribute form', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       render(<AttributeForm initialData={null} groups={[group]} />)
+      await typeName(user)
 
       const typeSelect = screen.getAllByRole('combobox')[0]
 
@@ -595,6 +622,7 @@ describe('attribute form', () => {
       await user.type(screen.getByPlaceholderText('گیگابایت'), 'گرم')
       await user.click(screen.getAllByRole('combobox')[1])
       await user.click(screen.getByRole('option', { name: 'مشخصات کلی' }))
+      await toReview(user)
       await user.click(screen.getByRole('button', { name: 'ساختن ویژگی' }))
 
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
@@ -615,16 +643,21 @@ describe('attribute form', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       render(<AttributeForm initialData={null} groups={[group]} />)
+      await typeName(user)
 
       /* A select type is what makes the option editor appear. */
       await user.click(screen.getAllByRole('combobox')[0])
       await user.click(screen.getByRole('option', { name: 'چندانتخابی' }))
+      await toSecondStep(user, 'مقادیر')
       await user.click(screen.getByRole('button', { name: 'افزودن مقدار' }))
 
       await user.type(screen.getByLabelText('برچسب'), 'Navy')
 
       /* «Navy» auto-derives the value; typing it again would double it. */
       expect(screen.getByLabelText('مقدار')).toHaveValue('navy')
+      await user.click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user.click(screen.getByRole('button', { name: 'ساختن ویژگی' }))
 
       const [url, init] = fetchMock.mock.calls[1] as [string, RequestInit]
@@ -645,6 +678,8 @@ describe('attribute form', () => {
       vi.stubGlobal('fetch', vi.fn().mockImplementation(failing('ATTRIBUTE_KEY_EXISTS')))
 
       render(<AttributeForm initialData={null} groups={[group]} />)
+      await typeName(user)
+      await toReview(user)
 
       await user.click(screen.getByRole('button', { name: 'ساختن ویژگی' }))
 
@@ -662,15 +697,20 @@ describe('attribute form', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       render(<AttributeForm initialData={null} groups={[group]} />)
+      await typeName(user)
 
       await user.click(screen.getAllByRole('combobox')[0])
       await user.click(screen.getByRole('option', { name: 'چندانتخابی' }))
+      await toSecondStep(user, 'مقادیر')
       await user.click(screen.getByRole('button', { name: 'افزودن مقدار' }))
 
       await user.type(screen.getByLabelText('برچسب'), 'Navy')
 
       /* «Navy» auto-derives the value; typing it again would double it. */
       expect(screen.getByLabelText('مقدار')).toHaveValue('navy')
+      await user.click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user.click(screen.getByRole('button', { name: 'ساختن ویژگی' }))
 
       /* The half-saved definition is worth a warning, not a success toast:
@@ -685,6 +725,8 @@ describe('attribute form', () => {
       vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
 
       render(<AttributeForm initialData={null} groups={[group]} />)
+      await typeName(user)
+      await toReview(user)
 
       await user.click(screen.getByRole('button', { name: 'ساختن ویژگی' }))
 
@@ -699,12 +741,17 @@ describe('attribute form', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       render(<AttributeForm initialData={null} groups={[group]} />)
+      await typeName(user)
+      await toSecondStep(user)
 
       /* Each flag is its own control and its own payload field: ticking
          «الزامی» must not also make the attribute filterable. */
       await user.click(screen.getByLabelText('در فیلترهای فروشگاه نمایش داده شود'))
       await user.click(screen.getByLabelText('پر کردن این ویژگی الزامی است'))
       await user.click(screen.getByLabelText('در صفحهٔ محصول نمایش داده شود'))
+      await user.click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user.click(screen.getByRole('button', { name: 'ساختن ویژگی' }))
 
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
@@ -726,6 +773,7 @@ describe('attribute form', () => {
       /* Type, then group — a NUMBER edit has no unit select. */
       await user.click(screen.getAllByRole('combobox')[1])
       await user.click(screen.getByRole('option', { name: /بدون بخش/ }))
+      await toReview(user)
       await user.click(screen.getByRole('button', { name: 'ذخیرهٔ تغییرات' }))
 
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
@@ -786,7 +834,11 @@ describe('attribute form', () => {
          />
       )
 
+      await toSecondStep(user)
       await user.click(screen.getByLabelText('در فیلترهای فروشگاه نمایش داده شود'))
+      await user.click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user.click(screen.getByRole('button', { name: 'ذخیرهٔ تغییرات' }))
 
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
@@ -815,6 +867,7 @@ describe('attribute form', () => {
       const unit = screen.getByDisplayValue('گرم')
 
       await user.clear(unit)
+      await toReview(user)
       await user.click(screen.getByRole('button', { name: 'ذخیرهٔ تغییرات' }))
 
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
@@ -842,6 +895,7 @@ describe('attribute form', () => {
 
       render(<AttributeForm initialData={editValue} groups={[group]} />)
 
+      await toReview(user)
       await user.click(screen.getByRole('button', { name: 'ذخیرهٔ تغییرات' }))
 
       const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]

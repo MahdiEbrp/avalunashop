@@ -1,8 +1,11 @@
 'use client'
 
+import { AdminWizard } from '@/components/admin/shared/admin-wizard'
+import { ROLE_LABELS, RoleCard } from '@/components/admin/shared/role-card'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
-import { RoleCard } from '@/components/admin/shared/role-card'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
+import { PASSWORD_MIN_LENGTH } from '@/lib/password-policy'
 import {
    SYSTEM_ROLE_IDS,
    canAssignRoles,
@@ -60,7 +63,6 @@ const runtimeT = createRuntimeTranslator({
  * "at least one", and the route answers per-field detail for the form.
  */
 
-
 interface FormState {
    name: string
    email: string
@@ -92,6 +94,39 @@ export function InviteAdminForm({
       null
    )
 
+   const wizardT = useTranslations(MESSAGE_NAMESPACE.adminWizard)
+   const [step, setStep] = React.useState(0)
+   const dirty = JSON.stringify(form) !== JSON.stringify(EMPTY)
+   useUnsavedChangesGuard(
+      dirty && !pending && !recoveryCodes,
+      commonT('unsavedChanges')
+   )
+
+   /* The same rules `submit` enforces, split per step so the wizard can
+      gate «ادامه» instead of only refusing at the very end. */
+   const validateIdentity = () => {
+      const nextErrors: Partial<Record<keyof FormState, string>> = {}
+      if (!form.name.trim()) nextErrors.name = runtimeT('messageLine84')
+      if (!form.email.trim() && !form.phone.trim()) {
+         nextErrors.email = runtimeT('messageLine86')
+      }
+      setErrors((current) => ({ ...current, ...nextErrors }))
+      return Object.keys(nextErrors).length === 0
+   }
+
+   const validateAccess = () => {
+      /* Empty keeps the mailed-link shape; a typed password is held to the
+         server's minimum here rather than after the review step. */
+      if (form.password && form.password.length < PASSWORD_MIN_LENGTH) {
+         setErrors((current) => ({
+            ...current,
+            password: t('passwordTooShort'),
+         }))
+         return false
+      }
+      return true
+   }
+
    const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
       setForm((current) => ({ ...current, [key]: value }))
       setErrors((current) => ({ ...current, [key]: undefined }))
@@ -99,15 +134,7 @@ export function InviteAdminForm({
 
    const submit = async (event: { preventDefault: () => void }) => {
       event.preventDefault()
-      const nextErrors: Partial<Record<keyof FormState, string>> = {}
-      if (!form.name.trim()) nextErrors.name = runtimeT('messageLine84')
-      if (!form.email.trim() && !form.phone.trim()) {
-         nextErrors.email = runtimeT('messageLine86')
-      }
-      if (Object.keys(nextErrors).length > 0) {
-         setErrors(nextErrors)
-         return
-      }
+      if (!validateIdentity()) return
 
       setPending(true)
       try {
@@ -130,14 +157,17 @@ export function InviteAdminForm({
             switch (payload.message) {
                case ALREADY_ADMIN_2: {
                   setErrors({ email: runtimeT('emailLine113') })
+                  setStep(0)
                   break
                }
                case EMAIL_TAKEN_2: {
                   setErrors({ email: runtimeT('emailLine117') })
+                  setStep(0)
                   break
                }
                case PASSWORD_TOO_SHORT_2: {
                   setErrors({ password: t('passwordTooShort') })
+                  setStep(1)
                   break
                }
                case ROLE_TOO_HIGH_2: {
@@ -215,128 +245,201 @@ export function InviteAdminForm({
       )
    }
 
-   return (
-      <form className="space-y-4" onSubmit={(event) => void submit(event)}>
-         <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1 text-sm">
-               <label className="block space-y-1">
-                  <span>
-                     {t('fullNameLabel')}
-                     <span className="text-destructive">
-                        {runtimeT('textLine202')}
-                     </span>
+   const identityFields = (
+      <div className="grid gap-3 sm:grid-cols-2">
+         <div className="space-y-1 text-sm">
+            <label className="block space-y-1">
+               <span>
+                  {t('fullNameLabel')}
+                  <span className="text-destructive">
+                     {runtimeT('textLine202')}
                   </span>
-                  <Input
-                     value={form.name}
-                     aria-invalid={Boolean(errors.name)}
-                     onChange={(event) => {
-                        set(NAME, event.target.value)
-                     }}
-                  />
-               </label>
-               {errors.name ? (
-                  <span className="block text-xs text-destructive">
-                     {errors.name}
-                  </span>
-               ) : null}
-            </div>
+               </span>
+               <Input
+                  value={form.name}
+                  aria-invalid={Boolean(errors.name)}
+                  onChange={(event) => {
+                     set(NAME, event.target.value)
+                  }}
+               />
+            </label>
+            {errors.name ? (
+               <span className="block text-xs text-destructive">
+                  {errors.name}
+               </span>
+            ) : null}
+         </div>
 
-            <div className="space-y-1 text-sm">
-               <label className="block space-y-1">
-                  <span>{t('colEmail')}</span>
-                  <Input
-                     type="email"
-                     value={form.email}
-                     aria-invalid={Boolean(errors.email)}
-                     onChange={(event) => {
-                        set(EMAIL, event.target.value)
-                     }}
-                  />
-               </label>
-               {errors.email ? (
-                  <span className="block text-xs text-destructive">
-                     {errors.email}
-                  </span>
-               ) : null}
-            </div>
+         <div className="space-y-1 text-sm">
+            <label className="block space-y-1">
+               <span>{t('colEmail')}</span>
+               <Input
+                  type="email"
+                  value={form.email}
+                  aria-invalid={Boolean(errors.email)}
+                  onChange={(event) => {
+                     set(EMAIL, event.target.value)
+                  }}
+               />
+            </label>
+            {errors.email ? (
+               <span className="block text-xs text-destructive">
+                  {errors.email}
+               </span>
+            ) : null}
+         </div>
 
-            <div className="space-y-1 text-sm">
-               <label className="block space-y-1">
-                  <span>{t('colPhone')}</span>
-                  {/* No per-field error: the form's own rule is "one of the
-                     two", which it reports under the email field, and the
-                     route's own refusal for a bad number arrives as the
-                     generic toast. */}
-                  <Input
-                     dir="ltr"
-                     inputMode="tel"
-                     value={form.phone}
-                     onChange={(event) => {
-                        set(PHONE, event.target.value)
-                     }}
-                  />
-               </label>
-            </div>
+         <div className="space-y-1 text-sm">
+            <label className="block space-y-1">
+               <span>{t('colPhone')}</span>
+               {/* No per-field error: the form's own rule is "one of the
+                  two", which it reports under the email field, and the
+                  route's own refusal for a bad number arrives as the
+                  generic toast. */}
+               <Input
+                  dir="ltr"
+                  inputMode="tel"
+                  value={form.phone}
+                  onChange={(event) => {
+                     set(PHONE, event.target.value)
+                  }}
+               />
+            </label>
+         </div>
+      </div>
+   )
 
-            <div className="space-y-1 text-sm">
-               <label className="block space-y-1">
-                  <span>{t('passwordLabel')}</span>
-                  <Input
-                     type="password"
-                     dir="ltr"
-                     autoComplete="new-password"
-                     value={form.password}
-                     aria-invalid={Boolean(errors.password)}
-                     onChange={(event) => {
-                        set(PASSWORD, event.target.value)
-                     }}
-                  />
-               </label>
-               {errors.password ? (
-                  <span className="block text-xs text-destructive">
-                     {errors.password}
-                  </span>
-               ) : null}
+   const accessFields = (
+      <div className="grid gap-4">
+         <fieldset className="space-y-2">
+            <legend className="text-sm">{t('roleLabel')}</legend>
+            {actorRoleIds.includes('seller') ? (
+               <p className="rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground">
+                  {t('accessSellerHint')}
+               </p>
+            ) : null}
+            <div className="grid gap-2 sm:grid-cols-2">
+               {SYSTEM_ROLE_IDS.map((roleId) => {
+                  const locked = !canAssignRoles(actorRoleIds, [roleId])
+                  let lockReason: string | undefined
+                  if (locked && isSensitiveRole(roleId)) {
+                     lockReason = t('accessSensitiveLocked')
+                  } else if (locked) {
+                     lockReason = t('accessRankTooHigh')
+                  }
+                  return (
+                     <RoleCard
+                        key={roleId}
+                        roleId={roleId}
+                        selected={form.roleId === roleId}
+                        locked={locked}
+                        lockReason={lockReason}
+                        onSelect={() => {
+                           set(ROLE_ID, roleId)
+                        }}
+                     />
+                  )
+               })}
             </div>
+         </fieldset>
 
-            <fieldset className="space-y-2 sm:col-span-2">
-               <legend className="text-sm">{t('roleLabel')}</legend>
-               {actorRoleIds.includes('seller') ? (
-                  <p className="rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground">
-                     {t('accessSellerHint')}
-                  </p>
-               ) : null}
-               <div className="grid gap-2 sm:grid-cols-2">
-                  {SYSTEM_ROLE_IDS.map((roleId) => {
-                     const locked = !canAssignRoles(actorRoleIds, [roleId])
-                     let lockReason: string | undefined
-                     if (locked && isSensitiveRole(roleId)) {
-                        lockReason = t('accessSensitiveLocked')
-                     } else if (locked) {
-                        lockReason = t('accessRankTooHigh')
-                     }
-                     return (
-                        <RoleCard
-                           key={roleId}
-                           roleId={roleId}
-                           selected={form.roleId === roleId}
-                           locked={locked}
-                           lockReason={lockReason}
-                           onSelect={() => {
-                              set(ROLE_ID, roleId)
-                           }}
-                        />
-                     )
-                  })}
-               </div>
-            </fieldset>
+         <div className="space-y-1 text-sm">
+            <label className="block space-y-1">
+               <span>{t('passwordLabel')}</span>
+               <Input
+                  type="password"
+                  dir="ltr"
+                  autoComplete="new-password"
+                  value={form.password}
+                  aria-invalid={Boolean(errors.password)}
+                  onChange={(event) => {
+                     set(PASSWORD, event.target.value)
+                  }}
+               />
+            </label>
+            {errors.password ? (
+               <span className="block text-xs text-destructive">
+                  {errors.password}
+               </span>
+            ) : null}
          </div>
 
          <p className="rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground">
             {t('createAdminPasswordHint')}
          </p>
+      </div>
+   )
 
-         <div className="flex justify-end gap-2 border-t pt-3">
+   const review = (
+      <div className="grid gap-4">
+         <p className="text-sm text-muted-foreground">
+            {wizardT('checkBeforeSave')}
+         </p>
+         <dl className="grid gap-3 rounded-2xl bg-muted/50 p-4 text-sm sm:grid-cols-2">
+            <div>
+               <dt className="text-muted-foreground">{t('fullNameLabel')}</dt>
+               <dd className="font-medium">{form.name}</dd>
+            </div>
+            <div>
+               <dt className="text-muted-foreground">{t('colEmail')}</dt>
+               <dd className="font-medium" dir="ltr">
+                  {form.email.trim() || wizardT('notSet')}
+               </dd>
+            </div>
+            <div>
+               <dt className="text-muted-foreground">{t('colPhone')}</dt>
+               <dd className="font-medium" dir="ltr">
+                  {form.phone.trim() || wizardT('notSet')}
+               </dd>
+            </div>
+            <div>
+               <dt className="text-muted-foreground">{t('roleLabel')}</dt>
+               <dd className="font-medium">
+                  {t(
+                     ROLE_LABELS[form.roleId as keyof typeof ROLE_LABELS] ??
+                        'role_catalog'
+                  )}
+               </dd>
+            </div>
+         </dl>
+         <p className="rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground">
+            {t('createAdminPasswordHint')}
+         </p>
+      </div>
+   )
+
+   return (
+      <form className="space-y-4" onSubmit={(event) => void submit(event)}>
+         <AdminWizard
+            stepIndex={step}
+            onStepChange={setStep}
+            loading={pending}
+            submitLabel={pending ? t('sending') : t('sendInvite')}
+            steps={[
+               {
+                  id: 'identity',
+                  label: wizardT('identity'),
+                  validate: validateIdentity,
+                  hasError: Boolean(errors.name || errors.email),
+                  content: identityFields,
+               },
+               {
+                  id: 'access',
+                  label: wizardT('access'),
+                  validate: validateAccess,
+                  hasError: Boolean(errors.password),
+                  content: accessFields,
+               },
+               {
+                  id: 'review',
+                  label: wizardT('review'),
+                  content: review,
+               },
+            ]}
+         />
+         {/* Cancel stays outside the steps: leaving must not require
+            walking to the review step first. */}
+         <div className="flex justify-end border-t pt-3">
             <Button
                type="button"
                variant="ghost"
@@ -345,9 +448,6 @@ export function InviteAdminForm({
                }}
             >
                {commonT(CANCEL)}
-            </Button>
-            <Button type="submit" disabled={pending}>
-               {pending ? t('sending') : t('sendInvite')}
             </Button>
          </div>
       </form>

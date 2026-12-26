@@ -34,6 +34,7 @@ export const MESSAGE_NAMESPACE = {
    adminTax: 'adminTax',
    adminTickets: 'adminTickets',
    adminUsers: 'adminUsers',
+   adminWizard: 'adminWizard',
    auth: 'auth',
    authButton: 'authButton',
    blog: 'blog',

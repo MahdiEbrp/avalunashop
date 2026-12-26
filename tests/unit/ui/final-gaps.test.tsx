@@ -368,6 +368,10 @@ describe('admin forms request failures', () => {
             }
          />
       )
+      await user().click(screen.getByRole('button', { name: 'ادامه: دسترسی' }))
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {

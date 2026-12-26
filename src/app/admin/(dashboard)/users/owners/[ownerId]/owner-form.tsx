@@ -1,7 +1,9 @@
 'use client'
 
+import { AdminWizard } from '@/components/admin/shared/admin-wizard'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
@@ -37,8 +39,28 @@ export function OwnerForm({
    const [email, setEmail] = useState(owner.email ?? '')
    const [phone, setPhone] = useState(owner.phone ?? '')
    const [busy, setBusy] = useState(false)
+   const [emailError, setEmailError] = useState(false)
+   const wizardT = useTranslations(MESSAGE_NAMESPACE.adminWizard)
+   const [step, setStep] = useState(0)
+   const dirty =
+      name !== (owner.name ?? '') ||
+      email !== (owner.email ?? '') ||
+      phone !== (owner.phone ?? '')
+   useUnsavedChangesGuard(dirty && !busy, common('unsavedChanges'))
+
+   /* The email is where the reset link goes; `required` alone cannot gate
+      the wizard, because the input is unmounted on the review step. */
+   const validateIdentity = () => {
+      const valid = email.trim() !== ''
+      setEmailError(!valid)
+      return valid
+   }
    async function save(event: React.SubmitEvent<HTMLFormElement>) {
       event.preventDefault()
+      if (!validateIdentity()) {
+         setStep(0)
+         return
+      }
       setBusy(true)
       try {
          const formatApiAdminOwnersOwnerId = () => {
@@ -89,59 +111,115 @@ export function OwnerForm({
          <p className="text-sm text-muted-foreground">
             {t('ownerSecurityNotice', { email: owner.email ?? '' })}
          </p>
+         {/* The reset mail is its own action, not a step of editing the
+            profile, so it stays reachable without opening the review. */}
+         <div>
+            <Button
+               type="button"
+               variant="outline"
+               disabled={busy}
+               onClick={() => {
+                  void send()
+               }}
+            >
+               {t('resetSend')}
+            </Button>
+         </div>
          <form
-            className="grid gap-4 sm:grid-cols-2"
             onSubmit={(event) => {
                void save(event)
             }}
          >
-            <label className="space-y-1 text-sm">
-               <span>{t('fullNameLabel')}</span>
-               <Input
-                  value={name}
-                  maxLength={120}
-                  onChange={(event) => {
-                     setName(event.target.value)
-                  }}
-               />
-            </label>
-            <label className="space-y-1 text-sm">
-               <span>{t('colEmail')}</span>
-               <Input
-                  type="email"
-                  required
-                  maxLength={200}
-                  value={email}
-                  onChange={(event) => {
-                     setEmail(event.target.value)
-                  }}
-               />
-            </label>
-            <label className="space-y-1 text-sm">
-               <span>{t('colPhone')}</span>
-               <Input
-                  value={phone}
-                  maxLength={32}
-                  onChange={(event) => {
-                     setPhone(event.target.value)
-                  }}
-               />
-            </label>
-            <div className="flex gap-2 sm:col-span-2">
-               <Button type="submit" disabled={busy}>
-                  {common(SAVE_CHANGES)}
-               </Button>
-               <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => {
-                     void send()
-                  }}
-               >
-                  {t('resetSend')}
-               </Button>
-            </div>
+            <AdminWizard
+               stepIndex={step}
+               onStepChange={setStep}
+               editMode
+               loading={busy}
+               submitLabel={common(SAVE_CHANGES)}
+               steps={[
+                  {
+                     id: 'identity',
+                     label: wizardT('identity'),
+                     validate: validateIdentity,
+                     hasError: emailError,
+                     content: (
+                        <div className="grid gap-4 sm:grid-cols-2">
+                           <label className="space-y-1 text-sm">
+                              <span>{t('fullNameLabel')}</span>
+                              <Input
+                                 value={name}
+                                 maxLength={120}
+                                 onChange={(event) => {
+                                    setName(event.target.value)
+                                 }}
+                              />
+                           </label>
+                           <label className="space-y-1 text-sm">
+                              <span>{t('colEmail')}</span>
+                              <Input
+                                 type="email"
+                                 required
+                                 maxLength={200}
+                                 aria-invalid={emailError}
+                                 value={email}
+                                 onChange={(event) => {
+                                    setEmail(event.target.value)
+                                    setEmailError(false)
+                                 }}
+                              />
+                           </label>
+                           <label className="space-y-1 text-sm">
+                              <span>{t('colPhone')}</span>
+                              <Input
+                                 value={phone}
+                                 maxLength={32}
+                                 onChange={(event) => {
+                                    setPhone(event.target.value)
+                                 }}
+                              />
+                           </label>
+                        </div>
+                     ),
+                  },
+                  {
+                     id: 'review',
+                     label: wizardT('review'),
+                     content: (
+                        <div className="grid gap-4">
+                           <p className="text-sm text-muted-foreground">
+                              {wizardT('checkBeforeSave')}
+                           </p>
+                           <dl className="grid gap-3 rounded-2xl bg-muted/50 p-4 text-sm sm:grid-cols-2">
+                              <div>
+                                 <dt className="text-muted-foreground">
+                                    {t('fullNameLabel')}
+                                 </dt>
+                                 <dd className="font-medium">
+                                    {name.trim() || wizardT('notSet')}
+                                 </dd>
+                              </div>
+                              <div>
+                                 <dt className="text-muted-foreground">
+                                    {t('colEmail')}
+                                 </dt>
+                                 <dd className="font-medium" dir="ltr">
+                                    {email.trim() || wizardT('notSet')}
+                                 </dd>
+                              </div>
+                              <div>
+                                 <dt className="text-muted-foreground">
+                                    {t('colPhone')}
+                                 </dt>
+                                 <dd className="font-medium" dir="ltr">
+                                    {phone.trim() || wizardT('notSet')}
+                                 </dd>
+                              </div>
+                           </dl>
+                        </div>
+                     ),
+                  },
+               ]}
+            />
          </form>
       </section>
    )

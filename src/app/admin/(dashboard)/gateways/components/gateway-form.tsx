@@ -1,9 +1,10 @@
 'use client'
 
+import { AdminWizard } from '@/components/admin/shared/admin-wizard'
 import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
-import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import messages from '@/message/fa.json'
@@ -128,8 +129,51 @@ export function GatewayForm({
    const [saving, setSaving] = useState(false)
    const [message, setMessage] = useState('')
 
+   const wizardT = useTranslations(MESSAGE_NAMESPACE.adminWizard)
+   const [initialDraft] = useState(draft)
+   const [attempted, setAttempted] = useState<ReadonlySet<string>>(new Set())
+   useUnsavedChangesGuard(
+      (JSON.stringify(draft) !== JSON.stringify(initialDraft) ||
+         merchantKey !== '') &&
+         !saving,
+      commonT('unsavedChanges')
+   )
+
+   const websiteValid = (() => {
+      const value = draft.websiteUrl.trim()
+      if (!value) return true
+      try {
+         return Boolean(new URL(value))
+      } catch {
+         return false
+      }
+   })()
+   const basicValid =
+      draft.title.trim().length >= 2 &&
+      draft.title.trim().length <= 80 &&
+      draft.description.length <= 500 &&
+      websiteValid
+   /* The key itself stays optional here exactly as before: empty means
+      "keep the stored one" (or none yet), and the API still decides whether
+      activation needs credentials. Only its length is checked. */
+   const connectionValid = merchantKey.trim().length <= 500
+
+   const validateStep = (id: string, valid: boolean) => {
+      setAttempted((previous) => new Set(previous).add(id))
+      setMessage(valid ? '' : t('errInvalid'))
+      return valid
+   }
+
    async function save(event: SubmitEvent) {
       event.preventDefault()
+      /* Only the review step is mounted at submit time, so the native
+         required/url checks of earlier steps no longer run; re-check
+         every step here instead of sending an invalid payload. */
+      if (!basicValid || !connectionValid) {
+         setAttempted(new Set(['basic', 'connection']))
+         setMessage(t('errInvalid'))
+         return
+      }
       setSaving(true)
       setMessage('')
 
@@ -176,6 +220,31 @@ export function GatewayForm({
       }
    }
 
+   /* Never echo the secret back, not even masked by length: a fresh key
+      shows as a fixed mask, an untouched field reports whether a stored
+      key exists. */
+   let merchantKeyReview = t('keyNotConfiguredHint')
+   if (initialData?.credentialsConfigured)
+      merchantKeyReview = t('keyConfiguredHint')
+   if (merchantKey.trim()) merchantKeyReview = '••••••••'
+   const reviewRows: [string, string][] = [
+      [t('displayTitleLabel'), draft.title.trim()],
+      ...(draft.websiteUrl.trim()
+         ? [[t('websiteLabel'), draft.websiteUrl.trim()] as [string, string]]
+         : []),
+      ...(draft.description.trim()
+         ? [
+              [t('descriptionLabel'), draft.description.trim()] as [
+                 string,
+                 string,
+              ],
+           ]
+         : []),
+      [t('merchantKeyLabel'), merchantKeyReview],
+      [t('columnMode'), draft.sandbox ? t('sandbox') : t('live')],
+      [t('activeLabel'), draft.isActive ? t('active') : t('inactive')],
+   ]
+
    return (
       <main className="space-y-4 py-5 sm:py-6" dir="rtl">
          <AdminPageHeader
@@ -189,113 +258,179 @@ export function GatewayForm({
                {message}
             </p>
          )}
-         <section className="scroll-mt-6 rounded-xl border border-border bg-card p-5">
-            <form
-               onSubmit={(event) => {
-                  void save(event)
-               }}
-               className="grid gap-4 sm:grid-cols-2"
-            >
-               <label className="space-y-1 text-sm">
-                  <span>{t('displayTitleLabel')}</span>
-                  <ControlInput
-                     className={inputClass}
-                     required
-                     minLength={2}
-                     maxLength={80}
-                     value={draft.title}
-                     onChange={(event) => {
-                        setDraft({ ...draft, title: event.target.value })
-                     }}
-                  />
-               </label>
-               <label className="space-y-1 text-sm">
-                  <span>{t('websiteLabel')}</span>
-                  <ControlInput
-                     className={inputClass}
-                     type="url"
-                     value={draft.websiteUrl}
-                     onChange={(event) => {
-                        setDraft({ ...draft, websiteUrl: event.target.value })
-                     }}
-                     placeholder={runtimeT('placeholderLine189')}
-                  />
-               </label>
-               <label className="space-y-1 text-sm sm:col-span-2">
-                  <span>{t('descriptionLabel')}</span>
-                  <ControlInput
-                     className={inputClass}
-                     maxLength={500}
-                     value={draft.description}
-                     onChange={(event) => {
-                        setDraft({ ...draft, description: event.target.value })
-                     }}
-                  />
-               </label>
-               <label className="block space-y-1 text-sm sm:col-span-2">
-                  <span>{t('merchantKeyLabel')}</span>
-                  <ControlInput
-                     className={inputClass}
-                     type="password"
-                     autoComplete="new-password"
-                     value={merchantKey}
-                     onChange={(event) => {
-                        setMerchantKey(event.target.value)
-                     }}
-                     placeholder={
-                        initialData?.credentialsConfigured
-                           ? t('merchantKeyKeepPlaceholder')
-                           : t('merchantKeyEnterPlaceholder')
-                     }
-                  />
-                  <span className="block text-xs text-muted-foreground">
-                     {initialData?.credentialsConfigured
-                        ? t('keyConfiguredHint')
-                        : t('keyNotConfiguredHint')}
-                  </span>
-               </label>
-               <label className="flex items-center gap-3 text-sm">
-                  <ControlInput
-                     type="checkbox"
-                     checked={draft.sandbox}
-                     onChange={(event) => {
-                        setDraft({ ...draft, sandbox: event.target.checked })
-                     }}
-                     className="size-4 accent-primary"
-                  />
-                  {t('sandboxLabel')}
-               </label>
-               <label className="flex items-center gap-3 text-sm">
-                  <ControlInput
-                     type="checkbox"
-                     checked={draft.isActive}
-                     onChange={(event) => {
-                        setDraft({ ...draft, isActive: event.target.checked })
-                     }}
-                     className="size-4 accent-primary"
-                  />
-                  {t('activeLabel')}
-               </label>
-               <p className="rounded-lg bg-muted/50 p-3 text-xs leading-6 text-muted-foreground sm:col-span-2">
-                  {t('pendingTransactionsNote')}
-               </p>
-               <div className="flex gap-2 sm:col-span-2">
-                  <ButtonBase
-                     type="submit"
-                     disabled={saving}
-                     className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-                  >
-                     {submitLabel(saving, editingId)}
-                  </ButtonBase>
-                  <Link
-                     href="/admin/gateways"
-                     className="rounded-lg border px-5 py-2 text-sm"
-                  >
-                     {commonT(CANCEL)}
-                  </Link>
-               </div>
-            </form>
-         </section>
+         <form
+            onSubmit={(event) => {
+               void save(event)
+            }}
+            className="grid gap-4"
+         >
+            {/* Each step's content is keyed so switching steps remounts it:
+                otherwise React reuses the first field's DOM node for the
+                next step's first field and carries focus/value state over. */}
+            <AdminWizard
+               editMode={Boolean(editingId)}
+               loading={saving}
+               submitLabel={submitLabel(saving, editingId)}
+               steps={[
+                  {
+                     id: 'basic',
+                     label: wizardT('basicInfo'),
+                     validate: () => validateStep('basic', basicValid),
+                     hasError: attempted.has('basic') && !basicValid,
+                     content: (
+                        <div key="basic" className="grid gap-4 sm:grid-cols-2">
+                           <label className="space-y-1 text-sm">
+                              <span>{t('displayTitleLabel')}</span>
+                              <ControlInput
+                                 className={inputClass}
+                                 required
+                                 minLength={2}
+                                 maxLength={80}
+                                 value={draft.title}
+                                 onChange={(event) => {
+                                    setDraft({
+                                       ...draft,
+                                       title: event.target.value,
+                                    })
+                                 }}
+                              />
+                           </label>
+                           <label className="space-y-1 text-sm">
+                              <span>{t('websiteLabel')}</span>
+                              <ControlInput
+                                 className={inputClass}
+                                 type="url"
+                                 value={draft.websiteUrl}
+                                 onChange={(event) => {
+                                    setDraft({
+                                       ...draft,
+                                       websiteUrl: event.target.value,
+                                    })
+                                 }}
+                                 placeholder={runtimeT('placeholderLine189')}
+                              />
+                           </label>
+                           <label className="space-y-1 text-sm sm:col-span-2">
+                              <span>{t('descriptionLabel')}</span>
+                              <ControlInput
+                                 className={inputClass}
+                                 maxLength={500}
+                                 value={draft.description}
+                                 onChange={(event) => {
+                                    setDraft({
+                                       ...draft,
+                                       description: event.target.value,
+                                    })
+                                 }}
+                              />
+                           </label>
+                        </div>
+                     ),
+                  },
+                  {
+                     id: 'connection',
+                     label: wizardT('connection'),
+                     validate: () =>
+                        validateStep('connection', connectionValid),
+                     hasError: attempted.has('connection') && !connectionValid,
+                     content: (
+                        <div
+                           key="connection"
+                           className="grid gap-4 sm:grid-cols-2"
+                        >
+                           <label className="block space-y-1 text-sm sm:col-span-2">
+                              <span>{t('merchantKeyLabel')}</span>
+                              <ControlInput
+                                 className={inputClass}
+                                 type="password"
+                                 autoComplete="new-password"
+                                 value={merchantKey}
+                                 onChange={(event) => {
+                                    setMerchantKey(event.target.value)
+                                 }}
+                                 placeholder={
+                                    initialData?.credentialsConfigured
+                                       ? t('merchantKeyKeepPlaceholder')
+                                       : t('merchantKeyEnterPlaceholder')
+                                 }
+                              />
+                              <span className="block text-xs text-muted-foreground">
+                                 {initialData?.credentialsConfigured
+                                    ? t('keyConfiguredHint')
+                                    : t('keyNotConfiguredHint')}
+                              </span>
+                           </label>
+                           <label className="flex items-center gap-3 text-sm">
+                              <ControlInput
+                                 type="checkbox"
+                                 checked={draft.sandbox}
+                                 onChange={(event) => {
+                                    setDraft({
+                                       ...draft,
+                                       sandbox: event.target.checked,
+                                    })
+                                 }}
+                                 className="size-4 accent-primary"
+                              />
+                              {t('sandboxLabel')}
+                           </label>
+                           <label className="flex items-center gap-3 text-sm">
+                              <ControlInput
+                                 type="checkbox"
+                                 checked={draft.isActive}
+                                 onChange={(event) => {
+                                    setDraft({
+                                       ...draft,
+                                       isActive: event.target.checked,
+                                    })
+                                 }}
+                                 className="size-4 accent-primary"
+                              />
+                              {t('activeLabel')}
+                           </label>
+                           <p className="rounded-lg bg-muted/50 p-3 text-xs leading-6 text-muted-foreground sm:col-span-2">
+                              {t('pendingTransactionsNote')}
+                           </p>
+                        </div>
+                     ),
+                  },
+                  {
+                     id: 'review',
+                     label: wizardT('review'),
+                     content: (
+                        <div key="review" className="grid gap-4">
+                           <p className="text-sm text-muted-foreground">
+                              {wizardT('checkBeforeSave')}
+                           </p>
+                           <dl className="grid gap-3 sm:grid-cols-2">
+                              {reviewRows.map(([label, value]) => (
+                                 <div
+                                    key={label}
+                                    className="rounded-2xl bg-muted/50 p-4"
+                                 >
+                                    <dt className="text-xs text-muted-foreground">
+                                       {label}
+                                    </dt>
+                                    <dd className="mt-1 break-words text-sm font-medium">
+                                       {value}
+                                    </dd>
+                                 </div>
+                              ))}
+                           </dl>
+                        </div>
+                     ),
+                  },
+               ]}
+            />
+            <div>
+               <Link
+                  href="/admin/gateways"
+                  className="inline-block rounded-lg border px-5 py-2 text-sm"
+               >
+                  {commonT(CANCEL)}
+               </Link>
+            </div>
+         </form>
       </main>
    )
 }

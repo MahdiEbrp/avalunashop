@@ -40,6 +40,9 @@ it('edits category icons from the consolidated category settings page and warns 
    globalThis.dispatchEvent(leaving)
    expect(leaving.defaultPrevented).toBe(true)
 
+   await user.click(
+      screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+   )
    fireEvent.click(screen.getByRole('button', { name: 'ذخیره آیکن دسته‌ها' }))
    await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(1)

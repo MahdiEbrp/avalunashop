@@ -4083,5 +4083,32 @@
       "close": "بستن",
       "choose": "انتخاب آیکن",
       "current": "آیکن فعلی"
+   },
+   "adminWizard": {
+      "stepOf": "مرحله {current} از {total}",
+      "nextStep": "ادامه: {step}",
+      "back": "بازگشت",
+      "review": "بازبینی و ذخیره",
+      "basicInfo": "اطلاعات پایه",
+      "details": "جزئیات",
+      "media": "تصویر",
+      "settings": "تنظیمات",
+      "access": "دسترسی",
+      "identity": "مشخصات",
+      "pricing": "قیمت و شرایط",
+      "validity": "اعتبار و محدودیت",
+      "coverage": "پوشش و هزینه",
+      "connection": "اتصال",
+      "values": "مقادیر",
+      "structure": "ساختار",
+      "content": "محتوا",
+      "display": "نمایش",
+      "summary": "خلاصه",
+      "checkBeforeSave": "پیش از ذخیره، اطلاعات را یک بار مرور کنید.",
+      "wizardLabel": "مراحل فرم",
+      "enabled": "فعال",
+      "disabled": "غیرفعال",
+      "hidden": "پنهان",
+      "notSet": "ثبت نشده"
    }
 }

@@ -34,6 +34,14 @@ const fill = (label: string, value: string) => {
    fireEvent.change(screen.getByLabelText(label), { target: { value } })
 }
 
+/* مشخصات → بازبینی و ذخیره; the save button lives on the review step. */
+const save = async (user: ReturnType<typeof userEvent.setup>) => {
+   await user.click(
+      screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+   )
+   await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+}
+
 beforeEach(() => {
    routerMock.push.mockClear()
    routerMock.refresh.mockClear()
@@ -53,7 +61,11 @@ describe('owner form', () => {
       /* `name`, `email` and `phone` are nullable columns; `String(null)` would
          put «null» in the input and then save it back. The notice in the header
          also names the address, so it has an empty fallback of its own. */
-      render(<OwnerForm owner={{ ...owner, name: null, email: null, phone: null }} />)
+      render(
+         <OwnerForm
+            owner={{ ...owner, name: null, email: null, phone: null }}
+         />
+      )
 
       expect(screen.getByLabelText('نام و نام خانوادگی')).toHaveValue('')
       expect(screen.getByLabelText('ایمیل')).toHaveValue('')
@@ -74,7 +86,7 @@ describe('owner form', () => {
       fireEvent.change(screen.getByLabelText('نام و نام خانوادگی'), {
          target: { value: '' },
       })
-      await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await save(user)
 
       const [, init] = vi.mocked(fetch).mock.calls[0] as unknown as [
          string,
@@ -93,7 +105,7 @@ describe('owner form', () => {
 
       fill('نام و نام خانوادگی', '  مریم رضایی  ')
       fill('شماره تماس', ' '.repeat(3))
-      await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await save(user)
 
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalled()
@@ -119,7 +131,7 @@ describe('owner form', () => {
       const user = userEvent.setup()
       render(<OwnerForm owner={owner} />)
 
-      await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await save(user)
 
       await waitFor(() => {
          expect(routerMock.push).toHaveBeenCalledWith('/admin/users')
@@ -136,7 +148,7 @@ describe('owner form', () => {
       const user = userEvent.setup()
       render(<OwnerForm owner={owner} />)
 
-      await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await save(user)
 
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalled()
@@ -145,12 +157,15 @@ describe('owner form', () => {
    })
 
    it('reports a save that never reached the server', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.reject(new Error('offline')))
+      )
       const { toast } = await import('react-hot-toast')
       const user = userEvent.setup()
       render(<OwnerForm owner={owner} />)
 
-      await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await save(user)
 
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalled()
@@ -169,7 +184,9 @@ describe('owner form', () => {
       render(<OwnerForm owner={owner} />)
 
       fill('نام و نام خانوادگی', 'تغییرنکرده')
-      await user.click(screen.getByRole('button', { name: 'ارسال ایمیل بازنشانی رمز' }))
+      await user.click(
+         screen.getByRole('button', { name: 'ارسال ایمیل بازنشانی رمز' })
+      )
 
       await waitFor(() => {
          expect(toast.success).toHaveBeenCalled()
@@ -192,10 +209,14 @@ describe('owner form', () => {
       const user = userEvent.setup()
       render(<OwnerForm owner={owner} />)
 
-      await user.click(screen.getByRole('button', { name: 'ارسال ایمیل بازنشانی رمز' }))
+      await user.click(
+         screen.getByRole('button', { name: 'ارسال ایمیل بازنشانی رمز' })
+      )
 
       await waitFor(() => {
-         expect(toast.error).toHaveBeenCalledWith('ارسال ایمیل بازنشانی انجام نشد.')
+         expect(toast.error).toHaveBeenCalledWith(
+            'ارسال ایمیل بازنشانی انجام نشد.'
+         )
       })
    })
 
@@ -212,7 +233,7 @@ describe('owner form', () => {
       fireEvent.change(screen.getByLabelText('ایمیل'), {
          target: { value: 'new@example.com' },
       })
-      await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await save(user)
 
       const [, init] = fetchMock.mock.calls[0] as unknown as [
          string,

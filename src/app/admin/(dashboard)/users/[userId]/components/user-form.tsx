@@ -1,6 +1,6 @@
 'use client'
 
-import { Button } from '@/components/admin/ui/button'
+import { AdminWizard } from '@/components/admin/shared/admin-wizard'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import {
    Form,
@@ -12,6 +12,7 @@ import {
    FormMessage,
 } from '@/components/admin/ui/form'
 import { Input } from '@/components/admin/ui/input'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import { contactSchema } from '@/lib/admin/user-contact'
 import {
    FETCH_CACHE_NO_STORE,
@@ -26,7 +27,7 @@ import {
 } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { type Resolver, useForm } from 'react-hook-form'
+import { type Resolver, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'react-hot-toast'
 import * as z from 'zod'
 
@@ -122,6 +123,14 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
       defaultValues,
    })
 
+   const wizardT = useTranslations(MESSAGE_NAMESPACE.adminWizard)
+   const watched = useWatch({ control: form.control })
+   const [step, setStep] = useState(0)
+   useUnsavedChangesGuard(
+      form.formState.isDirty && !loading,
+      commonT('unsavedChanges')
+   )
+
    const onSubmit = async (data: UserFormValues) => {
       try {
          setLoading(true)
@@ -159,92 +168,163 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
       }
    }
 
+   const identityFields = (
+      <div className="grid gap-4">
+         <FormField
+            control={form.control}
+            name="name"
+            render={({ field }) => (
+               <FormItem>
+                  <FormLabel>{t('fullNameLabel')}</FormLabel>
+                  <FormControl>
+                     <Input
+                        disabled={loading}
+                        placeholder={t('fullNamePlaceholder')}
+                        {...field}
+                     />
+                  </FormControl>
+                  <FormMessage />
+               </FormItem>
+            )}
+         />
+         <FormField
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+               <FormItem>
+                  <FormLabel>{t('colEmail')}</FormLabel>
+                  <FormControl>
+                     <Input
+                        disabled={loading}
+                        placeholder={t('colEmail')}
+                        {...field}
+                     />
+                  </FormControl>
+                  <FormMessage />
+               </FormItem>
+            )}
+         />
+         <FormField
+            control={form.control}
+            name="phone"
+            render={({ field }) => (
+               <FormItem>
+                  <FormLabel>{t('colPhone')}</FormLabel>
+                  <FormControl>
+                     <Input
+                        disabled={loading}
+                        placeholder={t('colPhone')}
+                        {...field}
+                     />
+                  </FormControl>
+                  <FormDescription>
+                     {phoneIsLegacy
+                        ? t('legacyPhoneHint', { phone: storedPhone })
+                        : null}
+                  </FormDescription>
+                  <FormMessage />
+               </FormItem>
+            )}
+         />
+      </div>
+   )
+
+   const accessField = (
+      <FormField
+         control={form.control}
+         name="isBanned"
+         render={({ field }) => (
+            <FormItem className="flex flex-row items-start gap-3 rounded-md border p-4">
+               <FormControl>
+                  <Checkbox
+                     checked={field.value}
+                     onCheckedChange={field.onChange}
+                  />
+               </FormControl>
+               <div className="space-y-1 leading-none">
+                  <FormLabel>{t('banLabel')}</FormLabel>
+                  <FormDescription>{t('banDesc')}</FormDescription>
+               </div>
+            </FormItem>
+         )}
+      />
+   )
+
+   const review = (
+      <div className="grid gap-4">
+         <p className="text-sm text-muted-foreground">
+            {wizardT('checkBeforeSave')}
+         </p>
+         <dl className="grid gap-3 rounded-2xl bg-muted/50 p-4 text-sm sm:grid-cols-2">
+            <div>
+               <dt className="text-muted-foreground">{t('fullNameLabel')}</dt>
+               <dd className="font-medium">
+                  {watched.name || wizardT('notSet')}
+               </dd>
+            </div>
+            <div>
+               <dt className="text-muted-foreground">{t('colEmail')}</dt>
+               <dd className="font-medium" dir="ltr">
+                  {watched.email || wizardT('notSet')}
+               </dd>
+            </div>
+            <div>
+               <dt className="text-muted-foreground">{t('colPhone')}</dt>
+               <dd className="font-medium" dir="ltr">
+                  {watched.phone ||
+                     (phoneIsLegacy ? storedPhone : wizardT('notSet'))}
+               </dd>
+            </div>
+            <div>
+               <dt className="text-muted-foreground">{t('banLabel')}</dt>
+               <dd className="font-medium">
+                  {watched.isBanned ? t('status_banned') : t('status_active')}
+               </dd>
+            </div>
+         </dl>
+      </div>
+   )
+
    return (
       <Form {...form}>
          <form
             onSubmit={(event) => {
-               void form.handleSubmit(onSubmit)(event)
+               void form.handleSubmit(onSubmit, () => {
+                  setStep(0)
+               })(event)
             }}
-            className="space-y-2 w-full"
+            className="w-full"
          >
-            <FormField
-               control={form.control}
-               name="name"
-               render={({ field }) => (
-                  <FormItem>
-                     <FormLabel>{t('fullNameLabel')}</FormLabel>
-                     <FormControl>
-                        <Input
-                           disabled={loading}
-                           placeholder={t('fullNamePlaceholder')}
-                           {...field}
-                        />
-                     </FormControl>
-                     <FormMessage />
-                  </FormItem>
-               )}
+            <AdminWizard
+               stepIndex={step}
+               onStepChange={setStep}
+               editMode={Boolean(initialData)}
+               loading={loading}
+               submitLabel={action}
+               steps={[
+                  {
+                     id: 'identity',
+                     label: wizardT('identity'),
+                     validate: () => form.trigger(['name', 'email', 'phone']),
+                     hasError: Boolean(
+                        form.formState.errors.name ||
+                        form.formState.errors.email ||
+                        form.formState.errors.phone
+                     ),
+                     content: identityFields,
+                  },
+                  {
+                     id: 'access',
+                     label: wizardT('access'),
+                     content: accessField,
+                  },
+                  {
+                     id: 'review',
+                     label: wizardT('review'),
+                     content: review,
+                  },
+               ]}
             />
-            <FormField
-               control={form.control}
-               name="email"
-               render={({ field }) => (
-                  <FormItem>
-                     <FormLabel>{t('colEmail')}</FormLabel>
-                     <FormControl>
-                        <Input
-                           disabled={loading}
-                           placeholder={t('colEmail')}
-                           {...field}
-                        />
-                     </FormControl>
-                     <FormMessage />
-                  </FormItem>
-               )}
-            />
-            <FormField
-               control={form.control}
-               name="phone"
-               render={({ field }) => (
-                  <FormItem>
-                     <FormLabel>{t('colPhone')}</FormLabel>
-                     <FormControl>
-                        <Input
-                           disabled={loading}
-                           placeholder={t('colPhone')}
-                           {...field}
-                        />
-                     </FormControl>
-                     <FormDescription>
-                        {phoneIsLegacy
-                           ? t('legacyPhoneHint', { phone: storedPhone })
-                           : null}
-                     </FormDescription>
-                     <FormMessage />
-                  </FormItem>
-               )}
-            />
-            <FormField
-               control={form.control}
-               name="isBanned"
-               render={({ field }) => (
-                  <FormItem className="flex flex-row items-start gap-3 rounded-md border p-4">
-                     <FormControl>
-                        <Checkbox
-                           checked={field.value}
-                           onCheckedChange={field.onChange}
-                        />
-                     </FormControl>
-                     <div className="space-y-1 leading-none">
-                        <FormLabel>{t('banLabel')}</FormLabel>
-                        <FormDescription>{t('banDesc')}</FormDescription>
-                     </div>
-                  </FormItem>
-               )}
-            />
-
-            <Button disabled={loading} className="ml-auto" type="submit">
-               {action}
-            </Button>
          </form>
       </Form>
    )

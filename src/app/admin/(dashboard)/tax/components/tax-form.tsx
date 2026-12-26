@@ -1,10 +1,14 @@
 'use client'
 
+import { AdminWizard } from '@/components/admin/shared/admin-wizard'
 import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
-import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
+import {
+   MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
+} from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import { createTranslator, useTranslations } from 'next-intl'
 import Link from 'next/link'
@@ -77,6 +81,8 @@ const emptyDraft: Draft = {
 const inputClass =
    'w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary'
 
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
+
 export interface TaxFormData {
    id: string
    title: string
@@ -112,8 +118,42 @@ export function TaxForm({
    const [saving, setSaving] = useState(false)
    const [message, setMessage] = useState('')
 
+   const wizardT = useTranslations(MESSAGE_NAMESPACE.adminWizard)
+   const [initialDraft] = useState(draft)
+   const [attempted, setAttempted] = useState<ReadonlySet<string>>(new Set())
+   useUnsavedChangesGuard(
+      JSON.stringify(draft) !== JSON.stringify(initialDraft) && !saving,
+      commonT('unsavedChanges')
+   )
+
+   const basicValid =
+      draft.title.trim().length >= 2 && draft.title.trim().length <= 80
+   const rateValue = Number(draft.rate)
+   const pricingValid =
+      draft.rate.trim() !== '' &&
+      Number.isFinite(rateValue) &&
+      rateValue >= 0 &&
+      rateValue <= PERCENT_SCALE &&
+      (draft.priority.trim() === '' ||
+         (Number.isInteger(Number(draft.priority)) &&
+            Number(draft.priority) >= 0))
+
+   const validateStep = (id: string, valid: boolean) => {
+      setAttempted((previous) => new Set(previous).add(id))
+      setMessage(valid ? '' : t('errInvalid'))
+      return valid
+   }
+
    async function save(event: SubmitEvent) {
       event.preventDefault()
+      /* Only the review step is mounted at submit time, so the native
+         required/min/max checks of earlier steps no longer run; re-check
+         every step here instead of sending an invalid payload. */
+      if (!basicValid || !pricingValid) {
+         setAttempted(new Set(['basic', 'pricing']))
+         setMessage(t('errInvalid'))
+         return
+      }
       setSaving(true)
       setMessage('')
 
@@ -156,6 +196,21 @@ export function TaxForm({
       }
    }
 
+   const reviewRows: [string, string][] = [
+      [t('displayTitleLabel'), draft.title.trim()],
+      [
+         t('rateLabel'),
+         t('percent', { value: nf.format(Number(draft.rate || 0)) }),
+      ],
+      [t('priorityLabel'), nf.format(Number(draft.priority || 0))],
+      [
+         t('columnShipping'),
+         draft.appliesToShipping
+            ? t('shippingIncluded')
+            : t('shippingExcluded'),
+      ],
+   ]
+
    return (
       <main className="space-y-4 py-5 sm:py-6" dir="rtl">
          <AdminPageHeader
@@ -169,85 +224,144 @@ export function TaxForm({
                {message}
             </p>
          )}
-         <section className="scroll-mt-6 rounded-xl border border-border bg-card p-5">
-            <form
-               onSubmit={(event) => {
-                  void save(event)
-               }}
-               className="grid gap-4 sm:grid-cols-2"
-            >
-               <label className="space-y-1 text-sm sm:col-span-2">
-                  <span>{t('displayTitleLabel')}</span>
-                  <ControlInput
-                     className={inputClass}
-                     required
-                     minLength={2}
-                     maxLength={80}
-                     value={draft.title}
-                     onChange={(event) => {
-                        setDraft({ ...draft, title: event.target.value })
-                     }}
-                  />
-               </label>
-               <label className="space-y-1 text-sm">
-                  <span>{t('rateLabel')}</span>
-                  <ControlInput
-                     className={inputClass}
-                     type="number"
-                     min="0"
-                     max="100"
-                     step="0.01"
-                     required
-                     value={draft.rate}
-                     onChange={(event) => {
-                        setDraft({ ...draft, rate: event.target.value })
-                     }}
-                  />
-               </label>
-               <label className="space-y-1 text-sm">
-                  <span>{t('priorityLabel')}</span>
-                  <ControlInput
-                     className={inputClass}
-                     type="number"
-                     min="0"
-                     step="1"
-                     value={draft.priority}
-                     onChange={(event) => {
-                        setDraft({ ...draft, priority: event.target.value })
-                     }}
-                  />
-               </label>
-               <label className="flex items-center gap-3 text-sm sm:col-span-2">
-                  <ControlInput
-                     type="checkbox"
-                     checked={draft.appliesToShipping}
-                     onChange={(event) => {
-                        setDraft({
-                           ...draft,
-                           appliesToShipping: event.target.checked,
-                        })
-                     }}
-                     className="size-4 accent-primary"
-                  />
-                  {t('appliesToShippingLabel')}
-               </label>
-               <div className="flex gap-2 sm:col-span-2">
-                  <ButtonBase
-                     type="submit"
-                     disabled={saving}
-                     className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-                  >
-                     {submitLabel(saving, editingId)}
-                  </ButtonBase>
-                  <Link
-                     href="/admin/tax"
-                     className="rounded-lg border px-5 py-2 text-sm"
-                  >
-                     {commonT(CANCEL)}
-                  </Link>
-               </div>
-            </form>
-         </section>
+         <form
+            onSubmit={(event) => {
+               void save(event)
+            }}
+            className="grid gap-4"
+         >
+            {/* Each step's content is keyed so switching steps remounts it:
+                otherwise React reuses the first field's DOM node for the
+                next step's first field and carries focus/value state over. */}
+            <AdminWizard
+               editMode={Boolean(editingId)}
+               loading={saving}
+               submitLabel={submitLabel(saving, editingId)}
+               steps={[
+                  {
+                     id: 'basic',
+                     label: wizardT('basicInfo'),
+                     validate: () => validateStep('basic', basicValid),
+                     hasError: attempted.has('basic') && !basicValid,
+                     content: (
+                        <div key="basic" className="grid gap-4 sm:grid-cols-2">
+                           <label className="space-y-1 text-sm sm:col-span-2">
+                              <span>{t('displayTitleLabel')}</span>
+                              <ControlInput
+                                 className={inputClass}
+                                 required
+                                 minLength={2}
+                                 maxLength={80}
+                                 value={draft.title}
+                                 onChange={(event) => {
+                                    setDraft({
+                                       ...draft,
+                                       title: event.target.value,
+                                    })
+                                 }}
+                              />
+                           </label>
+                        </div>
+                     ),
+                  },
+                  {
+                     id: 'pricing',
+                     label: wizardT('pricing'),
+                     validate: () => validateStep('pricing', pricingValid),
+                     hasError: attempted.has('pricing') && !pricingValid,
+                     content: (
+                        <div
+                           key="pricing"
+                           className="grid gap-4 sm:grid-cols-2"
+                        >
+                           <label className="space-y-1 text-sm">
+                              <span>{t('rateLabel')}</span>
+                              <ControlInput
+                                 className={inputClass}
+                                 type="number"
+                                 min="0"
+                                 max="100"
+                                 step="0.01"
+                                 required
+                                 value={draft.rate}
+                                 onChange={(event) => {
+                                    setDraft({
+                                       ...draft,
+                                       rate: event.target.value,
+                                    })
+                                 }}
+                              />
+                           </label>
+                           <label className="space-y-1 text-sm">
+                              <span>{t('priorityLabel')}</span>
+                              <ControlInput
+                                 className={inputClass}
+                                 type="number"
+                                 min="0"
+                                 step="1"
+                                 value={draft.priority}
+                                 onChange={(event) => {
+                                    setDraft({
+                                       ...draft,
+                                       priority: event.target.value,
+                                    })
+                                 }}
+                              />
+                           </label>
+                           <label className="flex items-center gap-3 text-sm sm:col-span-2">
+                              <ControlInput
+                                 type="checkbox"
+                                 checked={draft.appliesToShipping}
+                                 onChange={(event) => {
+                                    setDraft({
+                                       ...draft,
+                                       appliesToShipping: event.target.checked,
+                                    })
+                                 }}
+                                 className="size-4 accent-primary"
+                              />
+                              {t('appliesToShippingLabel')}
+                           </label>
+                        </div>
+                     ),
+                  },
+                  {
+                     id: 'review',
+                     label: wizardT('review'),
+                     content: (
+                        <div key="review" className="grid gap-4">
+                           <p className="text-sm text-muted-foreground">
+                              {wizardT('checkBeforeSave')}
+                           </p>
+                           <dl className="grid gap-3 sm:grid-cols-2">
+                              {reviewRows.map(([label, value]) => (
+                                 <div
+                                    key={label}
+                                    className="rounded-2xl bg-muted/50 p-4"
+                                 >
+                                    <dt className="text-xs text-muted-foreground">
+                                       {label}
+                                    </dt>
+                                    <dd className="mt-1 break-words text-sm font-medium">
+                                       {value}
+                                    </dd>
+                                 </div>
+                              ))}
+                           </dl>
+                        </div>
+                     ),
+                  },
+               ]}
+            />
+            <div>
+               <Link
+                  href="/admin/tax"
+                  className="inline-block rounded-lg border px-5 py-2 text-sm"
+               >
+                  {commonT(CANCEL)}
+               </Link>
+            </div>
+         </form>
       </main>
    )
 }

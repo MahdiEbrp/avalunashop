@@ -122,6 +122,9 @@ it('edits visibility, order and explicit icons, previews changes and saves only 
    await user().click(
       within(screen.getByRole('group', { name: 'کیف' })).getByRole('checkbox')
    )
+   await user().click(
+      screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+   )
    const preview = screen.getByRole('navigation', {
       name: 'پیش‌نمایش میانبرها',
    })
@@ -162,6 +165,9 @@ it('restores inherited defaults only when reset is subsequently saved', async ()
       screen.getByRole('button', { name: 'بازگشت به پیش‌فرض (نیازمند ذخیره)' })
    )
    expect(fetchMock).not.toHaveBeenCalled()
+   await user().click(
+      screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+   )
    await user().click(screen.getByRole('button', { name: 'ذخیره میانبرها' }))
    expect(fetchMock).toHaveBeenCalledWith(
       expect.any(String),
@@ -190,6 +196,9 @@ it('can return an explicit icon to automatic artwork', async () => {
          name: 'خودکار: تصویر دسته یا حرف اول',
       })
    )
+   await user().click(
+      screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+   )
    expect(
       screen
          .getByRole('navigation', { name: 'پیش‌نمایش میانبرها' })
@@ -197,7 +206,7 @@ it('can return an explicit icon to automatic artwork', async () => {
    ).toBeInTheDocument()
 })
 
-it('blocks invalid ordering and explains empty roots', () => {
+it('blocks invalid ordering and explains empty roots', async () => {
    const { unmount } = render(
       <ShortcutSettingsForm categories={categories} initialSettings={[]} />
    )
@@ -206,6 +215,14 @@ it('blocks invalid ordering and explains empty roots', () => {
       { target: { value: '-1' } }
    )
    expect(screen.getByRole('alert')).toHaveTextContent('ترتیب باید عدد صحیح')
+   /* «ادامه» refuses to advance; jumping via the stepper still cannot save. */
+   await user().click(
+      screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+   )
+   expect(
+      screen.queryByRole('button', { name: 'ذخیره میانبرها' })
+   ).not.toBeInTheDocument()
+   await user().click(screen.getByRole('button', { name: 'بازبینی و ذخیره' }))
    expect(screen.getByRole('button', { name: 'ذخیره میانبرها' })).toBeDisabled()
    unmount()
    render(<ShortcutSettingsForm categories={[]} initialSettings={[]} />)
@@ -229,6 +246,9 @@ it.each(['rejected', 'offline'])(
       fireEvent.change(
          screen.getByRole('spinbutton', { name: 'ترتیب میانبر زیورآلات' }),
          { target: { value: '2' } }
+      )
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
       )
       await user().click(screen.getByRole('button', { name: 'ذخیره میانبرها' }))
       expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -257,11 +277,13 @@ it('locks controls until a pending save settles', async () => {
       screen.getByRole('spinbutton', { name: 'ترتیب میانبر زیورآلات' }),
       { target: { value: '2' } }
    )
+   await user().click(
+      screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+   )
    await user().click(screen.getByRole('button', { name: 'ذخیره میانبرها' }))
    expect(screen.getByRole('button', { name: 'در حال ذخیره…' })).toBeDisabled()
-   expect(
-      screen.getByRole('spinbutton', { name: 'ترتیب میانبر زیورآلات' })
-   ).toBeDisabled()
+   /* Navigation locks too while the save is in flight. */
+   expect(screen.getByRole('button', { name: 'بازگشت' })).toBeDisabled()
    await act(() => {
       resolve(Response.json({}))
       return Promise.resolve()
@@ -285,6 +307,9 @@ it('keeps the saved confirmation while refreshed server props synchronize rows a
       screen.getByRole('spinbutton', { name: 'ترتیب میانبر زیورآلات' }),
       { target: { value: '2' } }
    )
+   await user().click(
+      screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+   )
    await user().click(screen.getByRole('button', { name: 'ذخیره میانبرها' }))
    expect(await screen.findByRole('status')).toHaveTextContent(
       'تنظیمات ذخیره شد'
@@ -303,6 +328,7 @@ it('keeps the saved confirmation while refreshed server props synchronize rows a
       />
    )
    expect(screen.getByRole('status')).toHaveTextContent('تنظیمات ذخیره شد')
+   await user().click(screen.getByRole('button', { name: 'بازگشت' }))
    expect(screen.getByRole('group', { name: 'دسته تازه' })).toBeInTheDocument()
    expect(
       screen.getByRole('spinbutton', { name: 'ترتیب میانبر زیورآلات' })

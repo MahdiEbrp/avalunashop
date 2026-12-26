@@ -54,6 +54,9 @@ it('saves only overrides, keeps confirmation after server refresh, and resets on
       ),
       { target: { value: '5' } }
    )
+   await user.click(
+      screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+   )
    await user.click(screen.getByRole('button', { name: 'ذخیره منو' }))
    expect(await screen.findByRole('status')).toHaveTextContent(
       'تنظیمات منو ذخیره شد.'
@@ -98,6 +101,9 @@ it('shows save failures and permits retry', async () => {
       ),
       { target: { value: '2' } }
    )
+   await userEvent
+      .setup({ pointerEventsCheck: 0 })
+      .click(screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' }))
    fireEvent.click(screen.getByRole('button', { name: 'ذخیره منو' }))
    expect(await screen.findByRole('alert')).toHaveTextContent('ذخیره ناموفق')
    expect(screen.getByRole('button', { name: 'ذخیره منو' })).toBeEnabled()
@@ -140,6 +146,9 @@ it('handles HTTP rejections and reconciles newly added categories without losing
       ),
       { target: { value: '3' } }
    )
+   await userEvent
+      .setup({ pointerEventsCheck: 0 })
+      .click(screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' }))
    fireEvent.click(screen.getByRole('button', { name: 'ذخیره منو' }))
    expect(await screen.findByRole('alert')).toBeInTheDocument()
 })

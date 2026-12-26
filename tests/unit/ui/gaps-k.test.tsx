@@ -240,6 +240,10 @@ describe('admin user form error normalisation', () => {
          />
       )
 
+      await user().click(screen.getByRole('button', { name: 'ادامه: دسترسی' }))
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: /ذخیره تغییرات/i }))
 
       await waitFor(() => {
