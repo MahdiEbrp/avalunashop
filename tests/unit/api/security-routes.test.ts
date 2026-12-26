@@ -118,7 +118,10 @@ describe('POST /api/auth/refresh', () => {
       await registerRefreshToken('ban-ref', { sub: 'u-ban', role: 'user' }, 600)
       prismaMock.user.findUnique.mockResolvedValueOnce({
          id: 'u-ban',
+         isActive: true,
          isBanned: true,
+         isCustomer: true,
+         roles: [],
       })
       const banRes = await refreshPOST(
          new NextRequest('http://localhost/api/auth/refresh', {
@@ -140,7 +143,10 @@ describe('POST /api/auth/refresh', () => {
       )
       prismaMock.user.findUnique.mockResolvedValueOnce({
          id: 'u-good',
+         isActive: true,
          isBanned: false,
+         isCustomer: true,
+         roles: [],
       })
       const okUser = await refreshPOST(
          new NextRequest('http://localhost/api/auth/refresh', {
@@ -168,7 +174,13 @@ describe('POST /api/auth/refresh', () => {
          { sub: 'owner-1', role: 'admin' },
          600
       )
-      prismaMock.userRole.count.mockResolvedValueOnce(1)
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+         id: 'owner-1',
+         isActive: true,
+         isBanned: false,
+         isCustomer: false,
+         roles: [{ roleId: 'owner' }],
+      })
       const okAdmin = await refreshPOST(
          new NextRequest('http://localhost/api/auth/refresh', {
             method: 'POST',
@@ -202,7 +214,10 @@ describe('POST /api/auth/refresh', () => {
       )
       prismaMock.user.findUnique.mockResolvedValueOnce({
          id: 'u-both',
+         isActive: true,
          isBanned: false,
+         isCustomer: true,
+         roles: [],
       })
 
       const response = await refreshPOST(
@@ -243,7 +258,13 @@ describe('POST /api/auth/refresh', () => {
          { sub: 'owner-both', role: 'admin' },
          600
       )
-      prismaMock.userRole.count.mockResolvedValueOnce(1)
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+         id: 'owner-both',
+         isActive: true,
+         isBanned: false,
+         isCustomer: false,
+         roles: [{ roleId: 'seller' }],
+      })
 
       const response = await refreshPOST(
          new NextRequest('http://localhost/api/auth/refresh', {
@@ -259,7 +280,9 @@ describe('POST /api/auth/refresh', () => {
       )
 
       expect(response.status).toBe(200)
-      expect(prismaMock.userRole.count).toHaveBeenCalled()
+      expect(prismaMock.user.findUnique).toHaveBeenCalledWith(
+         expect.objectContaining({ where: { id: 'owner-both' } })
+      )
    })
 
    it('falls back to the customer cookie when neither access cookie is present', async () => {
@@ -288,7 +311,10 @@ describe('POST /api/auth/refresh', () => {
       )
       prismaMock.user.findUnique.mockResolvedValueOnce({
          id: 'u-both',
+         isActive: true,
          isBanned: false,
+         isCustomer: true,
+         roles: [],
       })
 
       const response = await refreshPOST(

@@ -1,6 +1,6 @@
-import { isAdministrator } from '@/lib/admin-scope'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { type SessionRole, verifyJWT } from '@/lib/jwt'
+import { highestRank } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import {
    AUTH_VERIFY_IP_POLICY,
@@ -14,6 +14,7 @@ import {
    ADMIN_SESSION_MINUTES,
    USER_REFRESH_COOKIE,
    USER_SESSION_MINUTES,
+   appendLegacyRefreshDeletion,
    sessionCookieNames,
    startSession,
 } from '@/lib/session'
@@ -51,6 +52,9 @@ function clearRefreshCookies(role: SessionRole): NextResponse {
    )
    response.cookies.delete(names.access)
    response.cookies.delete({ name: names.refresh, path: names.refreshPath })
+   /* Cookies minted before the per-namespace paths live under the old
+      path; clear that copy too or it shadows the new one. */
+   appendLegacyRefreshDeletion(response, role)
    response.cookies.delete(names.loggedIn)
    return response
 }
@@ -59,18 +63,26 @@ async function accountStillActive(
    role: SessionRole,
    sub: string
 ): Promise<boolean> {
-   if (role === ADMIN) {
-      /* The subject has to still *be* an administrator: a demoted operator
-         whose row survives must not be able to keep minting access tokens from
-         an old refresh cookie. */
-      return isAdministrator(sub)
-   }
-
    const user = await prisma.user.findUnique({
       where: { id: sub },
-      select: { id: true, isBanned: true },
+      select: {
+         id: true,
+         isActive: true,
+         isBanned: true,
+         isCustomer: true,
+         roles: { select: { roleId: true } },
+      },
    })
-   return user !== null && !user.isBanned
+   if (!user?.isActive || user.isBanned) return false
+
+   if (role === ADMIN) {
+      /* The subject has to still *be* an administrator: a demoted operator
+         whose row survives must not be able to keep minting access tokens
+         from an old refresh cookie. An unknown role id grants nothing. */
+      return highestRank(user.roles.map((entry) => entry.roleId)) > 0
+   }
+
+   return user.isCustomer
 }
 
 /**
@@ -82,12 +94,23 @@ async function accountStillActive(
  * presented access cookie disambiguates when both exist; the admin cookie is
  * only the fallback, because `/admin` is the rarer session.
  */
-function chooseRefreshToken(req: NextRequest): {
+function chooseRefreshToken(
+   req: NextRequest,
+   requestedRole?: SessionRole | null
+): {
    rawToken: string | undefined
    fallbackRole: SessionRole
 } {
    const adminCookie = req.cookies.get(ADMIN_REFRESH_COOKIE)?.value
    const userCookie = req.cookies.get(USER_REFRESH_COOKIE)?.value
+
+   /* The unified identity check knows exactly which namespace expired and
+      says so; guessing from access-cookie presence is only the fallback
+      for callers that do not. */
+   if (requestedRole === ADMIN)
+      return { rawToken: adminCookie, fallbackRole: ADMIN }
+   if (requestedRole === USER)
+      return { rawToken: userCookie, fallbackRole: USER }
 
    if (adminCookie && userCookie) {
       const adminAccessPresent = req.cookies.has(
@@ -117,7 +140,14 @@ async function POSTImpl(req: NextRequest) {
    )
    if (!ipVerdict.allowed) return tooManyRequests(ipVerdict.retryAfterSeconds)
 
-   const { rawToken, fallbackRole } = chooseRefreshToken(req)
+   const requestedRole = await req
+      .clone()
+      .json()
+      .then((body: { role?: unknown }) =>
+         body?.role === ADMIN || body?.role === USER ? body.role : undefined
+      )
+      .catch(() => null)
+   const { rawToken, fallbackRole } = chooseRefreshToken(req, requestedRole)
 
    if (!rawToken) {
       return getErrorResponse(HTTP_UNAUTHORIZED_STATUS, REFRESH_TOKEN_REQUIRED)
@@ -126,6 +156,9 @@ async function POSTImpl(req: NextRequest) {
    try {
       const claims = await verifyJWT(rawToken)
       const role: SessionRole = claims.role ?? fallbackRole
+      if (requestedRole && role !== requestedRole) {
+         return clearRefreshCookies(requestedRole)
+      }
 
       const { sub, jti } = claims
       if (!sub || !jti || claims.type !== REFRESH_2) {

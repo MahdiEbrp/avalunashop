@@ -1,10 +1,16 @@
+import { AlreadySignedInRedirect } from '@/components/layout/already-signed-in-redirect'
 import { ThemePicker } from '@/components/ui/theme-picker'
 import config from '@/config/site'
+import { getUnifiedSessionIdentity } from '@/lib/auth-identity'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { safeNextPath } from '@/lib/site-url'
 import messages from '@/message/fa.json'
 import { Metadata } from 'next'
-import { createTranslator, useTranslations } from 'next-intl'
+import { createTranslator } from 'next-intl'
+import { getTranslations } from 'next-intl/server'
+import { cookies } from 'next/headers'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 
 import { UserAuthForm } from './components/user-auth-form'
 
@@ -12,6 +18,8 @@ const PERSIAN_LANGUAGE = 'fa' as const
 const MESSAGE_NAMESPACE_AUTH = 'auth' as const
 const CONTRACT_METATITLE = 'metaTitle' as const
 const CONTRACT_METADESCRIPTION = 'metaDescription' as const
+const PROFILE_PATH = '/profile'
+const ADMIN_PATH = '/admin'
 
 const authMetaT = createTranslator({
    locale: PERSIAN_LANGUAGE,
@@ -24,8 +32,26 @@ export const metadata: Metadata = {
    description: authMetaT(CONTRACT_METADESCRIPTION),
 }
 
-export default function AuthenticationPage() {
-   const t = useTranslations(MESSAGE_NAMESPACE.auth)
+export default async function AuthenticationPage({
+   searchParams,
+}: Readonly<{
+   searchParams?: Promise<{ next?: string | string[] }>
+}>) {
+   const t = await getTranslations(MESSAGE_NAMESPACE.auth)
+
+   /* Already signed in on either door: this form is not for you. A
+      customer goes to their safe return path (or profile); an admin-only
+      session goes to the panel instead of being asked to log in again. */
+   const identity = await getUnifiedSessionIdentity(await cookies()).catch(
+      () => null
+   )
+   const params = searchParams ? await searchParams : {}
+   const nextPath = safeNextPath(
+      Array.isArray(params.next) ? params.next[0] : params.next,
+      PROFILE_PATH
+   )
+   if (identity?.customer) redirect(nextPath)
+   if (identity?.admin) redirect(ADMIN_PATH)
 
    return (
       <div className="container relative h-screen flex-col items-center justify-center md:grid lg:max-w-none lg:grid-cols-2 lg:px-0">
@@ -63,6 +89,7 @@ export default function AuthenticationPage() {
                      {t('subheading')}
                   </p>
                </div>
+               <AlreadySignedInRedirect mode="storefront" nextPath={nextPath} />
                <UserAuthForm />
                <ThemePicker className="mx-auto max-w-64 px-0 pb-0" />
                <p className="px-8 text-center text-sm text-muted-foreground">

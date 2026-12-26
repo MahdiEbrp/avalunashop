@@ -13,7 +13,9 @@ const LIMIT_60 = 60
 const LIMIT_8 = 8
 const ADMIN = 'admin' as const
 const STRICT = 'strict' as const
-const API_AUTH_REFRESH = '/api/auth/refresh' as const
+const API_AUTH = '/api/auth' as const
+const API_ADMIN_AUTH = '/api/admin/auth' as const
+const LEGACY_REFRESH_PATH = '/api/auth/refresh' as const
 const LAX_SAME_SITE_LAX_AS_CONST = 'lax' as const
 const ACCESS = 'access' as const
 const REFRESH = 'refresh' as const
@@ -46,14 +48,14 @@ export function sessionCookieNames(role: SessionRole) {
            refresh: ADMIN_REFRESH_COOKIE,
            loggedIn: ADMIN_LOGGED_IN_COOKIE,
            sameSite: STRICT,
-           refreshPath: API_AUTH_REFRESH,
+           refreshPath: API_ADMIN_AUTH,
         }
       : {
            access: USER_TOKEN_COOKIE,
            refresh: USER_REFRESH_COOKIE,
            loggedIn: USER_LOGGED_IN_COOKIE,
            sameSite: LAX_SAME_SITE_LAX_AS_CONST,
-           refreshPath: API_AUTH_REFRESH,
+           refreshPath: API_AUTH,
         }
 }
 
@@ -118,6 +120,10 @@ export async function startSession(
       secure,
       maxAge: refreshMaxAge,
    })
+   /* A refresh cookie minted before the per-namespace paths lives under
+      `/api/auth/refresh`; delete that copy so it cannot shadow the new
+      one on the legacy endpoint. */
+   appendLegacyRefreshDeletion(response, payload.role)
    response.cookies.set({
       name: names.loggedIn,
       value: TRUE,
@@ -137,10 +143,13 @@ export async function terminateSession(
 ): Promise<NextResponse> {
    const names = sessionCookieNames(role)
    const cookieHeader = req.headers.get(COOKIE) ?? ''
+   /* Only this namespace's tokens. The old candidate list always included
+      the customer access cookie, so signing out of the panel revoked the
+      shopper session too while leaving its marker cookie behind — the
+      header then claimed signed-in and every customer API answered 401. */
    const candidates = extractCookieValues(cookieHeader, [
       names.access,
       names.refresh,
-      USER_TOKEN_COOKIE,
    ])
 
    for (const rawToken of candidates) {
@@ -159,6 +168,7 @@ export async function terminateSession(
 
    response.cookies.delete(names.access)
    response.cookies.delete({ name: names.refresh, path: names.refreshPath })
+   appendLegacyRefreshDeletion(response, role)
    response.cookies.delete(names.loggedIn)
 
    return response
@@ -181,4 +191,24 @@ function extractCookieValues(
    }
 
    return values
+}
+
+/**
+ * Delete the pre-unification refresh cookie (`Path=/api/auth/refresh`).
+ *
+ * Appended as a raw header on purpose: `response.cookies` is keyed by
+ * cookie name, so a second `delete` for the same name at a different path
+ * would replace — not accompany — the fresh cookie `startSession` just
+ * set, silently logging the user straight back out.
+ */
+export function appendLegacyRefreshDeletion(
+   response: NextResponse,
+   role: SessionRole
+) {
+   const names = sessionCookieNames(role)
+   const secure = process.env.NODE_ENV !== DEVELOPMENT
+   response.headers.append(
+      'set-cookie',
+      `${names.refresh}=; Path=${LEGACY_REFRESH_PATH}; Max-Age=0; HttpOnly; SameSite=${names.sameSite}${secure ? '; Secure' : ''}`
+   )
 }

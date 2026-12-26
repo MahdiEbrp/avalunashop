@@ -3,10 +3,12 @@
 import { Button } from '@/components/admin/ui/button'
 import { ButtonBase } from '@/components/ui/button-base'
 import { ThemePicker } from '@/components/ui/theme-picker'
+import { useAuthenticated } from '@/hooks/useAuthentication'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import {
    ChevronLeft,
+   CircleUserRound,
    ExternalLink,
    KeyRound,
    LogOut,
@@ -304,6 +306,8 @@ function AccountMenu({
 
    const initials = (user?.name ?? user?.email ?? QUERY_MARKER).trim().charAt(0)
    const { logOut, pending } = useAdminLogout()
+   const auth = useAuthenticated()
+   const hasCustomerSession = auth.customerAuthenticated ?? auth.authenticated
 
    return (
       <div ref={containerRef} className="relative">
@@ -370,6 +374,19 @@ function AccountMenu({
                   <ExternalLink className="size-4" aria-hidden />
                   {t('viewStore')}
                </Link>
+               {hasCustomerSession && (
+                  <Link
+                     href="/profile"
+                     role="menuitem"
+                     className="hover:bg-secondary flex h-9 items-center gap-2 rounded-sm px-2.5 text-xs"
+                     onClick={() => {
+                        setOpen(false)
+                     }}
+                  >
+                     <CircleUserRound className="size-4" aria-hidden />
+                     {t('customerAccount')}
+                  </Link>
+               )}
                <Link
                   href="/admin/account"
                   role="menuitem"

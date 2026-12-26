@@ -360,16 +360,16 @@ describe('static storefront pages', () => {
       expect(screen.getAllByText('سبد خرید').length).toBeGreaterThan(0)
    })
 
-   it('login page renders the auth form', () => {
-      render(<LoginPage />)
+   it('login page renders the auth form', async () => {
+      render(await LoginPage({}))
 
       expect(
          screen.getByRole('heading', { name: 'ورود یا ثبت‌نام' })
       ).toBeInTheDocument()
    })
 
-   it('admin login page renders the admin form', () => {
-      render(<AdminLoginPage />)
+   it('admin login page renders the admin form', async () => {
+      render(await AdminLoginPage())
 
       expect(screen.getAllByText(/ورود/).length).toBeGreaterThan(0)
    })

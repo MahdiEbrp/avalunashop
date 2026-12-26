@@ -1,11 +1,16 @@
 import { LoginBrandPanel } from '@/components/admin/login-brand-panel'
+import { AlreadySignedInRedirect } from '@/components/layout/already-signed-in-redirect'
 import { ThemePicker } from '@/components/ui/theme-picker'
 import config from '@/config/site'
+import { getUnifiedSessionIdentity } from '@/lib/auth-identity'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import { Metadata } from 'next'
-import { createTranslator, useTranslations } from 'next-intl'
+import { createTranslator } from 'next-intl'
+import { getTranslations } from 'next-intl/server'
+import { cookies } from 'next/headers'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 
 import { UserAuthForm } from './components/user-auth-form'
 
@@ -15,6 +20,7 @@ const CONTRACT_METATITLE = 'metaTitle' as const
 const CONTRACT_METADESCRIPTION = 'metaDescription' as const
 const CONTRACT_PRIVACYPREFIX = 'privacyPrefix' as const
 const CONTRACT_PRIVACYLINK = 'privacyLink' as const
+const ADMIN_PATH = '/admin'
 
 const adminAuthMetaT = createTranslator({
    locale: PERSIAN_LANGUAGE,
@@ -38,9 +44,17 @@ export const metadata: Metadata = {
  * `h-dvh`, not `h-screen`: on mobile browsers `100vh` includes the URL bar and
  * the form's bottom edge falls off the screen.
  */
-export default function AuthenticationPage() {
-   const t = useTranslations(MESSAGE_NAMESPACE.adminAuth)
-   const authT = useTranslations(MESSAGE_NAMESPACE.auth)
+export default async function AuthenticationPage() {
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminAuth)
+   const authT = await getTranslations(MESSAGE_NAMESPACE.auth)
+
+   /* A live panel session skips the form entirely. A customer-only
+      session does not: it still needs panel credentials, so the form
+      stays — with a note and a way back to the customer account. */
+   const identity = await getUnifiedSessionIdentity(await cookies()).catch(
+      () => null
+   )
+   if (identity?.admin) redirect(ADMIN_PATH)
 
    return (
       <div className="grid min-h-dvh lg:grid-cols-2">
@@ -54,6 +68,18 @@ export default function AuthenticationPage() {
                      {t('subheadingPassword')}
                   </p>
                </div>
+               <AlreadySignedInRedirect mode="admin" />
+               {identity?.customer && (
+                  <p className="bg-secondary mb-4 rounded-lg px-3 py-2 text-xs">
+                     {t('customerSignedIn')}{' '}
+                     <Link
+                        href="/profile"
+                        className="font-medium underline underline-offset-4"
+                     >
+                        {t('goToProfile')}
+                     </Link>
+                  </p>
+               )}
                <UserAuthForm />
                {/* Sign-in sits outside the dashboard shell, so without this
                    the theme could not be changed until after login. */}
