@@ -7,7 +7,6 @@ import Index from '@/app/(store)/(routes)/page'
 import PrivacyPage, {
    generateMetadata as privacyMetadata,
 } from '@/app/(store)/(routes)/privacy/page'
-import StoreLayout from '@/app/(store)/layout'
 import AdminDashboard from '@/app/admin/(dashboard)/(index)/page'
 import AdminError from '@/app/admin/(dashboard)/error'
 import AdminDashboardLayout from '@/app/admin/(dashboard)/layout'
@@ -20,12 +19,13 @@ import LoginPage from '@/app/login/page'
 import NotFound from '@/app/not-found'
 import robots from '@/app/robots'
 import sitemap from '@/app/sitemap'
+import { StorefrontShell } from '@/components/layout/storefront-shell'
 import { PolicyPage } from '@/components/native/policy-page'
 import { resolveDashboardRange } from '@/lib/dashboard-range'
 import { signJWT } from '@/lib/jwt'
 import { revokeTokenJti } from '@/lib/session-store'
-import { render, screen } from '@testing-library/react'
-import type { ComponentProps, ReactElement } from 'react'
+import { render, screen, within } from '@testing-library/react'
+import type { ComponentProps, ReactElement, ReactNode } from 'react'
 
 import { prismaMock } from '../support/db'
 import { setCookies, setHeaders } from '../support/headers'
@@ -101,7 +101,7 @@ describe('storefront shell', () => {
       })
 
       render(
-         await StoreLayout({
+         await StorefrontShell({
             children: <p>store child</p>,
          })
       )
@@ -130,7 +130,7 @@ describe('storefront shell', () => {
          },
       ])
       prismaMock.product.findMany.mockResolvedValue([])
-      await StoreLayout({ children: <p>child</p> })
+      await StorefrontShell({ children: <p>child</p> })
       expect(prismaMock.$queryRaw).toHaveBeenCalled()
       const query = prismaMock.$queryRaw.mock.calls[1][0] as { sql: string }
       expect(query.sql).toContain(
@@ -145,7 +145,7 @@ describe('storefront shell', () => {
       prismaMock.owner.count.mockResolvedValue(0)
 
       await expect(
-         StoreLayout({ children: <p>store child</p> })
+         StorefrontShell({ children: <p>store child</p> })
       ).rejects.toBeInstanceOf(RedirectError)
 
       expect(redirect).toHaveBeenCalledWith('/install')
@@ -163,7 +163,7 @@ describe('storefront shell', () => {
       )
 
       await expect(
-         StoreLayout({ children: <p>store child</p> })
+         StorefrontShell({ children: <p>store child</p> })
       ).rejects.toBeInstanceOf(RedirectError)
 
       /* An outage is not "uninstalled": the visitor lands on /install, where the
@@ -877,11 +877,25 @@ describe('error boundaries and 404', () => {
       expect(reset).toHaveBeenCalled()
    })
 
-   it('404 keeps the visitor in the shop', () => {
-      render(<NotFound />)
+   it('404 keeps the visitor in the shop, inside the storefront shell', async () => {
+      prismaMock.installationState.findUnique.mockResolvedValue({
+         completedAt: new Date('2026-01-01T00:00:00.000Z'),
+      })
 
+      /* Unmatched URLs render outside the (store) route group, so the root
+         boundary must bring its own header/nav and footer. Resolve the
+         async shell element the way the RSC renderer would. */
+      const element = (await NotFound()) as ReactElement<{
+         children: ReactNode
+      }>
+      expect(element.type).toBe(StorefrontShell)
+      render(await StorefrontShell(element.props))
+      expect(screen.getByRole('banner')).toBeInTheDocument()
+      expect(screen.getByRole('contentinfo')).toBeInTheDocument()
       expect(
-         screen.getByRole('link', { name: 'مشاهده محصولات' })
+         within(screen.getByRole('main')).getByRole('link', {
+            name: 'همه محصولات',
+         })
       ).toHaveAttribute('href', '/products')
    })
 
