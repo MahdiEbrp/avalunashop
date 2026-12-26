@@ -5,6 +5,7 @@ import { CategoryLabel } from '@/components/layout/category-label'
 import { Button } from '@/components/ui/button'
 import { Drawer } from '@/components/ui/drawer'
 import { ThemePicker } from '@/components/ui/theme-picker'
+import { useSessionIdentity } from '@/hooks/use-session-identity'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -13,6 +14,7 @@ import { categoryHref } from '@/lib/storefront-category-tree'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import hardcodeMessages from '@/message/fa.json'
 import { useMobileMenu } from '@/state/MobileMenu'
+import { CircleUserRoundIcon, LayoutDashboardIcon } from 'lucide-react'
 import {
    createTranslator as createRuntimeTranslator,
    useTranslations,
@@ -72,6 +74,7 @@ export function MobileCategoryDrawer({
          closeLabel={t('close')}
       >
          <nav aria-label={t('title')} className="flex h-full flex-col p-3">
+            <DrawerAccountSection onNavigate={close} />
             {/* Storefront categories exclude branches with no published
                 products, so an empty catalog yields an empty list — hide the
                 whole section instead of leaving a bare heading. */}
@@ -163,5 +166,72 @@ function DrawerCategoryTree({
             </li>
          ))}
       </ul>
+   )
+}
+
+/**
+ * Who is signed in, at the top of the drawer — the same unified identity
+ * the header shows. An admin-only session gets the panel entry here too,
+ * instead of a login link that pretends nobody is signed in.
+ */
+function DrawerAccountSection({
+   onNavigate,
+}: Readonly<{ onNavigate: () => void }>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.authButton)
+   const { identity, customerMarker, adminMarker, anyMarker } =
+      useSessionIdentity()
+
+   if (!anyMarker || (identity && !identity.customer && !identity.admin)) {
+      return (
+         <Link
+            href="/login"
+            onClick={onNavigate}
+            className="mb-3 flex min-h-11 items-center gap-2.5 rounded-xl bg-secondary px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-accent"
+         >
+            <CircleUserRoundIcon className="size-5" aria-hidden="true" />
+            {t('loginRegister')}
+         </Link>
+      )
+   }
+
+   const primary = identity?.admin ?? identity?.customer ?? null
+   const displayName = primary?.name ?? primary?.email ?? t('account')
+   const hasAdmin = adminMarker && identity?.admin !== null
+   const hasCustomer = customerMarker && identity?.customer !== null
+
+   return (
+      <div className="mb-3 rounded-xl bg-secondary px-3 py-2.5">
+         <p className="flex items-center gap-2.5 text-sm font-semibold">
+            <span
+               className="bg-background grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold"
+               aria-hidden="true"
+            >
+               {displayName.trim().charAt(0)}
+            </span>
+            <span className="truncate">{displayName}</span>
+         </p>
+         <div className="mt-2 flex flex-wrap gap-2">
+            {hasAdmin && (
+               <Link
+                  href="/admin"
+                  onClick={onNavigate}
+                  className="flex min-h-10 items-center gap-1.5 rounded-lg bg-background px-3 text-xs font-medium transition hover:bg-accent"
+               >
+                  <LayoutDashboardIcon className="size-4" aria-hidden="true" />
+                  {t('adminPanel')}
+               </Link>
+            )}
+            {hasCustomer && (
+               <Link
+                  href="/profile"
+                  onClick={onNavigate}
+                  className="flex min-h-10 items-center gap-1.5 rounded-lg bg-background px-3 text-xs font-medium transition hover:bg-accent"
+               >
+                  <CircleUserRoundIcon className="size-4" aria-hidden="true" />
+                  {t('profile')}
+               </Link>
+            )}
+         </div>
+      </div>
    )
 }

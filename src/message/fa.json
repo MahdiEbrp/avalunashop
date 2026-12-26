@@ -290,7 +290,9 @@
       "loginWithOtp": "ورود با کد یک‌بارمصرف",
       "invalidCredentials": "ایمیل یا گذرواژه نادرست است.",
       "recoveryCodeHint": "اگر رمز را فراموش کرده‌اید، یکی از کدهای بازیابی یک‌بارمصرف را در همین جای گذرواژه وارد کنید.",
-      "passwordOrRecoveryCode": "گذرواژه یا کد بازیابی"
+      "passwordOrRecoveryCode": "گذرواژه یا کد بازیابی",
+      "customerSignedIn": "با حساب مشتری وارد شده‌اید.",
+      "goToProfile": "رفتن به حساب من"
    },
    "emails": {
       "defaultBrandName": "آوالونا شاپ",
@@ -368,7 +370,8 @@
       "tickets": "تیکت‌های پشتیبانی",
       "myAccount": "حساب من",
       "changePassword": "تغییر رمز عبور",
-      "account": "حساب من"
+      "account": "حساب من",
+      "customerAccount": "حساب مشتری"
    },
    "storeNav": {
       "allAccessories": "همه اکسسوری‌ها",
@@ -2761,7 +2764,13 @@
       "orders": "سفارش‌های من",
       "favorites": "علاقه‌مندی‌ها",
       "addresses": "آدرس‌های من",
-      "logout": "خروج از حساب"
+      "logout": "خروج از حساب",
+      "adminPanel": "پنل مدیریت",
+      "adminAccount": "حساب مدیریت",
+      "profile": "حساب من",
+      "customerAccount": "حساب مشتری",
+      "logoutStorefront": "خروج از حساب فروشگاه",
+      "logoutAdmin": "خروج از پنل مدیریت"
    },
    "miniCart": {
       "variantTitle": "{title} — {variant}",

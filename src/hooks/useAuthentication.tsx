@@ -3,7 +3,8 @@
 import { useSyncExternalStore } from 'react'
 
 const COOKIE_SEPARATOR = ';' as const
-const CONTRACT_LOGGED_IN_TRUE = 'logged-in=true' as const
+const CUSTOMER_LOGGED_IN = 'logged-in=true' as const
+const ADMIN_LOGGED_IN = 'admin-logged-in=true' as const
 
 const unsubscribe = () => {
    /* nothing to release: the cookie is read on demand */
@@ -11,33 +12,75 @@ const unsubscribe = () => {
 
 const subscribe = () => unsubscribe
 
-function isLoggedInCookie() {
+interface SessionMarkers {
+   customerAuthenticated: boolean
+   adminAuthenticated: boolean
+}
+
+const GUEST_MARKERS: SessionMarkers = {
+   customerAuthenticated: false,
+   adminAuthenticated: false,
+}
+
+function readSessionMarkers(): SessionMarkers {
    try {
-      return document.cookie
-         .split(COOKIE_SEPARATOR)
-         .some((cookie) => cookie.trim() === CONTRACT_LOGGED_IN_TRUE)
+      const cookies = new Set(
+         document.cookie.split(COOKIE_SEPARATOR).map((cookie) => cookie.trim())
+      )
+      return {
+         customerAuthenticated: cookies.has(CUSTOMER_LOGGED_IN),
+         adminAuthenticated: cookies.has(ADMIN_LOGGED_IN),
+      }
    } catch (error) {
       console.error({ error })
-      return false
+      return GUEST_MARKERS
    }
 }
 
+let cachedMarkerKey = ''
+let cachedMarkers = GUEST_MARKERS
+
+function getSessionMarkers(): SessionMarkers {
+   const markers = readSessionMarkers()
+   const key = `${markers.customerAuthenticated}:${markers.adminAuthenticated}`
+   if (key !== cachedMarkerKey) {
+      cachedMarkerKey = key
+      cachedMarkers = markers
+   }
+   return cachedMarkers
+}
+
+const getServerMarkers = () => GUEST_MARKERS
+
 /**
- * Whether the visitor holds a `logged-in=true` cookie.
+ * Which session doors this browser holds, from the non-HttpOnly marker
+ * cookies (`logged-in` / `admin-logged-in`).
  *
- * Read synchronously through useSyncExternalStore rather than in an effect:
- * the previous version rendered once with `false` and only corrected itself
- * after mount, which made guards flash the login page.
+ * `authenticated` keeps its historical meaning — a *customer* session —
+ * because cart, wishlist, profile and checkout consumers call customer
+ * APIs that an admin-only session must not be sent to. Surfaces that only
+ * need to know "is somebody signed in?" (header, drawer, bottom nav, login
+ * pages) use `anyAuthenticated`, which is what stops an operator who is
+ * signed in to the panel from being offered «ورود / ثبت‌نام» in the shop.
  *
- * The server snapshot stays `false` so hydration matches; the real value
+ * Read synchronously through useSyncExternalStore rather than in an
+ * effect: the previous version rendered once with `false` and only
+ * corrected itself after mount, which made guards flash the login page.
+ * The server snapshot stays guest so hydration matches; the real value
  * arrives on the first client render afterwards.
  */
 export function useAuthenticated() {
-   const authenticated = useSyncExternalStore(
+   const markers = useSyncExternalStore(
       subscribe,
-      isLoggedInCookie,
-      () => false
+      getSessionMarkers,
+      getServerMarkers
    )
 
-   return { authenticated }
+   return {
+      authenticated: markers.customerAuthenticated,
+      customerAuthenticated: markers.customerAuthenticated,
+      adminAuthenticated: markers.adminAuthenticated,
+      anyAuthenticated:
+         markers.customerAuthenticated || markers.adminAuthenticated,
+   }
 }

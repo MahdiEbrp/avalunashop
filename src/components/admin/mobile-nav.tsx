@@ -2,9 +2,10 @@
 
 import { ButtonBase } from '@/components/ui/button-base'
 import { ThemePicker } from '@/components/ui/theme-picker'
+import { useAuthenticated } from '@/hooks/useAuthentication'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
-import { KeyRound, LogOut, Menu, X } from 'lucide-react'
+import { CircleUserRound, KeyRound, LogOut, Menu, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -52,6 +53,8 @@ export function AdminMobileNav({
    const [dragX, setDragX] = React.useState(0)
    const [logoutOpen, setLogoutOpen] = React.useState(false)
    const { logOut, pending } = useAdminLogout()
+   const auth = useAuthenticated()
+   const hasCustomerSession = auth.customerAuthenticated ?? auth.authenticated
    const startX = React.useRef<number | null>(null)
    const panelRef = React.useRef<HTMLDivElement>(null)
    const groups = buildAdminNavGroups(
@@ -267,6 +270,21 @@ export function AdminMobileNav({
                              </span>
                           </div>
 
+                          {hasCustomerSession && (
+                             <Link
+                                href="/profile"
+                                className="hover:bg-secondary flex h-10 items-center gap-2 rounded-sm px-2.5 text-xs"
+                                onClick={() => {
+                                   setOpen(false)
+                                }}
+                             >
+                                <CircleUserRound
+                                   className="size-4"
+                                   aria-hidden
+                                />
+                                {t('customerAccount')}
+                             </Link>
+                          )}
                           <Link
                              href="/admin/account"
                              className="hover:bg-secondary flex h-10 items-center gap-2 rounded-sm px-2.5 text-xs"

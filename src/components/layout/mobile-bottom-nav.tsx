@@ -22,6 +22,7 @@ import { GuestAuthButton } from './auth-drawer'
 const CONTRACT_BOTTOM = 'bottom' as const
 const CONTRACT_ACCOUNT = 'account' as const
 const ROUTE_PROFILE_PATH = '/profile' as const
+const ROUTE_ADMIN_PATH = '/admin' as const
 const CONTRACT_CATEGORIES = 'categories' as const
 const CONTRACT_CART = 'cart' as const
 const CURRENT_PAGE_ARIA = 'page' as const
@@ -50,7 +51,11 @@ function MobileBottomNavInner() {
    const t = useTranslations(MESSAGE_NAMESPACE.mobileBottomNav)
    const { content } = useStorefrontContent()
    const pathname = usePathname()
-   const { authenticated } = useAuthenticated()
+   const auth = useAuthenticated()
+   const customerAuthenticated =
+      auth.customerAuthenticated ?? auth.authenticated
+   const adminAuthenticated = auth.adminAuthenticated ?? false
+   const anyAuthenticated = customerAuthenticated || adminAuthenticated
    const { toggle } = useMobileMenu()
    const { cart } = useCartContext()
    const itemsCount = buildMiniCart(cart?.items ?? []).itemsCount
@@ -69,7 +74,8 @@ function MobileBottomNavInner() {
                const active =
                   pathname === item.href ||
                   (item.action === CONTRACT_ACCOUNT &&
-                     pathname?.startsWith(ROUTE_PROFILE_PATH))
+                     (pathname?.startsWith(ROUTE_PROFILE_PATH) ||
+                        pathname?.startsWith(ROUTE_ADMIN_PATH)))
                const cls = itemClass(active)
                if (item.action === CONTRACT_CATEGORIES)
                   return (
@@ -106,7 +112,7 @@ function MobileBottomNavInner() {
                         {item.label}
                      </Link>
                   )
-               if (item.action === CONTRACT_ACCOUNT && !authenticated)
+               if (item.action === CONTRACT_ACCOUNT && !anyAuthenticated)
                   return (
                      <GuestAuthButton
                         key={item.id}
@@ -114,10 +120,15 @@ function MobileBottomNavInner() {
                         className={cls}
                      />
                   )
-               const href =
-                  item.action === CONTRACT_ACCOUNT
+               /* An admin-only session has no customer profile to open:
+                  the account tab goes to the panel instead of bouncing
+                  through the storefront login. */
+               let href = item.href
+               if (item.action === CONTRACT_ACCOUNT) {
+                  href = customerAuthenticated
                      ? ROUTE_PROFILE_PATH
-                     : item.href
+                     : ROUTE_ADMIN_PATH
+               }
                return (
                   <Link
                      key={item.id}

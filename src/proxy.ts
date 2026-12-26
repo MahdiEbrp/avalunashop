@@ -105,6 +105,7 @@ const PUBLIC_PATHS = new Set([
    '/api/admin/auth/otp/email/verify',
    '/api/admin/auth/reset-password',
    '/api/admin/auth/logout',
+   '/api/admin/auth/refresh',
    '/admin/login',
    '/admin/login/reset-password',
    '/api/payments/tabapay/callback',
