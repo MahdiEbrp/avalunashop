@@ -32,6 +32,24 @@
    font-display: swap;
 }
 
+/* نیم‌فاصله must be visible, not just present. The text is correct — fa.json
+   and stored product names carry U+200C — but Baloo Bhaijaan 2 gives its ZWNJ
+   glyph zero advance and its final/initial forms sit almost touching, so
+   «دسته‌بندی» and «راه‌راه» read as «دستهبندی»/«راهراه» at UI sizes (measured:
+   the two spellings differ by 0.7px at 60px in Baloo, 3.9px in Yekan, whose
+   ZWNJ advances 51/2048em). Serving only U+200C from Yekan, first in the
+   stack, restores the gap without changing the typeface: a shaping run split
+   at the ZWNJ is exactly where joining must break anyway, so the preceding
+   letter still takes its final form and the next its initial form. */
+@font-face {
+   font-family: 'Yekan ZWNJ';
+   src: url('/fonts/Yekan/Yekan.woff') format('woff');
+   font-weight: 400;
+   font-style: normal;
+   font-display: swap;
+   unicode-range: U+200C;
+}
+
 @theme inline {
    --color-border: hsl(var(--border));
    --color-input: hsl(var(--input));
@@ -108,12 +126,16 @@
    --color-chart-4: hsl(var(--chart-4));
    --color-chart-5: hsl(var(--chart-5));
 
-   /* Radii: three steps, no more.
+   /* Radii: three steps, plus one for tiny square controls.
          control 8px  — buttons, inputs, selects, badges
          card   12px — cards, tables, panels
          modal  16px — dialogs, sheets
+         xs     4px  — the 16px checkbox box only: at the control step's 8px
+                        its corners meet and the square renders as a circle,
+                        so a checkbox reads as a radio button
       `--radius` is kept as the card step so existing `rounded-lg` call sites
       land on 12px instead of 14.4px. */
+   --radius-xs: 4px;
    --radius-control: 8px;
    --radius-card: 12px;
    --radius-modal: 16px;
@@ -197,7 +219,8 @@
    --spacing-control-lg: 48px;
 
    --font-sans:
-      var(--font-baloo), 'Yekan Local', ui-sans-serif, system-ui, sans-serif,
+      'Yekan ZWNJ', var(--font-baloo), 'Yekan Local', ui-sans-serif, system-ui,
+      sans-serif,
       'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
       'Noto Color Emoji';
    --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, monospace;

@@ -18,11 +18,11 @@ export default async function LegacyProductPage({
    const { productId } = await params
    const product = await prisma.product.findFirst({
       where: { id: productId, status: PUBLISHED_STATUS },
-      select: { title: true },
+      select: { title: true, slug: true },
    })
    if (!product) notFound()
    permanentRedirect(
-      productPath(productId, product.title) +
+      productPath(productId, product.title, product.slug) +
          productQuery((await searchParams) ?? {})
    )
 }

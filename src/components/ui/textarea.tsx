@@ -1,16 +1,34 @@
 import { cn } from '@/lib/utils'
+import { type VariantProps, cva } from 'class-variance-authority'
 import * as React from 'react'
 
-export type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement>
+const textareaVariants = cva(
+   'flex min-h-15 w-full rounded-md px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+   {
+      variants: {
+         variant: {
+            default:
+               'border border-input bg-card shadow-sm focus-visible:ring-1 focus-visible:ring-ring',
+            /* Admin forms: a distinct token background carries the field,
+               with no border and no focus ring — the same treatment the
+               admin Select trigger uses. */
+            muted: 'border border-transparent bg-muted shadow-none focus-visible:bg-accent focus-visible:ring-0 focus-visible:ring-offset-0',
+         },
+      },
+      defaultVariants: {
+         variant: 'default',
+      },
+   }
+)
+
+export type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> &
+   VariantProps<typeof textareaVariants>
 
 const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
-   ({ className, ...props }, ref) => {
+   ({ className, variant, ...props }, ref) => {
       return (
          <textarea
-            className={cn(
-               'flex min-h-15 w-full rounded-md border border-input bg-card px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
-               className
-            )}
+            className={cn(textareaVariants({ variant }), className)}
             ref={ref}
             {...props}
          />

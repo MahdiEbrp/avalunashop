@@ -8,16 +8,14 @@ import {
    FormLabel,
    FormMessage,
 } from '@/components/admin/ui/form'
-import { Input } from '@/components/admin/ui/input'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import type { UseFormReturn } from 'react-hook-form'
 
 import type { ProductFormValues } from '../wizard-schema'
+import { PersianNumberInput } from './persian-number-input'
 
-const CONTRACT_PREPARATIONDAYS = 'preparationDays' as const
-const MAX_PREPARATION_DAYS = 365
-const MAX_STOCK_QUANTITY = 1_000_000
+const PREPARATION_DAYS = 'preparationDays' as const
 
 const fields = [
    ['weightGrams', 'weightLabel'],
@@ -41,30 +39,24 @@ export function ProductFulfillmentFields({
                   <FormItem>
                      <FormLabel>{t(label)}</FormLabel>
                      <FormControl>
-                        <Input
-                           type="number"
-                           step={1}
-                           min={name === CONTRACT_PREPARATIONDAYS ? 0 : 1}
-                           max={
-                              name === CONTRACT_PREPARATIONDAYS
-                                 ? MAX_PREPARATION_DAYS
-                                 : MAX_STOCK_QUANTITY
-                           }
+                        {/* Persian digits with separators while typing, like
+                           the price boxes; an empty box stays `null`, which
+                           is how «not recorded» differs from zero. A zero
+                           preparation time is a real answer («آماده ارسال»),
+                           so only that field prints its zero. */}
+                        <PersianNumberInput
                            disabled={disabled}
                            name={field.name}
                            ref={field.ref}
                            onBlur={field.onBlur}
-                           value={field.value ?? ''}
-                           onChange={(event) => {
-                              field.onChange(
-                                 event.target.value === ''
-                                    ? null
-                                    : event.target.valueAsNumber
-                              )
+                           value={field.value}
+                           showZero={name === PREPARATION_DAYS}
+                           onValueChange={(value) => {
+                              field.onChange(value ?? null)
                            }}
                         />
                      </FormControl>
-                     {name === CONTRACT_PREPARATIONDAYS ? (
+                     {name === PREPARATION_DAYS ? (
                         <FormDescription>
                            {t('preparationHint')}
                         </FormDescription>

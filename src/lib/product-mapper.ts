@@ -36,6 +36,7 @@ export function toProductSummary(
    return {
       id: product.id,
       title: product.title,
+      slug: product.slug ?? null,
       description: product.description,
       brand: product.brand
          ? {

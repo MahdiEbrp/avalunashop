@@ -157,6 +157,83 @@ describe('buildPayload', () => {
    })
 })
 
+describe('StepBasic slug + SEO fields', () => {
+   it('previews the auto slug from the title and lets the admin override it', async () => {
+      render(
+         <Harness
+            defaults={{
+               title: 'کفش ورزشی',
+               slug: '',
+               seoTitle: '',
+               seoDescription: '',
+            }}
+         >
+            {(form) => (
+               <>
+                  <StepBasic
+                     form={form}
+                     brands={brands}
+                     disabled={false}
+                     productId="p1"
+                  />
+                  <Probe form={form} name="slug" />
+               </>
+            )}
+         </Harness>
+      )
+
+      /* Empty slug = auto: placeholder and preview show the title segment. */
+      const slugInput = screen.getByLabelText('نشانی محصول (اسلاگ)')
+      expect(slugInput).toHaveValue('')
+      expect(slugInput).toHaveAttribute('placeholder', 'کفش-ورزشی')
+      expect(screen.getByText(/\/product\/p1\/کفش-ورزشی/)).toBeInTheDocument()
+
+      await user().type(slugInput, 'My Shoe')
+      expect(screen.getByTestId('probe')).toHaveTextContent('"my-shoe"')
+   })
+
+   it('shows SEO fields with character counters', () => {
+      render(
+         <Harness
+            defaults={{
+               title: 'کفش',
+               slug: 'shoe',
+               seoTitle: 'خرید کفش',
+               seoDescription: 'توضیحات سئو',
+            }}
+         >
+            {(form) => (
+               <StepBasic form={form} brands={brands} disabled={false} />
+            )}
+         </Harness>
+      )
+
+      expect(screen.getByLabelText('عنوان سئو')).toHaveValue('خرید کفش')
+      expect(screen.getByLabelText('توضیحات سئو')).toHaveValue('توضیحات سئو')
+      expect(screen.getByText(/از ۱۲۰ نویسه/)).toBeInTheDocument()
+      expect(screen.getByText(/از ۳۲۰ نویسه/)).toBeInTheDocument()
+   })
+
+   it('carries slug/SEO into the payload, clearing empty SEO to null', () => {
+      const payload = buildPayload(
+         {
+            ...fullValues,
+            slug: ' shoe-special ',
+            seoTitle: ' خرید کفش ',
+            seoDescription: ' '.repeat(3),
+         },
+         true
+      )
+      expect(payload).toMatchObject({
+         slug: 'shoe-special',
+         seoTitle: 'خرید کفش',
+         seoDescription: null,
+      })
+      /* Empty slug stays empty: it is the API's generate-from-title signal. */
+      expect(buildPayload({ ...fullValues, slug: '' }, true).slug).toBe('')
+   })
+})
+
 describe('StepBasic', () => {
    it('renders an empty description input from a null description', () => {
       render(

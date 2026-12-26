@@ -1,8 +1,11 @@
 import {
    catalogSyncErrorResponse,
+   invalidProductSlugResponse,
+   isSlugUniqueViolation,
    isUniqueConstraintViolation,
    productCatalogInclude,
    skuConflictResponse,
+   slugConflictResponse,
 } from '@/lib/admin-product-responses'
 import { recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
@@ -24,6 +27,11 @@ import {
 } from '@/lib/product-catalog-sync'
 import { normalizeProductCategoryIds } from '@/lib/product-category-assignment'
 import { productDetailFields, validPackagedWeight } from '@/lib/product-details'
+import {
+   INVALID_PRODUCT_SLUG,
+   productSeoFields,
+   resolveProductSlugForWrite,
+} from '@/lib/product-seo'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import hardcodeMessages from '@/message/fa.json'
@@ -77,6 +85,7 @@ const runtimeT = createRuntimeTranslator({
 const productSchema = z
    .object({
       ...productDetailFields,
+      ...productSeoFields,
       title: z.string().trim().min(1).max(TITLE_Z_STRING_TRIM_MIN_M_120),
       description: z
          .string()
@@ -136,6 +145,31 @@ class RequiredAttributesError extends Error {
       super(REQUIRED_ATTRIBUTES_MISSING_2)
       this.name = REQUIRED_ATTRIBUTES_ERROR
       this.missing = missing
+   }
+}
+
+/**
+ * Resolve the slug a create will store, or the named response to send
+ * instead. Empty slug means "generate from the title" (de-duplicated); an
+ * explicit one is format-checked and must be free. Resolved before the
+ * transaction so a 400/409 never opens a write.
+ */
+async function resolveCreateSlug(input: {
+   title: string
+   slug?: string | null
+}): Promise<{ slug: string } | { response: NextResponse }> {
+   const resolution = await resolveProductSlugForWrite({
+      title: input.title,
+      slug: input.slug,
+      lookup: (slug) =>
+         prisma.product.findFirst({ where: { slug }, select: { id: true } }),
+   })
+   if (resolution.ok) return { slug: resolution.slug }
+   return {
+      response:
+         resolution.code === INVALID_PRODUCT_SLUG
+            ? invalidProductSlugResponse()
+            : slugConflictResponse(),
    }
 }
 
@@ -210,6 +244,9 @@ async function POSTImpl(req: Request) {
          )
       }
 
+      const slugResolution = await resolveCreateSlug(input)
+      if ('response' in slugResolution) return slugResolution.response
+
       categoryIds = await normalizeProductCategoryIds(categoryIds)
 
       const status = input.status ?? PUBLISHED_2
@@ -220,6 +257,9 @@ async function POSTImpl(req: Request) {
             data: {
                title: input.title,
                description: input.description ?? null,
+               slug: slugResolution.slug,
+               seoTitle: input.seoTitle ?? null,
+               seoDescription: input.seoDescription ?? null,
                images: input.images,
                videoUrl: input.videoUrl ?? null,
                weightGrams: input.weightGrams ?? null,
@@ -276,6 +316,7 @@ async function POSTImpl(req: Request) {
             entityId: created.id,
             metadata: {
                title: created.title,
+               slug: created.slug,
                status,
                hasVariants,
                categoryIds,
@@ -298,6 +339,7 @@ async function POSTImpl(req: Request) {
       }
       if (error instanceof CatalogSyncError)
          return catalogSyncErrorResponse(error)
+      if (isSlugUniqueViolation(error)) return slugConflictResponse()
       if (isUniqueConstraintViolation(error)) return skuConflictResponse()
       console.error(ADMIN_PRODUCTS_POST_2, error)
       return NextResponse.json(

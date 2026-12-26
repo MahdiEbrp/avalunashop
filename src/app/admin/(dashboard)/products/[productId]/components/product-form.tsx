@@ -9,6 +9,7 @@ import { Button } from '@/components/admin/ui/button'
 import { Form } from '@/components/admin/ui/form'
 import type { Brand, Category } from '@/generated/prisma/client'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
+import { productPath } from '@/lib/product-url'
 import {
    attributeDraftsFromRows,
    optionAxesFromOptions,
@@ -20,6 +21,7 @@ import {
 import {
    FETCH_CACHE_NO_STORE,
    MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import hardcodeMessages from '@/message/fa.json'
@@ -73,6 +75,9 @@ const HTTP_PATCH_METHOD = 'PATCH' as const
 const HTTP_POST_METHOD = 'POST' as const
 const JSON_CONTENT_TYPE = 'application/json' as const
 const IF_RESPONSE_STATUS_422 = 422
+const PRODUCT_SLUG_TAKEN = 'PRODUCT_SLUG_TAKEN' as const
+const INVALID_PRODUCT_SLUG = 'INVALID_PRODUCT_SLUG' as const
+const BASIC = 'basic' as const
 const PRODUCT_SAVE_FAILED = 'Product save failed' as const
 const ADMIN_PRODUCTS = '/admin/products' as const
 const GENERIC_ERROR = 'genericError' as const
@@ -80,6 +85,8 @@ const HTTP_DELETE_METHOD = 'DELETE' as const
 const PRODUCT_DELETE_FAILED = 'Product delete failed' as const
 const SAVING = 'saving' as const
 const SAVE_CHANGES = 'saveChanges' as const
+const CLOSE = 'close' as const
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 const RUNTIME_MESSAGE_NAMESPACE =
    'hardcodeMigration.app_admin_dashboard_products_productId_components_product_form' as const
@@ -88,6 +95,40 @@ const runtimeT = createRuntimeTranslator({
    messages: hardcodeMessages,
    namespace: RUNTIME_MESSAGE_NAMESPACE,
 })
+
+/**
+ * The Persian toast for a slug rejection, or null for any other failure.
+ * A taken/invalid slug is fixable in the basic step, so the caller also
+ * jumps back there.
+ */
+function slugErrorToastKey(
+   message: string | undefined
+): 'slugTaken' | 'slugInvalid' | null {
+   if (message === PRODUCT_SLUG_TAKEN) return 'slugTaken'
+   if (message === INVALID_PRODUCT_SLUG) return 'slugInvalid'
+   return null
+}
+
+/**
+ * A save failure the admin can fix in a named step (slug conflict → basic,
+ * missing required attributes → specs), or null for a generic failure.
+ */
+function productSaveError(
+   body: { message?: string; missing?: string[] },
+   status: number
+): {
+   step: WizardStep
+   toastKey: 'slugTaken' | 'slugInvalid' | 'missingRequiredToast'
+   names?: string[]
+} | null {
+   const slugToastKey = slugErrorToastKey(body.message)
+   if (slugToastKey) return { step: BASIC, toastKey: slugToastKey }
+   const names = body.missing ?? []
+   if (status === IF_RESPONSE_STATUS_422 && names.length > 0) {
+      return { step: SPECS, toastKey: 'missingRequiredToast', names }
+   }
+   return null
+}
 
 export function buildPayload(values: ProductFormValues, isAvailable: boolean) {
    /* The wizard is the single editor of the catalog relations: options and
@@ -98,6 +139,11 @@ export function buildPayload(values: ProductFormValues, isAvailable: boolean) {
    return {
       title: values.title.trim(),
       description: values.description ?? null,
+      /* Empty slug is the "generate from the title" instruction the API
+         resolves; SEO overrides clear to null so the fallback applies. */
+      slug: values.slug?.trim() ?? '',
+      seoTitle: values.seoTitle?.trim() || null,
+      seoDescription: values.seoDescription?.trim() || null,
       images: values.images,
       videoUrl: values.videoUrl || null,
       weightGrams: values.weightGrams ?? null,
@@ -153,14 +199,18 @@ function StepBody({
    categories,
    brands,
    loading,
+   productId,
    onCategoryCreated,
+   onSelectCategory,
 }: Readonly<{
    step: Exclude<WizardStep, 'review'>
+   productId?: string
    form: ReturnType<typeof useForm<ProductFormValues>>
    categories: ProductFormProps['categories']
    brands: ProductFormProps['brands']
    loading: boolean
    onCategoryCreated: () => void
+   onSelectCategory: () => void
 }>) {
    switch (step) {
       case MEDIA: {
@@ -180,7 +230,13 @@ function StepBody({
          )
       }
       case SPECS: {
-         return <StepSpecs form={form} disabled={loading} />
+         return (
+            <StepSpecs
+               form={form}
+               disabled={loading}
+               onSelectCategory={onSelectCategory}
+            />
+         )
       }
       case VARIANTS: {
          return <StepVariants form={form} disabled={loading} />
@@ -193,6 +249,7 @@ function StepBody({
                form={form}
                brands={brands}
                disabled={loading}
+               productId={productId}
                onBrandCreated={onCategoryCreated}
             />
          )
@@ -214,8 +271,18 @@ export const ProductForm: React.FC<ProductFormProps> = ({
    const [menuOpen, setMenuOpen] = React.useState(false)
    const [loading, setLoading] = React.useState(false)
    const [stepIndex, setStepIndex] = React.useState(0)
-   /** Highest step the user has legitimately reached; gates forward jumps. */
-   const [furthest, setFurthest] = React.useState(0)
+   /**
+    * Highest step the user has legitimately reached; gates forward jumps.
+    *
+    * Editing an existing product starts with every step reachable: the
+    * product already exists, so forcing a walk through each step to fix one
+    * price is pure friction — and saving still validates the whole form and
+    * jumps to the first failing step. Creating keeps the gate, because a
+    * fresh form has nothing valid to jump ahead with.
+    */
+   const [furthest, setFurthest] = React.useState(
+      initialData ? FORM_STEPS - 1 : 0
+   )
 
    const menuRef = React.useRef<HTMLDivElement>(null)
 
@@ -230,6 +297,9 @@ export const ProductForm: React.FC<ProductFormProps> = ({
             ? {
                  title: initialData.title,
                  description: initialData.description ?? '',
+                 slug: initialData.slug ?? '',
+                 seoTitle: initialData.seoTitle ?? '',
+                 seoDescription: initialData.seoDescription ?? '',
                  keywords: (initialData.keywords ?? []).join(VALUE_),
                  images: initialData.images,
                  videoUrl: initialData.videoUrl ?? null,
@@ -258,6 +328,9 @@ export const ProductForm: React.FC<ProductFormProps> = ({
             : {
                  title: '',
                  description: '',
+                 slug: '',
+                 seoTitle: '',
+                 seoDescription: '',
                  keywords: '',
                  images: [],
                  videoUrl: null,
@@ -307,8 +380,8 @@ export const ProductForm: React.FC<ProductFormProps> = ({
 
    /**
     * Move to a step. Forward motion is only allowed up to the furthest step
-    * already reached — the stepper and the review's edit buttons go through
-    * here, so neither can skip validation by clicking.
+    * already reached (every step, when editing) — validation itself runs on
+    * save, which jumps back to the first failing step.
     */
    const gotoStep = React.useCallback(
       (index: number) => {
@@ -367,31 +440,70 @@ export const ProductForm: React.FC<ProductFormProps> = ({
          if (!response.ok) {
             /* 422 = the server's required-attributes gate fired on publish:
                name the missing specs and send the admin back to that step. */
-            if (response.status === IF_RESPONSE_STATUS_422) {
-               const body = (await response.json().catch(() => ({}))) as {
-                  missing?: string[]
-               }
-               const names = body.missing ?? []
-               if (names.length > 0) {
-                  toast.error(
-                     t('missingRequiredToast', {
-                        names: names.join(runtimeT('joinLine330')),
-                     })
-                  )
-                  jumpTo(SPECS)
-                  return
-               }
+            const body = (await response.json().catch(() => ({}))) as {
+               message?: string
+               missing?: string[]
+            }
+            const saveError = productSaveError(body, response.status)
+            if (saveError) {
+               toast.error(
+                  saveError.names
+                     ? t(saveError.toastKey, {
+                          names: saveError.names.join(runtimeT('joinLine330')),
+                       })
+                     : t(saveError.toastKey)
+               )
+               jumpTo(saveError.step)
+               return
             }
             throw new Error(PRODUCT_SAVE_FAILED)
          }
 
+         const saved = (await response.json().catch(() => null)) as {
+            id?: string
+            title?: string
+         } | null
          router.refresh()
          router.push(ADMIN_PRODUCTS)
          let toastMessage = t('draftSavedToast')
          if (isAvailable) {
             toastMessage = initialData ? t('updatedToast') : t('createdToast')
          }
-         toast.success(toastMessage)
+         const savedId = saved?.id ?? initialData?.id
+         if (isAvailable && savedId) {
+            /* Publishing is the moment the admin wants to see the result in
+               the shop, so the success toast carries the storefront link
+               instead of leaving them to hunt the row in the list. */
+            const href = productPath(savedId, saved?.title ?? values.title)
+            toast(
+               (toastState) => (
+                  <span className="bg-card text-card-foreground shadow-popover flex items-center gap-3 rounded-lg border border-border px-4 py-3 text-sm">
+                     <span>{toastMessage}</span>
+                     <a
+                        href={href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-primary font-semibold whitespace-nowrap underline-offset-4 hover:underline"
+                     >
+                        {t('viewInStore')}
+                     </a>
+                     <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                           toast.dismiss(toastState.id)
+                        }}
+                     >
+                        {commonT(CLOSE)}
+                     </Button>
+                  </span>
+               ),
+               { duration: 8000 }
+            )
+         } else {
+            toast.success(toastMessage)
+         }
       } catch {
          toast.error(commonT(GENERIC_ERROR))
       } finally {
@@ -565,8 +677,8 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                current={stepIndex}
                reachable={reachable}
                label={t('wizardStepOf', {
-                  step: stepIndex + 1,
-                  total: FORM_STEPS,
+                  step: nf.format(stepIndex + 1),
+                  total: nf.format(FORM_STEPS),
                })}
                onSelect={gotoStep}
                className="mt-3"
@@ -576,8 +688,8 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                 so the sentence says where you are in words. */}
             <p className="text-muted-foreground mt-2 px-4 text-xs sm:hidden">
                {t('wizardMobileProgress', {
-                  step: stepIndex + 1,
-                  total: FORM_STEPS,
+                  step: nf.format(stepIndex + 1),
+                  total: nf.format(FORM_STEPS),
                   label: t(STEP_LABEL_KEYS[step]),
                })}
             </p>
@@ -605,12 +717,16 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                      ) : (
                         <StepBody
                            step={step}
+                           productId={initialData?.id}
                            form={form}
                            categories={categories}
                            brands={brands}
                            loading={loading}
                            onCategoryCreated={() => {
                               router.refresh()
+                           }}
+                           onSelectCategory={() => {
+                              jumpTo(ORGANIZATION)
                            }}
                         />
                      )}

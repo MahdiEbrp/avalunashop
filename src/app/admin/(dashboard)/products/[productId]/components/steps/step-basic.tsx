@@ -23,44 +23,44 @@ import type { Brand } from '@/generated/prisma/client'
 import {
    FETCH_CACHE_NO_STORE,
    MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
-import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
-import hardcodeMessages from '@/message/fa.json'
 import { Plus } from 'lucide-react'
-import {
-   createTranslator as createRuntimeTranslator,
-   useTranslations,
-} from 'next-intl'
+import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 import { toast } from 'react-hot-toast'
 
 import type { ProductFormValues } from '../wizard-schema'
 import { ProductFulfillmentFields } from './product-fulfillment-fields'
+import { RequiredLabel } from './required-mark'
+import { ProductSeoFields } from './product-seo-fields'
 
 const API_ADMIN_BRANDS_QUICK_CREATE = '/api/admin/brands/quick-create' as const
 const HTTP_POST_METHOD = 'POST' as const
 const JSON_CONTENT_TYPE = 'application/json' as const
 const GENERIC_ERROR = 'genericError' as const
 const BRAND_ID = 'brandId' as const
-const VALUE_ = ' — ' as const
-const FIELD_VALUE_TRIM_LENGTH_10 = 10
 const LENGTH_APPROPRIATE = 'lengthAppropriate' as const
 const LENGTH_NEEDS_DETAIL = 'lengthNeedsDetail' as const
-const FIELD_VALUE_TRIM_LENGTH_50 = 50
+const TITLE_MAX_LENGTH = 120
+const TITLE_GOOD_LENGTH = 10
+const DESCRIPTION_MAX_LENGTH = 5000
+const DESCRIPTION_GOOD_LENGTH = 50
 
-const RUNTIME_MESSAGE_NAMESPACE =
-   'hardcodeMigration.app_admin_dashboard_products_productId_components_steps_step_basic' as const
-const runtimeT = createRuntimeTranslator({
-   locale: PERSIAN_SEGMENTER_LOCALE,
-   messages: hardcodeMessages,
-   namespace: RUNTIME_MESSAGE_NAMESPACE,
-})
+/* Distinct token background instead of a border/focus ring, matching the
+   Select trigger beside these fields. */
+const FIELD_CLASS =
+   'border-transparent bg-muted shadow-none focus-visible:bg-accent focus-visible:ring-0 focus-visible:ring-offset-0'
+
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 interface StepBasicProps {
    form: UseFormReturn<ProductFormValues>
    brands: Brand[]
    disabled: boolean
+   /** Existing product id, for the slug URL preview; absent while creating. */
+   productId?: string
    /** Lets the page refresh the brand list after a quick-create. */
    onBrandCreated?: () => void
 }
@@ -69,11 +69,25 @@ export function StepBasic({
    form,
    brands,
    disabled,
+   productId,
    onBrandCreated,
 }: Readonly<StepBasicProps>) {
    const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
    const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const [quickOpen, setQuickOpen] = useState(false)
+   /* Brands created inline, before the route refresh brings them back as
+      props. Without this the select's value pointed at an id with no
+      matching item, so the field looked empty right after the success
+      toast — and the «برند را انتخاب کنید» error stayed under it. */
+   const [createdBrands, setCreatedBrands] = useState<
+      { id: string; title: string }[]
+   >([])
+   const allBrands = [
+      ...brands,
+      ...createdBrands.filter(
+         (created) => !brands.some((brand) => brand.id === created.id)
+      ),
+   ]
 
    const createBrand = async (title: string): Promise<boolean> => {
       try {
@@ -87,8 +101,20 @@ export function StepBasic({
             toast.error(commonT(GENERIC_ERROR))
             return false
          }
-         const brand = (await response.json()) as { id: string }
-         form.setValue(BRAND_ID, brand.id, { shouldDirty: true })
+         const brand = (await response.json()) as {
+            id: string
+            title?: string
+         }
+         setCreatedBrands((previous) => [
+            ...previous.filter((entry) => entry.id !== brand.id),
+            { id: brand.id, title: brand.title ?? title },
+         ])
+         form.setValue(BRAND_ID, brand.id, {
+            shouldDirty: true,
+            shouldTouch: true,
+            shouldValidate: true,
+         })
+         form.clearErrors(BRAND_ID)
          toast.success(t('brandCreatedToast'))
          onBrandCreated?.()
          return true
@@ -105,22 +131,28 @@ export function StepBasic({
             name="title"
             render={({ field }) => (
                <FormItem>
-                  <FormLabel>{t('nameLabel')}</FormLabel>
+                  <RequiredLabel>{t('nameLabel')}</RequiredLabel>
                   <FormControl>
                      <Input
                         disabled={disabled}
                         placeholder={t('colTitle')}
-                        maxLength={120}
+                        maxLength={TITLE_MAX_LENGTH}
+                        aria-required="true"
+                        className={FIELD_CLASS}
                         {...field}
                      />
                   </FormControl>
                   <FormDescription>
-                     {t('titleGuide')} {(field.value ?? '').length}
-                     {runtimeT('textLine91')}
-                     {VALUE_}
+                     {t('titleGuide')}{' '}
+                     <span className="tabular-nums">
+                        {t('charCount', {
+                           count: nf.format((field.value ?? '').length),
+                           max: nf.format(TITLE_MAX_LENGTH),
+                        })}
+                     </span>
+                     {' — '}
                      {t(
-                        (field.value ?? '').trim().length >=
-                           FIELD_VALUE_TRIM_LENGTH_10
+                        (field.value ?? '').trim().length >= TITLE_GOOD_LENGTH
                            ? LENGTH_APPROPRIATE
                            : LENGTH_NEEDS_DETAIL
                      )}
@@ -134,19 +166,22 @@ export function StepBasic({
             name="brandId"
             render={({ field }) => (
                <FormItem>
-                  <FormLabel>{t('brandLabel')}</FormLabel>
+                  <RequiredLabel>{t('brandLabel')}</RequiredLabel>
                   <Select
                      disabled={disabled}
-                     onValueChange={field.onChange}
+                     onValueChange={(value) => {
+                        field.onChange(value)
+                        form.clearErrors(BRAND_ID)
+                     }}
                      value={field.value}
                   >
                      <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger aria-required="true">
                            <SelectValue placeholder={t('selectBrand')} />
                         </SelectTrigger>
                      </FormControl>
                      <SelectContent>
-                        {brands.map((brand) => (
+                        {allBrands.map((brand) => (
                            <SelectItem key={brand.id} value={brand.id}>
                               {brand.title}
                            </SelectItem>
@@ -193,20 +228,26 @@ export function StepBasic({
                   <FormControl>
                      <Textarea
                         rows={6}
-                        maxLength={5000}
+                        maxLength={DESCRIPTION_MAX_LENGTH}
                         disabled={disabled}
                         placeholder={t('descriptionPlaceholder')}
+                        variant="muted"
                         {...field}
                         value={field.value ?? ''}
                      />
                   </FormControl>
                   <FormDescription>
-                     {t('descriptionGuide')} {(field.value ?? '').length}
-                     {runtimeT('textLine175')}
-                     {VALUE_}
+                     {t('descriptionGuide')}{' '}
+                     <span className="tabular-nums">
+                        {t('charCount', {
+                           count: nf.format((field.value ?? '').length),
+                           max: nf.format(DESCRIPTION_MAX_LENGTH),
+                        })}
+                     </span>
+                     {' — '}
                      {t(
                         (field.value ?? '').trim().length >=
-                           FIELD_VALUE_TRIM_LENGTH_50
+                           DESCRIPTION_GOOD_LENGTH
                            ? LENGTH_APPROPRIATE
                            : LENGTH_NEEDS_DETAIL
                      )}
@@ -225,6 +266,7 @@ export function StepBasic({
                      <Input
                         disabled={disabled}
                         placeholder={t('keywordsPlaceholder')}
+                        className={FIELD_CLASS}
                         {...field}
                      />
                   </FormControl>
@@ -232,6 +274,11 @@ export function StepBasic({
                   <FormMessage />
                </FormItem>
             )}
+         />
+         <ProductSeoFields
+            form={form}
+            disabled={disabled}
+            productId={productId}
          />
          <ProductFulfillmentFields form={form} disabled={disabled} />
       </div>

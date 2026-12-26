@@ -1,6 +1,7 @@
 'use client'
 
 import { ButtonBase } from '@/components/ui/button-base'
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import { CheckIcon, CircleAlertIcon } from 'lucide-react'
 import * as React from 'react'
@@ -15,6 +16,7 @@ const STEP_STATE = {
 } as const
 const CENTER_OFFSET_DIVISOR = 2
 const ARIA_CURRENT_STEP = 'step'
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 export type StepState = (typeof STEP_STATE)[keyof typeof STEP_STATE]
 
 export interface StepperStep {
@@ -191,7 +193,7 @@ function StepGlyph({
                : 'bg-secondary text-muted-foreground'
          )}
       >
-         {index + 1}
+         {nf.format(index + 1)}
       </span>
    )
 }

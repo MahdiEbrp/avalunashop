@@ -54,6 +54,9 @@ export function StepMedia({ form, disabled }: Readonly<StepMediaProps>) {
                   <p className="text-xs text-muted-foreground">
                      {t('imagesHint')}
                   </p>
+                  <p className="text-xs text-muted-foreground">
+                     {t('imagesFormatHint')}
+                  </p>
                   <FormControl>
                      <MediaField
                         showGallery={false}

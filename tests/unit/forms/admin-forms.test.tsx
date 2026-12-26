@@ -831,8 +831,8 @@ describe('admin ProductForm', () => {
 
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
-      await user().clear(screen.getByPlaceholderText('۲۵۰۰۰۰'))
-      await user().type(screen.getByPlaceholderText('۲۵۰۰۰۰'), '20')
+      await user().clear(screen.getByPlaceholderText('۲۵۰٬۰۰۰'))
+      await user().type(screen.getByPlaceholderText('۲۵۰٬۰۰۰'), '20')
 
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('checkbox', { name: 'Shoes' }))

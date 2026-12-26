@@ -51,6 +51,8 @@ const runtimeT = createRuntimeTranslator({
 interface StepSpecsProps {
    form: UseFormReturn<ProductFormValues>
    disabled: boolean
+   /** Jump back to the organization step when no category is chosen yet. */
+   onSelectCategory?: () => void
 }
 
 interface FetchState {
@@ -112,7 +114,11 @@ function inheritedFrom(
  * many SKUs exist, which is a different question from what the product *is*,
  * and mixing them meant an edit to one silently regenerated the other.
  */
-export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
+export function StepSpecs({
+   form,
+   disabled,
+   onSelectCategory,
+}: Readonly<StepSpecsProps>) {
    const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
    const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const categoryIds = form.watch(CATEGORY_IDS)
@@ -304,11 +310,24 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
             </div>
 
             {categoryKey === '' ? (
-               <p className="text-sm text-muted-foreground">
-                  {t('noCategoryHint')}
-               </p>
+               <div className="flex flex-col items-start gap-3 rounded-lg bg-muted/60 p-4">
+                  <p className="text-sm text-muted-foreground">
+                     {t('noCategoryHint')}
+                  </p>
+                  {onSelectCategory ? (
+                     <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={disabled}
+                        onClick={onSelectCategory}
+                     >
+                        {t('goToCategoryStep')}
+                     </Button>
+                  ) : null}
+               </div>
             ) : null}
-            {attrStatus === LOADING ? (
+            {categoryKey !== '' && attrStatus === LOADING ? (
                <p className="text-sm text-muted-foreground">
                   {t('attributesLoading')}
                </p>
@@ -331,9 +350,22 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                </div>
             ) : null}
             {attrStatus === READY && definitions.length === 0 ? (
-               <p className="text-sm text-muted-foreground">
-                  {t('noDefinitionsHint')}
-               </p>
+               <div className="flex flex-col items-start gap-3 rounded-lg bg-muted/60 p-4">
+                  <p className="text-sm text-muted-foreground">
+                     {t('noDefinitionsHint')}
+                  </p>
+                  <Button
+                     type="button"
+                     size="sm"
+                     disabled={disabled}
+                     onClick={() => {
+                        setDialogOpen(true)
+                     }}
+                  >
+                     <Plus className="me-1.5 size-4" aria-hidden="true" />
+                     {t('createFirstAttribute')}
+                  </Button>
+               </div>
             ) : null}
 
             {definitions.map((definition) => (
@@ -404,7 +436,6 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                </p>
             ) : null}
          </section>
-         {runtimeT('textLine375')}
          <AttributeCreateDialog
             open={dialogOpen}
             onClose={() => {

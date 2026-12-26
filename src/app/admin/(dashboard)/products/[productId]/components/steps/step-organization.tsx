@@ -8,7 +8,6 @@ import {
    FormDescription,
    FormField,
    FormItem,
-   FormLabel,
    FormMessage,
 } from '@/components/admin/ui/form'
 import type { Category } from '@/generated/prisma/client'
@@ -22,6 +21,7 @@ import type { UseFormReturn } from 'react-hook-form'
 import { toast } from 'react-hot-toast'
 
 import type { ProductFormValues } from '../wizard-schema'
+import { RequiredLabel } from './required-mark'
 
 const API_ADMIN_CATEGORIES_QUICK_CREATE_PATH =
    '/api/admin/categories/quick-create' as const
@@ -47,6 +47,17 @@ export function StepOrganization({
    const t = useTranslations(MESSAGE_NAMESPACE.adminProducts)
    const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const [quickOpen, setQuickOpen] = useState(false)
+   /* Same inline-create gap as the brand select: until the route refresh
+      lands, a just-created category has no row to show its checked state. */
+   const [createdCategories, setCreatedCategories] = useState<
+      { id: string; title: string }[]
+   >([])
+   const allCategories = [
+      ...categories,
+      ...createdCategories.filter(
+         (created) => !categories.some((category) => category.id === created.id)
+      ),
+   ]
 
    const createCategory = async (title: string): Promise<boolean> => {
       try {
@@ -60,13 +71,21 @@ export function StepOrganization({
             toast.error(commonT(CONTRACT_GENERICERROR))
             return false
          }
-         const category = (await response.json()) as { id: string }
+         const category = (await response.json()) as {
+            id: string
+            title?: string
+         }
+         setCreatedCategories((previous) => [
+            ...previous.filter((entry) => entry.id !== category.id),
+            { id: category.id, title: category.title ?? title },
+         ])
          const current = form.getValues(CONTRACT_CATEGORYIDS)
          form.setValue(
             CONTRACT_CATEGORYIDS,
             [...new Set([...current, category.id])],
-            { shouldDirty: true }
+            { shouldDirty: true, shouldTouch: true, shouldValidate: true }
          )
+         form.clearErrors(CONTRACT_CATEGORYIDS)
          toast.success(t('categoryCreatedToast'))
          onCategoryCreated?.()
          return true
@@ -105,14 +124,14 @@ export function StepOrganization({
             name="categoryIds"
             render={({ field }) => (
                <FormItem>
-                  <FormLabel>{t('categorySelectLabel')}</FormLabel>
+                  <RequiredLabel>{t('categorySelectLabel')}</RequiredLabel>
                   <FormDescription>{t('selectCategory')}</FormDescription>
                   <FormControl>
                      <fieldset
                         disabled={disabled}
                         className="grid max-h-96 grid-cols-1 gap-2 overflow-y-auto rounded-xl border border-border p-3 sm:grid-cols-2 lg:grid-cols-3"
                      >
-                        {categories.map((category) => {
+                        {allCategories.map((category) => {
                            const checked = field.value.includes(category.id)
                            return (
                               <label
@@ -136,6 +155,8 @@ export function StepOrganization({
                                                   (id) => id !== category.id
                                                )
                                        )
+                                       if (next === true)
+                                          form.clearErrors(CONTRACT_CATEGORYIDS)
                                     }}
                                  />
                                  <span className="text-sm">

@@ -105,7 +105,7 @@ describe('validators & slugify', () => {
 
    it('slugifies Unicode Persian and Latin strings cleanly', () => {
       expect(slugify('  کیف چرم دست‌دوز! 2026 -- Special  ')).toBe(
-         'کیف-چرم-دستدوز-2026-special'
+         'کیف-چرم-دست-دوز-2026-special'
       )
       expect(slugify('Crème Brûlée & Café')).toBe('creme-brulee-cafe')
    })

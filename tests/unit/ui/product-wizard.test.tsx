@@ -241,30 +241,38 @@ describe('ProductForm wizard mechanics', () => {
       expect(interactionCalls(fetch)).toHaveLength(1)
    })
 
-   it('gates forward pills and lets the back button walk each step', async () => {
+   it('lets edit pills jump straight to a step and gates create pills', async () => {
+      fetchMock([defsJson])
       renderEdit()
 
-      /* «قیمت و موجودی» is step 3 and has not been reached yet, so the pill
-         must be locked rather than jumping the admin past validation. */
+      /* Editing an existing product: every pill is clickable from the start,
+         because saving validates the whole form anyway. */
       expect(
          screen.getByRole('button', { name: 'قیمت و موجودی' })
-      ).toBeDisabled()
-
-      /* Earn the steps through the real next handler ... */
-      await goToReview()
-      expect(screen.getByText('بازبینی نهایی')).toBeInTheDocument()
-
-      /* ... then a reached pill becomes clickable ... */
+      ).not.toBeDisabled()
       await user().click(
          screen.getByRole('button', { name: 'قیمت و موجودی' })
       )
-      expect(screen.getByPlaceholderText('۲۵۰۰۰۰')).toBeInTheDocument()
+      expect(screen.getByPlaceholderText('۲۵۰٬۰۰۰')).toBeInTheDocument()
 
-      /* ... and the back button walks one step at a time. */
+      /* The back button still walks one step at a time. */
       await user().click(
          screen.getByRole('button', { name: 'مرحله قبل' })
       )
       expect(screen.getByText('تصاویر محصول')).toBeInTheDocument()
+   })
+
+   it('gates forward pills on the create form', () => {
+      renderCreate()
+
+      /* A fresh form has nothing valid to jump ahead with, so unreached
+         pills stay locked until the steps before them validate. */
+      expect(
+         screen.getByRole('button', { name: 'قیمت و موجودی' })
+      ).toBeDisabled()
+      expect(
+         screen.getByRole('button', { name: 'بازبینی و انتشار' })
+      ).toBeDisabled()
    })
 
    it('jumps to a step from each review edit button', async () => {
@@ -287,7 +295,7 @@ describe('ProductForm wizard mechanics', () => {
 
       await walkToReview()
       await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[2])
-      expect(screen.getByPlaceholderText('۲۵۰۰۰۰')).toBeInTheDocument()
+      expect(screen.getByPlaceholderText('۲۵۰٬۰۰۰')).toBeInTheDocument()
 
       await walkToReview()
       await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[3])
@@ -358,7 +366,19 @@ describe('ProductForm wizard mechanics', () => {
          isPhysical: false,
       })
       expect(routerMock.push).toHaveBeenCalledWith('/admin/products')
-      expect(toast.success).toHaveBeenCalledWith('محصول به‌روزرسانی شد.')
+      /* Publishing shows a toast carrying the storefront link, so the admin
+         can open the result without hunting the row in the list. */
+      const toastCalls = (
+         toast as unknown as { mock: { calls: unknown[][] } }
+      ).mock.calls
+      const renderToast = toastCalls.at(-1)?.[0] as (state: {
+         id: string
+      }) => React.ReactNode
+      render(<>{renderToast({ id: 'toast-1' })}</>)
+      expect(screen.getByText('محصول به‌روزرسانی شد.')).toBeInTheDocument()
+      expect(
+         screen.getByRole('link', { name: 'مشاهده در فروشگاه' })
+      ).toHaveAttribute('href', '/product/p1/runner')
    })
 
    it('saves a draft from the review step', async () => {
@@ -438,8 +458,8 @@ describe('ProductForm wizard mechanics', () => {
       await user().click(
          screen.getByRole('button', { name: nextButtonName('قیمت و موجودی') })
       )
-      await user().clear(screen.getByPlaceholderText('۲۵۰۰۰۰'))
-      await user().type(screen.getByPlaceholderText('۲۵۰۰۰۰'), '20')
+      await user().clear(screen.getByPlaceholderText('۲۵۰٬۰۰۰'))
+      await user().type(screen.getByPlaceholderText('۲۵۰٬۰۰۰'), '20')
 
       await user().click(
          screen.getByRole('button', { name: nextButtonName('دسته‌بندی و نمایش') })
@@ -643,9 +663,9 @@ describe('ProductForm specs hydration', () => {
          screen.getByLabelText('مقدار، مثل مشکی')
       ).toHaveValue('مشکی')
       expect(screen.getByLabelText('کد محصول')).toHaveValue('SKU-1')
-      /* A text field now (Persian digits), so the value is the string. */
-      expect(screen.getByLabelText('قیمت')).toHaveValue('25000')
-      expect(screen.getByLabelText('موجودی انبار')).toHaveValue('4')
+      /* Persian digits with thousand separators, like the pricing step. */
+      expect(screen.getByLabelText('قیمت')).toHaveValue('۲۵٬۰۰۰')
+      expect(screen.getByLabelText('موجودی انبار')).toHaveValue('۴')
       expect(screen.getByRole('table')).toBeInTheDocument()
    })
 })
@@ -662,7 +682,7 @@ describe('ProductForm draft jump targets', () => {
       renderEdit()
       await goToReview()
       await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[2])
-      await user().clear(screen.getByPlaceholderText('۲۵۰۰۰۰'))
+      await user().clear(screen.getByPlaceholderText('۲۵۰٬۰۰۰'))
       await user().click(
          screen.getByRole('button', { name: 'بازبینی و انتشار' })
       )
@@ -672,7 +692,7 @@ describe('ProductForm draft jump targets', () => {
 
       /* Everything else is valid, so the wizard lands on pricing. */
       expect(
-         await screen.findByPlaceholderText('۲۵۰۰۰۰')
+         await screen.findByPlaceholderText('۲۵۰٬۰۰۰')
       ).toBeInTheDocument()
       /* Nothing was saved: the only calls are the specs loads and the
          uploader's mount-time probe. */

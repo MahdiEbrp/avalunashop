@@ -1,7 +1,10 @@
 import {
+   invalidProductSlugResponse,
+   isSlugUniqueViolation,
    isUniqueConstraintViolation,
    productCatalogInclude,
    skuConflictResponse,
+   slugConflictResponse,
 } from '@/lib/admin-product-responses'
 import { diffFields, recordAudit, scanAuditableFields } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
@@ -25,6 +28,11 @@ import {
 import { normalizeProductCategoryIds } from '@/lib/product-category-assignment'
 import { productDetailFields, validPackagedWeight } from '@/lib/product-details'
 import { archiveReason, mustArchiveProduct } from '@/lib/product-lifecycle'
+import {
+   INVALID_PRODUCT_SLUG,
+   productSeoFields,
+   resolveProductSlugForWrite,
+} from '@/lib/product-seo'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
@@ -78,6 +86,7 @@ interface RouteContext {
 const productPatchSchema = z
    .object({
       ...productDetailFields,
+      ...productSeoFields,
       title: z.string().trim().min(1).max(LIMIT_120).optional(),
       description: z.string().max(LIMIT_5000).nullable().optional(),
       images: z.array(mediaUrlSchema).max(LIMIT_20).optional(),
@@ -476,12 +485,41 @@ function productPatchErrorResponse(error: unknown) {
    /* A SKU taken by another product, or by a concurrent save, only surfaces
       at the unique index. It is a conflict the admin can fix, not a server
       fault, so it answers 409 like every other path does. */
+   if (isSlugUniqueViolation(error)) return slugConflictResponse()
    if (isUniqueConstraintViolation(error)) return skuConflictResponse()
    console.error(ADMIN_PRODUCT_PATCH_2, error)
    return NextResponse.json(
       { message: PRODUCT_UPDATE_FAILED_2 },
       { status: 500 }
    )
+}
+
+/**
+ * Resolve a sent slug in place, or return the named response to send.
+ * Only a sent slug is resolved: omitting it leaves the stored slug
+ * untouched (a title-only PATCH must not move the URL), while an empty one
+ * regenerates from the resulting title.
+ */
+async function resolvePatchSlug(
+   input: ProductPatchInput,
+   existing: { title: string },
+   productId: string
+): Promise<NextResponse | null> {
+   if (input.slug === undefined) return null
+   const resolution = await resolveProductSlugForWrite({
+      title: input.title ?? existing.title,
+      slug: input.slug,
+      excludeProductId: productId,
+      lookup: (slug) =>
+         prisma.product.findFirst({ where: { slug }, select: { id: true } }),
+   })
+   if (!resolution.ok) {
+      return resolution.code === INVALID_PRODUCT_SLUG
+         ? invalidProductSlugResponse()
+         : slugConflictResponse()
+   }
+   input.slug = resolution.slug
+   return null
 }
 
 async function PATCHImpl(req: Request, context: RouteContext) {
@@ -502,6 +540,11 @@ async function PATCHImpl(req: Request, context: RouteContext) {
             id: true,
             title: true,
             description: true,
+            /* Auditable (see `scanAuditableFields`): without these the diff
+               would report null→value on every save. */
+            slug: true,
+            seoTitle: true,
+            seoDescription: true,
             price: true,
             discount: true,
             stock: true,
@@ -555,6 +598,9 @@ async function PATCHImpl(req: Request, context: RouteContext) {
             input.categoryIds
          )
       }
+
+      const slugError = await resolvePatchSlug(input, existing, productId)
+      if (slugError) return slugError
 
       await prisma.$transaction(async (tx) => {
          await applyProductPatch(

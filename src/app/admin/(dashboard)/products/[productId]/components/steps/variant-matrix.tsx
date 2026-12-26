@@ -9,7 +9,7 @@ import {
 } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 
-import { numberOrUndefined } from './attribute-fields'
+import { PersianNumberInput } from './persian-number-input'
 
 /** One editable variant row, structurally matching the wizard schema. */
 export interface VariantRowDraft {
@@ -119,7 +119,7 @@ export function VariantMatrix({
                         <Input
                            aria-label={t('variantSkuLabel')}
                            disabled={disabled}
-                           className="h-8 w-28 text-xs"
+                           className="h-8 w-28 border-transparent bg-muted text-xs shadow-none focus-visible:bg-accent focus-visible:ring-0 focus-visible:ring-offset-0"
                            value={row.sku ?? ''}
                            onChange={(event) => {
                               onPatch(rowIndex, { sku: event.target.value })
@@ -127,49 +127,38 @@ export function VariantMatrix({
                         />
                      </td>
                      <td className="py-2">
-                        <Input
-                           inputMode="decimal"
-                           dir="ltr"
+                        <PersianNumberInput
                            aria-label={t('variantPriceLabel')}
                            disabled={disabled}
                            className="h-8 w-32 text-xs"
-                           value={row.price ?? ''}
-                           onChange={(event) => {
-                              onPatch(rowIndex, {
-                                 price: numberOrUndefined(event.target.value),
-                              })
+                           value={row.price}
+                           showZero
+                           onValueChange={(value) => {
+                              onPatch(rowIndex, { price: value })
                            }}
                         />
                      </td>
                      <td className="py-2">
-                        <Input
-                           inputMode="decimal"
-                           dir="ltr"
+                        <PersianNumberInput
                            aria-label={t('variantDiscountLabel')}
                            disabled={disabled}
                            className="h-8 w-28 text-xs"
-                           value={row.discount ?? ''}
-                           onChange={(event) => {
-                              onPatch(rowIndex, {
-                                 discount: numberOrUndefined(
-                                    event.target.value
-                                 ),
-                              })
+                           value={row.discount}
+                           showZero
+                           onValueChange={(value) => {
+                              onPatch(rowIndex, { discount: value })
                            }}
                         />
                      </td>
                      <td className="py-2">
-                        <Input
-                           inputMode="decimal"
-                           dir="ltr"
+                        <PersianNumberInput
                            aria-label={t('stockLabel')}
                            disabled={disabled}
                            className="h-8 w-24 text-xs"
-                           value={row.stock ?? ''}
-                           onChange={(event) => {
-                              onPatch(rowIndex, {
-                                 stock: numberOrUndefined(event.target.value),
-                              })
+                           value={row.stock}
+                           showZero
+                           onValueChange={(value) => {
+                              onPatch(rowIndex, { stock: value })
                            }}
                         />
                      </td>

@@ -52,6 +52,7 @@ const RETURN_MATH_MAX_MATH_MIN__50 = 50
 const PERCENT_SCALE = 100
 const RETURN_MATH_MAX_MATH_MIN__8 = 8
 const STOCK_OUT_BADGE = 'stockOutBadge' as const
+const STOCK_COUNT_LABEL = 'stockCountLabel' as const
 const SUCCESS = 'success' as const
 const NEUTRAL = 'neutral' as const
 const STATUS_ACTIVE = 'statusActive' as const
@@ -193,8 +194,10 @@ function StockCell({ stock }: Readonly<{ stock: number }>) {
 
    return (
       <div className="flex min-w-16 flex-col gap-1">
-         <span className="text-xs font-medium tabular-nums">
-            {formatter.number(stock)}
+         <span className="text-xs font-medium whitespace-nowrap tabular-nums">
+            {productsT(STOCK_COUNT_LABEL, {
+               count: formatter.number(stock),
+            })}
          </span>
          <span
             aria-hidden
@@ -706,10 +709,12 @@ export function ProductsTable({
                               value={item.isAvailable}
                               stock={item.stock}
                            />
-                           {/* The number behind the availability chip: on the
-                            card there is no column to separate them. */}
+                           {/* Labeled, not a bare number: on the card there
+                            is no column header to say what it counts. */}
                            <span className="text-muted-foreground text-xs tabular-nums">
-                              {formatter.number(item.stock)}
+                              {productsT(STOCK_COUNT_LABEL, {
+                                 count: formatter.number(item.stock),
+                              })}
                            </span>
                         </div>
                         <PriceCell item={item} />

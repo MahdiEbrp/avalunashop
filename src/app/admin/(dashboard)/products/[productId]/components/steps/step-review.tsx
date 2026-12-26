@@ -148,7 +148,9 @@ export function StepReview({
                         </div>
                      ))}
                   <span className="text-xs text-muted-foreground">
-                     {t('reviewImagesCount', { count: values.images.length })}
+                     {t('reviewImagesCount', {
+                        count: nf.format(values.images.length),
+                     })}
                   </span>
                </div>
             ) : (

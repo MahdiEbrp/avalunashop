@@ -37,10 +37,12 @@ import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { normalizeSearchInput, searchVariants } from '@/lib/search'
 import { getStorefrontCategories } from '@/lib/storefront-categories'
 import {
+   listingHeading,
    resolveStorefrontCategory,
    storefrontCategoryTree,
 } from '@/lib/storefront-category-tree'
 import { SearchIcon } from 'lucide-react'
+import type { Metadata } from 'next'
 import { useTranslations } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
@@ -443,6 +445,34 @@ async function scopedAttributeIds(categoryId: string): Promise<string[]> {
    )
 }
 
+/**
+ * The document title follows the heading: a category listing is titled with
+ * the category («جوراب | آوالونا شاپ» via the root template), not the generic
+ * «آوالونا شاپ | فروشگاه اکسسوری زنانه». No category keeps the shop title.
+ */
+export async function generateMetadata({
+   searchParams,
+}: Readonly<{
+   searchParams: Promise<ProductsSearchParams>
+}>): Promise<Metadata> {
+   const params = (await searchParams) ?? {}
+   const t = await getTranslations(MESSAGE_NAMESPACE.products)
+   const categories = await getStorefrontCategories()
+   const { categoryId } = resolveStorefrontCategory(
+      categories,
+      toFilterValue(params.category)
+   )
+   const heading = listingHeading(categories, categoryId, t('title'))
+   return {
+      title: heading.title,
+      description:
+         heading.description ??
+         (heading.isCategory
+            ? t('categoryDescription', { category: heading.title })
+            : t('description')),
+   }
+}
+
 export default async function Products({
    searchParams,
 }: Readonly<{
@@ -474,6 +504,7 @@ export default async function Products({
       categories,
       category
    )
+   const heading = listingHeading(categories, categoryId, t('title'))
    const baseWhere = buildProductsWhere(
       isAvailable,
       subtreeIds,
@@ -582,7 +613,15 @@ export default async function Products({
 
    return (
       <div dir="rtl">
-         <Heading title={t('title')} description={t('description')} />
+         <Heading
+            title={heading.title}
+            description={
+               heading.description ??
+               (heading.isCategory
+                  ? t('categoryDescription', { category: heading.title })
+                  : t('description'))
+            }
+         />
          <form
             action="/products"
             method="get"

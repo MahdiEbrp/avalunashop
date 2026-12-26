@@ -1,8 +1,11 @@
 import {
    isCanonicalProductSlug,
+   isValidProductSlug,
+   normalizeProductSlugInput,
    productPath,
    productQuery,
    productSlug,
+   resolveProductSlug,
 } from '@/lib/product-url'
 
 describe('SEO product URLs', () => {
@@ -62,4 +65,48 @@ describe('canonical slug matching', () => {
 it('removes a trailing separator when the maximum slug length cuts between words', () => {
    const title = `${'a'.repeat(119)} b`
    expect(productSlug(title)).toBe('a'.repeat(119))
+})
+
+describe('stored product slug', () => {
+   it('wins over the title-derived segment in paths and canonical checks', () => {
+      expect(productPath('p1', 'کفش ورزشی', 'shoe-special')).toBe(
+         '/product/p1/shoe-special'
+      )
+      expect(
+         isCanonicalProductSlug(['shoe-special'], 'کفش ورزشی', 'shoe-special')
+      ).toBe(true)
+      /* The old title slug is stale once a slug is stored: the route
+         redirects it instead of serving the product at two URLs. */
+      expect(
+         isCanonicalProductSlug(['کفش-ورزشی'], 'کفش ورزشی', 'shoe-special')
+      ).toBe(false)
+   })
+
+   it('falls back to the title when no slug is stored or it is malformed', () => {
+      expect(resolveProductSlug('کفش ورزشی', null)).toBe('کفش-ورزشی')
+      expect(resolveProductSlug('کفش ورزشی')).toBe('کفش-ورزشی')
+      expect(resolveProductSlug('کفش ورزشی', 'دو کلمه')).toBe('کفش-ورزشی')
+      expect(decodeURIComponent(productPath('p1', 'کفش ورزشی', null))).toBe(
+         '/product/p1/کفش-ورزشی'
+      )
+   })
+
+   it('validates the segment shape a stored slug must have', () => {
+      expect(isValidProductSlug('کفش-ورزشی-2')).toBe(true)
+      expect(isValidProductSlug('tv-box-s')).toBe(true)
+      expect(isValidProductSlug('')).toBe(false)
+      expect(isValidProductSlug('-کفش')).toBe(false)
+      expect(isValidProductSlug('کفش-')).toBe(false)
+      expect(isValidProductSlug('کفش--ورزشی')).toBe(false)
+      expect(isValidProductSlug('a'.repeat(121))).toBe(false)
+   })
+
+   it('normalises typed slug text without eating the trailing hyphen', () => {
+      expect(normalizeProductSlugInput('')).toBe('')
+      expect(normalizeProductSlugInput('!!!')).toBe('')
+      expect(normalizeProductSlugInput('My Shoe')).toBe('my-shoe')
+      expect(normalizeProductSlugInput('کفش-')).toBe('کفش-')
+      expect(normalizeProductSlugInput('My ')).toBe('my-')
+      expect(normalizeProductSlugInput('كيف يك')).toBe('کیف-یک')
+   })
 })

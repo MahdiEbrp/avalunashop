@@ -19,10 +19,10 @@ export const dynamic = 'force-dynamic'
 export default async function sitemap() {
    const productRows = await prisma.product.findMany({
       where: { status: PUBLISHED_2 },
-      select: { id: true, title: true, updatedAt: true },
+      select: { id: true, title: true, slug: true, updatedAt: true },
    })
-   const products = productRows.map(({ id, title, updatedAt }) => ({
-      url: absoluteUrl(productPath(id, title)),
+   const products = productRows.map(({ id, title, slug, updatedAt }) => ({
+      url: absoluteUrl(productPath(id, title, slug)),
       lastModified: updatedAt,
    }))
 
