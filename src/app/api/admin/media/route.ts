@@ -1,8 +1,10 @@
+import { autoSyncMediaProviders } from '@/lib/media-auto-sync'
 import {
    type MediaProviderId,
    configuredMediaProviders,
 } from '@/lib/media-provider'
 import { type MediaUsage, findMediaUsageForAssets } from '@/lib/media-usage'
+import { hasPermission } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import {
    ADMIN_WRITE_POLICY,
@@ -291,9 +293,19 @@ export async function GET(request: Request) {
             { headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
          )
       }
-      return NextResponse.json(await listAssets(parsed.data), {
-         headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
-      })
+      /* Reconcile provider files into the index before listing, so the
+         explorer shows every file without a manual sync press. Throttled
+         and failure-tolerant inside `autoSyncMediaProviders`; gated on
+         write (the manual sync's permission) because it writes rows, and
+         skipped mid-pagination so a page cannot shift under its cursor. */
+      const autoSync =
+         !parsed.data.cursor && hasPermission(actor.roles, 'media', 'write')
+            ? await autoSyncMediaProviders(actor.id)
+            : null
+      return NextResponse.json(
+         { ...(await listAssets(parsed.data)), autoSync },
+         { headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
+      )
    } catch (error) {
       console.error('[ADMIN_MEDIA_GET]', error)
       return NextResponse.json(

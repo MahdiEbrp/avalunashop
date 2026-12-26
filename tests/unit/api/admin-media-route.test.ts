@@ -1,4 +1,5 @@
 import { GET } from '@/app/api/admin/media/route'
+import { resetMediaAutoSyncForTests } from '@/lib/media-auto-sync'
 
 import {
    ADMIN,
@@ -8,6 +9,8 @@ import {
    silenceConsole,
 } from './helpers'
 
+const { listBlobsMock } = vi.hoisted(() => ({ listBlobsMock: vi.fn() }))
+vi.mock('@vercel/blob', () => ({ list: listBlobsMock, del: vi.fn() }))
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((module) => module.prismaModule())
 )
@@ -32,9 +35,13 @@ const asset = {
 
 beforeEach(() => {
    silenceConsole()
+   resetMediaAutoSyncForTests()
+   listBlobsMock.mockReset()
    mockUserReads(prismaMock, null)
    prismaMock.mediaAsset.findMany.mockResolvedValue([])
    prismaMock.appSetting.findUnique.mockResolvedValue(null)
+   prismaMock.mediaAsset.findUnique.mockResolvedValue(null)
+   prismaMock.mediaAsset.upsert.mockResolvedValue(asset)
 })
 
 afterEach(() => {
@@ -102,6 +109,7 @@ describe('GET /api/admin/media', () => {
             },
          ],
          nextCursor: null,
+         autoSync: { status: 'unconfigured', lastSyncedAt: null, imported: 0 },
       })
       expect(prismaMock.mediaAsset.findMany).toHaveBeenCalledWith(
          expect.objectContaining({
@@ -267,5 +275,77 @@ describe('GET /api/admin/media explorer completeness', () => {
          },
       ])
       expect(body.assets[0].usageCount).toBe(1)
+   })
+})
+
+describe('GET /api/admin/media auto-sync', () => {
+   it('imports provider files before listing, so an empty index is not shown', async () => {
+      vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'blob-token')
+      listBlobsMock.mockResolvedValue({
+         blobs: [
+            {
+               url: asset.url,
+               pathname: asset.pathname,
+               uploadedAt: asset.createdAt,
+               size: asset.bytes,
+            },
+         ],
+         hasMore: false,
+      })
+      /* The listing query runs after the import, so it sees the new row. */
+      prismaMock.mediaAsset.findMany.mockResolvedValue([asset])
+      prismaMock.mediaAsset.count.mockResolvedValue(1)
+
+      const response = await GET(
+         get(ADMIN, 'http://localhost/api/admin/media?source=all&type=all')
+      )
+
+      expect(response.status).toBe(200)
+      const body = await response.json()
+      expect(body.assets).toHaveLength(1)
+      expect(body.autoSync).toMatchObject({ status: 'synced', imported: 1 })
+      expect(body.autoSync.lastSyncedAt).toEqual(expect.any(String))
+      expect(prismaMock.mediaAsset.upsert).toHaveBeenCalledWith(
+         expect.objectContaining({ where: { url: asset.url } })
+      )
+
+      /* An immediate second listing is throttled: no provider round-trip. */
+      const second = await GET(
+         get(ADMIN, 'http://localhost/api/admin/media?source=all&type=all')
+      )
+      const secondBody = await second.json()
+      expect(secondBody.autoSync.status).toBe('skipped')
+      expect(listBlobsMock).toHaveBeenCalledTimes(1)
+   })
+
+   it('still lists indexed files when the provider is down', async () => {
+      vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'blob-token')
+      listBlobsMock.mockRejectedValue(new Error('blob down'))
+      prismaMock.mediaAsset.findMany.mockResolvedValue([asset])
+      prismaMock.mediaAsset.count.mockResolvedValue(1)
+
+      const response = await GET(
+         get(ADMIN, 'http://localhost/api/admin/media?source=all&type=all')
+      )
+
+      expect(response.status).toBe(200)
+      const body = await response.json()
+      expect(body.assets).toHaveLength(1)
+      expect(body.autoSync).toMatchObject({ status: 'failed', imported: 0 })
+   })
+
+   it('does not auto-sync mid-pagination', async () => {
+      vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'blob-token')
+
+      const paged = await GET(
+         get(
+            ADMIN,
+            'http://localhost/api/admin/media?source=all&type=all&cursor=media-1'
+         )
+      )
+      expect(paged.status).toBe(200)
+      const pagedBody = await paged.json()
+      expect(pagedBody.autoSync).toBeNull()
+      expect(listBlobsMock).not.toHaveBeenCalled()
    })
 })
