@@ -158,4 +158,19 @@ describe('owner-managed storefront navigation placements', () => {
       fireEvent.click(screen.getByRole('link', { name: /همه محصولات/ }))
       expect(navState.close).toHaveBeenCalled()
    })
+   it('hides the categories section entirely when no category has products', () => {
+      navState.isOpen = true
+      render(
+         <ContentProvider
+            document={{ revision: 'nav', content: defaultContent }}
+         >
+            <MobileCategoryDrawer categories={[]} />
+         </ContentProvider>
+      )
+      expect(screen.queryByText('categoriesLabel')).not.toBeInTheDocument()
+      expect(screen.getByText('pagesLabel')).toBeInTheDocument()
+      expect(
+         screen.getByRole('link', { name: /همه محصولات/ })
+      ).toBeInTheDocument()
+   })
 })
