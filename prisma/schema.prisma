@@ -1123,6 +1123,25 @@ model MediaAsset {
   @@index([provider])
 }
 
+/// Operator-uploaded SVG icon, stored only after server-side sanitization
+/// (allowlist rebuild in `src/lib/svg-sanitize.ts`). Content references it
+/// as `custom:<id>`; the bytes are served from `/api/icons/<id>` with a
+/// sandbox CSP. `mediaAssetId` links the best-effort Blob mirror that
+/// makes the file visible in the media explorer.
+model CustomIcon {
+  id           String   @id @default(cuid())
+  name         String
+  svg          String   @db.Text
+  viewBox      String   @default("0 0 24 24")
+  bytes        Int
+  mediaAssetId String?
+  uploadedBy   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([createdAt])
+}
+
 /// One recorded administrative change, written inside the same transaction as
 /// the change itself.
 ///

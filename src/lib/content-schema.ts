@@ -1,3 +1,4 @@
+import { type ContentIconName, isValidIconValue } from '@/lib/icon-value'
 import { mediaUrlSchema } from '@/lib/media-url'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import hardcodeMessages from '@/message/fa.json'
@@ -81,30 +82,12 @@ const runtimeT = createRuntimeTranslator({
    namespace: RUNTIME_MESSAGE_NAMESPACE,
 })
 
-export const CONTENT_ICONS = [
-   'none',
-   'home',
-   'grid',
-   'bag',
-   'user',
-   'phone',
-   'mail',
-   'info',
-   'help',
-   'truck',
-   'gift',
-   'sparkles',
-   'watch',
-   'shirt',
-   'headphones',
-   'laptop',
-   'cable',
-   'zap',
-   'instagram',
-   'link',
-   'book',
-] as const
-export type ContentIconName = (typeof CONTENT_ICONS)[number]
+export { CONTENT_ICONS, type ContentIconName } from '@/lib/icon-value'
+/** Legacy curated name, `lucide:<name>`, or `custom:<id>` (icon-value.ts). */
+export const contentIconSchema = z.custom<ContentIconName>(
+   (value) => typeof value === 'string' && isValidIconValue(value),
+   'INVALID_ICON'
+)
 export function isSafeContentLink(value: string) {
    if (/[\s\\\u007F]/u.test(value)) return false
    if (value.startsWith(ROOT_PATH)) return !value.startsWith(VALUE_)
@@ -147,7 +130,7 @@ export const contentMenuItemSchema = z
       id: z.string().regex(/^[a-z0-9-]{1,64}$/),
       label: z.string().trim().min(1).max(LABEL_Z_STRING_TRIM_MIN_M_80),
       href: contentLinkSchema,
-      icon: z.enum(CONTENT_ICONS),
+      icon: contentIconSchema,
       visible: z.boolean(),
       sortOrder: z.number().int().min(0).max(SORT_ORDER_Z_NUMBER_INT_M_100000),
       group: optionalText(LABEL_Z_STRING_TRIM_MIN_M_80),
@@ -354,7 +337,7 @@ export const contentSchema = z
                      .min(1)
                      .max(LABEL_Z_STRING_TRIM_MIN_M_80),
                   href: contentLinkSchema,
-                  icon: z.enum(CONTENT_ICONS),
+                  icon: contentIconSchema,
                })
                .strict()
          )
@@ -374,7 +357,7 @@ export const contentSchema = z
       categoryIcons: z
          .record(
             z.string().min(1).max(RECORD_Z_STRING_MIN_MAX_Z_191),
-            z.enum(CONTENT_ICONS)
+            contentIconSchema
          )
          .refine(
             (value) => Object.keys(value).length <= HTTP_OK_STATUS,

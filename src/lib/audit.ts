@@ -68,6 +68,8 @@ export type AuditAction =
    | 'MEDIA_DELETE'
    | 'MEDIA_HARD_DELETE'
    | 'MEDIA_PURGE'
+   | 'CUSTOM_ICON_UPLOAD'
+   | 'CUSTOM_ICON_DELETE'
    | 'EXPORT'
 
 /** The entity an action applies to. */
@@ -80,6 +82,7 @@ export type AuditEntityType =
    | 'Ticket'
    | 'ContactInquiry'
    | 'MediaAsset'
+   | 'CustomIcon'
    | 'Export'
 
 /**

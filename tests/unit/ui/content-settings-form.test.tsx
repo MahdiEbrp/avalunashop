@@ -275,10 +275,14 @@ describe('owner content settings editing workflow', () => {
       })
       const iconUser = userEvent.setup()
       await iconUser.click(
-         screen.getAllByRole('combobox', { name: 'آیکن' }).at(-1)!
+         screen.getAllByRole('button', { name: 'آیکن' }).at(-1)!
+      )
+      await iconUser.type(
+         await screen.findByPlaceholderText(/جستجوی آیکن/),
+         'خانه'
       )
       await iconUser.click(
-         await screen.findByRole('option', { name: 'خانه' })
+         await screen.findByRole('button', { name: 'home' })
       )
       expect(screen.queryByLabelText('گروه منو')).not.toBeInTheDocument()
 
@@ -348,10 +352,14 @@ describe('owner content settings editing workflow', () => {
          target: { value: 'https://social.example/shop' },
       })
       await iconUser.click(
-         within(socialSection).getByRole('combobox', { name: 'آیکن' })
+         within(socialSection).getByRole('button', { name: 'آیکن' })
+      )
+      await iconUser.type(
+         await screen.findByPlaceholderText(/جستجوی آیکن/),
+         'پیام'
       )
       await iconUser.click(
-         await screen.findByRole('option', { name: 'شبکه اجتماعی' })
+         await screen.findByRole('button', { name: 'message-circle' })
       )
       fireEvent.click(screen.getByRole('button', { name: 'افزودن شبکه' }))
       const socialTitleInputs = within(socialSection).getAllByLabelText('عنوان')
@@ -363,10 +371,14 @@ describe('owner content settings editing workflow', () => {
          { target: { value: 'https://social.example/updated' } }
       )
       await iconUser.click(
-         within(socialSection).getAllByRole('combobox', { name: 'آیکن' })[0]
+         within(socialSection).getAllByRole('button', { name: 'آیکن' })[0]
+      )
+      await iconUser.type(
+         await screen.findByPlaceholderText(/جستجوی آیکن/),
+         'پیام'
       )
       await iconUser.click(
-         await screen.findByRole('option', { name: 'شبکه اجتماعی' })
+         await screen.findByRole('button', { name: 'message-circle' })
       )
       fireEvent.click(
          within(socialSection).getAllByRole('button', { name: 'حذف' }).at(-1)!

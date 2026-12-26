@@ -29,8 +29,12 @@ it('edits category icons from the consolidated category settings page and warns 
    )
 
    const user = userEvent.setup()
-   await user.click(screen.getByRole('combobox', { name: 'آیکن کیف' }))
-   await user.click(await screen.findByRole('option', { name: 'سبد' }))
+   await user.click(screen.getByRole('button', { name: 'آیکن کیف' }))
+   await user.type(
+      await screen.findByPlaceholderText(/جستجوی آیکن/),
+      'سبد خرید'
+   )
+   await user.click(await screen.findByRole('button', { name: 'shopping-bag' }))
    expect(screen.getByText('تغییرات ذخیره‌نشده دارید')).toBeInTheDocument()
    const leaving = new Event('beforeunload', { cancelable: true })
    globalThis.dispatchEvent(leaving)
@@ -44,7 +48,7 @@ it('edits category icons from the consolidated category settings page and warns 
       '/api/admin/settings/content',
       expect.objectContaining({
          method: 'PUT',
-         body: expect.stringContaining('"cat-bag":"bag"'),
+         body: expect.stringContaining('"cat-bag":"lucide:shopping-bag"'),
       })
    )
    expect(
