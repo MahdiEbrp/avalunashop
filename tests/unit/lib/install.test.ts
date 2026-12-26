@@ -500,13 +500,9 @@ describe('completeInstallation', () => {
          skipDuplicates: boolean
       }
       expect(seeded.skipDuplicates).toBe(true)
-      expect(seeded.data.map((row) => row.id).toSorted((a, b) => a.localeCompare(b))).toEqual([
-         'admin',
-         'catalog',
-         'owner',
-         'sales',
-         'support',
-      ])
+      expect(
+         seeded.data.map((row) => row.id).toSorted((a, b) => a.localeCompare(b))
+      ).toEqual(['admin', 'catalog', 'owner', 'sales', 'support'])
       /* Written before the administrator that references them. */
       expect(
          prismaMock.role.createMany.mock.invocationCallOrder[0]
@@ -536,9 +532,13 @@ describe('completeInstallation', () => {
             create: expect.objectContaining({
                completedAt: expect.any(Date),
                version: APP_VERSION,
+               /* The primary-owner guards read this; without it they are
+                  dead on wizard-installed shops. */
+               primaryOwnerId: 'owner-1',
             }),
             update: expect.objectContaining({
                completedAt: expect.any(Date),
+               primaryOwnerId: 'owner-1',
             }),
          })
       )

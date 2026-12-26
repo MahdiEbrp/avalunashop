@@ -1,6 +1,7 @@
 import { type AccessChange, accessRefusal } from '@/lib/admin/access-rules'
 import { recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
+import { highestRank } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revokeSubjectSessions } from '@/lib/session-store'
@@ -28,6 +29,7 @@ const USER_UPDATE_2 = 'USER_UPDATE' as const
 const USER_BAN_2 = 'USER_BAN' as const
 const USER_UNBAN_2 = 'USER_UNBAN' as const
 const ADMIN = 'admin' as const
+const RANK_TOO_HIGH = 'RANK_TOO_HIGH' as const
 const USER_2 = 'User' as const
 const USER_3 = 'user' as const
 const HTTP_BAD_REQUEST_STATUS = 400
@@ -145,7 +147,7 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
          return getErrorResponse(HTTP_NOT_FOUND_STATUS, USER_NOT_FOUND)
 
       /* Banning an owner is the same lock-out as demoting them, so it passes
-         through the same rules. A rename or a new phone number does not. */
+         through the same rules. */
       if (data.isBanned === true) {
          const refusal = await checkOwnerLockout(
             userId,
@@ -164,74 +166,209 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
       if (!before)
          return getErrorResponse(HTTP_NOT_FOUND_STATUS, USER_NOT_FOUND)
 
-      const user = await prisma.$transaction(async (tx) => {
-         const updated = await tx.user.update({
-            where: { id: userId },
-            data,
-            select: userSelect,
-         })
+      /* A contact change is a credential change: whoever controls the new
+         mailbox or number receives the OTP and password-reset mail for this
+         account. Letting `users:write` re-point an equal-or-higher-ranked
+         account — above all the primary owner — at an attacker's mailbox is
+         therefore an account takeover, not an edit, and it is refused with
+         the same rank rule the revoke-sessions route applies. Only an actual
+         change counts: a form resubmitting the stored address while renaming
+         the account must keep working. */
+      const { emailChanged, phoneChanged, contactChanged } = contactChanges(
+         data,
+         before
+      )
 
-         /* Ban and unban have their own actions because an investigation asks
-            «who locked this account?» as its own question; a rename is an
-            update. */
-         const banning = data.isBanned === true && before?.isBanned !== true
-         const unbanning = data.isBanned === false && before?.isBanned === true
-         /* One of three actions; kept as explicit branches so the reader does
-            not have to hold two ternaries in their head. */
-         let action: 'USER_BAN' | 'USER_UNBAN' | 'USER_UPDATE' = USER_UPDATE_2
-         if (banning) action = USER_BAN_2
-         else if (unbanning) action = USER_UNBAN_2
+      if (contactChanged) {
+         const refusal = await checkContactChange(actor, userId)
+         if (refusal) return refusal
+      }
 
-         await recordAudit(tx, {
-            actorId: actor.id,
-            actorRole: ADMIN,
-            action,
-            entityType: USER_2,
-            entityId: userId,
-            changes: {
-               name: { from: before.name, to: updated.name },
-               email: { from: before.email, to: updated.email },
-               phone: { from: before.phone, to: updated.phone },
-               isBanned: { from: before.isBanned, to: updated.isBanned },
-            },
-         })
+      /* Revoke before the write as well as after it, the way the owner
+         self-edit route does: a session minted against the old contact
+         details in the window between the two must not survive either. */
+      if (contactChanged) await revokeContactSessions(userId)
 
-         return updated
+      const user = await applyUserPatch({
+         actorId: actor.id,
+         userId,
+         data,
+         before,
+         emailChanged,
+         phoneChanged,
       })
 
-      if (
-         data.isBanned === true ||
-         data.email !== undefined ||
-         data.phone !== undefined
-      ) {
+      if (contactChanged) await revokeContactSessions(userId)
+      else if (data.isBanned === true) {
          await revokeSubjectSessions(USER_3, userId)
       }
 
       return NextResponse.json(user)
    } catch (error) {
-      if (error instanceof ZodError) {
-         return getErrorResponse(HTTP_BAD_REQUEST_STATUS, INVALID_USER, error)
-      }
+      return patchErrorResponse(error)
+   }
+}
 
-      /* A duplicate email or phone is the caller's problem, not a server fault. */
-      if (
-         error !== null &&
-         typeof error === 'object' &&
-         CODE in error &&
-         error.code === P2002_2
-      ) {
-         return getErrorResponse(
-            HTTP_CONFLICT_STATUS,
-            EMAIL_OR_PHONE_ALREADY_IN_USE
-         )
-      }
+/** Which contact details this PATCH actually changes, against the stored row. */
+function contactChanges(
+   data: z.infer<typeof userPatch>,
+   before: { email: string | null; phone: string | null }
+) {
+   const emailChanged =
+      data.email !== undefined &&
+      data.email.toLowerCase() !== before.email?.toLowerCase()
+   const phoneChanged = data.phone !== undefined && data.phone !== before.phone
+   return {
+      emailChanged,
+      phoneChanged,
+      contactChanged: emailChanged || phoneChanged,
+   }
+}
 
-      console.error(ADMIN_USER_PATCH_2, error)
+function patchErrorResponse(error: unknown): Response {
+   if (error instanceof ZodError) {
+      return getErrorResponse(HTTP_BAD_REQUEST_STATUS, INVALID_USER, error)
+   }
+
+   /* A duplicate email or phone is the caller's problem, not a server fault. */
+   if (
+      error !== null &&
+      typeof error === 'object' &&
+      CODE in error &&
+      error.code === P2002_2
+   ) {
       return getErrorResponse(
-         HTTP_INTERNAL_ERROR_STATUS,
-         INTERNAL_ERROR_MESSAGE
+         HTTP_CONFLICT_STATUS,
+         EMAIL_OR_PHONE_ALREADY_IN_USE
       )
    }
+
+   console.error(ADMIN_USER_PATCH_2, error)
+   return getErrorResponse(HTTP_INTERNAL_ERROR_STATUS, INTERNAL_ERROR_MESSAGE)
+}
+
+/**
+ * The write itself, with its audit row in the same transaction: a trail
+ * that can fail independently is a trail with silent holes.
+ */
+async function applyUserPatch(input: {
+   actorId: string
+   userId: string
+   data: z.infer<typeof userPatch>
+   before: {
+      name: string | null
+      email: string | null
+      phone: string | null
+      isBanned: boolean
+   }
+   emailChanged: boolean
+   phoneChanged: boolean
+}) {
+   const { actorId, userId, data, before, emailChanged, phoneChanged } = input
+   return prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+         where: { id: userId },
+         data: userUpdateData(data, emailChanged, phoneChanged),
+         select: userSelect,
+      })
+
+      /* Ban and unban have their own actions because an investigation asks
+         «who locked this account?» as its own question; a rename is an
+         update. */
+      const banning = data.isBanned === true && before.isBanned !== true
+      const unbanning = data.isBanned === false && before.isBanned === true
+      /* One of three actions; kept as explicit branches so the reader does
+         not have to hold two ternaries in their head. */
+      let action: 'USER_BAN' | 'USER_UNBAN' | 'USER_UPDATE' = USER_UPDATE_2
+      if (banning) action = USER_BAN_2
+      else if (unbanning) action = USER_UNBAN_2
+
+      await recordAudit(tx, {
+         actorId,
+         actorRole: ADMIN,
+         action,
+         entityType: USER_2,
+         entityId: userId,
+         changes: {
+            name: { from: before.name, to: updated.name },
+            email: { from: before.email, to: updated.email },
+            phone: { from: before.phone, to: updated.phone },
+            isBanned: { from: before.isBanned, to: updated.isBanned },
+         },
+      })
+
+      return updated
+   })
+}
+
+/**
+ * The update payload for a PATCH, with pending credentials cleared when a
+ * contact detail actually changed: codes issued to the old address/number
+ * must not remain redeemable against the new one, and the new detail is
+ * unverified until its owner proves control of it.
+ */
+function userUpdateData(
+   data: z.infer<typeof userPatch>,
+   emailChanged: boolean,
+   phoneChanged: boolean
+) {
+   if (!emailChanged && !phoneChanged) return data
+   return {
+      ...data,
+      otpHash: null,
+      otpExpiresAt: null,
+      otpAttempts: 0,
+      passwordResetHash: null,
+      passwordResetExpiresAt: null,
+      ...(emailChanged ? { isEmailVerified: false } : {}),
+      ...(phoneChanged ? { isPhoneVerified: false } : {}),
+   }
+}
+
+/** Both session namespaces: the old contact details open neither door. */
+async function revokeContactSessions(userId: string) {
+   await Promise.all([
+      revokeSubjectSessions(ADMIN, userId),
+      revokeSubjectSessions(USER_3, userId),
+   ])
+}
+
+/**
+ * The rank gate for a contact change, or `null` to proceed.
+ *
+ * Your own account is always yours to re-point. Anyone else's is refused
+ * when the target is the primary owner — immutable to everyone else,
+ * whatever the role table says — or holds a role ranked at or above the
+ * actor's, the same rule `revoke-sessions` applies. Customers hold no
+ * roles and rank zero, so ordinary support edits are untouched.
+ */
+async function checkContactChange(
+   actor: { id: string; roles: string[] },
+   userId: string
+): Promise<Response | null> {
+   if (actor.id === userId) return null
+
+   const [targetRoles, installation] = await Promise.all([
+      prisma.userRole.findMany({
+         where: { userId },
+         select: { roleId: true },
+      }),
+      prisma.installationState.findUnique({
+         where: { id: DEFAULT },
+         select: { primaryOwnerId: true },
+      }),
+   ])
+
+   if (installation?.primaryOwnerId === userId) {
+      return getErrorResponse(HTTP_FORBIDDEN_STATUS, PRIMARY_OWNER_IMMUTABLE_2)
+   }
+
+   const targetRank = highestRank(targetRoles.map((entry) => entry.roleId))
+   if (targetRank > 0 && targetRank >= highestRank(actor.roles)) {
+      return getErrorResponse(HTTP_FORBIDDEN_STATUS, RANK_TOO_HIGH)
+   }
+
+   return null
 }
 
 /**
