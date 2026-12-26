@@ -10,8 +10,7 @@ import {
    isSensitiveRole,
 } from '@/lib/permissions'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
-import { cn } from '@/lib/utils'
-import { LockIcon } from 'lucide-react'
+import { RoleCard } from '@/components/admin/shared/role-card'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
@@ -44,28 +43,7 @@ const INVALID_ROLES_2 = 'INVALID_ROLES' as const
  *   someone's reach, so it re-authenticates. A stolen session can rename a user;
  *   it must not be able to grant `owner`.
  */
-const ROLE_LABELS = {
-   owner: 'role_owner',
-   admin: 'role_admin',
-   seller: 'role_seller',
-   sales: 'role_sales',
-   catalog: 'role_catalog',
-   warehouse: 'role_warehouse',
-   support: 'role_support',
-} as const
 
-type SystemRole = keyof typeof ROLE_LABELS
-
-/** The sections each role can reach, for the preview under its checkbox. */
-const ROLE_SECTIONS = {
-   owner: 'accessSectionsOwner',
-   admin: 'accessSectionsAdmin',
-   seller: 'accessSectionsSeller',
-   sales: 'accessSectionsSales',
-   catalog: 'accessSectionsCatalog',
-   warehouse: 'accessSectionsWarehouse',
-   support: 'accessSectionsSupport',
-} as const
 
 type Translator = ReturnType<typeof useTranslations<'adminUsers'>>
 
@@ -169,47 +147,33 @@ export function AccessPanel({
                   re-checks with the same helper. */
                const locked = !canAssignRoles(actorRoleIds, [roleId])
                const checked = selected.includes(roleId)
+               let lockReason: string | undefined
+               if (locked && isSensitiveRole(roleId)) {
+                  lockReason = t('accessSensitiveLocked')
+               } else if (tooHigh) {
+                  lockReason = t('accessRankTooHigh')
+               }
 
                return (
-                  <label
-                     key={roleId}
-                     className={cn(
-                        'flex items-start gap-3 rounded-xl bg-muted/50 p-3 transition-colors',
-                        checked && 'bg-accent',
-                        locked && 'opacity-60'
-                     )}
-                  >
-                     <ControlInput
-                        type="checkbox"
-                        className="mt-1"
-                        checked={checked}
-                        disabled={tooHigh || locked || pending}
-                        onChange={() => {
-                           toggle(roleId)
-                        }}
+                  <label key={roleId} className="block" htmlFor={`role-${roleId}`}>
+                     <RoleCard
+                        roleId={roleId}
+                        selected={checked}
+                        locked={locked || tooHigh}
+                        lockReason={lockReason}
+                        control={
+                           <ControlInput
+                              id={`role-${roleId}`}
+                              type="checkbox"
+                              className="mt-1"
+                              checked={checked}
+                              disabled={tooHigh || locked || pending}
+                              onChange={() => {
+                                 toggle(roleId)
+                              }}
+                           />
+                        }
                      />
-                     <span className="min-w-0">
-                        <span className="block text-sm font-medium">
-                           {/* The list is `SYSTEM_ROLE_IDS`, so every id here is
-                               in `ROLE_LABELS` by construction; a guard would
-                               be a branch the type system already closes. */}
-                           {t(ROLE_LABELS[roleId as SystemRole])}
-                        </span>
-                        <span className="mt-0.5 block text-xs text-muted-foreground">
-                           {t(ROLE_SECTIONS[roleId as SystemRole])}
-                        </span>
-                        {locked && isSensitiveRole(roleId) ? (
-                           <span className="mt-1 flex items-center gap-1 text-xs text-tone-warning">
-                              <LockIcon className="size-3" aria-hidden />
-                              {t('accessSensitiveLocked')}
-                           </span>
-                        ) : null}
-                        {!locked && tooHigh ? (
-                           <span className="mt-1 block text-xs text-tone-warning">
-                              {t('accessRankTooHigh')}
-                           </span>
-                        ) : null}
-                     </span>
                   </label>
                )
             })}

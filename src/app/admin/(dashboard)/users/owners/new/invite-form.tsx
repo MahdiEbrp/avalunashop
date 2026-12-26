@@ -2,7 +2,7 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
-import { ButtonBase } from '@/components/ui/button-base'
+import { RoleCard } from '@/components/admin/shared/role-card'
 import {
    SYSTEM_ROLE_IDS,
    canAssignRoles,
@@ -10,9 +10,7 @@ import {
 } from '@/lib/permissions'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
-import { cn } from '@/lib/utils'
 import hardcodeMessages from '@/message/fa.json'
-import { LockIcon } from 'lucide-react'
 import {
    createTranslator as createRuntimeTranslator,
    useTranslations,
@@ -61,25 +59,7 @@ const runtimeT = createRuntimeTranslator({
  * before. E-mail or mobile is required either way — `contactSchema` enforces
  * "at least one", and the route answers per-field detail for the form.
  */
-/* Typed as a literal map rather than a `Record<string, string>` so `next-intl`
-   can check the keys at compile time — a bare string index turns every typo
-   into a runtime miss that renders the key itself. */
-const ROLE_LABELS = {
-   owner: 'role_owner',
-   admin: 'role_admin',
-   seller: 'role_seller',
-   sales: 'role_sales',
-   catalog: 'role_catalog',
-   warehouse: 'role_warehouse',
-   support: 'role_support',
-} as const
 
-/* The options come from `SYSTEM_ROLE_IDS`, which is exactly the keys of
-   `ROLE_LABELS` — so the lookup is total by construction and a fallback would
-   be a branch no value can reach. */
-type SystemRole = keyof typeof ROLE_LABELS
-
-const roleLabelKey = (roleId: string) => ROLE_LABELS[roleId as SystemRole]
 
 interface FormState {
    name: string
@@ -329,34 +309,23 @@ export function InviteAdminForm({
                <div className="grid gap-2 sm:grid-cols-2">
                   {SYSTEM_ROLE_IDS.map((roleId) => {
                      const locked = !canAssignRoles(actorRoleIds, [roleId])
-                     const selected = form.roleId === roleId
+                     let lockReason: string | undefined
+                     if (locked && isSensitiveRole(roleId)) {
+                        lockReason = t('accessSensitiveLocked')
+                     } else if (locked) {
+                        lockReason = t('accessRankTooHigh')
+                     }
                      return (
-                        <ButtonBase
+                        <RoleCard
                            key={roleId}
-                           type="button"
-                           disabled={locked}
-                           aria-pressed={selected}
-                           onClick={() => {
+                           roleId={roleId}
+                           selected={form.roleId === roleId}
+                           locked={locked}
+                           lockReason={lockReason}
+                           onSelect={() => {
                               set(ROLE_ID, roleId)
                            }}
-                           className={cn(
-                              'rounded-xl bg-muted/50 p-3 text-start transition-colors',
-                              selected && 'bg-accent',
-                              locked && 'cursor-not-allowed opacity-60'
-                           )}
-                        >
-                           <span className="flex items-center gap-1.5 text-sm font-medium">
-                              {t(roleLabelKey(roleId))}
-                              {locked && isSensitiveRole(roleId) ? (
-                                 <LockIcon className="size-3.5" aria-hidden />
-                              ) : null}
-                           </span>
-                           {locked && isSensitiveRole(roleId) ? (
-                              <span className="mt-0.5 block text-xs text-muted-foreground">
-                                 {t('accessSensitiveLocked')}
-                              </span>
-                           ) : null}
-                        </ButtonBase>
+                        />
                      )
                   })}
                </div>

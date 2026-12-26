@@ -19,6 +19,9 @@ const PAGE = 'page' as const
 const K_CONST_LABEL_SET_LABEL = '⌘K' as const
 const CTRL_K = 'Ctrl K' as const
 
+/** One-level admin pages outside the nav, by segment → adminNav key. */
+const KNOWN_SEGMENTS: Record<string, string> = { account: 'account' }
+
 /** Label for a path segment, falling back to the raw segment. */
 function useCrumbs(pathname: string) {
    const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
@@ -51,9 +54,12 @@ function useCrumbs(pathname: string) {
       const onlySegment =
          segments.length === PAIR_COUNT ? segments[1] : undefined
       if (section === undefined && onlySegment !== undefined) {
+         /* Known one-level pages carry a Persian label (`account` →
+            «حساب من»); anything else falls back to the raw segment. */
+         const known = KNOWN_SEGMENTS[onlySegment]
          crumbs.push({
             href: pathname,
-            label: decodeURIComponent(onlySegment),
+            label: known ? t(known as never) : decodeURIComponent(onlySegment),
          })
       }
 
