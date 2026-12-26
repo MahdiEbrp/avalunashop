@@ -152,13 +152,17 @@ describe('owner-configured storefront content controls', () => {
          document.querySelector('datalist option[value="/contact"]')
       ).toHaveTextContent('تماس با ما')
    })
-   it('offers only static, registered icon names', async () => {
+   it('opens the icon browser and picks any lucide icon', async () => {
       const changed = vi.fn()
       render(<IconPicker value="bag" onChange={changed} />)
       const user = userEvent.setup()
-      await user.click(screen.getByRole('combobox', { name: 'آیکن' }))
-      await user.click(await screen.findByRole('option', { name: 'خانه' }))
-      expect(changed).toHaveBeenCalledWith('home')
+      await user.click(screen.getByRole('button', { name: 'آیکن' }))
+      await user.type(
+         await screen.findByPlaceholderText(/جستجوی آیکن/),
+         'خانه'
+      )
+      await user.click(await screen.findByRole('button', { name: 'home' }))
+      expect(changed).toHaveBeenCalledWith('lucide:home')
       const emptyIcon = render(<ContentIcon name="none" />)
       expect(emptyIcon.container.querySelector('svg')).toBeNull()
    })

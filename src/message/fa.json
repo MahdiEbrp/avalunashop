@@ -3866,5 +3866,29 @@
       "textLine73": " (",
       "textLine74": ") "
     }
+  },
+  "iconBrowser": {
+    "title": "انتخاب آیکن",
+    "searchPlaceholder": "جستجوی آیکن… مثلاً قلب یا heart",
+    "tabLucide": "آیکن‌های آماده",
+    "tabCustom": "آیکن‌های من",
+    "tabUpload": "بارگذاری SVG",
+    "none": "بدون آیکن",
+    "recent": "اخیر",
+    "all": "همه",
+    "results": "{count} آیکن",
+    "noResults": "آیکنی پیدا نشد.",
+    "loadMore": "نمایش بیشتر",
+    "selected": "انتخاب‌شده",
+    "customEmpty": "هنوز آیکن سفارشی بارگذاری نکرده‌اید.",
+    "uploadHint": "فایل SVG حداکثر ۶۴ کیلوبایت؛ پیش از ذخیره، روی سرور ضدعفونی می‌شود (اسکریپت و ارجاع خارجی حذف می‌شود).",
+    "uploadName": "نام آیکن",
+    "uploadButton": "بارگذاری و انتخاب",
+    "uploading": "در حال بارگذاری…",
+    "uploadError": "بارگذاری ناموفق بود؛ فایل SVG معتبر انتخاب کنید.",
+    "deleteCustom": "حذف آیکن سفارشی",
+    "close": "بستن",
+    "choose": "انتخاب آیکن",
+    "current": "آیکن فعلی"
   }
 }
