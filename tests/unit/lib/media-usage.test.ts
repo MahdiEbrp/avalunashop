@@ -19,6 +19,9 @@ beforeEach(() => {
    prismaMock.brand.findMany.mockResolvedValue([])
    prismaMock.banner.findMany.mockResolvedValue([])
    prismaMock.blog.findMany.mockResolvedValue([])
+   prismaMock.author.findMany.mockResolvedValue([])
+   prismaMock.owner.findMany.mockResolvedValue([])
+   prismaMock.file.findMany.mockResolvedValue([])
    prismaMock.appSetting.findMany.mockResolvedValue([])
 })
 
@@ -94,7 +97,7 @@ describe('findMediaUsage', () => {
             kind: 'banner',
             id: 'banner-1',
             label: 'بنر',
-            href: '/admin/banners',
+            href: '/admin/banners/banner-1',
          },
       ])
       expect(usage.get('media-2')).toEqual([
@@ -102,9 +105,78 @@ describe('findMediaUsage', () => {
             kind: 'banner',
             id: 'banner-1',
             label: 'بنر',
-            href: '/admin/banners',
+            href: '/admin/banners/banner-1',
          },
       ])
       expect(prismaMock.product.findMany).toHaveBeenCalledTimes(1)
+   })
+})
+
+describe('findMediaUsage embedded and secondary references', () => {
+   it('finds blog-body, product-video, avatar, user-file and transformed-URL references', async () => {
+      prismaMock.product.findMany.mockResolvedValue([
+         {
+            id: 'product-9',
+            title: 'ویدیودار',
+            images: [],
+            videoUrl: asset.url,
+            description: null,
+         },
+      ])
+      prismaMock.blog.findMany.mockResolvedValue([
+         {
+            slug: 'post-9',
+            title: 'متن‌دار',
+            image: null,
+            content: `![عکس](${asset.url}) و ادامهٔ متن`,
+         },
+      ])
+      prismaMock.author.findMany.mockResolvedValue([
+         {
+            id: 'author-1',
+            name: 'نویسنده',
+            email: 'a@x.ir',
+            avatar: asset.url,
+         },
+      ])
+      prismaMock.owner.findMany.mockResolvedValue([
+         { id: 'owner-9', name: null, email: 'o@x.ir', avatar: asset.url },
+      ])
+      prismaMock.file.findMany.mockResolvedValue([
+         {
+            id: 'file-1',
+            userId: 'user-1',
+            url: asset.url,
+            user: { name: 'کاربر', email: null },
+         },
+      ])
+      prismaMock.appSetting.findMany.mockResolvedValue([
+         {
+            key: 'storefront-content',
+            label: 'محتوای فروشگاه',
+            // Cloudinary-style transformation: different URL, same public_id.
+            value: JSON.stringify({
+               hero: `<img src="https://res.cloudinary.com/demo/image/upload/w_800/${asset.pathname}">`,
+            }),
+         },
+      ])
+
+      const usage = await findMediaUsage(asset)
+
+      expect(usage.map(({ kind }) => kind)).toEqual([
+         'product',
+         'blog',
+         'author',
+         'owner',
+         'file',
+         'content',
+      ])
+      expect(usage).toContainEqual(
+         expect.objectContaining({
+            kind: 'blog',
+            label: 'متن‌دار',
+            href: '/admin/blogs/post-9',
+         })
+      )
    })
 })

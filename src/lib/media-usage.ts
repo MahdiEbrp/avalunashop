@@ -1,24 +1,20 @@
 import { UPLOAD_FOLDER } from '@/lib/media-url'
 import prisma from '@/lib/prisma'
 
-const PRODUCT = 'product' as const
-const VARIANT = 'variant' as const
-const CATEGORY = 'category' as const
-const BRAND = 'brand' as const
-const BLOG = 'blog' as const
-const SETTINGS_AWAITED_RETURN_T_6 = 6
-const CONTENT = 'content' as const
-const ADMIN_SETTINGS_CONTENT = '/admin/settings/content' as const
+export type MediaUsageKind =
+   | 'product'
+   | 'variant'
+   | 'category'
+   | 'brand'
+   | 'banner'
+   | 'blog'
+   | 'author'
+   | 'owner'
+   | 'file'
+   | 'content'
 
 export interface MediaUsage {
-   kind:
-      | 'product'
-      | 'variant'
-      | 'category'
-      | 'brand'
-      | 'banner'
-      | 'blog'
-      | 'content'
+   kind: MediaUsageKind
    id: string
    label: string
    href: string
@@ -51,41 +47,77 @@ function collectStrings(value: unknown, result: string[] = []): string[] {
    return result
 }
 
-function containsMediaUrl(
+/**
+ * Whether a free-form text/JSON value references one of the candidate assets.
+ * Matching is by substring, not equality: blog bodies and the storefront
+ * content document embed URLs inside markdown/HTML strings, and Cloudinary
+ * transformations rewrite the URL while keeping the public_id (`pathname`)
+ * inside it. Either needle is enough to call the file used — a false
+ * positive only makes hard-delete ask for one more confirmation, while a
+ * false negative would silently break a live page.
+ */
+function referencesAsset(
    value: string | null,
-   candidates: Set<string>
+   needles: readonly string[]
 ): boolean {
    if (!value?.includes(UPLOAD_FOLDER)) return false
    let decoded: unknown = value
    try {
       decoded = JSON.parse(value) as unknown
    } catch {
-      // Some content settings are plain strings containing an image URL.
+      // Plain markdown/HTML text containing an image URL.
    }
-   return collectStrings(decoded).some((entry) =>
-      candidates.has(normalizeUrl(entry))
+   const haystacks = collectStrings(decoded)
+   return needles.some((needle) =>
+      haystacks.some((entry) => entry.includes(needle))
    )
 }
 
-function createUsageIndexes(assets: readonly MediaUsageAsset[]) {
+interface UsageIndex {
+   result: Map<string, MediaUsage[]>
+   /** Normalized URL -> asset ids (exact-field references). */
+   idsByUrl: Map<string, string[]>
+   /** Asset id -> substrings that prove a free-form reference. */
+   needlesById: Map<string, string[]>
+}
+
+function createUsageIndex(assets: readonly MediaUsageAsset[]): UsageIndex {
    const result = new Map<string, MediaUsage[]>(
       assets.map((asset) => [asset.id, []])
    )
-   const candidates = new Map<string, Set<string>>()
    const idsByUrl = new Map<string, string[]>()
+   const needlesById = new Map<string, string[]>()
    for (const asset of assets) {
       const normalized = normalizeUrl(asset.url)
-      candidates.set(asset.id, new Set([asset.url, normalized]))
       idsByUrl.set(normalized, [...(idsByUrl.get(normalized) ?? []), asset.id])
+      needlesById.set(asset.id, [normalized, asset.pathname])
    }
-   return { result, candidates, idsByUrl }
+   return { result, idsByUrl, needlesById }
 }
 
+/**
+ * Every table/field that can hold a media URL, in one parallel batch.
+ * Direct URL fields match exactly; free-form text (product description,
+ * blog body, content settings) is pre-filtered by the upload-folder marker
+ * so only rows that could reference an uploaded file are read.
+ */
 async function loadUsageRows(urls: string[]) {
    return Promise.all([
       prisma.product.findMany({
-         where: { images: { hasSome: urls } },
-         select: { id: true, title: true, images: true },
+         where: {
+            OR: [
+               { images: { hasSome: urls } },
+               { videoUrl: { in: urls } },
+               { description: { contains: UPLOAD_FOLDER } },
+            ],
+         },
+         select: {
+            id: true,
+            title: true,
+            images: true,
+            videoUrl: true,
+            description: true,
+         },
       }),
       prisma.productVariant.findMany({
          where: { image: { in: urls } },
@@ -111,8 +143,30 @@ async function loadUsageRows(urls: string[]) {
          select: { id: true, label: true, image: true, mobileImage: true },
       }),
       prisma.blog.findMany({
-         where: { image: { in: urls } },
-         select: { slug: true, title: true, image: true },
+         where: {
+            OR: [
+               { image: { in: urls } },
+               { content: { contains: UPLOAD_FOLDER } },
+            ],
+         },
+         select: { slug: true, title: true, image: true, content: true },
+      }),
+      prisma.author.findMany({
+         where: { avatar: { in: urls } },
+         select: { id: true, name: true, email: true, avatar: true },
+      }),
+      prisma.owner.findMany({
+         where: { avatar: { in: urls } },
+         select: { id: true, name: true, email: true, avatar: true },
+      }),
+      prisma.file.findMany({
+         where: { url: { in: urls } },
+         select: {
+            id: true,
+            userId: true,
+            url: true,
+            user: { select: { name: true, email: true } },
+         },
       }),
       prisma.appSetting.findMany({
          where: { value: { contains: UPLOAD_FOLDER } },
@@ -121,122 +175,126 @@ async function loadUsageRows(urls: string[]) {
    ])
 }
 
-function appendUsage(
-   result: Map<string, MediaUsage[]>,
-   idsByUrl: Map<string, string[]>,
-   url: string | null,
-   usage: MediaUsage
-) {
+type UsageRows = Awaited<ReturnType<typeof loadUsageRows>>
+
+function appendExact(index: UsageIndex, url: string | null, usage: MediaUsage) {
    if (!url) return
-   for (const id of idsByUrl.get(normalizeUrl(url)) ?? []) {
-      result.get(id)?.push(usage)
+   for (const id of index.idsByUrl.get(normalizeUrl(url)) ?? []) {
+      index.result.get(id)?.push(usage)
    }
 }
 
-function appendEntityUsage(
-   result: Map<string, MediaUsage[]>,
-   idsByUrl: Map<string, string[]>,
-   [products, variants, categories, brands, banners, blogs]: Awaited<
-      ReturnType<typeof loadUsageRows>
-   >
+function appendFreeForm(
+   index: UsageIndex,
+   value: string | null,
+   usage: MediaUsage
 ) {
+   if (!value) return
+   for (const [id, needles] of index.needlesById) {
+      if (referencesAsset(value, needles)) index.result.get(id)?.push(usage)
+   }
+}
+
+function appendUsageRows(index: UsageIndex, rows: UsageRows) {
+   const [
+      products,
+      variants,
+      categories,
+      brands,
+      banners,
+      blogs,
+      authors,
+      owners,
+      files,
+      settings,
+   ] = rows
+
    for (const row of products) {
-      for (const image of row.images) {
-         const formatAdminProductsLine149 = () => {
-            const formatted =
-               `/admin/products/${encodeURIComponent(row.id)}` as const
-            return formatted
-         }
-         appendUsage(result, idsByUrl, image, {
-            kind: PRODUCT,
-            id: row.id,
-            label: row.title,
-            href: formatAdminProductsLine149(),
-         })
+      const usage: MediaUsage = {
+         kind: 'product',
+         id: row.id,
+         label: row.title,
+         href: `/admin/products/${encodeURIComponent(row.id)}`,
       }
+      for (const image of row.images) appendExact(index, image, usage)
+      appendExact(index, row.videoUrl, usage)
+      appendFreeForm(index, row.description, usage)
    }
    for (const row of variants) {
-      const formatAdminProductsLine158 = () => {
-         const formatted =
-            `/admin/products/${encodeURIComponent(row.productId)}` as const
-         return formatted
-      }
-      appendUsage(result, idsByUrl, row.image, {
-         kind: VARIANT,
+      appendExact(index, row.image, {
+         kind: 'variant',
          id: row.id,
          label: row.product.title,
-         href: formatAdminProductsLine158(),
+         href: `/admin/products/${encodeURIComponent(row.productId)}`,
       })
    }
    for (const row of categories) {
-      const formatAdminCategoriesLine166 = () => {
-         const formatted =
-            `/admin/categories/${encodeURIComponent(row.id)}` as const
-         return formatted
-      }
-      appendUsage(result, idsByUrl, row.image, {
-         kind: CATEGORY,
+      appendExact(index, row.image, {
+         kind: 'category',
          id: row.id,
          label: row.title,
-         href: formatAdminCategoriesLine166(),
+         href: `/admin/categories/${encodeURIComponent(row.id)}`,
       })
    }
    for (const row of brands) {
-      const formatAdminBrandsLine174 = () => {
-         const formatted =
-            `/admin/brands/${encodeURIComponent(row.id)}` as const
-         return formatted
-      }
-      appendUsage(result, idsByUrl, row.logo, {
-         kind: BRAND,
+      appendExact(index, row.logo, {
+         kind: 'brand',
          id: row.id,
          label: row.title,
-         href: formatAdminBrandsLine174(),
+         href: `/admin/brands/${encodeURIComponent(row.id)}`,
       })
    }
    for (const row of banners) {
-      const usage = {
-         kind: 'banner' as const,
+      const usage: MediaUsage = {
+         kind: 'banner',
          id: row.id,
          label: row.label,
-         href: '/admin/banners',
+         href: `/admin/banners/${encodeURIComponent(row.id)}`,
       }
-      appendUsage(result, idsByUrl, row.image, usage)
-      appendUsage(result, idsByUrl, row.mobileImage, usage)
+      appendExact(index, row.image, usage)
+      appendExact(index, row.mobileImage, usage)
    }
    for (const row of blogs) {
-      const formatAdminBlogsLine192 = () => {
-         const formatted =
-            `/admin/blogs/${encodeURIComponent(row.slug)}` as const
-         return formatted
-      }
-      appendUsage(result, idsByUrl, row.image, {
-         kind: BLOG,
+      const usage: MediaUsage = {
+         kind: 'blog',
          id: row.slug,
          label: row.title,
-         href: formatAdminBlogsLine192(),
+         href: `/admin/blogs/${encodeURIComponent(row.slug)}`,
+      }
+      appendExact(index, row.image, usage)
+      appendFreeForm(index, row.content, usage)
+   }
+   for (const row of authors) {
+      appendExact(index, row.avatar, {
+         kind: 'author',
+         id: row.id,
+         label: row.name ?? row.email,
+         href: '/admin/blogs',
       })
    }
-}
-
-function appendContentUsage(
-   result: Map<string, MediaUsage[]>,
-   candidates: Map<string, Set<string>>,
-   settings: Awaited<
-      ReturnType<typeof loadUsageRows>
-   >[typeof SETTINGS_AWAITED_RETURN_T_6]
-) {
+   for (const row of owners) {
+      appendExact(index, row.avatar, {
+         kind: 'owner',
+         id: row.id,
+         label: row.name ?? row.email,
+         href: `/admin/users/owners/${encodeURIComponent(row.id)}`,
+      })
+   }
+   for (const row of files) {
+      appendExact(index, row.url, {
+         kind: 'file',
+         id: row.id,
+         label: row.user.name ?? row.user.email ?? row.userId,
+         href: `/admin/users/${encodeURIComponent(row.userId)}`,
+      })
+   }
    for (const row of settings) {
-      if (!row.value) continue
-      for (const [id, values] of candidates) {
-         if (!containsMediaUrl(row.value, values)) continue
-         result.get(id)?.push({
-            kind: CONTENT,
-            id: row.key,
-            label: row.label ?? row.key,
-            href: ADMIN_SETTINGS_CONTENT,
-         })
-      }
+      appendFreeForm(index, row.value, {
+         kind: 'content',
+         id: row.key,
+         label: row.label ?? row.key,
+         href: '/admin/settings/content',
+      })
    }
 }
 
@@ -260,18 +318,12 @@ function deduplicateUsage(result: Map<string, MediaUsage[]>) {
 export async function findMediaUsageForAssets(
    assets: readonly MediaUsageAsset[]
 ): Promise<Map<string, MediaUsage[]>> {
-   const indexes = createUsageIndexes(assets)
-   if (assets.length === 0) return indexes.result
+   const index = createUsageIndex(assets)
+   if (assets.length === 0) return index.result
 
    const urls = [...new Set(assets.map(({ url }) => url))]
-   const rows = await loadUsageRows(urls)
-   appendEntityUsage(indexes.result, indexes.idsByUrl, rows)
-   appendContentUsage(
-      indexes.result,
-      indexes.candidates,
-      rows[SETTINGS_AWAITED_RETURN_T_6]
-   )
-   return deduplicateUsage(indexes.result)
+   appendUsageRows(index, await loadUsageRows(urls))
+   return deduplicateUsage(index.result)
 }
 
 export async function findMediaUsage(

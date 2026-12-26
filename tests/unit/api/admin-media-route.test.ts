@@ -71,6 +71,7 @@ describe('GET /api/admin/media', () => {
 
    it('reads paged assets from the DB and preserves the MediaPicker response shape', async () => {
       prismaMock.mediaAsset.findMany.mockResolvedValue([asset])
+      prismaMock.mediaAsset.count.mockResolvedValue(1)
 
       const response = await GET(
          get(ADMIN, 'http://localhost/api/admin/media?source=blob')
@@ -79,6 +80,8 @@ describe('GET /api/admin/media', () => {
       expect(response.status).toBe(200)
       await expect(response.json()).resolves.toEqual({
          source: 'blob',
+         sources: [],
+         total: 1,
          assets: [
             {
                id: 'media-1',
@@ -93,6 +96,8 @@ describe('GET /api/admin/media', () => {
                height: null,
                uploadedAt: '2026-01-01T00:00:00.000Z',
                size: 1200,
+               deletedAt: null,
+               usage: [],
                usageCount: 0,
             },
          ],
@@ -175,5 +180,92 @@ describe('GET /api/admin/media', () => {
       await expect(response.json()).resolves.toEqual({
          message: 'MEDIA_LIBRARY_UNAVAILABLE',
       })
+   })
+})
+
+describe('GET /api/admin/media explorer completeness', () => {
+   it('lists every provider and type with source=all&type=all, even unconfigured', async () => {
+      prismaMock.mediaAsset.findMany.mockResolvedValue([asset])
+      prismaMock.mediaAsset.count.mockResolvedValue(1)
+
+      const response = await GET(
+         get(ADMIN, 'http://localhost/api/admin/media?source=all&type=all')
+      )
+
+      expect(response.status).toBe(200)
+      const body = await response.json()
+      expect(body.sources).toEqual([])
+      expect(body.assets).toHaveLength(1)
+      expect(prismaMock.mediaAsset.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({ where: { deletedAt: null } })
+      )
+   })
+
+   it('includes soft-deleted files only when asked', async () => {
+      await GET(
+         get(
+            ADMIN,
+            'http://localhost/api/admin/media?source=all&type=all&deleted=include'
+         )
+      )
+      expect(prismaMock.mediaAsset.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({ where: {} })
+      )
+   })
+
+   it('scans past a full batch of used files to fill an unused page', async () => {
+      const used = Array.from({ length: 200 }, (_, index) => ({
+         ...asset,
+         id: `used-${index}`,
+         url: `https://store1.public.blob.vercel-storage.com/avalunashop/used-${index}.png`,
+         pathname: `avalunashop/used-${index}.png`,
+         name: `used-${index}.png`,
+      }))
+      const free = { ...asset, id: 'free-1', name: 'free.png' }
+      prismaMock.mediaAsset.findMany
+         .mockResolvedValueOnce(used)
+         .mockResolvedValueOnce([free])
+      prismaMock.mediaAsset.count.mockResolvedValue(201)
+      prismaMock.product.findMany.mockResolvedValueOnce([
+         { id: 'p1', title: 'محصول', images: used.map((row) => row.url) },
+      ])
+
+      const response = await GET(
+         get(
+            ADMIN,
+            'http://localhost/api/admin/media?source=all&type=all&usage=unused'
+         )
+      )
+
+      expect(response.status).toBe(200)
+      const body = await response.json()
+      expect(body.assets.map((row: { id: string }) => row.id)).toEqual([
+         'free-1',
+      ])
+      expect(body.nextCursor).toBeNull()
+      expect(body.total).toBe(1)
+      expect(prismaMock.mediaAsset.findMany).toHaveBeenCalledTimes(2)
+   })
+
+   it('returns usage chips with admin links on each row', async () => {
+      prismaMock.mediaAsset.findMany.mockResolvedValue([asset])
+      prismaMock.blog.findMany.mockResolvedValue([
+         { slug: 'post-1', title: 'نوشته', image: asset.url, content: null },
+      ])
+
+      const response = await GET(
+         get(ADMIN, 'http://localhost/api/admin/media?source=all&type=all')
+      )
+
+      const body = await response.json()
+      expect(body.assets[0].usage).toEqual([
+         {
+            kind: 'blog',
+            id: 'post-1',
+            label: 'نوشته',
+            href: '/admin/blogs/post-1',
+         },
+      ])
+      expect(body.assets[0].usageCount).toBe(1)
    })
 })

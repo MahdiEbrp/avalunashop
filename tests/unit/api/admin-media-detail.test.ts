@@ -58,7 +58,7 @@ describe('/api/admin/media/[id]', () => {
          usage: [],
       })
       expect(prismaMock.mediaAsset.findFirst).toHaveBeenCalledWith({
-         where: { id: asset.id, deletedAt: null },
+         where: { id: asset.id },
       })
    })
 

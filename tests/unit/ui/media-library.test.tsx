@@ -18,6 +18,10 @@ const asset = {
    uploadedAt: '2026-01-01T00:00:00.000Z',
    size: 1024,
    usageCount: 1,
+   usage: [
+      { kind: 'product', id: 'p1', label: 'کالا', href: '/admin/products/p1' },
+   ],
+   deletedAt: null,
 }
 
 afterEach(() => {
@@ -31,11 +35,14 @@ describe('media library', () => {
          if (typeof input === 'string') url = input
          else if (input instanceof URL) url = input.href
          else url = input.url
-         if (url === '/api/admin/media')
-            return Promise.resolve(Response.json({ sources: ['blob'] }))
          if (url.startsWith('/api/admin/media?'))
             return Promise.resolve(
-               Response.json({ assets: [asset], nextCursor: null })
+               Response.json({
+                  assets: [asset],
+                  nextCursor: null,
+                  sources: ['blob'],
+                  total: 1,
+               })
             )
          if (url === '/api/admin/media/media-1')
             return Promise.resolve(
@@ -63,6 +70,9 @@ describe('media library', () => {
          screen.queryByRole('checkbox', { name: 'انتخاب test.png' })
       ).toBeNull()
       expect(screen.queryByRole('button', { name: 'حذف نرم رسانه' })).toBeNull()
+      expect(
+         screen.queryByRole('button', { name: 'حذف سخت از سرویس' })
+      ).toBeNull()
       const user = userEvent.setup()
       const detailsButton = screen.getByRole('button', {
          name: 'جزئیات test.png',
@@ -72,10 +82,13 @@ describe('media library', () => {
          await screen.findByRole('dialog', { name: 'جزئیات رسانه' })
       ).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'بستن' })).toHaveFocus()
-      expect(screen.getByRole('link', { name: /کالا/ })).toHaveAttribute(
-         'href',
-         '/admin/products/p1'
-      )
+      const dialog = screen.getByRole('dialog', { name: 'جزئیات رسانه' })
+      expect(
+         within(dialog).getByRole('link', { name: /کالا/ })
+      ).toHaveAttribute('href', '/admin/products/p1')
+      expect(
+         screen.getAllByRole('link', { name: /محصول: کالا/ }).length
+      ).toBeGreaterThanOrEqual(1)
       expect(screen.getByLabelText('متن جایگزین')).toBeDisabled()
       expect(fetchMock).toHaveBeenCalledWith('/api/admin/media/media-1', {
          cache: 'no-store',
@@ -90,13 +103,14 @@ describe('media library', () => {
    })
 
    it('allows an editor to move a selection but does not offer delete without delete permission', async () => {
-      const fetchMock = vi.fn((url: string) =>
+      const fetchMock = vi.fn((_url: string) =>
          Promise.resolve(
-            Response.json(
-               url === '/api/admin/media'
-                  ? { sources: ['blob'] }
-                  : { assets: [asset], nextCursor: null }
-            )
+            Response.json({
+               assets: [asset],
+               nextCursor: null,
+               sources: ['blob'],
+               total: 1,
+            })
          )
       )
       vi.stubGlobal('fetch', fetchMock)
@@ -110,17 +124,18 @@ describe('media library', () => {
          screen.getByRole('button', { name: 'انتقال به پوشهٔ انتخاب‌شده' })
       ).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'حذف نرم' })).toBeNull()
-      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
    })
 
    it('offers a clear action when filters hide all files', async () => {
-      const fetchMock = vi.fn((url: string) =>
+      const fetchMock = vi.fn((_url: string) =>
          Promise.resolve(
-            Response.json(
-               url === '/api/admin/media'
-                  ? { sources: ['blob'] }
-                  : { assets: [], nextCursor: null }
-            )
+            Response.json({
+               assets: [],
+               nextCursor: null,
+               sources: ['blob'],
+               total: 0,
+            })
          )
       )
       vi.stubGlobal('fetch', fetchMock)
@@ -133,7 +148,10 @@ describe('media library', () => {
       ).toBeEnabled()
       await userEvent
          .setup()
-         .click(screen.getByRole('checkbox', { name: 'فقط استفاده‌نشده' }))
+         .selectOptions(
+            screen.getByRole('combobox', { name: 'وضعیت استفاده' }),
+            'unused'
+         )
       expect(
          await screen.findByRole('button', { name: 'پاک‌کردن فیلترها' })
       ).toBeInTheDocument()
@@ -146,8 +164,8 @@ describe('media library', () => {
          ).toBeNull()
       })
       expect(
-         screen.getByRole('checkbox', { name: 'فقط استفاده‌نشده' })
-      ).not.toBeChecked()
+         screen.getByRole('combobox', { name: 'وضعیت استفاده' })
+      ).toHaveValue('')
    })
 
    it('discards an earlier provider response after changing sources', async () => {
@@ -156,11 +174,7 @@ describe('media library', () => {
          finishBlob = resolve
       })
       const fetchMock = vi.fn((url: string) => {
-         if (url === '/api/admin/media')
-            return Promise.resolve(
-               Response.json({ sources: ['blob', 'cloudinary'] })
-            )
-         if (url.includes('source=blob')) return blobResponse
+         if (url.includes('source=all')) return blobResponse
          if (url.includes('source=cloudinary'))
             return Promise.resolve(
                Response.json({
@@ -181,7 +195,7 @@ describe('media library', () => {
       render(<MediaLibrary canWrite canDelete />)
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalledWith(
-            expect.stringContaining('source=blob'),
+            expect.stringContaining('source=all'),
             { cache: 'no-store' }
          )
       })
@@ -195,7 +209,14 @@ describe('media library', () => {
          await screen.findByRole('button', { name: 'جزئیات cloud.png' })
       ).toBeInTheDocument()
       await act(async () => {
-         finishBlob(Response.json({ assets: [asset], nextCursor: null }))
+         finishBlob(
+            Response.json({
+               assets: [asset],
+               nextCursor: null,
+               sources: ['blob', 'cloudinary'],
+               total: 1,
+            })
+         )
          await blobResponse
       })
       expect(
@@ -216,10 +237,6 @@ describe('media library', () => {
       }
       let registered = false
       const fetchMock = vi.fn((url: string, init?: RequestInit) => {
-         if (url === '/api/admin/media')
-            return Promise.resolve(
-               Response.json({ sources: ['blob', 'cloudinary'] })
-            )
          if (url === '/api/admin/uploads/sources')
             return Promise.resolve(
                Response.json({ blob: true, cloudinary: true })
@@ -233,9 +250,18 @@ describe('media library', () => {
                Response.json({
                   assets: registered ? [cloud] : [],
                   nextCursor: null,
+                  sources: ['blob', 'cloudinary'],
+                  total: registered ? 1 : 0,
                })
             )
-         return Promise.resolve(Response.json({ assets: [], nextCursor: null }))
+         return Promise.resolve(
+            Response.json({
+               assets: [],
+               nextCursor: null,
+               sources: ['blob', 'cloudinary'],
+               total: 0,
+            })
+         )
       })
       vi.stubGlobal('fetch', fetchMock)
       render(<MediaLibrary canWrite canDelete />)
@@ -283,28 +309,33 @@ describe('media library', () => {
          failPrevious = reject
       })
       const fetchMock = vi.fn((url: string) => {
-         if (url === '/api/admin/media')
-            return Promise.resolve(Response.json({ sources: ['blob'] }))
-         if (url.includes('unused=1')) return previous
+         if (url.includes('usage=unused')) return previous
          return Promise.resolve(
-            Response.json({ assets: [asset], nextCursor: null })
+            Response.json({
+               assets: [asset],
+               nextCursor: null,
+               sources: ['blob'],
+               total: 1,
+            })
          )
       })
       vi.stubGlobal('fetch', fetchMock)
       render(<MediaLibrary canWrite canDelete />)
       const user = userEvent.setup()
       await screen.findByRole('button', { name: 'جزئیات test.png' })
-      await user.click(
-         screen.getByRole('checkbox', { name: 'فقط استفاده‌نشده' })
+      await user.selectOptions(
+         screen.getByRole('combobox', { name: 'وضعیت استفاده' }),
+         'unused'
       )
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalledWith(
-            expect.stringContaining('unused=1'),
+            expect.stringContaining('usage=unused'),
             { cache: 'no-store' }
          )
       })
-      await user.click(
-         screen.getByRole('checkbox', { name: 'فقط استفاده‌نشده' })
+      await user.selectOptions(
+         screen.getByRole('combobox', { name: 'وضعیت استفاده' }),
+         ''
       )
       expect(
          await screen.findByRole('button', { name: 'جزئیات test.png' })
@@ -326,8 +357,6 @@ describe('media library', () => {
       })
       const other = { ...asset, id: 'media-2', name: 'other.png' }
       const fetchMock = vi.fn((url: string) => {
-         if (url === '/api/admin/media')
-            return Promise.resolve(Response.json({ sources: ['blob'] }))
          if (url.includes('/api/admin/media?'))
             return Promise.resolve(
                Response.json({ assets: [asset, other], nextCursor: null })
@@ -358,13 +387,14 @@ describe('media library', () => {
    })
 
    it('clears hidden selections when filters change', async () => {
-      const fetchMock = vi.fn((url: string) =>
+      const fetchMock = vi.fn((_url: string) =>
          Promise.resolve(
-            Response.json(
-               url === '/api/admin/media'
-                  ? { sources: ['blob'] }
-                  : { assets: [asset], nextCursor: null }
-            )
+            Response.json({
+               assets: [asset],
+               nextCursor: null,
+               sources: ['blob'],
+               total: 1,
+            })
          )
       )
       vi.stubGlobal('fetch', fetchMock)
@@ -376,8 +406,9 @@ describe('media library', () => {
       expect(
          screen.getByRole('button', { name: 'حذف نرم' })
       ).toBeInTheDocument()
-      await user.click(
-         screen.getByRole('checkbox', { name: 'فقط استفاده‌نشده' })
+      await user.selectOptions(
+         screen.getByRole('combobox', { name: 'وضعیت استفاده' }),
+         'unused'
       )
       expect(screen.queryByRole('button', { name: 'حذف نرم' })).toBeNull()
       expect(screen.queryByText('1 مورد انتخاب شده')).toBeNull()
@@ -389,10 +420,10 @@ describe('media library', () => {
 
    it('confirms bulk deletion in the app dialog before making the request', async () => {
       const fetchMock = vi.fn((url: string) => {
-         if (url === '/api/admin/media')
-            return Promise.resolve(Response.json({ sources: ['blob'] }))
          if (url.startsWith('/api/admin/media?'))
-            return Promise.resolve(Response.json({ assets: [asset], nextCursor: null }))
+            return Promise.resolve(
+               Response.json({ assets: [asset], nextCursor: null })
+            )
          if (url === '/api/admin/media/bulk')
             return Promise.resolve(Response.json({}))
          return Promise.reject(new Error(`Unexpected request: ${url}`))
@@ -400,15 +431,27 @@ describe('media library', () => {
       vi.stubGlobal('fetch', fetchMock)
       render(<MediaLibrary canWrite canDelete />)
       const user = userEvent.setup()
-      await user.click(await screen.findByRole('checkbox', { name: 'انتخاب test.png' }))
+      await user.click(
+         await screen.findByRole('checkbox', { name: 'انتخاب test.png' })
+      )
       await user.click(screen.getByRole('button', { name: 'حذف نرم' }))
-      expect(fetchMock).not.toHaveBeenCalledWith('/api/admin/media/bulk', expect.anything())
+      expect(fetchMock).not.toHaveBeenCalledWith(
+         '/api/admin/media/bulk',
+         expect.anything()
+      )
       const dialog = screen.getByRole('dialog')
       expect(dialog).toHaveTextContent('حذف نرم 1 رسانه انجام شود؟')
       await user.click(within(dialog).getByRole('button', { name: 'انصراف' }))
-      expect(fetchMock).not.toHaveBeenCalledWith('/api/admin/media/bulk', expect.anything())
+      expect(fetchMock).not.toHaveBeenCalledWith(
+         '/api/admin/media/bulk',
+         expect.anything()
+      )
       await user.click(screen.getByRole('button', { name: 'حذف نرم' }))
-      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'حذف نرم' }))
+      await user.click(
+         within(screen.getByRole('dialog')).getByRole('button', {
+            name: 'حذف نرم',
+         })
+      )
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalledWith(
             '/api/admin/media/bulk',
@@ -425,8 +468,82 @@ describe('media library', () => {
       render(<MediaLibrary canWrite={false} canDelete={false} />)
       await waitFor(() =>
          expect(
-            screen.getByText('دریافت منابع رسانه ناموفق بود.')
+            screen.getByText('بارگذاری کتابخانه رسانه ناموفق بود.')
          ).toBeInTheDocument()
       )
+   })
+
+   it('hard-deletes an in-use file only after the explicit checkbox', async () => {
+      const blogAsset = {
+         ...asset,
+         usage: [
+            {
+               kind: 'blog',
+               id: 'post-1',
+               label: 'نوشتهٔ یک',
+               href: '/admin/blogs/post-1',
+            },
+         ],
+      }
+      const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+         if (url.startsWith('/api/admin/media?'))
+            return Promise.resolve(
+               Response.json({
+                  assets: [blogAsset],
+                  nextCursor: null,
+                  sources: ['blob'],
+                  total: 1,
+               })
+            )
+         if (url === '/api/admin/media/media-1')
+            return Promise.resolve(
+               Response.json({ asset: blogAsset, usage: blogAsset.usage })
+            )
+         if (url.includes('mode=hard') && init?.method === 'DELETE')
+            return Promise.resolve(
+               Response.json({ hardDeleted: true, providerStatus: 'deleted' })
+            )
+         return Promise.reject(new Error(`Unexpected request: ${url}`))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      render(<MediaLibrary canWrite canDelete />)
+      const user = userEvent.setup()
+      await user.click(
+         await screen.findByRole('button', { name: 'جزئیات test.png' })
+      )
+      await user.click(
+         await screen.findByRole('button', { name: 'حذف سخت از سرویس' })
+      )
+      const dialog = screen.getByRole('dialog', {
+         name: /حذف سخت «test.png»/,
+      })
+      expect(
+         within(dialog).getByRole('link', { name: /وبلاگ: نوشتهٔ یک/ })
+      ).toHaveAttribute('href', '/admin/blogs/post-1')
+      const confirm = within(dialog).getByRole('button', { name: 'حذف سخت' })
+      expect(confirm).toBeDisabled()
+      expect(fetchMock).not.toHaveBeenCalledWith(
+         expect.stringContaining('mode=hard'),
+         expect.anything()
+      )
+      await user.click(
+         within(dialog).getByRole('checkbox', {
+            name: 'با وجود استفاده حذف شود',
+         })
+      )
+      expect(confirm).toBeEnabled()
+      await user.click(confirm)
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledWith(
+            '/api/admin/media/media-1?mode=hard&confirmInUse=1',
+            { method: 'DELETE' }
+         )
+      })
+      expect(
+         await screen.findByText('فایل برای همیشه از سرویس حذف شد.')
+      ).toBeInTheDocument()
+      expect(
+         screen.queryByRole('button', { name: 'جزئیات test.png' })
+      ).toBeNull()
    })
 })
