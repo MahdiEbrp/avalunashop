@@ -1041,10 +1041,13 @@ model File {
 }
 
 model Blog {
-  slug          String    @id
-  title         String
-  image         String
-  description   String
+  slug  String @id
+  title String
+  /// Cover and excerpt are publish requirements, not draft ones: a
+  /// draft must be saveable before either exists. The publish gate
+  /// (blog-schema) enforces them when isPublished is true.
+  image       String?
+  description String?
   content       String?   @db.Text
   isPublished   Boolean   @default(true)
   publishedAt   DateTime?

@@ -8,7 +8,7 @@ const BLOG_PATH_PREFIX = '/blog/'
 
 export interface BlogPost {
    title: string
-   image: string
+   image: string | null
    slug: string
    /* Prisma `User.name` is nullable; the card already renders `author?.name`. */
    author?: { name: string | null } | null
@@ -22,14 +22,16 @@ export function BlogPostCard({ post }: Readonly<{ post: BlogPost }>) {
       <Link href={`${BLOG_PATH_PREFIX}${slug}`}>
          <Card className="h-full">
             <CardHeader className="p-0">
-               <div className="relative h-60 w-full">
-                  <Image
-                     className="rounded-t-lg object-cover"
-                     src={image}
-                     alt={t('imageAlt')}
-                     fill
-                     sizes="(min-width: 1000px) 30vw, 50vw"
-                  />
+               <div className="relative h-60 w-full bg-muted">
+                  {image ? (
+                     <Image
+                        className="rounded-t-lg object-cover"
+                        src={image}
+                        alt={t('imageAlt')}
+                        fill
+                        sizes="(min-width: 1000px) 30vw, 50vw"
+                     />
+                  ) : null}
                </div>
             </CardHeader>
             <CardContent className="grid gap-4 p-4">

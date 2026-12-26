@@ -64,6 +64,27 @@ describe('blog input and publication helpers', () => {
       expect(blogPatchSchema.safeParse({ title: 'عنوان' }).success).toBe(true)
    })
 
+   it('lets a draft omit cover, excerpt and body but gates publishing', () => {
+      const draft = blogInputSchema.safeParse({
+         ...validBlog,
+         image: '',
+         description: '',
+         content: '',
+         isPublished: false,
+      })
+      expect(draft.success).toBe(true)
+      if (draft.success)
+         expect(draft.data).toMatchObject({
+            image: null,
+            description: null,
+            content: null,
+         })
+      for (const missing of ['image', 'description', 'content'] as const)
+         expect(
+            blogInputSchema.safeParse({ ...validBlog, [missing]: '' }).success
+         ).toBe(false)
+   })
+
    it('converts optional publication timestamps and labels drafts, scheduled, and live posts', () => {
       const instant = '2030-01-02T03:04:05.000Z'
       expect(toBlogWriteData({ publishedAt: instant })).toEqual({
@@ -220,6 +241,22 @@ describe('admin blog item API', () => {
       )
       prismaMock.blog.update.mockRejectedValueOnce(new Error('database down'))
       await expectStatus(blogPATCH(json({ title: 'x' }, ADMIN), route()), 500)
+   })
+
+   it('refuses to publish a coverless draft by flipping isPublished', async () => {
+      owner()
+      prismaMock.blog.findUnique.mockResolvedValue({
+         slug: validBlog.slug,
+         image: null,
+         description: 'خلاصه',
+         content: '# متن',
+         isPublished: false,
+      })
+      await expectStatus(
+         blogPATCH(json({ isPublished: true }, ADMIN), route()),
+         400
+      )
+      expect(prismaMock.blog.update).not.toHaveBeenCalled()
    })
 
    it('rejects invalid patches and deletes with cache invalidation', async () => {

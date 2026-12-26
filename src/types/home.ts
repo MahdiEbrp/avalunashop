@@ -93,8 +93,8 @@ export interface BrandItem {
 export interface MagArticle {
    slug: string
    title: string
-   image: string
-   description: string
+   image: string | null
+   description: string | null
    /** ISO-8601 publication date; formatted with `fa-IR` in the component. */
    publishedAt: string
    href: string

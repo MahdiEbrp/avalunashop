@@ -1,4 +1,8 @@
-import { blogPatchSchema, toBlogWriteData } from '@/lib/admin/blog-schema'
+import {
+   blogPatchSchema,
+   blogPublishViolations,
+   toBlogWriteData,
+} from '@/lib/admin/blog-schema'
 import { isUniqueConflict, revalidateBlogPaths } from '@/lib/admin/blog-utils'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
@@ -38,6 +42,15 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
          return NextResponse.json(
             { message: CODE_BLOG_NOT_FOUND },
             { status: 404 }
+         )
+      /* Publishing is gated on the resulting post, not the patch alone:
+         a draft saved without a cover must not become published by a
+         patch that only flips isPublished. */
+      const resulting = { ...existing, ...input }
+      if (resulting.isPublished && blogPublishViolations(resulting).length > 0)
+         return NextResponse.json(
+            { message: CODE_INVALID_BLOG },
+            { status: 400 }
          )
       const updated = await prisma.blog.update({
          where: { slug },

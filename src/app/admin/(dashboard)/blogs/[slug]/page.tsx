@@ -40,8 +40,8 @@ export default async function EditBlogPage({
             initial={{
                slug: post.slug,
                title: post.title,
-               image: post.image,
-               description: post.description,
+               image: post.image ?? '',
+               description: post.description ?? '',
                content: post.content ?? '',
                categories: post.categories,
                keywords: post.keywords,
