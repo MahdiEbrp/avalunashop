@@ -59,8 +59,10 @@ beforeEach(() => {
    vi.clearAllMocks()
    consumeAll.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 })
    hashPassword.mockResolvedValue('HASHED_A')
-   verifyPassword.mockImplementation((plain: string) =>
-      Promise.resolve(plain === 'old-password-1234')
+   verifyPassword.mockImplementation((storedHash: string, plain: string) =>
+      Promise.resolve(
+         storedHash === 'argon2id$old' && plain === 'old-password-1234'
+      )
    )
    revoke.mockResolvedValue(null)
    account('argon2id$old')
@@ -172,9 +174,10 @@ describe('change password', () => {
    })
 
    it('refuses a new password identical to the current one', async () => {
-      verifyPassword.mockImplementation((plain: string) =>
+      verifyPassword.mockImplementation((storedHash: string, plain: string) =>
          Promise.resolve(
-            plain === 'old-password-1234' || plain === 'new-password-5678'
+            storedHash === 'argon2id$old' &&
+               (plain === 'old-password-1234' || plain === 'new-password-5678')
          )
       )
 
@@ -209,6 +212,16 @@ describe('change password', () => {
       const response = await POST(json(body(), ADMIN))
 
       expect(response.status).toBe(200)
+      expect(verifyPassword).toHaveBeenNthCalledWith(
+         1,
+         'argon2id$old',
+         'old-password-1234'
+      )
+      expect(verifyPassword).toHaveBeenNthCalledWith(
+         2,
+         'argon2id$old',
+         'new-password-5678'
+      )
       expect(tx.user.update).toHaveBeenCalledWith(
          expect.objectContaining({
             data: expect.objectContaining({

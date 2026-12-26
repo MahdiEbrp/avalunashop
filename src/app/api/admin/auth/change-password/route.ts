@@ -117,8 +117,8 @@ async function POSTImpl(req: Request) {
             caller that skipped the field, and the empty string is what
             `verifyPassword` already treats as wrong without throwing. */
          const valid = await verifyPassword(
-            input.currentPassword ?? '',
-            account.passwordHash
+            account.passwordHash,
+            input.currentPassword ?? ''
          )
          if (!valid)
             return getErrorResponse(
@@ -130,8 +130,8 @@ async function POSTImpl(req: Request) {
             worth refusing: the UI offered this because the operator thinks it
             changed. */
          const same = await verifyPassword(
-            input.newPassword,
-            account.passwordHash
+            account.passwordHash,
+            input.newPassword
          )
          if (same)
             return getErrorResponse(
