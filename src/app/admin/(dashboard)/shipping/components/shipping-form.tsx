@@ -5,16 +5,15 @@ import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
 import { SelectField } from '@/components/ui/select-field'
-import { cities, provinces } from '@/lib/geography'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
-import { parseAllowedCities } from '@/lib/shipping'
-import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import messages from '@/message/fa.json'
 import { createTranslator, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
+
+import { CoveragePicker, splitLegacyAllowedCities } from './coverage-picker'
 
 const PERSIAN_LOCALE = 'fa' as const
 const ADMIN_SHIPPING = 'adminShipping' as const
@@ -29,7 +28,6 @@ const ERR_CARRIER_UNAVAILABLE = 'errCarrierUnavailable' as const
 const SAVING = 'saving' as const
 const SAVE_CHANGES = 'saveChanges' as const
 const ADD_METHOD = 'addMethod' as const
-const VALUE_ = ', ' as const
 const FREE_ABOVE = 'FreeAbove' as const
 const API_ADMIN_SHIPPING_METHODS = '/api/admin/shipping-methods' as const
 const HTTP_PATCH_METHOD = 'PATCH' as const
@@ -40,14 +38,6 @@ const ADMIN_SHIPPING_2 = '/admin/shipping' as const
 const FREE = 'Free' as const
 const CANCEL = 'cancel' as const
 
-const RUNTIME_MESSAGE_NAMESPACE =
-   'hardcodeMigration.app_admin_dashboard_shipping_components_shipping_form' as const
-const runtimeT = createTranslator({
-   locale: PERSIAN_SEGMENTER_LOCALE,
-   messages,
-   namespace: RUNTIME_MESSAGE_NAMESPACE,
-})
-
 interface Draft {
    code: string
    title: string
@@ -56,7 +46,7 @@ interface Draft {
    amount: string
    freeAbove: string
    sortOrder: string
-   allowedCities: string
+   legacyAllowedCities: string[]
    allowedProvinceIds: string[]
    allowedCityIds: string[]
 }
@@ -103,7 +93,7 @@ const emptyDraft: Draft = {
    amount: '0',
    freeAbove: '',
    sortOrder: '0',
-   allowedCities: '',
+   legacyAllowedCities: [],
    allowedProvinceIds: [],
    allowedCityIds: [],
 }
@@ -145,9 +135,17 @@ export function ShippingForm({
                     ? ''
                     : String(initialData.freeAbove),
               sortOrder: String(initialData.sortOrder),
-              allowedCities: initialData.allowedCities.join(VALUE_),
-              allowedProvinceIds: initialData.allowedProvinceIds ?? [],
-              allowedCityIds: initialData.allowedCityIds ?? [],
+              ...(() => {
+                 const split = splitLegacyAllowedCities(
+                    initialData.allowedCities,
+                    initialData.allowedCityIds ?? []
+                 )
+                 return {
+                    legacyAllowedCities: split.legacyCities,
+                    allowedProvinceIds: initialData.allowedProvinceIds ?? [],
+                    allowedCityIds: split.cityIds,
+                 }
+              })(),
            }
          : emptyDraft
    )
@@ -168,7 +166,7 @@ export function ShippingForm({
          freeAbove: draft.type === FREE_ABOVE ? Number(draft.freeAbove) : null,
          sortOrder: Number(draft.sortOrder || 0),
          ...(editingId ? {} : { isActive: true }),
-         allowedCities: parseAllowedCities(draft.allowedCities),
+         allowedCities: draft.legacyAllowedCities,
          allowedProvinceIds: draft.allowedProvinceIds,
          allowedCityIds: draft.allowedCityIds,
       }
@@ -312,71 +310,18 @@ export function ShippingForm({
                      }}
                   />
                </label>
-               <label className="grid gap-2">
-                  {runtimeT('textLine279')}
-                  <SelectField
-                     multiple
-                     className={inputClass}
-                     value={draft.allowedProvinceIds}
-                     onChange={(event) => {
-                        setDraft({
-                           ...draft,
-                           allowedProvinceIds: Array.from(
-                              event.target.selectedOptions,
-                              (option) => option.value
-                           ),
-                        })
-                     }}
-                  >
-                     {provinces.map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                           {entry.name}
-                        </option>
-                     ))}
-                  </SelectField>
-               </label>
-               <label className="grid gap-2">
-                  {runtimeT('textLine302')}
-                  <SelectField
-                     multiple
-                     className={inputClass}
-                     value={draft.allowedCityIds}
-                     onChange={(event) => {
-                        setDraft({
-                           ...draft,
-                           allowedCityIds: Array.from(
-                              event.target.selectedOptions,
-                              (option) => option.value
-                           ),
-                        })
-                     }}
-                  >
-                     {cities.map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                           {
-                              provinces.find((p) => p.id === entry.provinceId)
-                                 ?.name
-                           }{' '}
-                           {runtimeT('textLine323')}
-                           {entry.name}
-                        </option>
-                     ))}
-                  </SelectField>
-               </label>
-               <label className="space-y-1 text-sm sm:col-span-2">
-                  <span>{t('allowedCitiesLabel')}</span>
-                  <ControlInput
-                     className={inputClass}
-                     value={draft.allowedCities}
-                     onChange={(event) => {
-                        setDraft({
-                           ...draft,
-                           allowedCities: event.target.value,
-                        })
-                     }}
-                     placeholder={t('allowedCitiesPlaceholder')}
-                  />
-               </label>
+               <CoveragePicker
+                  provinceIds={draft.allowedProvinceIds}
+                  cityIds={draft.allowedCityIds}
+                  legacyCities={draft.legacyAllowedCities}
+                  onChange={(next) => { setDraft({
+                        ...draft,
+                        allowedProvinceIds: next.provinceIds,
+                        allowedCityIds: next.cityIds,
+                        legacyAllowedCities: next.legacyCities,
+                     }); }
+                  }
+               />
                <label className="space-y-1 text-sm sm:col-span-2">
                   <span>{t('descriptionLabel')}</span>
                   <ControlInput
