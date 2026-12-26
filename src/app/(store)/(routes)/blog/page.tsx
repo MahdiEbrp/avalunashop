@@ -33,7 +33,7 @@ export default async function Index({
       getTranslations(MESSAGE_NAMESPACE.blog),
       prisma.blog.findMany({
          where: publicationFilter,
-         include: { author: { select: { name: true } } },
+         include: { author: { select: { name: true, avatar: true } } },
          orderBy: [{ createdAt: SORT_DESCENDING }, { slug: SORT_ASCENDING }],
          skip: (page - 1) * pageSize,
          take: pageSize + 1,

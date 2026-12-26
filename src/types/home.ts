@@ -98,6 +98,10 @@ export interface MagArticle {
    /** ISO-8601 publication date; formatted with `fa-IR` in the component. */
    publishedAt: string
    href: string
+   authorName?: string | null
+   category?: string | null
+   keywords?: string[]
+   readingMinutes?: number
 }
 
 /** Config of the SEO text block under the fold. */

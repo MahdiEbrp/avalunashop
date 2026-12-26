@@ -145,13 +145,24 @@ describe('blog card', () => {
                image: '/p.png',
                slug: 'post',
                author: { name: 'Ada' },
+               description: 'Excerpt text',
+               categories: ['راهنمای خرید'],
+               keywords: ['جوراب', 'زمستان'],
+               content: 'word '.repeat(250),
+               publishedAt: new Date('2026-12-26'),
             }}
          />
       )
 
       expect(screen.getByText('Post')).toBeInTheDocument()
       expect(screen.getByText('Ada')).toBeInTheDocument()
-      expect(screen.getByRole('link')).toHaveAttribute('href', '/blog/post')
+      expect(screen.getByText('Excerpt text')).toBeInTheDocument()
+      expect(screen.getByText('راهنمای خرید')).toBeInTheDocument()
+      expect(screen.getByText('#جوراب')).toBeInTheDocument()
+      expect(screen.getByText(/دقیقه مطالعه/)).toBeInTheDocument()
+      const readMore = screen.getByRole('link', { name: /ادامه مطلب/ })
+      expect(readMore).toHaveAttribute('href', '/blog/post')
+      expect(readMore.className).toContain('min-h-11')
    })
 })
 

@@ -134,6 +134,11 @@ export default async function Index() {
                image: true,
                description: true,
                createdAt: true,
+               publishedAt: true,
+               categories: true,
+               keywords: true,
+               content: true,
+               author: { select: { name: true } },
             },
          }),
       ])
@@ -231,8 +236,17 @@ export default async function Index() {
          title: post.title,
          image: post.image,
          description: post.description,
-         publishedAt: post.createdAt.toISOString(),
+         publishedAt: (post.publishedAt ?? post.createdAt).toISOString(),
          href: formatBlogPostSlug(),
+         authorName: post.author?.name ?? null,
+         category: post.categories?.[0] ?? null,
+         keywords: post.keywords ?? [],
+         readingMinutes: Math.max(
+            1,
+            Math.ceil(
+               (post.content ?? '').split(/\s+/).filter(Boolean).length / 200
+            )
+         ),
       }
    })
 
