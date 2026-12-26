@@ -212,7 +212,7 @@ async function PATCHImpl(
             REAUTH_PASSWORD_REQUIRED_2
          )
       }
-      const trusted = await verifyPassword(input.password, account.passwordHash)
+      const trusted = await verifyPassword(account.passwordHash, input.password)
       if (!trusted)
          return getErrorResponse(HTTP_FORBIDDEN_STATUS, REAUTH_FAILED_2)
 

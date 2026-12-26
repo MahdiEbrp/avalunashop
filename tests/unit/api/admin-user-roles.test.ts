@@ -57,7 +57,9 @@ beforeEach(() => {
    silenceConsole()
    vi.clearAllMocks()
    consumeAll.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 })
-   verifyPassword.mockResolvedValue(true)
+   verifyPassword.mockImplementation((storedHash: string, plain: string) =>
+      Promise.resolve(storedHash === 'HASHED_B' && plain === 'correct')
+   )
    revoke.mockResolvedValue(null)
    targetRoles = ['support']
    actorRoles = ['owner']
@@ -196,6 +198,7 @@ describe('changing roles', () => {
       })
 
       expect(response.status).toBe(200)
+      expect(verifyPassword).toHaveBeenCalledWith('HASHED_B', 'correct')
       expect(tx.userRole.deleteMany).toHaveBeenCalledWith({
          where: { userId: 'u-target' },
       })
