@@ -94,7 +94,7 @@ export function NumericFacets({
    }
 
    return (
-      <div className="flex flex-wrap items-end gap-4">
+      <div className="flex flex-col gap-5">
          {facets.map((facet) => {
             const value = draft[facet.key]
             const formatLine86 = () => {
@@ -147,14 +147,14 @@ export function NumericFacets({
             return (
                <form
                   key={facet.definitionId}
-                  className="flex flex-wrap items-end gap-2"
+                  className="flex flex-col gap-2"
                   onSubmit={(event) => {
                      event.preventDefault()
                      applyOne(facet)
                   }}
                >
-                  <div className="flex flex-col gap-1">
-                     <span className="text-sm font-medium">
+                  <div className="flex flex-col gap-1.5">
+                     <span className="text-sm font-semibold">
                         {facet.name}
                         {facet.unit ? (
                            <span className="ms-1 text-xs font-normal text-muted-foreground">
@@ -164,7 +164,7 @@ export function NumericFacets({
                            </span>
                         ) : null}
                      </span>
-                     <div className="flex items-center gap-1">
+                     <div className="flex items-center gap-1.5">
                         <label className="sr-only" htmlFor={formatMinLine104()}>
                            {labels.min}
                         </label>
@@ -172,7 +172,7 @@ export function NumericFacets({
                            id={formatMinLine108()}
                            inputMode="decimal"
                            dir="ltr"
-                           className="h-9 w-24 rounded-md border border-border bg-background px-2 text-sm"
+                           className="h-10 min-w-0 flex-1 rounded-xl bg-secondary px-3 text-sm tabular-nums outline-none transition-colors placeholder:text-muted-foreground focus:bg-accent"
                            placeholder={String(facet.bounds.min)}
                            aria-describedby={formatBoundsLine113()}
                            aria-label={formatLabelsMinFacetNameLine114()}
@@ -198,7 +198,7 @@ export function NumericFacets({
                            id={formatMaxLine132()}
                            inputMode="decimal"
                            dir="ltr"
-                           className="h-9 w-24 rounded-md border border-border bg-background px-2 text-sm"
+                           className="h-10 min-w-0 flex-1 rounded-xl bg-secondary px-3 text-sm tabular-nums outline-none transition-colors placeholder:text-muted-foreground focus:bg-accent"
                            placeholder={String(facet.bounds.max)}
                            aria-describedby={formatBoundsLine137()}
                            aria-label={formatLabelsMaxFacetNameLine138()}
@@ -222,8 +222,8 @@ export function NumericFacets({
                   </div>
                   <Button
                      type="submit"
-                     variant="outline"
-                     className="cursor-pointer px-3"
+                     variant="secondary"
+                     className="min-h-10 w-full cursor-pointer"
                   >
                      {labels.apply}
                   </Button>

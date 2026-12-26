@@ -59,7 +59,7 @@ function VariantAxisRow({ axis }: Readonly<{ axis: CardVariantAxis }>) {
             <span
                key={entry.value}
                className={cn(
-                  'inline-flex shrink-0 items-center gap-1 rounded-md bg-secondary px-1.5 py-0.5 text-2xs font-medium leading-4 text-secondary-foreground',
+                  'inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-2xs font-medium leading-4 text-secondary-foreground',
                   !entry.available &&
                      'text-muted-foreground line-through opacity-70'
                )}
@@ -75,7 +75,7 @@ function VariantAxisRow({ axis }: Readonly<{ axis: CardVariantAxis }>) {
             </span>
          ))}
          {overflow > 0 ? (
-            <span className="shrink-0 rounded-md bg-secondary px-1.5 py-0.5 text-2xs font-medium leading-4 text-muted-foreground">
+            <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-2xs font-medium leading-4 text-muted-foreground">
                {cardT('moreValues', { count: faDigits.format(overflow) })}
             </span>
          ) : null}
@@ -150,8 +150,15 @@ function StockLine({
          </span>
       )
    }
+   let dotClass = 'bg-success'
+   if (!inStock) dotClass = 'bg-muted-foreground/50'
+   else if (product.stock <= LOW_STOCK_THRESHOLD) dotClass = 'bg-crimson'
    return (
-      <span className="flex min-h-4 items-center text-2xs font-semibold">
+      <span className="flex min-h-4 items-center gap-1.5 text-2xs font-semibold">
+         <span
+            aria-hidden="true"
+            className={cn('h-1.5 w-1.5 shrink-0 rounded-full', dotClass)}
+         />
          {content}
       </span>
    )
@@ -203,13 +210,13 @@ export function ProductCard({
    return (
       <div
          className={cn(
-            'group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow duration-200 hover:shadow-lift',
+            'group relative flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-card transition duration-200 hover:border-foreground/15 motion-safe:hover:-translate-y-0.5 hover:shadow-lift',
             className
          )}
       >
          <Link
             href={pdpHref}
-            className="relative block aspect-4/3 overflow-hidden bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="relative block aspect-4/3 overflow-hidden bg-surface-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             aria-label={product.title}
          >
             {image ? (
@@ -218,7 +225,10 @@ export function ProductCard({
                   alt={product.title}
                   fill
                   sizes="(min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, (min-width: 640px) 25vw, 50vw"
-                  className="object-contain p-1 transition-transform duration-300 motion-safe:group-hover:scale-105"
+                  className={cn(
+                     'object-contain p-3 transition duration-500 motion-safe:group-hover:scale-105',
+                     !inStock && 'opacity-60 saturate-50'
+                  )}
                   priority={eager}
                />
             ) : (
@@ -247,7 +257,7 @@ export function ProductCard({
             />
          </div>
 
-         <div className="flex flex-1 flex-col gap-0.5 p-2">
+         <div className="flex flex-1 flex-col gap-1 p-3">
             <span className="flex min-h-4 items-center justify-between gap-1">
                <BrandCategoryLine product={product} />
                {product.rating && product.rating.count > 0 ? (
@@ -261,7 +271,7 @@ export function ProductCard({
 
             <Link
                href={pdpHref}
-               className="line-clamp-2 min-h-8 text-xs font-medium leading-4 text-card-foreground transition-colors hover:text-digikala md:text-sm"
+               className="line-clamp-2 min-h-8 text-xs font-semibold leading-4 text-card-foreground transition-colors hover:text-digikala md:min-h-10 md:text-sm md:leading-5"
             >
                {product.title}
             </Link>
@@ -284,7 +294,7 @@ export function ProductCard({
                ) : null}
             </span>
 
-            <div className="mt-auto flex flex-col gap-1 pt-0.5">
+            <div className="mt-auto flex flex-col gap-1.5 border-t border-border/70 pt-2">
                <span className="flex min-h-8 items-end justify-between gap-1">
                   <StockLine
                      product={product}

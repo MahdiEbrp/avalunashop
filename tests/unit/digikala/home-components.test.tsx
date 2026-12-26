@@ -8,6 +8,7 @@ import { ProductCarouselSection } from '@/components/home/product-carousel-secti
 import { PromoBannerGrid } from '@/components/home/promo-banner-grid'
 import { SeoTextBlock } from '@/components/home/seo-text-block'
 import { ShortcutIcons } from '@/components/home/shortcut-icons'
+import { TrustBenefits } from '@/components/home/trust-benefits'
 import { ProductCard } from '@/components/product/product-card'
 import { Carousel } from '@/components/ui/carousel'
 import { render, screen } from '@testing-library/react'
@@ -326,6 +327,135 @@ describe('shared product cards and carousel', () => {
       await user.click(screen.getByRole('button', { name: 'بعدی' }))
       expect(emblaState.scrollPrev).toHaveBeenCalled()
       expect(emblaState.scrollNext).toHaveBeenCalled()
+   })
+})
+
+describe('landing trust strip and section subtitles', () => {
+   it('links each standing promise to the policy page that backs it', () => {
+      render(<TrustBenefits />)
+
+      expect(
+         screen.getByRole('region', { name: 'مزیت‌های خرید از آوالونا شاپ' })
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('link', { name: /ضمانت اصالت کالا/ })
+      ).toHaveAttribute('href', '/terms')
+      expect(
+         screen.getByRole('link', { name: /۷ روز مهلت تست و مرجوعی/ })
+      ).toHaveAttribute('href', '/returns')
+      expect(
+         screen.getByRole('link', { name: /ارسال سریع به سراسر کشور/ })
+      ).toHaveAttribute('href', '/shipping')
+      expect(
+         screen.getByRole('link', { name: /پرداخت امن و مطمئن/ })
+      ).toHaveAttribute('href', '/faq')
+   })
+
+   it('renders admin trust marks, external ones in a new tab', () => {
+      render(
+         <TrustBenefits
+            marks={[
+               {
+                  id: 'enamad',
+                  label: 'نماد اعتماد',
+                  href: 'https://example.com/enamad',
+                  image: '/enamad.png',
+               },
+               {
+                  id: 'internal',
+                  label: 'درباره ما',
+                  href: '/about',
+                  image: '/about.png',
+               },
+            ]}
+         />
+      )
+
+      const external = screen.getByRole('link', { name: /نماد اعتماد/ })
+      expect(external).toHaveAttribute('target', '_blank')
+      expect(external).toHaveAttribute('rel', 'noopener noreferrer')
+      expect(
+         screen.getByRole('link', { name: /درباره ما/ })
+      ).not.toHaveAttribute('target')
+   })
+
+   it('shows admin subtitles on category, brand and magazine sections', () => {
+      render(
+         <>
+            <CategoryGrid
+               categories={[
+                  {
+                     id: 'c1',
+                     title: 'Shoes',
+                     href: '/products',
+                     productCount: 2,
+                  },
+               ]}
+               title="Categories"
+               subtitle="Pick a shelf"
+               countLabel="{count} item"
+            />
+            <BrandStrip
+               brands={[
+                  { id: 'b1', title: 'Acme', logo: null, href: '/products' },
+               ]}
+               title="Brands"
+               subtitle="Labels we carry"
+               ariaLabel="Brands rail"
+            />
+            <MagSection
+               articles={[
+                  {
+                     slug: 'one',
+                     title: 'Article one',
+                     image: null,
+                     description: 'Lead',
+                     publishedAt: '2026-01-01',
+                     href: '/blog/one',
+                  },
+               ]}
+               title="Magazine"
+               subtitle="Style notes"
+               ariaLabel="Magazine rail"
+            />
+         </>
+      )
+
+      expect(screen.getByText('Pick a shelf')).toBeInTheDocument()
+      expect(screen.getByText('Labels we carry')).toBeInTheDocument()
+      expect(screen.getByText('Style notes')).toBeInTheDocument()
+   })
+
+   it('shows the offers subtitle only when no countdown line replaces it', () => {
+      const { rerender } = render(
+         <AmazingOffersSection
+            offers={[offer('a', 100, 20, '/a.png')]}
+            title="Offers"
+            subtitle="Hand-picked discounts"
+            endsInLabel="Ends soon"
+            seeAllHref="/products"
+            seeAllLabel="See all"
+            soldLabel="sold"
+         />
+      )
+      expect(screen.getByText('Hand-picked discounts')).toBeInTheDocument()
+
+      rerender(
+         <AmazingOffersSection
+            offers={[offer('a', 100, 20, '/a.png')]}
+            endsAt={new Date(Date.now() + 60_000).toISOString()}
+            title="Offers"
+            subtitle="Hand-picked discounts"
+            endsInLabel="Ends soon"
+            seeAllHref="/products"
+            seeAllLabel="See all"
+            soldLabel="sold"
+         />
+      )
+      expect(
+         screen.queryByText('Hand-picked discounts')
+      ).not.toBeInTheDocument()
+      expect(screen.getAllByText('Ends soon').length).toBeGreaterThan(0)
    })
 })
 

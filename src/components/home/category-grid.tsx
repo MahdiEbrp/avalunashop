@@ -15,6 +15,7 @@ const faCount = new Intl.NumberFormat(STORE_LOCALE)
 export function CategoryGrid({
    categories,
    title,
+   subtitle,
    actionLabel,
    actionHref,
    countLabel,
@@ -22,6 +23,7 @@ export function CategoryGrid({
 }: Readonly<{
    categories: CategoryTile[]
    title: string
+   subtitle?: string
    actionLabel?: string
    actionHref?: string
    /** e.g. "{count} محصول" — `{count}` is replaced with a fa-IR number. */
@@ -35,10 +37,11 @@ export function CategoryGrid({
       <section aria-label={title} className={className}>
          <SectionHeader
             title={title}
+            subtitle={subtitle}
             actionLabel={actionLabel}
             actionHref={actionHref}
          />
-         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-6">
+         <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-3 lg:grid-cols-6 lg:gap-4">
             {categories.map((category) => (
                <Link
                   key={category.id}
@@ -50,23 +53,23 @@ export function CategoryGrid({
                         faCount.format(category.productCount)
                      ),
                   })}
-                  className="group flex flex-col items-center gap-2 rounded-2xl border border-border bg-card min-w-0 p-2 text-center transition sm:p-3 motion-safe:hover:-translate-y-0.5 hover:border-digikala/40 hover:shadow-md"
+                  className="group flex min-w-0 flex-col items-center gap-2.5 rounded-3xl border border-border bg-secondary/60 p-3 text-center transition motion-safe:hover:-translate-y-0.5 hover:border-digikala/40 hover:bg-card hover:shadow-lift md:p-4"
                >
                   <span
                      aria-hidden="true"
-                     className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-secondary text-xl font-black text-primary md:h-20 md:w-20"
+                     className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-card text-xl font-black text-primary shadow-card ring-1 ring-border transition group-hover:ring-digikala/40 md:h-24 md:w-24"
                   >
                      <CategoryArtwork
                         image={category.image}
                         iconName={category.iconName}
                         label={category.title}
-                        sizes="(min-width: 768px) 80px, 64px"
+                        sizes="(min-width: 768px) 96px, 64px"
                      />
                   </span>
-                  <span className="line-clamp-2 min-h-8 text-2xs font-semibold leading-4 text-foreground md:text-xs">
+                  <span className="line-clamp-2 min-h-10 text-xs font-bold leading-5 text-foreground md:text-sm">
                      {category.title}
                   </span>
-                  <span className="text-xs tabular-nums text-muted-foreground">
+                  <span className="rounded-full bg-digikala-soft px-2.5 py-0.5 text-2xs font-bold tabular-nums text-brand-foreground">
                      {countLabel.replace(
                         COUNT_PLACEHOLDER,
                         faCount.format(category.productCount)

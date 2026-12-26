@@ -5,10 +5,8 @@ import {
 } from '@/lib/facet-display'
 import { toggleFacetValue } from '@/lib/product-filters'
 import type { AttributeFacet } from '@/lib/product-filters'
-import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
-import hardcodeMessages from '@/message/fa.json'
-import { createTranslator as createRuntimeTranslator } from 'next-intl'
+import { ChevronDownIcon, ListFilterIcon, XIcon } from 'lucide-react'
 import Link from 'next/link'
 import type { CSSProperties } from 'react'
 
@@ -18,14 +16,6 @@ const COMMA_SEPARATOR = ',' as const
 const TRUE = 'true' as const
 const BOOLEAN_2 = 'BOOLEAN' as const
 const PERSIAN_REGION_LOCALE = 'fa-IR' as const
-
-const RUNTIME_MESSAGE_NAMESPACE =
-   'hardcodeMigration.app_store_routes_products_components_attribute_facets' as const
-const runtimeT = createRuntimeTranslator({
-   locale: PERSIAN_SEGMENTER_LOCALE,
-   messages: hardcodeMessages,
-   namespace: RUNTIME_MESSAGE_NAMESPACE,
-})
 
 /**
  * Faceted specification filters for the products listing (رنگ, حافظه, …).
@@ -108,13 +98,22 @@ export function AttributeFacets({
       return formatted
    }
    return (
-      <section aria-label={labels.title} className="mb-5 space-y-3">
+      <section
+         aria-label={labels.title}
+         className="mt-5 space-y-3 border-t border-border pt-5"
+      >
          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold">{labels.title}</h2>
+            <h2 className="flex items-center gap-2 text-sm font-bold">
+               <ListFilterIcon
+                  className="h-4 w-4 text-muted-foreground"
+                  aria-hidden="true"
+               />
+               {labels.title}
+            </h2>
             {hasActive ? (
                <Link
                   href={baseQuery ? formatProductsLine100() : PRODUCTS}
-                  className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                  className="inline-flex min-h-8 items-center rounded-full px-2.5 text-xs font-semibold text-digikala transition-colors hover:bg-digikala-soft"
                >
                   {labels.clear}
                </Link>
@@ -144,12 +143,13 @@ export function AttributeFacets({
                         <Link
                            href={chip.removeHref}
                            aria-label={formatLabelsRemoveChipLabelLine120()}
-                           className="inline-flex h-7 items-center gap-1 rounded-full border border-primary bg-primary px-2.5 text-xs text-primary-foreground"
+                           className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-primary py-1 pe-2.5 ps-3.5 text-xs font-medium text-primary-foreground shadow-card transition-colors hover:bg-primary/90"
                         >
                            {chip.label}
-                           <span aria-hidden="true">
-                              {runtimeT('textLine110')}
-                           </span>
+                           <XIcon
+                              className="h-3.5 w-3.5 opacity-70"
+                              aria-hidden="true"
+                           />
                         </Link>
                      </li>
                   )
@@ -167,21 +167,19 @@ export function AttributeFacets({
                   <details
                      key={facet.definitionId}
                      open
-                     className="group border-b border-border py-2 last:border-b-0"
+                     className="group border-b border-border py-1 last:border-b-0 last:pb-0"
                   >
-                     <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium">
+                     <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-1 text-sm font-semibold transition-colors hover:text-digikala">
                         {facet.name}
                         {/* The collapse arrow, drawn rather than an icon pack:
                            one triangle is not worth a dependency. */}
-                        <span
+                        <ChevronDownIcon
                            aria-hidden="true"
-                           className="text-xs text-muted-foreground transition-transform group-open:rotate-180"
-                        >
-                           {runtimeT('textLine136')}
-                        </span>
+                           className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                        />
                      </summary>
 
-                     <div className="mt-2 flex flex-wrap items-center gap-2">
+                     <div className="mb-2 mt-1 flex flex-wrap items-center gap-1.5">
                         {values.map((value) => {
                            const booleanLabel =
                               value.value === TRUE ? labels.yes : labels.no
@@ -196,10 +194,10 @@ export function AttributeFacets({
                                  href={facetHref(facet.key, value.value)}
                                  aria-pressed={value.active}
                                  className={cn(
-                                    'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors',
+                                    'inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors',
                                     value.active
-                                       ? 'border-primary bg-primary text-primary-foreground'
-                                       : 'border-border bg-background hover:bg-muted'
+                                       ? 'bg-primary font-semibold text-primary-foreground shadow-card hover:bg-primary/90'
+                                       : 'bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground'
                                  )}
                               >
                                  {value.hex ? (
@@ -216,9 +214,9 @@ export function AttributeFacets({
                                  <span>{label}</span>
                                  <span
                                     className={cn(
-                                       'text-xs',
+                                       'text-2xs tabular-nums',
                                        value.active
-                                          ? undefined
+                                          ? 'opacity-80'
                                           : 'text-muted-foreground'
                                     )}
                                  >
@@ -233,7 +231,7 @@ export function AttributeFacets({
                         {canExpand ? (
                            <Link
                               href={expandHref(facet.key, !expanded)}
-                              className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                              className="inline-flex min-h-9 items-center rounded-full px-2.5 text-xs font-semibold text-digikala transition-colors hover:bg-digikala-soft"
                            >
                               {expanded ? labels.less : labels.more}
                            </Link>

@@ -10,11 +10,13 @@ import Link from 'next/link'
 export function BrandStrip({
    brands,
    title,
+   subtitle,
    ariaLabel,
    className,
 }: Readonly<{
    brands: BrandItem[]
    title: string
+   subtitle?: string
    ariaLabel: string
    className?: string
 }>) {
@@ -22,33 +24,35 @@ export function BrandStrip({
 
    return (
       <section aria-label={ariaLabel} className={className}>
-         <SectionHeader title={title} />
-         <div className="flex gap-3 overflow-x-auto pb-2 md:flex-wrap md:overflow-visible">
+         <SectionHeader title={title} subtitle={subtitle} />
+         <div className="scrollbar-none -mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-2 sm:-mx-5 sm:px-5 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
             {brands.map((brand) => (
                <Link
                   key={brand.id}
                   href={brand.href}
-                  className="group flex h-24 w-28 shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-border bg-card p-2 text-center transition hover:border-digikala/40 hover:shadow-sm md:h-28 md:w-36"
+                  className="group flex h-28 w-32 shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-3xl border border-border bg-card p-3 text-center shadow-card transition motion-safe:hover:-translate-y-0.5 hover:border-digikala/40 hover:shadow-lift md:h-32 md:w-40"
                >
                   {brand.logo ? (
-                     <span className="relative block h-12 w-20 md:h-14 md:w-24">
-                        <Image
-                           src={brand.logo}
-                           alt=""
-                           fill
-                           sizes="96px"
-                           className="object-contain"
-                        />
+                     <span className="block h-14 w-24 rounded-2xl bg-white px-2 py-1.5 md:h-16 md:w-28">
+                        <span className="relative block h-full w-full">
+                           <Image
+                              src={brand.logo}
+                              alt=""
+                              fill
+                              sizes="112px"
+                              className="object-contain"
+                           />
+                        </span>
                      </span>
                   ) : (
                      <span
                         aria-hidden="true"
-                        className="flex h-12 w-12 items-center justify-center rounded-xl bg-secondary text-lg font-black text-muted-foreground transition group-hover:text-digikala"
+                        className="flex h-14 w-14 items-center justify-center rounded-2xl bg-digikala-soft text-xl font-black text-brand-foreground"
                      >
                         {brand.title.trim().slice(0, 1)}
                      </span>
                   )}
-                  <span className="max-w-24 truncate text-xs font-medium text-muted-foreground">
+                  <span className="max-w-28 truncate text-xs font-bold text-foreground md:text-sm">
                      {brand.title}
                   </span>
                </Link>

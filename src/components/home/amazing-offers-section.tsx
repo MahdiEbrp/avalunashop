@@ -31,6 +31,7 @@ export function AmazingOffersSection({
    offers,
    endsAt,
    title,
+   subtitle,
    endsInLabel,
    seeAllHref,
    seeAllLabel,
@@ -40,6 +41,8 @@ export function AmazingOffersSection({
    offers: AmazingOffer[]
    endsAt?: string
    title: string
+   /** Admin section description; shown when there is no countdown line. */
+   subtitle?: string
    endsInLabel: string
    seeAllHref: string
    seeAllLabel: string
@@ -50,30 +53,34 @@ export function AmazingOffersSection({
    const cardT = useTranslations(MESSAGE_NAMESPACE.productCard)
    if (offers.length === 0) return null
 
+   /* The countdown line wins the slot under the title; the admin subtitle
+      only shows when no real campaign deadline is running. */
+   const headerNote = endsAt ? endsInLabel : subtitle
+
    return (
       <section
          id="amazing-offers"
          aria-label={title}
          className={cn(
-            'overflow-hidden rounded-2xl bg-offer-gradient p-3 shadow-md md:rounded-3xl md:p-5',
+            'overflow-hidden rounded-3xl bg-offer-gradient p-4 shadow-lift ring-1 ring-border md:p-6',
             className
          )}
       >
-         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
+         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 px-1 md:mb-5">
             <div className="flex items-center gap-3">
                <span
                   aria-hidden="true"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white"
+                  className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white shadow-card"
                >
-                  <ZapIcon className="h-6 w-6 fill-warning text-warning" />
+                  <ZapIcon className="h-6 w-6 fill-digikala text-digikala" />
                </span>
                <div>
-                  <h2 className="text-base font-black text-white md:text-xl">
+                  <h2 className="text-lg font-black leading-7 text-white md:text-2xl md:leading-9">
                      {title}
                   </h2>
-                  {endsAt ? (
-                     <p className="text-xs font-medium text-white/85">
-                        {endsInLabel}
+                  {headerNote ? (
+                     <p className="max-w-xl text-xs leading-6 text-white md:text-sm">
+                        {headerNote}
                      </p>
                   ) : null}
                </div>
@@ -87,7 +94,7 @@ export function AmazingOffersSection({
             </div>
             <Link
                href={seeAllHref}
-               className="rounded-lg bg-white/15 px-3 py-2 text-2xs font-bold text-white transition hover:bg-white/25 md:text-xs"
+               className="inline-flex min-h-11 items-center rounded-full bg-white px-4 text-xs font-black text-brand-ink shadow-card transition hover:bg-white/90 md:text-sm"
             >
                {seeAllLabel}
             </Link>
@@ -104,7 +111,7 @@ export function AmazingOffersSection({
 
          <Carousel
             ariaLabel={title}
-            itemClassName="basis-5/12 sm:basis-1/4 lg:basis-1/5 xl:basis-1/6"
+            itemClassName="basis-2/5 sm:basis-1/4 lg:basis-1/5 xl:basis-1/6"
             previousLabel={t('carouselPrevious')}
             nextLabel={t('carouselNext')}
          >
@@ -117,9 +124,9 @@ export function AmazingOffersSection({
                   <Link
                      key={offer.id}
                      href={productPath(offer.id, offer.title)}
-                     className="flex h-full flex-col gap-2 rounded-xl bg-card p-2 transition-transform motion-safe:hover:-translate-y-0.5"
+                     className="flex h-full flex-col gap-2 rounded-2xl bg-card p-2.5 shadow-card transition motion-safe:hover:-translate-y-0.5 hover:shadow-lift"
                   >
-                     <span className="relative block aspect-square overflow-hidden rounded-lg bg-secondary">
+                     <span className="relative block aspect-square overflow-hidden rounded-xl bg-secondary">
                         {offer.image ? (
                            <Image
                               src={offer.image}
@@ -146,7 +153,7 @@ export function AmazingOffersSection({
                            />
                         ) : null}
                      </span>
-                     <span className="line-clamp-2 min-h-8 text-xs font-medium leading-4 text-foreground">
+                     <span className="line-clamp-2 min-h-10 text-xs font-semibold leading-5 text-foreground md:text-sm">
                         {offer.title}
                      </span>
                      <span className="min-h-4 text-2xs text-muted-foreground">
@@ -165,7 +172,7 @@ export function AmazingOffersSection({
                         />
                         <span className="flex items-center gap-1.5" dir="rtl">
                            <span
-                              className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary"
+                              className="h-2 flex-1 overflow-hidden rounded-full bg-digikala-soft"
                               role="progressbar"
                               aria-valuemin={0}
                               aria-valuemax={100}

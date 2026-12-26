@@ -28,6 +28,7 @@ const jalaliDate = new Intl.DateTimeFormat(STORE_LOCALE, {
 export function MagSection({
    articles,
    title,
+   subtitle,
    seeAllLabel,
    seeAllHref,
    ariaLabel,
@@ -35,6 +36,7 @@ export function MagSection({
 }: Readonly<{
    articles: MagArticle[]
    title: string
+   subtitle?: string
    seeAllLabel?: string
    seeAllHref?: string
    ariaLabel: string
@@ -47,15 +49,16 @@ export function MagSection({
       <section aria-label={ariaLabel} className={className}>
          <SectionHeader
             title={title}
+            subtitle={subtitle}
             actionLabel={seeAllLabel}
             actionHref={seeAllHref}
          />
-         <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+         <div className="grid gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-4">
             {articles.map((article, index) => (
                <article
                   key={article.slug}
                   className={cn(
-                     'group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition motion-safe:hover:-translate-y-0.5 hover:shadow-md',
+                     'group flex flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-card transition motion-safe:hover:-translate-y-0.5 hover:shadow-lift',
                      index === 0 && 'sm:col-span-2 sm:row-span-2 lg:col-span-2'
                   )}
                >
@@ -76,17 +79,17 @@ export function MagSection({
                                  ? ARTICLE_FEATURED_SIZES
                                  : ARTICLE_STANDARD_SIZES
                            }
-                           className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
+                           className="object-cover transition-transform duration-700 motion-safe:group-hover:scale-105"
                         />
                      ) : null}
                      {article.category ? (
-                        <span className="absolute start-3 top-3 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground shadow-sm">
+                        <span className="absolute start-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-brand-ink shadow-sm backdrop-blur">
                            {article.category}
                         </span>
                      ) : null}
                   </Link>
-                  <span className="flex flex-1 flex-col gap-1.5 p-3">
-                     <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                  <span className="flex flex-1 flex-col gap-2 p-4 md:p-5">
+                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs text-muted-foreground">
                         {article.authorName ? (
                            <span className="font-medium text-foreground">
                               {article.authorName}
@@ -115,16 +118,21 @@ export function MagSection({
                      </span>
                      <span
                         className={cn(
-                           'line-clamp-2 font-bold leading-6 text-foreground',
+                           'line-clamp-2 text-foreground',
                            index === 0
-                              ? 'text-sm md:text-base'
-                              : 'text-xs md:text-sm'
+                              ? 'text-base font-black leading-7 md:text-xl md:leading-9'
+                              : 'text-sm font-bold leading-6 md:text-base md:leading-7'
                         )}
                      >
                         {article.title}
                      </span>
                      {article.description ? (
-                        <span className="line-clamp-2 text-2xs leading-5 text-muted-foreground">
+                        <span
+                           className={cn(
+                              'text-xs leading-6 text-muted-foreground',
+                              index === 0 ? 'line-clamp-3' : 'line-clamp-2'
+                           )}
+                        >
                            {article.description}
                         </span>
                      ) : null}
@@ -142,7 +150,11 @@ export function MagSection({
                               ))}
                         </span>
                      ) : null}
-                     <Button asChild className="mt-auto min-h-11 w-full">
+                     <Button
+                        asChild
+                        variant="secondary"
+                        className="mt-auto min-h-11 w-full justify-between px-4"
+                     >
                         <Link href={article.href}>
                            {t('readMore')}
                            <ArrowLeftIcon aria-hidden="true" />

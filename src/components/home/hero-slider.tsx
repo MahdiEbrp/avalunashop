@@ -8,6 +8,7 @@ import type { HeroBanner } from '@/types/home'
 import Autoplay from 'embla-carousel-autoplay'
 import useEmblaCarousel from 'embla-carousel-react'
 import {
+   ArrowLeftIcon,
    ChevronLeftIcon,
    ChevronRightIcon,
    PauseIcon,
@@ -158,7 +159,7 @@ export function HeroSlider({
          ref={regionRef}
       >
          <div
-            className="overflow-hidden rounded-2xl md:rounded-3xl"
+            className="overflow-hidden rounded-3xl shadow-lift ring-1 ring-border"
             ref={emblaRef}
          >
             <div className="flex touch-pan-y">
@@ -167,7 +168,7 @@ export function HeroSlider({
                      key={banner.id}
                      href={banner.href}
                      aria-label={banner.label}
-                     className="relative block aspect-video min-h-36 min-w-0 shrink-0 grow-0 basis-full overflow-hidden bg-secondary sm:aspect-ultrawide md:min-h-64 lg:aspect-superwide"
+                     className="group relative block aspect-wide min-h-48 min-w-0 shrink-0 grow-0 basis-full overflow-hidden bg-secondary sm:aspect-ultrawide md:min-h-80 xl:aspect-superwide"
                   >
                      <BannerImage
                         image={banner.image}
@@ -176,24 +177,28 @@ export function HeroSlider({
                         altText={banner.altText}
                         eager={index === 0}
                         sizes="(min-width: 1536px) 1400px, 100vw"
-                        className="object-cover"
+                        className="object-cover transition-transform duration-700 motion-safe:group-hover:scale-105"
                      />
                      <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent"
                      />
-                     <span className="absolute inset-x-4 bottom-3 flex flex-col items-start gap-1.5 text-white drop-shadow md:inset-x-8 md:bottom-6">
-                        <span className="text-sm font-bold md:text-2xl">
+                     <span className="absolute inset-x-5 bottom-5 flex max-w-2xl flex-col items-start gap-2 text-white drop-shadow md:inset-x-10 md:bottom-9 md:gap-2.5">
+                        <span className="text-xl font-black leading-8 md:text-3xl md:leading-10">
                            {banner.label}
                         </span>
                         {banner.subtitle ? (
-                           <span className="max-w-xl text-xs leading-6 text-white/90 md:text-base">
+                           <span className="line-clamp-2 max-w-xl text-xs leading-6 text-white md:text-base md:leading-7">
                               {banner.subtitle}
                            </span>
                         ) : null}
                         {banner.ctaLabel ? (
-                           <span className="mt-1 inline-flex min-h-10 items-center rounded-xl bg-primary px-4 text-xs font-bold text-primary-foreground md:text-sm">
+                           <span className="mt-1.5 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-digikala px-5 text-xs font-black text-digikala-foreground shadow-lift transition group-hover:bg-crimson md:text-sm">
                               {banner.ctaLabel}
+                              <ArrowLeftIcon
+                                 className="h-4 w-4"
+                                 aria-hidden="true"
+                              />
                            </span>
                         ) : null}
                      </span>
@@ -212,7 +217,7 @@ export function HeroSlider({
                      onClick={() => {
                         setPaused((value) => !value)
                      }}
-                     className="absolute start-3 top-3 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white transition hover:bg-black/75"
+                     className="absolute start-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/75"
                   >
                      {rotating ? (
                         <PauseIcon className="h-5 w-5" aria-hidden="true" />
@@ -228,7 +233,7 @@ export function HeroSlider({
                      setPaused(true)
                      emblaApi?.scrollNext(reducedMotion)
                   }}
-                  className="absolute start-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white transition hover:bg-black/55 md:inline-flex"
+                  className="absolute start-4 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-lift backdrop-blur transition hover:text-digikala md:inline-flex"
                >
                   <ChevronRightIcon className="h-6 w-6" aria-hidden="true" />
                </ButtonBase>
@@ -239,11 +244,11 @@ export function HeroSlider({
                      setPaused(true)
                      emblaApi?.scrollPrev(reducedMotion)
                   }}
-                  className="absolute end-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white transition hover:bg-black/55 md:inline-flex"
+                  className="absolute end-4 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-lift backdrop-blur transition hover:text-digikala md:inline-flex"
                >
                   <ChevronLeftIcon className="h-6 w-6" aria-hidden="true" />
                </ButtonBase>
-               <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
+               <div className="absolute end-4 top-4 flex items-center gap-0.5 rounded-full bg-black/35 px-2 py-1 backdrop-blur">
                   {banners.map((banner, index) => {
                      const formatIndex1BannersLengthLine234 = () => {
                         const formatted =
@@ -259,11 +264,16 @@ export function HeroSlider({
                            onClick={() => {
                               scrollTo(index)
                            }}
-                           className={cn(
-                              'h-1.5 rounded-full bg-white/50 transition-all',
-                              selected === index ? 'w-6 bg-white' : 'w-1.5'
-                           )}
-                        />
+                           className="flex h-6 min-w-6 items-center justify-center rounded-full"
+                        >
+                           <span
+                              aria-hidden="true"
+                              className={cn(
+                                 'h-1.5 rounded-full bg-white/60 transition-all',
+                                 selected === index ? 'w-7 bg-white' : 'w-1.5'
+                              )}
+                           />
+                        </ButtonBase>
                      )
                   })}
                </div>
