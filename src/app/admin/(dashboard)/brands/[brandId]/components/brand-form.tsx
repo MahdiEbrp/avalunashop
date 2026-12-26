@@ -1,6 +1,7 @@
 'use client'
 
 import { AlertModal } from '@/components/admin/modals/alert-modal'
+import { AdminWizard } from '@/components/admin/shared/admin-wizard'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
@@ -15,6 +16,8 @@ import {
 } from '@/components/admin/ui/form'
 import { Input } from '@/components/admin/ui/input'
 import { Separator } from '@/components/admin/ui/separator'
+import { BrandMark } from '@/components/brand-mark'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import {
    FETCH_CACHE_NO_STORE,
    MESSAGE_NAMESPACE,
@@ -91,6 +94,12 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
          logo: '',
       },
    })
+
+   const wizardT = useTranslations(MESSAGE_NAMESPACE.adminWizard)
+   useUnsavedChangesGuard(
+      form.formState.isDirty && !loading,
+      commonT('unsavedChanges')
+   )
 
    const onSubmit = async (data: BrandFormValues) => {
       try {
@@ -182,74 +191,131 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                }}
                className="space-y-8 w-full"
             >
-               <div className="md:grid md:grid-cols-3 gap-8">
-                  <FormField
-                     control={form.control}
-                     name="title"
-                     render={({ field }) => (
-                        <FormItem>
-                           <FormLabel>{t('titleLabel')}</FormLabel>
-                           <FormControl>
-                              <Input
-                                 disabled={loading}
-                                 placeholder={t('colTitle')}
-                                 {...field}
+               <AdminWizard
+                  editMode={Boolean(initialData)}
+                  loading={loading}
+                  submitLabel={action}
+                  steps={[
+                     {
+                        id: 'basic',
+                        label: wizardT('basicInfo'),
+                        validate: () => form.trigger(['title', 'description']),
+                        hasError: Boolean(form.formState.errors.title),
+                        content: (
+                           <div className="grid gap-6 md:grid-cols-2">
+                              <FormField
+                                 control={form.control}
+                                 name="title"
+                                 render={({ field }) => (
+                                    <FormItem>
+                                       <FormLabel>{t('titleLabel')}</FormLabel>
+                                       <FormControl>
+                                          <Input
+                                             disabled={loading}
+                                             placeholder={t('colTitle')}
+                                             {...field}
+                                          />
+                                       </FormControl>
+                                       <FormDescription>
+                                          {t('titleHint')}
+                                       </FormDescription>
+                                       <FormMessage />
+                                    </FormItem>
+                                 )}
                               />
-                           </FormControl>
-                           <FormDescription>{t('titleHint')}</FormDescription>
-                           <FormMessage />
-                        </FormItem>
-                     )}
-                  />
-                  <FormField
-                     control={form.control}
-                     name="description"
-                     render={({ field }) => (
-                        <FormItem>
-                           <FormLabel>{t('descriptionLabel')}</FormLabel>
-                           <FormControl>
-                              <Input
-                                 disabled={loading}
-                                 placeholder={t('descriptionPlaceholder')}
-                                 {...field}
-                                 /* the schema allows null; the input does not */
-                                 value={field.value ?? ''}
+                              <FormField
+                                 control={form.control}
+                                 name="description"
+                                 render={({ field }) => (
+                                    <FormItem>
+                                       <FormLabel>
+                                          {t('descriptionLabel')}
+                                       </FormLabel>
+                                       <FormControl>
+                                          <Input
+                                             disabled={loading}
+                                             placeholder={t(
+                                                'descriptionPlaceholder'
+                                             )}
+                                             {...field}
+                                             /* the schema allows null; the input does not */
+                                             value={field.value ?? ''}
+                                          />
+                                       </FormControl>
+                                       <FormDescription>
+                                          {t('descriptionHint')}
+                                       </FormDescription>
+                                       <FormMessage />
+                                    </FormItem>
+                                 )}
                               />
-                           </FormControl>
-                           <FormDescription>
-                              {t('descriptionHint')}
-                           </FormDescription>
-                           <FormMessage />
-                        </FormItem>
-                     )}
-                  />
-                  <FormField
-                     control={form.control}
-                     name="logo"
-                     render={({ field }) => (
-                        <FormItem>
-                           <FormLabel>{t('logoLabel')}</FormLabel>
-                           <FormControl>
-                              <MediaField
-                                 disabled={loading}
-                                 value={field.value ? [field.value] : []}
-                                 onChange={(url) => {
-                                    field.onChange(url)
-                                 }}
-                                 onRemove={() => {
-                                    field.onChange('')
-                                 }}
+                           </div>
+                        ),
+                     },
+                     {
+                        id: 'media',
+                        label: wizardT('media'),
+                        content: (
+                           <div className="mx-auto grid w-full max-w-md gap-4">
+                              <FormField
+                                 control={form.control}
+                                 name="logo"
+                                 render={({ field }) => (
+                                    <FormItem>
+                                       <FormLabel>{t('logoLabel')}</FormLabel>
+                                       <FormControl>
+                                          <MediaField
+                                             layout="stacked"
+                                             disabled={loading}
+                                             value={
+                                                field.value ? [field.value] : []
+                                             }
+                                             onChange={(url) => {
+                                                field.onChange(url)
+                                             }}
+                                             onRemove={() => {
+                                                field.onChange('')
+                                             }}
+                                          />
+                                       </FormControl>
+                                       <FormDescription>
+                                          {t('logoHint')}
+                                       </FormDescription>
+                                       <FormMessage />
+                                    </FormItem>
+                                 )}
                               />
-                           </FormControl>
-                           <FormDescription>{t('logoHint')}</FormDescription>
-                           <FormMessage />
-                        </FormItem>
-                     )}
-                  />
-               </div>
-               <Button disabled={loading} className="ml-auto" type="submit">
-                  {action}
-               </Button>
+                           </div>
+                        ),
+                     },
+                     {
+                        id: 'review',
+                        label: wizardT('review'),
+                        content: (
+                           <div className="grid gap-4">
+                              <p className="text-sm text-muted-foreground">
+                                 {wizardT('checkBeforeSave')}
+                              </p>
+                              <div className="flex items-center gap-3 rounded-2xl bg-muted/50 p-4">
+                                 <BrandMark
+                                    title={form.watch('title') || t('colTitle')}
+                                    logo={form.watch('logo') || null}
+                                    className="size-14 rounded-2xl"
+                                 />
+                                 <div className="min-w-0">
+                                    <p className="truncate font-bold">
+                                       {form.watch('title')}
+                                    </p>
+                                    <p className="truncate text-sm text-muted-foreground">
+                                       {form.watch('description')}
+                                    </p>
+                                 </div>
+                              </div>
+                           </div>
+                        ),
+                     },
+                  ]}
+               />
             </form>
          </Form>
       </>

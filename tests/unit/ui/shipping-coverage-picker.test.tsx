@@ -5,6 +5,7 @@ import {
 } from '@/app/admin/(dashboard)/shipping/components/coverage-picker'
 import { ShippingForm } from '@/app/admin/(dashboard)/shipping/components/shipping-form'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 
@@ -185,9 +186,19 @@ describe('ShippingForm legacy allowedCities', () => {
             }}
          />
       )
+      const user = userEvent.setup()
+      await user.click(
+         screen.getByRole('button', { name: 'ادامه: قیمت و شرایط' })
+      )
+      await user.click(
+         screen.getByRole('button', { name: 'ادامه: پوشش و هزینه' })
+      )
       expect(screen.getByText('تهران — تهران')).toBeInTheDocument()
       expect(screen.getByText(/شهرهای ثبت‌شده با نام/)).toBeInTheDocument()
 
+      await user.click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       fireEvent.submit(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       await waitFor(() => {
          expect(toast.success).toHaveBeenCalled()

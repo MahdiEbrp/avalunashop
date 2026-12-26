@@ -154,6 +154,10 @@ describe('admin user form without initial data', () => {
          />
       )
 
+      await user().click(screen.getByRole('button', { name: 'ادامه: دسترسی' }))
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: /ذخیره تغییرات/i }))
 
       await waitFor(() => {

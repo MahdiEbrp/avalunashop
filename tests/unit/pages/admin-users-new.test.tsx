@@ -114,8 +114,12 @@ describe('users list', () => {
 
       render(await UsersPage({}))
 
-      expect(screen.queryByRole('button', { name: /مسدود/ })).not.toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: 'ویرایش' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('button', { name: /مسدود/ })
+      ).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('link', { name: 'ویرایش' })
+      ).not.toBeInTheDocument()
    })
    it('shows a filtered empty state for customer-only queries', async () => {
       prismaMock.user.count.mockResolvedValue(0)
@@ -206,7 +210,12 @@ describe('owner page and form', () => {
       fireEvent.change(screen.getByLabelText('ایمیل'), {
          target: { value: 'new@example.com' },
       })
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
+      fireEvent.click(
+         await screen.findByRole('button', { name: 'ذخیره تغییرات' })
+      )
       await waitFor(() => {
          expect(toast.success).toHaveBeenCalledWith('اطلاعات مدیر ذخیره شد.')
       })
@@ -227,7 +236,12 @@ describe('owner page and form', () => {
       const fetchMock = vi.fn().mockResolvedValue(new Response('{}'))
       vi.stubGlobal('fetch', fetchMock)
       render(<OwnerForm owner={{ ...owner, name: null }} />)
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
+      fireEvent.click(
+         await screen.findByRole('button', { name: 'ذخیره تغییرات' })
+      )
       await waitFor(() => {
          expect(toast.success).toHaveBeenCalled()
       })
@@ -239,7 +253,12 @@ describe('owner page and form', () => {
          vi.fn().mockResolvedValue(new Response('{}', { status: 500 }))
       )
       render(<OwnerForm owner={owner} />)
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      fireEvent.click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
+      fireEvent.click(
+         await screen.findByRole('button', { name: 'ذخیره تغییرات' })
+      )
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalled()
       })

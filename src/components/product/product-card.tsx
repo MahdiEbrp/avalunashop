@@ -1,3 +1,4 @@
+import { BrandMark } from '@/components/brand-mark'
 import { getPriceBreakdown } from '@/lib/price'
 import { productPath } from '@/lib/product-url'
 import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
@@ -91,9 +92,14 @@ function BrandCategoryLine({ product }: Readonly<{ product: ProductSummary }>) {
          {product.brand?.title ? (
             <Link
                href={`/products?brand=${encodeURIComponent(product.brand.title)}`}
-               className="truncate transition-colors hover:text-digikala"
+               className="flex min-w-0 items-center gap-1.5 truncate transition-colors hover:text-digikala"
             >
-               {product.brand.title}
+               <BrandMark
+                  title={product.brand.title}
+                  logo={product.brand.logo}
+                  className="size-5 rounded-md"
+               />
+               <span className="truncate">{product.brand.title}</span>
             </Link>
          ) : null}
          {product.brand?.title && category ? (

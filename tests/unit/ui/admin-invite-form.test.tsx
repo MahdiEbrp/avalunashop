@@ -28,6 +28,17 @@ const fill = (label: string | RegExp, value: string) => {
    fireEvent.change(screen.getByLabelText(label), { target: { value } })
 }
 
+/* The form is a wizard now: مشخصات → دسترسی → بازبینی و ذخیره. Only the
+   current step is mounted, so tests walk it like the operator does. */
+const next = async (user: ReturnType<typeof userEvent.setup>, step: string) => {
+   await user.click(screen.getByRole('button', { name: `ادامه: ${step}` }))
+}
+
+const toReview = async (user: ReturnType<typeof userEvent.setup>) => {
+   await next(user, 'دسترسی')
+   await next(user, 'بازبینی و ذخیره')
+}
+
 beforeEach(() => {
    routerMock.push.mockClear()
    vi.unstubAllGlobals()
@@ -43,41 +54,53 @@ const fillAndSubmit = async (
 ) => {
    fill('نام و نام خانوادگی *', 'مریم')
    fill('ایمیل', 'maryam@example.com')
+   await next(user, 'دسترسی')
    if (role) {
-      const roleLabels: Record<string, string> = {
-         owner: 'مالک',
-         sales: 'فروش',
+      const roleLabels: Record<string, RegExp> = {
+         owner: /ادمین سایت \(مالک\)/,
+         sales: /سفارش‌گیر/,
       }
-      await user.click(screen.getByRole('combobox', { name: 'نقش' }))
-      await user.click(
-         await screen.findByRole('option', { name: roleLabels[role] })
-      )
+      await user.click(screen.getByRole('button', { name: roleLabels[role] }))
    }
+   await next(user, 'بازبینی و ذخیره')
    await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
 }
 
 describe('invite administrator form', () => {
-   it('offers an optional password and explains both outcomes', () => {
+   it('offers an optional password and explains both outcomes', async () => {
+      const user = userEvent.setup()
       render(<InviteAdminForm />)
 
+      fill('نام و نام خانوادگی *', 'مریم')
+      fill('ایمیل', 'maryam@example.com')
+      await next(user, 'دسترسی')
       const password = document.querySelector('input[type="password"]')
       expect(password).not.toBeNull()
       /* The notice says what happens either way. */
       expect(screen.getByText(/ده کد بازیابی یک‌بارمصرف/)).toBeInTheDocument()
    })
 
-   it('offers every system role and defaults to «مدیر»', async () => {
-      render(<InviteAdminForm />)
+   it('offers every system role card and defaults to «محصول‌گذار»', async () => {
+      render(<InviteAdminForm actorRoleIds={['owner']} />)
 
       const user = userEvent.setup()
-      const role = screen.getByRole('combobox', { name: 'نقش' })
-      expect(role).toHaveTextContent('مدیر')
-      await user.click(role)
-      const optionElements = await screen.findAllByRole('option')
-      const options = optionElements.map((option) => option.textContent)
-      expect(options).toEqual(
-         expect.arrayContaining(['مدیر', 'مالک', 'فروش', 'کاتالوگ', 'پشتیبانی'])
-      )
+      fill('نام و نام خانوادگی *', 'مریم')
+      fill('ایمیل', 'maryam@example.com')
+      await next(user, 'دسترسی')
+      for (const name of [
+         /ادمین سایت \(مالک\)/,
+         /مدیر سایت/,
+         /فروشنده/,
+         /سفارش‌گیر/,
+         /محصول‌گذار/,
+         /انباردار/,
+         /پشتیبانی/,
+      ]) {
+         expect(screen.getByRole('button', { name })).toBeInTheDocument()
+      }
+      expect(
+         screen.getByRole('button', { name: /محصول‌گذار/ })
+      ).toHaveAttribute('aria-pressed', 'true')
    })
 
    it('wants a name and at least one way to reach the operator', async () => {
@@ -86,7 +109,7 @@ describe('invite administrator form', () => {
       const user = userEvent.setup()
       render(<InviteAdminForm />)
 
-      await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
+      await next(user, 'دسترسی')
 
       expect(await screen.findByText('نام لازم است.')).toBeInTheDocument()
       expect(
@@ -105,13 +128,17 @@ describe('invite administrator form', () => {
 
       fill('نام و نام خانوادگی *', 'مریم')
       fill('شماره تماس', '09121234567')
+      await toReview(user)
       await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
 
-      const [, init] = fetchMock.mock.calls[0] as unknown as [string, { body: string }]
+      const [, init] = fetchMock.mock.calls[0] as unknown as [
+         string,
+         { body: string },
+      ]
       expect(JSON.parse(init.body)).toEqual({
          name: 'مریم',
          phone: '09121234567',
-         roleId: 'admin',
+         roleId: 'catalog',
       })
    })
 
@@ -125,10 +152,13 @@ describe('invite administrator form', () => {
 
       fill('نام و نام خانوادگی *', 'مریم')
       fill('ایمیل', 'maryam@example.com')
+      await toReview(user)
       await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
 
       await waitFor(() => {
-         expect(routerMock.push).toHaveBeenCalledWith('/admin/users/owners/o-new')
+         expect(routerMock.push).toHaveBeenCalledWith(
+            '/admin/users/owners/o-new'
+         )
       })
       const [, init] = fetchMock.mock.calls[0] as unknown as [
          string,
@@ -137,7 +167,7 @@ describe('invite administrator form', () => {
       expect(JSON.parse(init.body)).toEqual({
          name: 'مریم',
          email: 'maryam@example.com',
-         roleId: 'admin',
+         roleId: 'catalog',
       })
    })
 
@@ -156,11 +186,18 @@ describe('invite administrator form', () => {
 
       fill('نام و نام خانوادگی *', 'مریم')
       fill('ایمیل', 'maryam@example.com')
+      await next(user, 'دسترسی')
       fill('گذرواژهٔ ورود', 'a-long-enough-pass')
+      await next(user, 'بازبینی و ذخیره')
       await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
 
-      const [, init] = fetchMock.mock.calls[0] as unknown as [string, { body: string }]
-      expect(JSON.parse(init.body)).toMatchObject({ password: 'a-long-enough-pass' })
+      const [, init] = fetchMock.mock.calls[0] as unknown as [
+         string,
+         { body: string },
+      ]
+      expect(JSON.parse(init.body)).toMatchObject({
+         password: 'a-long-enough-pass',
+      })
 
       /* Shown here rather than after a redirect: this response is the only
          place the plaintext codes ever exist. */
@@ -169,29 +206,27 @@ describe('invite administrator form', () => {
       expect(routerMock.push).not.toHaveBeenCalled()
    })
 
-   it('shows the server\'s password rule under the password field', async () => {
-      vi.stubGlobal(
-         'fetch',
-         vi.fn(() =>
-            Promise.resolve(
-               Response.json({ message: 'PASSWORD_TOO_SHORT' }, { status: 400 })
-            )
-         )
-      )
+   it('shows the password rule under the password field before review', async () => {
+      const fetchMock = vi.fn()
+      vi.stubGlobal('fetch', fetchMock)
       const user = userEvent.setup()
       render(<InviteAdminForm />)
 
       fill('نام و نام خانوادگی *', 'مریم')
       fill('ایمیل', 'maryam@example.com')
+      await next(user, 'دسترسی')
       fill('گذرواژهٔ ورود', 'short')
-      await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
+      await next(user, 'بازبینی و ذخیره')
 
+      /* The same minimum the route enforces, caught on the access step
+         instead of after the review. */
       expect(
          await screen.findByText(/رمز کوتاه‌تر از حد مجاز است/)
       ).toBeInTheDocument()
+      expect(fetchMock).not.toHaveBeenCalled()
    })
 
-   it('says nothing can be granted above the caller\'s own role', async () => {
+   it("says nothing can be granted above the caller's own role", async () => {
       vi.stubGlobal(
          'fetch',
          vi.fn(() =>
@@ -202,9 +237,9 @@ describe('invite administrator form', () => {
       )
       const { toast } = await import('react-hot-toast')
       const user = userEvent.setup()
-      render(<InviteAdminForm />)
+      render(<InviteAdminForm actorRoleIds={['admin']} />)
 
-      await fillAndSubmit(user, 'owner')
+      await fillAndSubmit(user, 'sales')
 
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith(
@@ -230,11 +265,15 @@ describe('invite administrator form', () => {
 
       fill('نام و نام خانوادگی *', 'مریم')
       fill('ایمیل', 'maryam@example.com')
+      await next(user, 'دسترسی')
       fill('گذرواژهٔ ورود', 'a-long-enough-pass')
+      await next(user, 'بازبینی و ذخیره')
       await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
 
       await user.click(
-         await screen.findByRole('button', { name: 'کدها را ذخیره کردم؛ ادامه' })
+         await screen.findByRole('button', {
+            name: 'کدها را ذخیره کردم؛ ادامه',
+         })
       )
 
       expect(routerMock.push).toHaveBeenCalledWith('/admin/users')
@@ -254,8 +293,11 @@ describe('invite administrator form', () => {
 
       fill('نام و نام خانوادگی *', 'مریم')
       fill('ایمیل', 'maryam@example.com')
+      await toReview(user)
       await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
 
+      /* The server error belongs to the identity step, so the wizard jumps
+         back there instead of leaving it hidden behind the review. */
       expect(
          await screen.findByText('این ایمیل از قبل دسترسی مدیریت دارد.')
       ).toBeInTheDocument()
@@ -289,7 +331,10 @@ describe('invite administrator form', () => {
          'fetch',
          vi.fn(() =>
             Promise.resolve(
-               Response.json({ message: 'INVITE_DELIVERY_FAILED' }, { status: 502 })
+               Response.json(
+                  { message: 'INVITE_DELIVERY_FAILED' },
+                  { status: 502 }
+               )
             )
          )
       )
@@ -325,7 +370,10 @@ describe('invite administrator form', () => {
    })
 
    it('reports a network failure the same way', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.reject(new Error('offline')))
+      )
       const { toast } = await import('react-hot-toast')
       const user = userEvent.setup()
       render(<InviteAdminForm />)
@@ -340,10 +388,12 @@ describe('invite administrator form', () => {
    it('sends the chosen role', async () => {
       vi.stubGlobal(
          'fetch',
-         vi.fn(() => Promise.resolve(Response.json({ id: 'o9' }, { status: 201 })))
+         vi.fn(() =>
+            Promise.resolve(Response.json({ id: 'o9' }, { status: 201 }))
+         )
       )
       const user = userEvent.setup()
-      render(<InviteAdminForm />)
+      render(<InviteAdminForm actorRoleIds={['admin']} />)
 
       await fillAndSubmit(user, 'sales')
 
@@ -359,7 +409,9 @@ describe('invite administrator form', () => {
    it('goes back to the list on success', async () => {
       vi.stubGlobal(
          'fetch',
-         vi.fn(() => Promise.resolve(Response.json({ id: 'o9' }, { status: 201 })))
+         vi.fn(() =>
+            Promise.resolve(Response.json({ id: 'o9' }, { status: 201 }))
+         )
       )
       const user = userEvent.setup()
       render(<InviteAdminForm />)

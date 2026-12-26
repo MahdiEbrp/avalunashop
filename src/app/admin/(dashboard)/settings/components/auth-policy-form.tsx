@@ -1,5 +1,5 @@
 'use client'
-import { Button } from '@/components/ui/button'
+import { AdminWizard } from '@/components/admin/shared/admin-wizard'
 import { ControlInput } from '@/components/ui/control-input'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
@@ -43,6 +43,7 @@ export function AuthPolicyForm() {
    const dirty = ready && JSON.stringify(policy) !== JSON.stringify(savedPolicy)
 
    const settingsT = useTranslations(MESSAGE_NAMESPACE.adminSettings)
+   const wizardT = useTranslations(MESSAGE_NAMESPACE.adminWizard)
    useUnsavedChangesGuard(dirty, settingsT('leaveWithoutSavingConfirm'))
    useEffect(() => {
       const controller = new AbortController()
@@ -96,43 +97,101 @@ export function AuthPolicyForm() {
             })()
          }}
       >
-         <h2 className="font-bold">{runtimeT('textLine69')}</h2>
-         <p className="text-sm text-muted-foreground">
-            {runtimeT('textLine70')}
-         </p>
-         {Object.entries(labels).map(([key, label]) => (
-            <label className="flex gap-2" key={key}>
-               <ControlInput
-                  type="checkbox"
-                  disabled={!ready}
-                  checked={policy[key as keyof typeof labels]}
-                  onChange={(event) => {
-                     setPolicy({ ...policy, [key]: event.target.checked })
-                  }}
-               />
-               {label}
-            </label>
-         ))}
-         <label className="grid gap-2">
-            {runtimeT('textLine86')}
-            <ControlInput
-               className="min-w-0 w-full rounded-lg border bg-background p-2"
-               required
-               maxLength={500}
-               disabled={!ready}
-               value={policy.authBlockedMessage}
-               onChange={(event) => {
-                  setPolicy({
-                     ...policy,
-                     authBlockedMessage: event.target.value,
-                  })
-               }}
-            />
-         </label>
+         <AdminWizard
+            editMode
+            loading={!ready}
+            submitDisabled={!dirty}
+            submitLabel={runtimeT('textLine102')}
+            steps={[
+               {
+                  id: 'settings',
+                  label: wizardT('settings'),
+                  /* `required` cannot gate the review step: the input is
+                     unmounted there. */
+                  validate: () => policy.authBlockedMessage.trim() !== '',
+                  hasError: ready && policy.authBlockedMessage.trim() === '',
+                  content: (
+                     <div className="grid gap-4">
+                        <div>
+                           <h2 className="font-bold">
+                              {runtimeT('textLine69')}
+                           </h2>
+                           <p className="text-sm text-muted-foreground">
+                              {runtimeT('textLine70')}
+                           </p>
+                        </div>
+                        {Object.entries(labels).map(([key, label]) => (
+                           <label className="flex gap-2" key={key}>
+                              <ControlInput
+                                 type="checkbox"
+                                 disabled={!ready}
+                                 checked={policy[key as keyof typeof labels]}
+                                 onChange={(event) => {
+                                    setPolicy({
+                                       ...policy,
+                                       [key]: event.target.checked,
+                                    })
+                                 }}
+                              />
+                              {label}
+                           </label>
+                        ))}
+                        <label className="grid gap-2">
+                           {runtimeT('textLine86')}
+                           <ControlInput
+                              className="min-w-0 w-full rounded-lg border bg-background p-2"
+                              required
+                              maxLength={500}
+                              disabled={!ready}
+                              value={policy.authBlockedMessage}
+                              onChange={(event) => {
+                                 setPolicy({
+                                    ...policy,
+                                    authBlockedMessage: event.target.value,
+                                 })
+                              }}
+                           />
+                        </label>
+                     </div>
+                  ),
+               },
+               {
+                  id: 'review',
+                  label: wizardT('review'),
+                  content: (
+                     <div className="grid gap-4">
+                        <p className="text-sm text-muted-foreground">
+                           {wizardT('checkBeforeSave')}
+                        </p>
+                        <dl className="grid gap-3 rounded-2xl bg-muted/50 p-4 text-sm sm:grid-cols-2">
+                           {Object.entries(labels).map(([key, label]) => (
+                              <div key={key}>
+                                 <dt className="text-muted-foreground">
+                                    {label}
+                                 </dt>
+                                 <dd className="font-medium">
+                                    {policy[key as keyof typeof labels]
+                                       ? wizardT('enabled')
+                                       : wizardT('disabled')}
+                                 </dd>
+                              </div>
+                           ))}
+                           <div className="sm:col-span-2">
+                              <dt className="text-muted-foreground">
+                                 {runtimeT('textLine86')}
+                              </dt>
+                              <dd className="font-medium">
+                                 {policy.authBlockedMessage ||
+                                    wizardT('notSet')}
+                              </dd>
+                           </div>
+                        </dl>
+                     </div>
+                  ),
+               },
+            ]}
+         />
          <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border bg-background/95 p-3 backdrop-blur">
-            <Button disabled={!ready || !dirty}>
-               {runtimeT('textLine102')}
-            </Button>
             {dirty ? (
                <span className="text-xs text-muted-foreground">
                   {runtimeT('unsavedLine103')}

@@ -90,6 +90,7 @@ export default async function BrandsPage({
       id: brand.id,
       title: brand.title,
       products: brand._count.products,
+      logo: brand.logo,
    }))
 
    return (

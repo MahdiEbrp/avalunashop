@@ -1,6 +1,7 @@
 'use client'
 
-import { Button } from '@/components/admin/ui/button'
+import { AdminWizard } from '@/components/admin/shared/admin-wizard'
+import { ContentIcon } from '@/components/content/content-icon'
 import { IconPicker } from '@/components/content/icon-picker'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import type { ContentDocument, ContentIconName } from '@/lib/content-schema'
@@ -25,6 +26,7 @@ export function CategoryIconsForm({
    categories: CategoryIconChoice[]
 }>) {
    const t = useTranslations(MESSAGE_NAMESPACE.adminSettings)
+   const wizardT = useTranslations(MESSAGE_NAMESPACE.adminWizard)
    const [document, setDocument] = useState(initialDocument)
    const [saved, setSaved] = useState(initialDocument)
    const [saving, setSaving] = useState(false)
@@ -85,49 +87,111 @@ export function CategoryIconsForm({
                {t('categoryIconsDescription')}
             </p>
          </div>
-         <div className="grid gap-3 sm:grid-cols-2">
-            {categories.map((category) => (
-               <label
-                  key={category.id}
-                  className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg border p-3"
-               >
-                  <span className="min-w-0 break-words">{category.title}</span>
-                  <IconPicker
-                     label={t('categoryIconLabel', {
-                        category: category.title,
-                     })}
-                     value={
-                        document.content.categoryIcons[category.id] ?? 'none'
-                     }
-                     onChange={(icon) => {
-                        update(category.id, icon)
-                     }}
-                  />
-               </label>
-            ))}
-         </div>
-         {categories.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-               {t('categoryIconsEmpty')}
-            </p>
-         ) : null}
-         <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border bg-background/95 p-3 backdrop-blur">
-            <Button
-               type="button"
-               disabled={!dirty || saving}
-               onClick={() => void save()}
-            >
-               {saving ? t('saving') : t('saveCategoryIcons')}
-            </Button>
-            {dirty ? (
-               <span className="text-xs text-muted-foreground">
-                  {t('unsavedChanges')}
+         <form
+            className="space-y-4"
+            onSubmit={(event) => {
+               event.preventDefault()
+               void save()
+            }}
+         >
+            <AdminWizard
+               editMode
+               loading={saving}
+               submitDisabled={!dirty}
+               submitLabel={saving ? t('saving') : t('saveCategoryIcons')}
+               steps={[
+                  {
+                     id: 'display',
+                     label: wizardT('display'),
+                     content: (
+                        <div className="grid gap-3">
+                           <div className="grid gap-3 sm:grid-cols-2">
+                              {categories.map((category) => (
+                                 <label
+                                    key={category.id}
+                                    className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg border p-3"
+                                 >
+                                    <span className="min-w-0 break-words">
+                                       {category.title}
+                                    </span>
+                                    <IconPicker
+                                       label={t('categoryIconLabel', {
+                                          category: category.title,
+                                       })}
+                                       value={
+                                          document.content.categoryIcons[
+                                             category.id
+                                          ] ?? 'none'
+                                       }
+                                       onChange={(icon) => {
+                                          update(category.id, icon)
+                                       }}
+                                    />
+                                 </label>
+                              ))}
+                           </div>
+                           {categories.length === 0 ? (
+                              <p className="text-sm text-muted-foreground">
+                                 {t('categoryIconsEmpty')}
+                              </p>
+                           ) : null}
+                        </div>
+                     ),
+                  },
+                  {
+                     id: 'review',
+                     label: wizardT('review'),
+                     content: (
+                        <div className="grid gap-4">
+                           <p className="text-sm text-muted-foreground">
+                              {wizardT('checkBeforeSave')}
+                           </p>
+                           {categories.length === 0 ? (
+                              <p className="text-sm text-muted-foreground">
+                                 {t('categoryIconsEmpty')}
+                              </p>
+                           ) : (
+                              <ul className="grid gap-2 text-sm sm:grid-cols-2">
+                                 {categories.map((category) => {
+                                    const icon =
+                                       document.content.categoryIcons[
+                                          category.id
+                                       ] ?? 'none'
+                                    return (
+                                       <li
+                                          key={category.id}
+                                          className="flex min-w-0 items-center gap-2 rounded-lg bg-muted/50 px-3 py-2"
+                                       >
+                                          <ContentIcon name={icon} />
+                                          <span className="min-w-0 break-words font-medium">
+                                             {category.title}
+                                          </span>
+                                          {icon === 'none' ? (
+                                             <span className="text-muted-foreground">
+                                                {wizardT('notSet')}
+                                             </span>
+                                          ) : null}
+                                       </li>
+                                    )
+                                 })}
+                              </ul>
+                           )}
+                        </div>
+                     ),
+                  },
+               ]}
+            />
+            <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border bg-background/95 p-3 backdrop-blur">
+               {dirty ? (
+                  <span className="text-xs text-muted-foreground">
+                     {t('unsavedChanges')}
+                  </span>
+               ) : null}
+               <span role="status" aria-live="polite">
+                  {message}
                </span>
-            ) : null}
-            <span role="status" aria-live="polite">
-               {message}
-            </span>
-         </div>
+            </div>
+         </form>
       </section>
    )
 }

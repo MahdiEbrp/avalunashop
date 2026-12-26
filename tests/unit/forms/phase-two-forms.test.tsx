@@ -49,7 +49,10 @@ it('edits auth switches and saves a policy without changing currency', async () 
    await user().click(screen.getByLabelText('ورود مشتری'))
    await user().clear(screen.getByLabelText('پیام غیرفعال بودن'))
    await user().type(screen.getByLabelText('پیام غیرفعال بودن'), 'توقف موقت')
-   await user().click(screen.getByRole('button'))
+   await user().click(
+      screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+   )
+   await user().click(screen.getByRole('button', { name: 'ذخیره سیاست ورود' }))
    expect(await screen.findByText('تنظیمات ذخیره شد')).toBeInTheDocument()
    expect(fetchMock).toHaveBeenLastCalledWith(
       '/api/admin/settings',
@@ -78,7 +81,10 @@ it.each(['http', 'network'])(
       expect(
          await screen.findByText('خواندن تنظیمات ناموفق بود')
       ).toBeInTheDocument()
-      expect(screen.getByRole('button')).toBeDisabled()
+      /* Nothing loaded, so the wizard cannot advance to a save. */
+      expect(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      ).toBeDisabled()
    }
 )
 it.each(['http', 'network'])(
@@ -94,7 +100,12 @@ it.each(['http', 'network'])(
          expect(screen.getByLabelText('پیام غیرفعال بودن')).toBeEnabled()
       )
       await user().click(screen.getByLabelText('ورود مشتری'))
-      await user().click(screen.getByRole('button'))
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
+      await user().click(
+         screen.getByRole('button', { name: 'ذخیره سیاست ورود' })
+      )
       expect(
          await screen.findByText(
             kind === 'http' ? 'ذخیره ناموفق بود' : 'ارتباط ناموفق بود'

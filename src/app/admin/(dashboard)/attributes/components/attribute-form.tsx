@@ -1,6 +1,7 @@
 'use client'
 
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
+import { AdminWizard } from '@/components/admin/shared/admin-wizard'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import {
@@ -11,6 +12,7 @@ import {
    SelectValue,
 } from '@/components/admin/ui/select'
 import { ControlInput } from '@/components/ui/control-input'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import { attributeErrorKey, readErrorCode } from '@/lib/admin/attribute-errors'
 import { hasOptions } from '@/lib/admin/attributes'
 import { ATTRIBUTE_TYPES } from '@/lib/attributes'
@@ -19,7 +21,7 @@ import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
-import { Loader2Icon, SaveIcon, Trash2Icon } from 'lucide-react'
+import { Trash2Icon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -111,6 +113,18 @@ function Checkbox({
    )
 }
 
+function ReviewRow({
+   label,
+   value,
+}: Readonly<{ label: string; value: string }>) {
+   return (
+      <div className="min-w-0">
+         <dt className="text-xs text-muted-foreground">{label}</dt>
+         <dd className="truncate text-sm font-medium">{value}</dd>
+      </div>
+   )
+}
+
 /**
  * Create/edit form for one attribute definition.
  *
@@ -125,6 +139,8 @@ export function AttributeForm({
    groups,
 }: Readonly<AttributeFormProps>) {
    const t = useTranslations(MESSAGE_NAMESPACE.adminAttributes)
+   const wizardT = useTranslations(MESSAGE_NAMESPACE.adminWizard)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
 
    const [form, setForm] = useState<AttributeFormValue>(
@@ -145,11 +161,19 @@ export function AttributeForm({
    )
    const [saving, setSaving] = useState(false)
    const [deleteOpen, setDeleteOpen] = useState(false)
+   const [initialSnapshot] = useState(() => JSON.stringify(form))
+
+   useUnsavedChangesGuard(
+      JSON.stringify(form) !== initialSnapshot && !saving,
+      commonT('unsavedChanges')
+   )
 
    const isEdit = form.id !== null
    const typeLocked = form.usage > 0
    const showOptions = hasOptions(form.type)
    const showUnit = form.type === NUMBER_2
+   const groupName =
+      groups.find((group) => group.id === form.groupId)?.name ?? t('groupNone')
 
    const patch = (values: Partial<AttributeFormValue>) => {
       setForm((current) => ({ ...current, ...values }))
@@ -276,197 +300,29 @@ export function AttributeForm({
       }
    }
 
+   let submitLabel = t('createAction')
+   if (isEdit) submitLabel = t('saveAction')
+   if (saving) submitLabel = commonT('saving')
+
    return (
       <div className="space-y-4">
-         <div className="rounded-xl border border-border bg-card p-3.5 sm:p-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-               <label className="block">
-                  <span className="mb-1.5 block text-xs font-medium text-foreground">
-                     {t('nameLabel')}
-                  </span>
-                  <Input
-                     value={form.name}
-                     maxLength={100}
-                     placeholder={t('namePlaceholder')}
-                     onChange={(event) => {
-                        patch({ name: event.target.value })
-                     }}
-                  />
-                  <span className="mt-1 block text-2xs text-muted-foreground">
-                     {t('nameHint')}
-                  </span>
-               </label>
-
-               <label className="block">
-                  <span className="mb-1.5 block text-xs font-medium text-foreground">
-                     {t('keyLabel')}
-                  </span>
-                  <Input
-                     dir="ltr"
-                     value={form.key}
-                     maxLength={60}
-                     disabled={isEdit}
-                     placeholder={deriveOptionValue(form.name) || SCREEN_SIZE}
-                     onChange={(event) => {
-                        patch({ key: event.target.value })
-                     }}
-                  />
-                  <span className="mt-1 block text-2xs text-muted-foreground">
-                     {t('keyHint')}
-                  </span>
-               </label>
-
-               <label className="block">
-                  <span className="mb-1.5 block text-xs font-medium text-foreground">
-                     {t('typeLabel')}
-                  </span>
-                  <Select
-                     value={form.type}
-                     disabled={typeLocked}
-                     onValueChange={(value) => {
-                        patch({ type: value })
-                     }}
-                  >
-                     <SelectTrigger>
-                        <SelectValue />
-                     </SelectTrigger>
-                     <SelectContent>
-                        {ATTRIBUTE_TYPES.map((type) => (
-                           <SelectItem key={type} value={type}>
-                              {t(TYPE_KEYS[type])}
-                           </SelectItem>
-                        ))}
-                     </SelectContent>
-                  </Select>
-                  <span className="mt-1 block text-2xs text-muted-foreground">
-                     {typeLocked
-                        ? t('typeLockedHint', { count: nf.format(form.usage) })
-                        : t('typeHint')}
-                  </span>
-               </label>
-
-               <label className="block">
-                  <span className="mb-1.5 block text-xs font-medium text-foreground">
-                     {t('groupLabel')}
-                  </span>
-                  <Select
-                     value={form.groupId ?? NONE}
-                     onValueChange={(value) => {
-                        patch({ groupId: value === NONE ? null : value })
-                     }}
-                  >
-                     <SelectTrigger>
-                        <SelectValue />
-                     </SelectTrigger>
-                     <SelectContent>
-                        <SelectItem value="__none__">
-                           {t('groupNone')}
-                        </SelectItem>
-                        {groups.map((group) => (
-                           <SelectItem key={group.id} value={group.id}>
-                              {group.name}
-                           </SelectItem>
-                        ))}
-                     </SelectContent>
-                  </Select>
-                  <span className="mt-1 block text-2xs text-muted-foreground">
-                     {t('groupHint')}
-                  </span>
-               </label>
-
-               {showUnit ? (
-                  <label className="block">
-                     <span className="mb-1.5 block text-xs font-medium text-foreground">
-                        {t('unitLabel')}
-                     </span>
-                     <Input
-                        value={form.unit}
-                        maxLength={30}
-                        placeholder={t('unitPlaceholder')}
-                        onChange={(event) => {
-                           patch({ unit: event.target.value })
-                        }}
-                     />
-                     <span className="mt-1 block text-2xs text-muted-foreground">
-                        {t('unitHint')}
-                     </span>
-                  </label>
-               ) : null}
-            </div>
-
-            <div className="mt-3 grid gap-2 sm:grid-cols-3">
-               <Checkbox
-                  id="attr-filterable"
-                  checked={form.isFilterable}
-                  onChange={(isFilterable) => {
-                     patch({ isFilterable })
-                  }}
-                  label={t('isFilterableLabel')}
-               />
-               <Checkbox
-                  id="attr-required"
-                  checked={form.isRequired}
-                  onChange={(isRequired) => {
-                     patch({ isRequired })
-                  }}
-                  label={t('isRequiredLabel')}
-               />
-               <Checkbox
-                  id="attr-visible"
-                  checked={form.showOnProductPage}
-                  onChange={(showOnProductPage) => {
-                     patch({ showOnProductPage })
-                  }}
-                  label={t('showOnProductPageLabel')}
-               />
-            </div>
-         </div>
-
-         {showOptions ? (
-            <div className="rounded-xl border border-border bg-card p-3.5 sm:p-4">
-               <OptionEditor
-                  options={form.options}
-                  attributeType={form.type}
-                  onChange={(options) => {
-                     patch({ options })
-                  }}
-               />
-            </div>
-         ) : null}
-
          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex gap-2">
-               <Button
-                  type="button"
-                  onClick={() => void save()}
-                  disabled={saving}
-               >
-                  {saving ? (
-                     <Loader2Icon
-                        className="me-2 size-4 animate-spin"
-                        aria-hidden="true"
-                     />
-                  ) : (
-                     <SaveIcon className="me-2 size-4" aria-hidden="true" />
-                  )}
-                  {isEdit ? t('saveAction') : t('createAction')}
-               </Button>
-               <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                     router.push(ADMIN_ATTRIBUTES)
-                  }}
-               >
-                  {t('backToAttributes')}
-               </Button>
-            </div>
-
+            <Button
+               type="button"
+               variant="outline"
+               disabled={saving}
+               onClick={() => {
+                  router.push(ADMIN_ATTRIBUTES)
+               }}
+            >
+               {t('backToAttributes')}
+            </Button>
             {isEdit ? (
                <Button
                   type="button"
                   variant="ghost"
                   className="text-destructive hover:text-destructive"
+                  disabled={saving}
                   onClick={() => {
                      setDeleteOpen(true)
                   }}
@@ -476,6 +332,268 @@ export function AttributeForm({
                </Button>
             ) : null}
          </div>
+         <form
+            onSubmit={(event) => {
+               event.preventDefault()
+               void save()
+            }}
+         >
+            <AdminWizard
+               editMode={isEdit}
+               loading={saving}
+               submitLabel={submitLabel}
+               steps={[
+                  {
+                     id: 'identity',
+                     label: wizardT('identity'),
+                     validate: () => {
+                        if (form.name.trim().length >= 2) return true
+                        toast.error(t('errInvalidAttribute'))
+                        return false
+                     },
+                     hasError: form.name.trim().length < 2,
+                     content: (
+                        <div className="grid gap-3 sm:grid-cols-2">
+                           <label className="block">
+                              <span className="mb-1.5 block text-xs font-medium text-foreground">
+                                 {t('nameLabel')}
+                              </span>
+                              <Input
+                                 value={form.name}
+                                 maxLength={100}
+                                 placeholder={t('namePlaceholder')}
+                                 onChange={(event) => {
+                                    patch({ name: event.target.value })
+                                 }}
+                              />
+                              <span className="mt-1 block text-2xs text-muted-foreground">
+                                 {t('nameHint')}
+                              </span>
+                           </label>
+
+                           <label className="block">
+                              <span className="mb-1.5 block text-xs font-medium text-foreground">
+                                 {t('keyLabel')}
+                              </span>
+                              <Input
+                                 dir="ltr"
+                                 value={form.key}
+                                 maxLength={60}
+                                 disabled={isEdit}
+                                 placeholder={
+                                    deriveOptionValue(form.name) || SCREEN_SIZE
+                                 }
+                                 onChange={(event) => {
+                                    patch({ key: event.target.value })
+                                 }}
+                              />
+                              <span className="mt-1 block text-2xs text-muted-foreground">
+                                 {t('keyHint')}
+                              </span>
+                           </label>
+
+                           <label className="block">
+                              <span className="mb-1.5 block text-xs font-medium text-foreground">
+                                 {t('typeLabel')}
+                              </span>
+                              <Select
+                                 value={form.type}
+                                 disabled={typeLocked}
+                                 onValueChange={(value) => {
+                                    patch({ type: value })
+                                 }}
+                              >
+                                 <SelectTrigger>
+                                    <SelectValue />
+                                 </SelectTrigger>
+                                 <SelectContent>
+                                    {ATTRIBUTE_TYPES.map((type) => (
+                                       <SelectItem key={type} value={type}>
+                                          {t(TYPE_KEYS[type])}
+                                       </SelectItem>
+                                    ))}
+                                 </SelectContent>
+                              </Select>
+                              <span className="mt-1 block text-2xs text-muted-foreground">
+                                 {typeLocked
+                                    ? t('typeLockedHint', {
+                                         count: nf.format(form.usage),
+                                      })
+                                    : t('typeHint')}
+                              </span>
+                           </label>
+
+                           <label className="block">
+                              <span className="mb-1.5 block text-xs font-medium text-foreground">
+                                 {t('groupLabel')}
+                              </span>
+                              <Select
+                                 value={form.groupId ?? NONE}
+                                 onValueChange={(value) => {
+                                    patch({
+                                       groupId: value === NONE ? null : value,
+                                    })
+                                 }}
+                              >
+                                 <SelectTrigger>
+                                    <SelectValue />
+                                 </SelectTrigger>
+                                 <SelectContent>
+                                    <SelectItem value="__none__">
+                                       {t('groupNone')}
+                                    </SelectItem>
+                                    {groups.map((group) => (
+                                       <SelectItem
+                                          key={group.id}
+                                          value={group.id}
+                                       >
+                                          {group.name}
+                                       </SelectItem>
+                                    ))}
+                                 </SelectContent>
+                              </Select>
+                              <span className="mt-1 block text-2xs text-muted-foreground">
+                                 {t('groupHint')}
+                              </span>
+                           </label>
+
+                           {showUnit ? (
+                              <label className="block">
+                                 <span className="mb-1.5 block text-xs font-medium text-foreground">
+                                    {t('unitLabel')}
+                                 </span>
+                                 <Input
+                                    value={form.unit}
+                                    maxLength={30}
+                                    placeholder={t('unitPlaceholder')}
+                                    onChange={(event) => {
+                                       patch({ unit: event.target.value })
+                                    }}
+                                 />
+                                 <span className="mt-1 block text-2xs text-muted-foreground">
+                                    {t('unitHint')}
+                                 </span>
+                              </label>
+                           ) : null}
+                        </div>
+                     ),
+                  },
+                  {
+                     id: 'values',
+                     label: showOptions
+                        ? wizardT('values')
+                        : wizardT('settings'),
+                     content: (
+                        <div className="grid gap-4">
+                           <div className="grid gap-2 sm:grid-cols-3">
+                              <Checkbox
+                                 id="attr-filterable"
+                                 checked={form.isFilterable}
+                                 onChange={(isFilterable) => {
+                                    patch({ isFilterable })
+                                 }}
+                                 label={t('isFilterableLabel')}
+                              />
+                              <Checkbox
+                                 id="attr-required"
+                                 checked={form.isRequired}
+                                 onChange={(isRequired) => {
+                                    patch({ isRequired })
+                                 }}
+                                 label={t('isRequiredLabel')}
+                              />
+                              <Checkbox
+                                 id="attr-visible"
+                                 checked={form.showOnProductPage}
+                                 onChange={(showOnProductPage) => {
+                                    patch({ showOnProductPage })
+                                 }}
+                                 label={t('showOnProductPageLabel')}
+                              />
+                           </div>
+                           {showOptions ? (
+                              <div>
+                                 <OptionEditor
+                                    options={form.options}
+                                    attributeType={form.type}
+                                    onChange={(options) => {
+                                       patch({ options })
+                                    }}
+                                 />
+                              </div>
+                           ) : null}
+                        </div>
+                     ),
+                  },
+                  {
+                     id: 'review',
+                     label: wizardT('review'),
+                     content: (
+                        <div className="grid gap-4">
+                           <p className="text-sm text-muted-foreground">
+                              {wizardT('checkBeforeSave')}
+                           </p>
+                           <dl className="grid gap-4 rounded-2xl bg-muted/50 p-4 sm:grid-cols-2">
+                              <ReviewRow
+                                 label={t('nameLabel')}
+                                 value={form.name}
+                              />
+                              <ReviewRow
+                                 label={t('keyLabel')}
+                                 value={
+                                    form.key ||
+                                    deriveOptionValue(form.name) ||
+                                    '—'
+                                 }
+                              />
+                              <ReviewRow
+                                 label={t('typeLabel')}
+                                 value={t(
+                                    TYPE_KEYS[
+                                       form.type as keyof typeof TYPE_KEYS
+                                    ]
+                                 )}
+                              />
+                              <ReviewRow
+                                 label={t('groupLabel')}
+                                 value={groupName}
+                              />
+                              {showUnit ? (
+                                 <ReviewRow
+                                    label={t('unitLabel')}
+                                    value={form.unit || '—'}
+                                 />
+                              ) : null}
+                              <ReviewRow
+                                 label={t('isFilterableLabel')}
+                                 value={form.isFilterable ? '✓' : '—'}
+                              />
+                              <ReviewRow
+                                 label={t('isRequiredLabel')}
+                                 value={form.isRequired ? '✓' : '—'}
+                              />
+                              <ReviewRow
+                                 label={t('showOnProductPageLabel')}
+                                 value={form.showOnProductPage ? '✓' : '—'}
+                              />
+                              {showOptions ? (
+                                 <ReviewRow
+                                    label={t('optionsLabel')}
+                                    value={
+                                       form.options
+                                          .map((option) => option.label.trim())
+                                          .filter(Boolean)
+                                          .join('، ') || '—'
+                                    }
+                                 />
+                              ) : null}
+                           </dl>
+                        </div>
+                     ),
+                  },
+               ]}
+            />
+         </form>
 
          <ConfirmDialog
             open={deleteOpen}

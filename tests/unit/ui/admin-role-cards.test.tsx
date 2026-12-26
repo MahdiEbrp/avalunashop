@@ -5,7 +5,8 @@
  */
 import { AccessPanel } from '@/app/admin/(dashboard)/users/[userId]/components/access-panel'
 import { InviteAdminForm } from '@/app/admin/(dashboard)/users/owners/new/invite-form'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
@@ -16,8 +17,18 @@ vi.mock('react-hot-toast', () => ({
 }))
 
 describe('role cards', () => {
-   it('invite: seller sees descriptions, ranks, chips and locked sensitive roles', () => {
+   it('invite: seller sees descriptions, ranks, chips and locked sensitive roles', async () => {
+      const user = userEvent.setup()
       render(<InviteAdminForm actorRoleIds={['seller']} />)
+
+      /* Role cards live on the wizard's access step. */
+      fireEvent.change(screen.getByLabelText('نام و نام خانوادگی *'), {
+         target: { value: 'مریم' },
+      })
+      fireEvent.change(screen.getByLabelText('ایمیل'), {
+         target: { value: 'maryam@example.com' },
+      })
+      await user.click(screen.getByRole('button', { name: 'ادامه: دسترسی' }))
 
       /* Description + rank + chips, not just the name. */
       expect(screen.getByText(/اختیار تام فروشگاه/)).toBeInTheDocument()

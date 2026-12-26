@@ -1,5 +1,6 @@
 'use client'
 
+import { AdminWizard } from '@/components/admin/shared/admin-wizard'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,6 +24,15 @@ const CONTRACT_STATUS = 'status' as const
 const CONTRACT_SAVING = 'saving' as const
 const CONTRACT_SAVE = 'save' as const
 const LEAVE_WITHOUT_SAVING_CONFIRM = 'leaveWithoutSavingConfirm' as const
+const STEP_STRUCTURE = 'structure' as const
+const STEP_REVIEW = 'review' as const
+const CONTRACT_VISIBLE = 'visible' as const
+const CONTRACT_ORDER = 'order' as const
+const CONTRACT_HIDDEN = 'hidden' as const
+const CONTRACT_CHECK_BEFORE_SAVE = 'checkBeforeSave' as const
+const CONTRACT_LIST_SEPARATOR = 'listSeparator' as const
+const CONTRACT_LABEL_SEPARATOR = 'labelSeparator' as const
+const MAX_SORT_ORDER = 100_000
 
 export function CategoryMenuForm({
    categories,
@@ -53,6 +63,8 @@ export function CategoryMenuForm({
    const dirty = JSON.stringify(entries) !== JSON.stringify(source)
 
    const settingsT = useTranslations(MESSAGE_NAMESPACE.adminSettings)
+   const wizardT = useTranslations(MESSAGE_NAMESPACE.adminWizard)
+   const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    useUnsavedChangesGuard(dirty, settingsT(LEAVE_WITHOUT_SAVING_CONFIRM))
 
    function change(id: string, patch: Partial<CategoryMenuSetting>) {
@@ -86,6 +98,10 @@ export function CategoryMenuForm({
          setSaving(false)
       }
    }
+   const reviewEntries = [...entries].toSorted(
+      (a, b) => a.sortOrder - b.sortOrder
+   )
+
    return (
       <form
          onSubmit={(event) => {
@@ -94,44 +110,109 @@ export function CategoryMenuForm({
          }}
          className="space-y-4"
       >
-         {categories.map((category, index) => {
-            const entry =
-               entries.find((row) => row.categoryId === category.id) ??
-               source[index]
-            return (
-               <fieldset
-                  key={category.id}
-                  disabled={saving}
-                  className="space-y-3 rounded-xl border bg-card p-4"
-               >
-                  <legend className="px-2 font-medium">{category.title}</legend>
-                  <label className="flex items-center gap-2">
-                     <Checkbox
-                        checked={entry.showInMenu}
-                        onCheckedChange={(value) => {
-                           change(category.id, { showInMenu: value === true })
-                        }}
-                     />
-                     {t('visible')}
-                  </label>
-                  <label className="block space-y-2">
-                     <span>{t('order')}</span>
-                     <Input
-                        type="number"
-                        min={0}
-                        max={100_000}
-                        step={1}
-                        value={entry.sortOrder}
-                        onChange={(event) => {
-                           change(category.id, {
-                              sortOrder: Number(event.target.value),
-                           })
-                        }}
-                     />
-                  </label>
-               </fieldset>
-            )
-         })}
+         <AdminWizard
+            editMode
+            loading={saving}
+            submitDisabled={!dirty}
+            submitLabel={t(saving ? CONTRACT_SAVING : CONTRACT_SAVE)}
+            steps={[
+               {
+                  id: STEP_STRUCTURE,
+                  label: wizardT(STEP_STRUCTURE),
+                  validate: () =>
+                     entries.every(
+                        (entry) =>
+                           Number.isInteger(entry.sortOrder) &&
+                           entry.sortOrder >= 0 &&
+                           entry.sortOrder <= MAX_SORT_ORDER
+                     ),
+                  content: (
+                     <div className="grid gap-4">
+                        {categories.map((category, index) => {
+                           const entry =
+                              entries.find(
+                                 (row) => row.categoryId === category.id
+                              ) ?? source[index]
+                           return (
+                              <fieldset
+                                 key={category.id}
+                                 disabled={saving}
+                                 className="space-y-3 rounded-xl border bg-card p-4"
+                              >
+                                 <legend className="px-2 font-medium">
+                                    {category.title}
+                                 </legend>
+                                 <label className="flex items-center gap-2">
+                                    <Checkbox
+                                       checked={entry.showInMenu}
+                                       onCheckedChange={(value) => {
+                                          change(category.id, {
+                                             showInMenu: value === true,
+                                          })
+                                       }}
+                                    />
+                                    {t(CONTRACT_VISIBLE)}
+                                 </label>
+                                 <label className="block space-y-2">
+                                    <span>{t(CONTRACT_ORDER)}</span>
+                                    <Input
+                                       type="number"
+                                       min={0}
+                                       max={MAX_SORT_ORDER}
+                                       step={1}
+                                       value={entry.sortOrder}
+                                       onChange={(event) => {
+                                          change(category.id, {
+                                             sortOrder: Number(
+                                                event.target.value
+                                             ),
+                                          })
+                                       }}
+                                    />
+                                 </label>
+                              </fieldset>
+                           )
+                        })}
+                     </div>
+                  ),
+               },
+               {
+                  id: STEP_REVIEW,
+                  label: wizardT(STEP_REVIEW),
+                  content: (
+                     <div className="grid gap-4">
+                        <p className="text-sm text-muted-foreground">
+                           {wizardT(CONTRACT_CHECK_BEFORE_SAVE)}
+                        </p>
+                        <ul className="grid gap-2 text-sm">
+                           {reviewEntries.map((entry) => (
+                              <li
+                                 key={entry.categoryId}
+                                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2"
+                              >
+                                 <span className="min-w-0 break-words font-medium">
+                                    {categories.find(
+                                       (category) =>
+                                          category.id === entry.categoryId
+                                    )?.title ?? entry.categoryId}
+                                 </span>
+                                 <span className="text-muted-foreground">
+                                    {entry.showInMenu
+                                       ? t(CONTRACT_VISIBLE)
+                                       : wizardT(CONTRACT_HIDDEN)}
+                                    {commonT(CONTRACT_LIST_SEPARATOR)}
+                                    {t(CONTRACT_ORDER)}
+                                    {commonT(CONTRACT_LABEL_SEPARATOR)}{' '}
+                                    {entry.sortOrder}
+                                 </span>
+                              </li>
+                           ))}
+                        </ul>
+                     </div>
+                  ),
+               },
+            ]}
+         />
          {result && (
             <p
                role={result === STATUS_ERROR ? CONTRACT_ALERT : CONTRACT_STATUS}
@@ -139,10 +220,9 @@ export function CategoryMenuForm({
                {t(result)}
             </p>
          )}
+         {/* Reset edits the entries, so it stays reachable on the editing
+            step instead of hiding behind the review. */}
          <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border bg-background/95 p-3 backdrop-blur">
-            <Button type="submit" disabled={saving || !dirty}>
-               {t(saving ? CONTRACT_SAVING : CONTRACT_SAVE)}
-            </Button>
             <Button
                type="button"
                variant="outline"

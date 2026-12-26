@@ -1,5 +1,6 @@
 'use client'
 
+import { AdminWizard } from '@/components/admin/shared/admin-wizard'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import { Input } from '@/components/admin/ui/input'
@@ -72,6 +73,7 @@ export function ShortcutSettingsForm({
    const valid = shortcutSettingsSchema.safeParse(entries).success
 
    const settingsT = useTranslations(MESSAGE_NAMESPACE.adminSettings)
+   const wizardT = useTranslations(MESSAGE_NAMESPACE.adminWizard)
    useUnsavedChangesGuard(dirty, settingsT('leaveWithoutSavingConfirm'))
 
    function update(id: string, change: Partial<ShortcutSetting>) {
@@ -84,6 +86,9 @@ export function ShortcutSettingsForm({
    }
 
    async function save() {
+      /* Enter in an order field submits the form from the editing step;
+         the save button's own gating has to hold there too. */
+      if (!valid || !dirty || saving) return
       setSaving(true)
       setResult(null)
       try {
@@ -110,131 +115,181 @@ export function ShortcutSettingsForm({
    }
 
    return (
-      <div className="space-y-6">
-         <p className="text-sm text-muted-foreground">{t('eligibility')}</p>
-         {categories.length === 0 && <p>{t('empty')}</p>}
-         <div className="space-y-3">
-            {categories.map((category, index) => {
-               const entry =
-                  entries.find(
-                     (current) => current.categoryId === category.id
-                  ) ?? serverEntries[index]
-               const formatTOrderCategoryTitle = () => {
-                  const formatted = `${t('order')} ${category.title}` as const
-                  return formatted
-               }
-               const formatTIconCategoryTitle = () => {
-                  const formatted = `${t('icon')} ${category.title}` as const
-                  return formatted
-               }
-               return (
-                  <fieldset
-                     key={category.id}
-                     disabled={saving}
-                     className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-3"
-                  >
-                     <legend className="px-2 font-medium">
-                        {category.title}
-                     </legend>
-                     <label className="flex items-center gap-2">
-                        <Checkbox
-                           checked={entry.visible}
-                           onCheckedChange={(checked) => {
-                              update(category.id, { visible: checked === true })
-                           }}
-                        />
-                        {t('visible')}
-                     </label>
-                     <label className="space-y-2">
-                        <span>{t('order')}</span>
-                        <Input
-                           aria-label={formatTOrderCategoryTitle()}
-                           type="number"
-                           min={0}
-                           max={100_000}
-                           value={entry.sortOrder}
-                           onChange={(event) => {
-                              update(category.id, {
-                                 sortOrder: Number(event.target.value),
-                              })
-                           }}
-                        />
-                     </label>
-                     <div className="space-y-2">
-                        <span>{t('icon')}</span>
-                        <Select
-                           value={entry.icon ?? AUTO}
-                           disabled={saving}
-                           onValueChange={(value) => {
-                              update(category.id, {
-                                 icon:
-                                    value === AUTO
-                                       ? null
-                                       : (value as NonNullable<
-                                            ShortcutSetting['icon']
-                                         >),
-                              })
-                           }}
-                        >
-                           <SelectTrigger
-                              aria-label={formatTIconCategoryTitle()}
-                           >
-                              <SelectValue />
-                           </SelectTrigger>
-                           <SelectContent>
-                              <SelectItem value="auto">{t('auto')}</SelectItem>
-                              {SHORTCUT_ICONS.map((icon) => {
-                                 const formatIconsIcon = () => {
-                                    const formatted = `icons.${icon}` as const
-                                    return formatted
-                                 }
-                                 return (
-                                    <SelectItem key={icon} value={icon}>
-                                       {t(formatIconsIcon())}
-                                    </SelectItem>
-                                 )
-                              })}
-                           </SelectContent>
-                        </Select>
+      <form
+         className="space-y-6"
+         onSubmit={(event) => {
+            event.preventDefault()
+            void save()
+         }}
+      >
+         <AdminWizard
+            editMode
+            loading={saving}
+            submitDisabled={!valid || !dirty}
+            submitLabel={saving ? t('saving') : t('save')}
+            steps={[
+               {
+                  id: 'structure',
+                  label: wizardT('structure'),
+                  validate: () => valid,
+                  hasError: !valid,
+                  content: (
+                     <div className="grid gap-4">
+                        <p className="text-sm text-muted-foreground">
+                           {t('eligibility')}
+                        </p>
+                        {categories.length === 0 && <p>{t('empty')}</p>}
+                        <div className="space-y-3">
+                           {categories.map((category, index) => {
+                              const entry =
+                                 entries.find(
+                                    (current) =>
+                                       current.categoryId === category.id
+                                 ) ?? serverEntries[index]
+                              const formatTOrderCategoryTitle = () => {
+                                 const formatted =
+                                    `${t('order')} ${category.title}` as const
+                                 return formatted
+                              }
+                              const formatTIconCategoryTitle = () => {
+                                 const formatted =
+                                    `${t('icon')} ${category.title}` as const
+                                 return formatted
+                              }
+                              return (
+                                 <fieldset
+                                    key={category.id}
+                                    disabled={saving}
+                                    className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-3"
+                                 >
+                                    <legend className="px-2 font-medium">
+                                       {category.title}
+                                    </legend>
+                                    <label className="flex items-center gap-2">
+                                       <Checkbox
+                                          checked={entry.visible}
+                                          onCheckedChange={(checked) => {
+                                             update(category.id, {
+                                                visible: checked === true,
+                                             })
+                                          }}
+                                       />
+                                       {t('visible')}
+                                    </label>
+                                    <label className="space-y-2">
+                                       <span>{t('order')}</span>
+                                       <Input
+                                          aria-label={formatTOrderCategoryTitle()}
+                                          type="number"
+                                          min={0}
+                                          max={100_000}
+                                          value={entry.sortOrder}
+                                          onChange={(event) => {
+                                             update(category.id, {
+                                                sortOrder: Number(
+                                                   event.target.value
+                                                ),
+                                             })
+                                          }}
+                                       />
+                                    </label>
+                                    <div className="space-y-2">
+                                       <span>{t('icon')}</span>
+                                       <Select
+                                          value={entry.icon ?? AUTO}
+                                          disabled={saving}
+                                          onValueChange={(value) => {
+                                             update(category.id, {
+                                                icon:
+                                                   value === AUTO
+                                                      ? null
+                                                      : (value as NonNullable<
+                                                           ShortcutSetting['icon']
+                                                        >),
+                                             })
+                                          }}
+                                       >
+                                          <SelectTrigger
+                                             aria-label={formatTIconCategoryTitle()}
+                                          >
+                                             <SelectValue />
+                                          </SelectTrigger>
+                                          <SelectContent>
+                                             <SelectItem value="auto">
+                                                {t('auto')}
+                                             </SelectItem>
+                                             {SHORTCUT_ICONS.map((icon) => {
+                                                const formatIconsIcon = () => {
+                                                   const formatted =
+                                                      `icons.${icon}` as const
+                                                   return formatted
+                                                }
+                                                return (
+                                                   <SelectItem
+                                                      key={icon}
+                                                      value={icon}
+                                                   >
+                                                      {t(formatIconsIcon())}
+                                                   </SelectItem>
+                                                )
+                                             })}
+                                          </SelectContent>
+                                       </Select>
+                                    </div>
+                                 </fieldset>
+                              )
+                           })}
+                        </div>
+                        {!valid && (
+                           <p role="alert" className="text-sm text-destructive">
+                              {t('invalid')}
+                           </p>
+                        )}
                      </div>
-                  </fieldset>
-               )
-            })}
-         </div>
-         {!valid && (
-            <p role="alert" className="text-sm text-destructive">
-               {t('invalid')}
-            </p>
-         )}
-         <section
-            className="space-y-3 rounded-xl border bg-card p-4"
-            aria-label={t('preview')}
-         >
-            <h2 className="font-medium">{t('preview')}</h2>
-            <p className="text-sm text-muted-foreground">{t('previewNote')}</p>
-            <ShortcutIcons
-               items={buildHomeShortcuts(
-                  categories.map((category) => ({
-                     ...category,
-                     parentId: null,
-                     productCount: 1,
-                  })),
-                  entries
-               )}
-               ariaLabel={t('preview')}
-            />
-         </section>
+                  ),
+               },
+               {
+                  id: 'review',
+                  label: wizardT('review'),
+                  content: (
+                     <div className="grid gap-4">
+                        <p className="text-sm text-muted-foreground">
+                           {wizardT('checkBeforeSave')}
+                        </p>
+                        <section
+                           className="space-y-3 rounded-xl border bg-card p-4"
+                           aria-label={t('preview')}
+                        >
+                           <h2 className="font-medium">{t('preview')}</h2>
+                           <p className="text-sm text-muted-foreground">
+                              {t('previewNote')}
+                           </p>
+                           <ShortcutIcons
+                              items={buildHomeShortcuts(
+                                 categories.map((category) => ({
+                                    ...category,
+                                    parentId: null,
+                                    productCount: 1,
+                                 })),
+                                 entries
+                              )}
+                              ariaLabel={t('preview')}
+                           />
+                        </section>
+                        {!valid && (
+                           <p role="alert" className="text-sm text-destructive">
+                              {t('invalid')}
+                           </p>
+                        )}
+                     </div>
+                  ),
+               },
+            ]}
+         />
          {result && <p role={result === ERROR ? ALERT : STATUS}>{t(result)}</p>}
+         {/* Reset edits the entries, so it stays reachable on the editing
+            step instead of hiding behind the review. */}
          <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border bg-background/95 p-3 backdrop-blur">
-            <Button
-               type="button"
-               disabled={saving || !valid || !dirty}
-               onClick={() => {
-                  void save()
-               }}
-            >
-               {saving ? t('saving') : t('save')}
-            </Button>
             <Button
                type="button"
                variant="outline"
@@ -259,6 +314,6 @@ export function ShortcutSettingsForm({
                </span>
             ) : null}
          </div>
-      </div>
+      </form>
    )
 }

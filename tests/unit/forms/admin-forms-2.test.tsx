@@ -240,6 +240,11 @@ describe('admin UserForm', () => {
 
       render(<AdminUserForm initialData={userData as never} />)
 
+      /* مشخصات → دسترسی → بازبینی و ذخیره */
+      await user().click(screen.getByRole('button', { name: 'ادامه: دسترسی' }))
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {
@@ -271,6 +276,10 @@ describe('admin UserForm', () => {
       const { toast } = await import('react-hot-toast')
 
       render(<AdminUserForm initialData={userData as never} />)
+      await user().click(screen.getByRole('button', { name: 'ادامه: دسترسی' }))
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {
@@ -284,6 +293,8 @@ describe('admin UserForm', () => {
    it('toggles the banned checkbox', async () => {
       render(<AdminUserForm initialData={userData as never} />)
 
+      /* The ban toggle lives on the access step. */
+      await user().click(screen.getByRole('button', { name: 'ادامه: دسترسی' }))
       await user().click(screen.getByRole('checkbox'))
 
       expect(screen.getByRole('checkbox')).toHaveAttribute(
@@ -303,7 +314,11 @@ describe('admin UserForm', () => {
       const user = userEvent.setup()
       render(<AdminUserForm initialData={userData as never} />)
 
-      await user.click(screen.getByRole('button', { name: /ذخیره|ثبت/ }))
+      await user.click(screen.getByRole('button', { name: 'ادامه: دسترسی' }))
+      await user.click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
+      await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith('502')

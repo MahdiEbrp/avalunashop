@@ -1,6 +1,7 @@
 'use client'
 
 import { AlertModal } from '@/components/admin/modals/alert-modal'
+import { AdminWizard } from '@/components/admin/shared/admin-wizard'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
@@ -35,7 +36,7 @@ import { Trash } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { type Resolver, useForm } from 'react-hook-form'
+import { type Resolver, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'react-hot-toast'
 import * as z from 'zod'
 
@@ -76,7 +77,6 @@ type CategoryFormValues = z.infer<typeof formSchema>
 
 interface CategoryFormProps {
    // `null` is the create-form state; retain it explicitly for generated Prisma types.
-   // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- generated Prisma type is unavailable to local lint without postinstall
    initialData: Category | null
    /** Full tree; used to offer valid parents and hide the subtree being edited. */
    tree?: CategoryNode[]
@@ -112,11 +112,24 @@ function collectSubtree(nodes: CategoryNode[], id: string): Set<string> {
    return ids
 }
 
+function ReviewRow({
+   label,
+   value,
+}: Readonly<{ label: string; value: string }>) {
+   return (
+      <div className="min-w-0">
+         <dt className="text-xs text-muted-foreground">{label}</dt>
+         <dd className="truncate text-sm font-medium">{value}</dd>
+      </div>
+   )
+}
+
 export const CategoryForm: React.FC<CategoryFormProps> = ({
    initialData,
    tree = [],
 }) => {
    const t = useTranslations(MESSAGE_NAMESPACE.adminCategories)
+   const wizardT = useTranslations(MESSAGE_NAMESPACE.adminWizard)
    const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const params = useParams()
    const router = useRouter()
@@ -151,7 +164,10 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
               isActive: true,
            },
    })
-   useUnsavedChangesGuard(form.formState.isDirty && !loading)
+   useUnsavedChangesGuard(
+      form.formState.isDirty && !loading,
+      commonT('unsavedChanges')
+   )
 
    const blocked = initialData
       ? collectSubtree(tree, initialData.id)
@@ -159,6 +175,10 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
    const parentOptions = flattenTree(tree).filter(
       ({ node }) => !blocked.has(node.id)
    )
+   const watched = useWatch({ control: form.control })
+   const parentTitle =
+      parentOptions.find(({ node }) => node.id === watched.parentId)?.node
+         .title ?? t('parentRoot')
 
    const onSubmit = async (data: CategoryFormValues) => {
       try {
@@ -269,147 +289,241 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                onSubmit={(event) => {
                   void form.handleSubmit(onSubmit)(event)
                }}
-               className="w-full max-w-3xl space-y-6"
+               className="w-full max-w-3xl"
             >
-               <FormField
-                  control={form.control}
-                  name="image"
-                  render={({ field }) => (
-                     <FormItem>
-                        <FormLabel>{t('imageLabel')}</FormLabel>
-                        <MediaField
-                           disabled={loading}
-                           value={field.value ? [field.value] : []}
-                           onChange={(value) => {
-                              field.onChange(value)
-                           }}
-                           onRemove={() => {
-                              field.onChange(null)
-                           }}
-                        />
-                        <FormDescription>{t('imageDesc')}</FormDescription>
-                        <FormMessage />
-                     </FormItem>
-                  )}
-               />
-               <div className="grid gap-6 md:grid-cols-2">
-                  <FormField
-                     control={form.control}
-                     name="title"
-                     render={({ field }) => (
-                        <FormItem>
-                           <FormLabel>{t('nameLabel')}</FormLabel>
-                           <FormControl>
-                              <Input
-                                 disabled={loading}
-                                 placeholder={t('nameLabel')}
-                                 {...field}
+               <AdminWizard
+                  editMode={Boolean(initialData)}
+                  loading={loading}
+                  submitLabel={action}
+                  steps={[
+                     {
+                        id: 'basic',
+                        label: wizardT('basicInfo'),
+                        validate: () =>
+                           form.trigger(['title', 'parentId', 'description']),
+                        hasError: Boolean(
+                           form.formState.errors.title ??
+                           form.formState.errors.description
+                        ),
+                        content: (
+                           <div className="grid gap-6 md:grid-cols-2">
+                              <FormField
+                                 control={form.control}
+                                 name="title"
+                                 render={({ field }) => (
+                                    <FormItem>
+                                       <FormLabel>{t('nameLabel')}</FormLabel>
+                                       <FormControl>
+                                          <Input
+                                             disabled={loading}
+                                             placeholder={t('nameLabel')}
+                                             {...field}
+                                          />
+                                       </FormControl>
+                                       <FormMessage />
+                                    </FormItem>
+                                 )}
                               />
-                           </FormControl>
-                           <FormMessage />
-                        </FormItem>
-                     )}
-                  />
-                  <FormField
-                     control={form.control}
-                     name="parentId"
-                     render={({ field }) => (
-                        <FormItem>
-                           <FormLabel>{t('parentLabel')}</FormLabel>
-                           <Select
-                              disabled={loading}
-                              value={field.value ?? NO_PARENT}
-                              onValueChange={(value) => {
-                                 field.onChange(
-                                    value === NO_PARENT ? null : value
-                                 )
-                              }}
-                           >
-                              <FormControl>
-                                 <SelectTrigger>
-                                    <SelectValue
-                                       placeholder={t('parentRoot')}
-                                    />
-                                 </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                 <SelectItem value={NO_PARENT}>
-                                    {t('parentRoot')}
-                                 </SelectItem>
-                                 {parentOptions.map(({ node, depth }) => (
-                                    <SelectItem key={node.id} value={node.id}>
-                                       {`${DASH_SEPARATOR.repeat(depth)}${node.title}`}
-                                    </SelectItem>
-                                 ))}
-                              </SelectContent>
-                           </Select>
-                           <FormDescription>{t('parentDesc')}</FormDescription>
-                           <FormMessage />
-                        </FormItem>
-                     )}
-                  />
-                  <FormField
-                     control={form.control}
-                     name="description"
-                     render={({ field }) => (
-                        <FormItem className="md:col-span-2">
-                           <FormLabel>{t('descriptionLabel')}</FormLabel>
-                           <FormControl>
-                              <Input
-                                 disabled={loading}
-                                 placeholder={t('descriptionPlaceholder')}
-                                 {...field}
-                                 value={field.value ?? ''}
+                              <FormField
+                                 control={form.control}
+                                 name="parentId"
+                                 render={({ field }) => (
+                                    <FormItem>
+                                       <FormLabel>{t('parentLabel')}</FormLabel>
+                                       <Select
+                                          disabled={loading}
+                                          value={field.value ?? NO_PARENT}
+                                          onValueChange={(value) => {
+                                             field.onChange(
+                                                value === NO_PARENT
+                                                   ? null
+                                                   : value
+                                             )
+                                          }}
+                                       >
+                                          <FormControl>
+                                             <SelectTrigger>
+                                                <SelectValue
+                                                   placeholder={t('parentRoot')}
+                                                />
+                                             </SelectTrigger>
+                                          </FormControl>
+                                          <SelectContent>
+                                             <SelectItem value={NO_PARENT}>
+                                                {t('parentRoot')}
+                                             </SelectItem>
+                                             {parentOptions.map(
+                                                ({ node, depth }) => (
+                                                   <SelectItem
+                                                      key={node.id}
+                                                      value={node.id}
+                                                   >
+                                                      {`${DASH_SEPARATOR.repeat(depth)}${node.title}`}
+                                                   </SelectItem>
+                                                )
+                                             )}
+                                          </SelectContent>
+                                       </Select>
+                                       <FormDescription>
+                                          {t('parentDesc')}
+                                       </FormDescription>
+                                       <FormMessage />
+                                    </FormItem>
+                                 )}
                               />
-                           </FormControl>
-                           <FormMessage />
-                        </FormItem>
-                     )}
-                  />
-                  <FormField
-                     control={form.control}
-                     name="sortOrder"
-                     render={({ field }) => (
-                        <FormItem>
-                           <FormLabel>{t('sortOrderLabel')}</FormLabel>
-                           <FormControl>
-                              <Input
-                                 type="number"
-                                 disabled={loading}
-                                 {...field}
+                              <FormField
+                                 control={form.control}
+                                 name="description"
+                                 render={({ field }) => (
+                                    <FormItem className="md:col-span-2">
+                                       <FormLabel>
+                                          {t('descriptionLabel')}
+                                       </FormLabel>
+                                       <FormControl>
+                                          <Input
+                                             disabled={loading}
+                                             placeholder={t(
+                                                'descriptionPlaceholder'
+                                             )}
+                                             {...field}
+                                             value={field.value ?? ''}
+                                          />
+                                       </FormControl>
+                                       <FormMessage />
+                                    </FormItem>
+                                 )}
                               />
-                           </FormControl>
-                           <FormDescription>
-                              {t('sortOrderDesc')}
-                           </FormDescription>
-                           <FormMessage />
-                        </FormItem>
-                     )}
-                  />
-                  <FormField
-                     control={form.control}
-                     name="isActive"
-                     render={({ field }) => (
-                        <FormItem className="flex flex-row items-start gap-3 rounded-md border p-4">
-                           <FormControl>
-                              <Checkbox
-                                 checked={field.value}
-                                 onCheckedChange={field.onChange}
-                              />
-                           </FormControl>
-                           <div className="space-y-1 leading-none">
-                              <FormLabel>{t('activeLabel')}</FormLabel>
-                              <FormDescription>
-                                 {t('activeDesc')}
-                              </FormDescription>
                            </div>
-                        </FormItem>
-                     )}
-                  />
-               </div>
-               <Button disabled={loading} type="submit">
-                  {action}
-               </Button>
+                        ),
+                     },
+                     {
+                        id: 'display',
+                        label: wizardT('display'),
+                        validate: () =>
+                           form.trigger(['image', 'sortOrder', 'isActive']),
+                        hasError: Boolean(
+                           form.formState.errors.image ??
+                           form.formState.errors.sortOrder
+                        ),
+                        content: (
+                           <div className="grid gap-6">
+                              <FormField
+                                 control={form.control}
+                                 name="image"
+                                 render={({ field }) => (
+                                    <FormItem>
+                                       <FormLabel>{t('imageLabel')}</FormLabel>
+                                       <MediaField
+                                          disabled={loading}
+                                          value={
+                                             field.value ? [field.value] : []
+                                          }
+                                          onChange={(value) => {
+                                             field.onChange(value)
+                                          }}
+                                          onRemove={() => {
+                                             field.onChange(null)
+                                          }}
+                                       />
+                                       <FormDescription>
+                                          {t('imageDesc')}
+                                       </FormDescription>
+                                       <FormMessage />
+                                    </FormItem>
+                                 )}
+                              />
+                              <div className="grid gap-6 md:grid-cols-2">
+                                 <FormField
+                                    control={form.control}
+                                    name="sortOrder"
+                                    render={({ field }) => (
+                                       <FormItem>
+                                          <FormLabel>
+                                             {t('sortOrderLabel')}
+                                          </FormLabel>
+                                          <FormControl>
+                                             <Input
+                                                type="number"
+                                                disabled={loading}
+                                                {...field}
+                                             />
+                                          </FormControl>
+                                          <FormDescription>
+                                             {t('sortOrderDesc')}
+                                          </FormDescription>
+                                          <FormMessage />
+                                       </FormItem>
+                                    )}
+                                 />
+                                 <FormField
+                                    control={form.control}
+                                    name="isActive"
+                                    render={({ field }) => (
+                                       <FormItem className="flex flex-row items-start gap-3 rounded-md border p-4">
+                                          <FormControl>
+                                             <Checkbox
+                                                checked={field.value}
+                                                onCheckedChange={field.onChange}
+                                             />
+                                          </FormControl>
+                                          <div className="space-y-1 leading-none">
+                                             <FormLabel>
+                                                {t('activeLabel')}
+                                             </FormLabel>
+                                             <FormDescription>
+                                                {t('activeDesc')}
+                                             </FormDescription>
+                                          </div>
+                                       </FormItem>
+                                    )}
+                                 />
+                              </div>
+                           </div>
+                        ),
+                     },
+                     {
+                        id: 'review',
+                        label: wizardT('review'),
+                        content: (
+                           <div className="grid gap-4">
+                              <p className="text-sm text-muted-foreground">
+                                 {wizardT('checkBeforeSave')}
+                              </p>
+                              <dl className="grid gap-4 rounded-2xl bg-muted/50 p-4 sm:grid-cols-2">
+                                 <ReviewRow
+                                    label={t('nameLabel')}
+                                    value={watched.title}
+                                 />
+                                 <ReviewRow
+                                    label={t('parentLabel')}
+                                    value={parentTitle}
+                                 />
+                                 <ReviewRow
+                                    label={t('descriptionLabel')}
+                                    value={watched.description ?? ''}
+                                 />
+                                 <ReviewRow
+                                    label={t('sortOrderLabel')}
+                                    value={String(watched.sortOrder ?? 0)}
+                                 />
+                                 <ReviewRow
+                                    label={t('activeLabel')}
+                                    value={
+                                       watched.isActive
+                                          ? t('statusActive')
+                                          : t('statusInactive')
+                                    }
+                                 />
+                                 <ReviewRow
+                                    label={t('imageLabel')}
+                                    value={watched.image ?? '—'}
+                                 />
+                              </dl>
+                           </div>
+                        ),
+                     },
+                  ]}
+               />
             </form>
          </Form>
       </>

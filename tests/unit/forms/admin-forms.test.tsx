@@ -321,7 +321,6 @@ describe('admin BrandForm', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       render(<BrandForm initialData={null} />)
-      await screen.findByRole('button', { name: 'بارگذاری تصویر' })
 
       expect(
          screen.getByRole('heading', { name: 'ایجاد برند' })
@@ -329,6 +328,11 @@ describe('admin BrandForm', () => {
 
       await user().type(screen.getByPlaceholderText('نام برند'), 'Acme')
       await user().type(screen.getByPlaceholderText('توضیحات برند'), 'Shoes')
+      await user().click(screen.getByRole('button', { name: /ادامه: تصویر/ }))
+      await screen.findByRole('button', { name: 'بارگذاری تصویر' })
+      await user().click(
+         screen.getByRole('button', { name: /ادامه: بازبینی و ذخیره/ })
+      )
       await user().click(screen.getByRole('button', { name: 'ایجاد برند' }))
 
       await waitFor(() => {
@@ -343,7 +347,6 @@ describe('admin BrandForm', () => {
       vi.stubGlobal('fetch', fetchSpy())
 
       render(<BrandForm initialData={null} />)
-      await screen.findByRole('button', { name: 'بارگذاری تصویر' })
 
       expect(
          screen.getByText(
@@ -353,6 +356,9 @@ describe('admin BrandForm', () => {
       expect(
          screen.getByText('اختیاری؛ یک یا دو جمله دربارهٔ برند.')
       ).toBeInTheDocument()
+      await user().type(screen.getByPlaceholderText('نام برند'), 'Acme')
+      await user().click(screen.getByRole('button', { name: /ادامه: تصویر/ }))
+      await screen.findByRole('button', { name: 'بارگذاری تصویر' })
       expect(
          screen.getByText(
             'از کتابخانه رسانه انتخاب کنید یا تصویر تازه‌ای بارگذاری کنید.'
@@ -370,13 +376,12 @@ describe('admin BrandForm', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       render(<BrandForm initialData={null} />)
-      await screen.findByRole('button', { name: 'بارگذاری تصویر' })
 
       /* Two spaces pass a bare `min(2)` and then reach the API, which trims
          and rejects them — the user gets a generic failure for something the
          form could have caught. `trim()` runs first now. */
       await user().type(screen.getByPlaceholderText('نام برند'), ' '.repeat(3))
-      await user().click(screen.getByRole('button', { name: 'ایجاد برند' }))
+      await user().click(screen.getByRole('button', { name: /ادامه: تصویر/ }))
 
       expect(
          fetchMock.mock.calls.some(([url]) => url === '/api/admin/brands')
@@ -391,6 +396,9 @@ describe('admin BrandForm', () => {
       render(<BrandForm initialData={brandRow()} />)
 
       expect(screen.getByText('ویرایش برند')).toBeInTheDocument()
+      await user().click(
+         screen.getByRole('button', { name: /بازبینی و ذخیره/ })
+      )
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {
@@ -418,6 +426,9 @@ describe('admin BrandForm', () => {
          />
       )
 
+      await user().click(
+         screen.getByRole('button', { name: /بازبینی و ذخیره/ })
+      )
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith(
@@ -493,6 +504,10 @@ describe('admin CategoryForm', () => {
          'Everyday shoes'
       )
 
+      await user().click(screen.getByRole('button', { name: 'ادامه: نمایش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user().click(
          screen.getByRole('button', { name: 'ایجاد دسته‌بندی' })
       )
@@ -527,6 +542,9 @@ describe('admin CategoryForm', () => {
       render(<CategoryForm initialData={categoryRow({ description: 'b1' })} />)
 
       expect(screen.getByText('ویرایش دسته‌بندی')).toBeInTheDocument()
+      await user().click(
+         screen.getByRole('button', { name: 'بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {
@@ -545,6 +563,9 @@ describe('admin CategoryForm', () => {
 
       render(<CategoryForm initialData={categoryRow({ description: 'b1' })} />)
 
+      await user().click(
+         screen.getByRole('button', { name: 'بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith(
@@ -709,6 +730,9 @@ describe('admin CategoryForm', () => {
       await user().click(
          await screen.findByRole('option', { name: 'بدون والد (دستهٔ اصلی)' })
       )
+      await user().click(
+         screen.getByRole('button', { name: 'بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {
@@ -743,6 +767,9 @@ describe('admin CategoryForm', () => {
          />
       )
 
+      await user().click(
+         screen.getByRole('button', { name: 'بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {
@@ -775,6 +802,9 @@ describe('admin CategoryForm', () => {
          />
       )
 
+      await user().click(
+         screen.getByRole('button', { name: 'بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {
@@ -993,6 +1023,9 @@ describe('admin ProductForm', () => {
       /* specs → variants → review */
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
+      await user().click(
+         screen.getByRole('button', { name: /بازبینی و ذخیره/ })
+      )
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith(

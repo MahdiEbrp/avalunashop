@@ -32,6 +32,9 @@ const fetchMock = () =>
 
 /** Opens the popover and applies «روز ۱۰ تا ۱۵» of the visible month. */
 async function applyValidity() {
+   await user().click(
+      screen.getByRole('button', { name: 'ادامه: اعتبار و محدودیت' })
+   )
    await user().click(screen.getByRole('button', { name: 'بازه اعتبار' }))
    await user().click(await screen.findByRole('button', { name: '۱۰' }))
    await user().click(screen.getByRole('button', { name: '۱۵' }))
@@ -44,13 +47,17 @@ beforeEach(() => {
 })
 
 describe('CodeForm', () => {
-   it('gates the submit button on the validity range and uppercases the code', async () => {
+   it('gates each wizard step and uppercases the code', async () => {
       vi.stubGlobal('fetch', fetchMock())
       render(<CodeForm />)
 
-      const submit = screen.getByRole('button', { name: /ثبت کد تخفیف/ })
-
-      expect(submit).toBeDisabled()
+      /* No code yet: the pricing step refuses to advance. */
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: اعتبار و محدودیت' })
+      )
+      expect(
+         screen.queryByRole('button', { name: 'بازه اعتبار' })
+      ).not.toBeInTheDocument()
 
       await user().type(
          screen.getByRole('textbox', { name: /کد تخفیف/ }),
@@ -62,8 +69,14 @@ describe('CodeForm', () => {
       )
 
       await applyValidity()
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
 
-      expect(submit).toBeEnabled()
+      expect(
+         screen.getByRole('button', { name: /ثبت کد تخفیف/ })
+      ).toBeEnabled()
+      expect(screen.getByText('WINTER20')).toBeInTheDocument()
       vi.unstubAllGlobals()
    })
 
@@ -81,11 +94,14 @@ describe('CodeForm', () => {
       )
       await user().clear(screen.getByLabelText('درصد تخفیف'))
       await user().type(screen.getByLabelText('درصد تخفیف'), '25')
+      await applyValidity()
       await user().type(
          screen.getByRole('textbox', { name: /توضیحات/ }),
          'کمپین زمستانه'
       )
-      await applyValidity()
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: /ثبت کد تخفیف/ }))
 
       await waitFor(() => {
@@ -137,6 +153,9 @@ describe('CodeForm', () => {
       render(<CodeForm />)
       await user().type(screen.getByRole('textbox', { name: /کد تخفیف/ }), 'WINTER20')
       await applyValidity()
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: /ثبت کد تخفیف/ }))
 
       await waitFor(() => {
@@ -162,6 +181,9 @@ describe('CodeForm', () => {
       render(<CodeForm />)
       await user().type(screen.getByRole('textbox', { name: /کد تخفیف/ }), 'WINTER20')
       await applyValidity()
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: /ثبت کد تخفیف/ }))
 
       await waitFor(() => {
@@ -182,6 +204,9 @@ describe('CodeForm', () => {
       render(<CodeForm />)
       await user().type(screen.getByRole('textbox', { name: /کد تخفیف/ }), 'WINTER20')
       await applyValidity()
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: /ثبت کد تخفیف/ }))
 
       await waitFor(() => {
@@ -207,6 +232,9 @@ describe('CodeForm', () => {
       render(<CodeForm />)
       await user().type(screen.getByRole('textbox', { name: /کد تخفیف/ }), 'WINTER20')
       await applyValidity()
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: /ثبت کد تخفیف/ }))
 
       await waitFor(() => {
@@ -225,6 +253,9 @@ describe('CodeForm', () => {
       render(<CodeForm />)
       await user().type(screen.getByRole('textbox', { name: /کد تخفیف/ }), 'WINTER20')
       await applyValidity()
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: /ثبت کد تخفیف/ }))
 
       await waitFor(() => {

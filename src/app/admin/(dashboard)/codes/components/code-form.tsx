@@ -1,12 +1,13 @@
 'use client'
 
+import { AdminWizard } from '@/components/admin/shared/admin-wizard'
 import { JalaliDateRangeField } from '@/components/admin/shared/jalali-date-range-field'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
-import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
-import { CheckIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { type ReactNode, type SyntheticEvent, useState } from 'react'
@@ -15,6 +16,7 @@ import { toast } from 'react-hot-toast'
 const PERSIAN_LOCALE = 'fa' as const
 const ADMIN_CODES = 'adminCodes' as const
 const COMMON = 'common' as const
+const ADMIN_WIZARD = 'adminWizard' as const
 const API_ADMIN_CODES = '/api/admin/codes' as const
 const HTTP_POST_METHOD = 'POST' as const
 const JSON_CONTENT_TYPE = 'application/json' as const
@@ -57,6 +59,16 @@ const commonT = createTranslator({
    messages,
    namespace: COMMON,
 })
+const wizardT = createTranslator({
+   locale: PERSIAN_LOCALE,
+   messages,
+   namespace: ADMIN_WIZARD,
+})
+
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
+const df = new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE, {
+   dateStyle: 'medium',
+})
 
 const TEHRAN_START = 'T00:00:00.000+03:30'
 const TEHRAN_END = 'T23:59:59.999+03:30'
@@ -77,6 +89,18 @@ function Field({
    )
 }
 
+function ReviewRow({
+   label,
+   value,
+}: Readonly<{ label: string; value: string }>) {
+   return (
+      <div className="min-w-0">
+         <dt className="text-xs text-muted-foreground">{label}</dt>
+         <dd className="truncate text-sm font-medium">{value}</dd>
+      </div>
+   )
+}
+
 const initialForm = {
    code: '',
    description: '',
@@ -94,11 +118,28 @@ export function CodeForm() {
    const [from, setFrom] = useState('')
    const [to, setTo] = useState('')
 
-   const canSubmit = Boolean(from && to) && !saving
+   const isDirty =
+      JSON.stringify(form) !== JSON.stringify(initialForm) ||
+      Boolean(from || to)
+   useUnsavedChangesGuard(isDirty && !saving, commonT('unsavedChanges'))
+
+   const pricingValid =
+      form.code.trim().length >= 3 &&
+      Number(form.percent) >= 1 &&
+      Number(form.percent) <= 100 &&
+      Number(form.maxDiscountAmount) >= 1 &&
+      Number(form.minOrderAmount) >= 0
+   const validityValid =
+      Boolean(from && to) &&
+      Number(form.stock) >= 0 &&
+      Number(form.maxUsesPerUser) >= 0
 
    async function createCode(event: SyntheticEvent<HTMLFormElement>) {
       event.preventDefault()
-      if (!from || !to) return
+      if (!pricingValid || !validityValid) {
+         toast.error(codesT(ERR_INVALID))
+         return
+      }
       setSaving(true)
       try {
          const response = await fetch(API_ADMIN_CODES, {
@@ -161,115 +202,185 @@ export function CodeForm() {
             onSubmit={(event) => {
                void createCode(event)
             }}
-            className="grid gap-4 rounded-xl border border-border bg-card p-4 sm:p-5 md:grid-cols-3"
          >
-            <Field label={codesT(CODE_LABEL)}>
-               <Input
-                  required
-                  dir="ltr"
-                  minLength={3}
-                  maxLength={40}
-                  value={form.code}
-                  onChange={(event) => {
-                     setForm({
-                        ...form,
-                        code: event.target.value.toUpperCase(),
-                     })
-                  }}
-                  placeholder={codesT(CODE_PLACEHOLDER)}
-                  autoComplete="off"
-                  className="h-10 uppercase"
-               />
-            </Field>
-            <Field label={codesT(PERCENT_LABEL)}>
-               <Input
-                  required
-                  type="number"
-                  min={1}
-                  max={100}
-                  inputMode="numeric"
-                  value={form.percent}
-                  onChange={patch(PERCENT)}
-                  className="h-10"
-               />
-            </Field>
-            <Field label={codesT(STOCK_LABEL)}>
-               <Input
-                  required
-                  type="number"
-                  min={0}
-                  inputMode="numeric"
-                  value={form.stock}
-                  onChange={patch(STOCK)}
-                  className="h-10"
-               />
-            </Field>
-            <Field label={codesT(MAX_AMOUNT_LABEL)}>
-               <Input
-                  required
-                  type="number"
-                  min={1}
-                  inputMode="numeric"
-                  value={form.maxDiscountAmount}
-                  onChange={patch(MAX_DISCOUNT_AMOUNT)}
-                  className="h-10"
-               />
-            </Field>
-            <Field label={codesT(MIN_ORDER_AMOUNT_LABEL)}>
-               <Input
-                  required
-                  type="number"
-                  min={0}
-                  inputMode="numeric"
-                  value={form.minOrderAmount}
-                  onChange={patch(MIN_ORDER_AMOUNT)}
-                  className="h-10"
-               />
-            </Field>
-            <Field label={codesT(MAX_USES_PER_USER_LABEL)}>
-               <Input
-                  required
-                  type="number"
-                  min={0}
-                  inputMode="numeric"
-                  value={form.maxUsesPerUser}
-                  onChange={patch(MAX_USES_PER_USER)}
-                  className="h-10"
-               />
-            </Field>
-
-            <Field label={codesT(VALIDITY_LABEL)} className="md:col-span-2">
-               <JalaliDateRangeField
-                  value={{ from: from || null, to: to || null }}
-                  onChange={({ from: nextFrom, to: nextTo }) => {
-                     setFrom(nextFrom ?? '')
-                     setTo(nextTo ?? '')
-                  }}
-                  label={codesT(VALIDITY_LABEL)}
-                  placeholder={codesT(VALIDITY_PLACEHOLDER)}
-                  allowFutureDays
-                  clearable
-                  triggerClassName="min-h-10 w-full"
-               />
-            </Field>
-
-            <Field label={codesT(DESCRIPTION_LABEL)}>
-               <Input
-                  value={form.description}
-                  onChange={patch(DESCRIPTION)}
-                  placeholder={codesT(DESCRIPTION_PLACEHOLDER)}
-                  maxLength={100}
-                  autoComplete="off"
-                  className="h-10"
-               />
-            </Field>
-
-            <div className="flex items-end md:col-span-3">
-               <Button type="submit" disabled={!canSubmit}>
-                  <CheckIcon className="me-2 h-4 w-4" aria-hidden="true" />
-                  {saving ? commonT(SAVING) : codesT(SUBMIT_CREATE)}
-               </Button>
-            </div>
+            <AdminWizard
+               loading={saving}
+               submitLabel={saving ? commonT(SAVING) : codesT(SUBMIT_CREATE)}
+               steps={[
+                  {
+                     id: 'pricing',
+                     label: wizardT('pricing'),
+                     validate: () => pricingValid,
+                     hasError: !pricingValid,
+                     content: (
+                        <div className="grid gap-4 md:grid-cols-2">
+                           <Field label={codesT(CODE_LABEL)}>
+                              <Input
+                                 required
+                                 dir="ltr"
+                                 minLength={3}
+                                 maxLength={40}
+                                 value={form.code}
+                                 onChange={(event) => {
+                                    setForm({
+                                       ...form,
+                                       code: event.target.value.toUpperCase(),
+                                    })
+                                 }}
+                                 placeholder={codesT(CODE_PLACEHOLDER)}
+                                 autoComplete="off"
+                                 className="h-10 uppercase"
+                              />
+                           </Field>
+                           <Field label={codesT(PERCENT_LABEL)}>
+                              <Input
+                                 required
+                                 type="number"
+                                 min={1}
+                                 max={100}
+                                 inputMode="numeric"
+                                 value={form.percent}
+                                 onChange={patch(PERCENT)}
+                                 className="h-10"
+                              />
+                           </Field>
+                           <Field label={codesT(MAX_AMOUNT_LABEL)}>
+                              <Input
+                                 required
+                                 type="number"
+                                 min={1}
+                                 inputMode="numeric"
+                                 value={form.maxDiscountAmount}
+                                 onChange={patch(MAX_DISCOUNT_AMOUNT)}
+                                 className="h-10"
+                              />
+                           </Field>
+                           <Field label={codesT(MIN_ORDER_AMOUNT_LABEL)}>
+                              <Input
+                                 required
+                                 type="number"
+                                 min={0}
+                                 inputMode="numeric"
+                                 value={form.minOrderAmount}
+                                 onChange={patch(MIN_ORDER_AMOUNT)}
+                                 className="h-10"
+                              />
+                           </Field>
+                        </div>
+                     ),
+                  },
+                  {
+                     id: 'validity',
+                     label: wizardT('validity'),
+                     validate: () => validityValid,
+                     hasError: !validityValid,
+                     content: (
+                        <div className="grid gap-4 md:grid-cols-2">
+                           <Field label={codesT(STOCK_LABEL)}>
+                              <Input
+                                 required
+                                 type="number"
+                                 min={0}
+                                 inputMode="numeric"
+                                 value={form.stock}
+                                 onChange={patch(STOCK)}
+                                 className="h-10"
+                              />
+                           </Field>
+                           <Field label={codesT(MAX_USES_PER_USER_LABEL)}>
+                              <Input
+                                 required
+                                 type="number"
+                                 min={0}
+                                 inputMode="numeric"
+                                 value={form.maxUsesPerUser}
+                                 onChange={patch(MAX_USES_PER_USER)}
+                                 className="h-10"
+                              />
+                           </Field>
+                           <Field
+                              label={codesT(VALIDITY_LABEL)}
+                              className="md:col-span-2"
+                           >
+                              <JalaliDateRangeField
+                                 value={{ from: from || null, to: to || null }}
+                                 onChange={({ from: nextFrom, to: nextTo }) => {
+                                    setFrom(nextFrom ?? '')
+                                    setTo(nextTo ?? '')
+                                 }}
+                                 label={codesT(VALIDITY_LABEL)}
+                                 placeholder={codesT(VALIDITY_PLACEHOLDER)}
+                                 allowFutureDays
+                                 clearable
+                                 triggerClassName="min-h-10 w-full"
+                              />
+                           </Field>
+                           <Field label={codesT(DESCRIPTION_LABEL)}>
+                              <Input
+                                 value={form.description}
+                                 onChange={patch(DESCRIPTION)}
+                                 placeholder={codesT(DESCRIPTION_PLACEHOLDER)}
+                                 maxLength={100}
+                                 autoComplete="off"
+                                 className="h-10"
+                              />
+                           </Field>
+                        </div>
+                     ),
+                  },
+                  {
+                     id: 'review',
+                     label: wizardT('review'),
+                     content: (
+                        <div className="grid gap-4">
+                           <p className="text-sm text-muted-foreground">
+                              {wizardT('checkBeforeSave')}
+                           </p>
+                           <dl className="grid gap-4 rounded-2xl bg-muted/50 p-4 sm:grid-cols-2">
+                              <ReviewRow
+                                 label={codesT(CODE_LABEL)}
+                                 value={form.code}
+                              />
+                              <ReviewRow
+                                 label={codesT(PERCENT_LABEL)}
+                                 value={nf.format(Number(form.percent))}
+                              />
+                              <ReviewRow
+                                 label={codesT(MAX_AMOUNT_LABEL)}
+                                 value={nf.format(
+                                    Number(form.maxDiscountAmount)
+                                 )}
+                              />
+                              <ReviewRow
+                                 label={codesT(MIN_ORDER_AMOUNT_LABEL)}
+                                 value={nf.format(Number(form.minOrderAmount))}
+                              />
+                              <ReviewRow
+                                 label={codesT(STOCK_LABEL)}
+                                 value={nf.format(Number(form.stock))}
+                              />
+                              <ReviewRow
+                                 label={codesT(MAX_USES_PER_USER_LABEL)}
+                                 value={nf.format(Number(form.maxUsesPerUser))}
+                              />
+                              <ReviewRow
+                                 label={codesT(VALIDITY_LABEL)}
+                                 value={
+                                    from && to
+                                       ? `${df.format(new Date(from))} – ${df.format(new Date(to))}`
+                                       : '—'
+                                 }
+                              />
+                              <ReviewRow
+                                 label={codesT(DESCRIPTION_LABEL)}
+                                 value={form.description || '—'}
+                              />
+                           </dl>
+                        </div>
+                     ),
+                  },
+               ]}
+            />
          </form>
       </div>
    )
