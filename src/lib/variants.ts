@@ -135,6 +135,19 @@ export interface VariantSaleSlice {
    isAvailable: boolean
 }
 
+/** Derived product stock: sum of the available variants' stock. */
+export function variantStockTotal(
+   variants?: readonly Pick<VariantSaleSlice, 'stock' | 'isAvailable'>[] | null
+): number {
+   let total = 0
+   for (const variant of variants ?? []) {
+      if (variant?.isAvailable && Number.isFinite(variant.stock)) {
+         total += Math.max(0, Math.floor(variant.stock))
+      }
+   }
+   return total
+}
+
 export interface EffectiveSale extends ReturnType<typeof getPriceBreakdown> {
    hasVariants: boolean
    stock: number
@@ -206,12 +219,11 @@ export function resolveEffectiveSale(
    let cheapestFinal = Number.POSITIVE_INFINITY
    let cheapestPrice = 0
    let cheapestDiscount = 0
-   let stock = 0
+   const stock = variantStockTotal(usable)
    let anyAvailable = false
    for (const variant of usable) {
       if (!variant.isAvailable) continue
       anyAvailable = true
-      stock += Math.max(0, Math.floor(variant.stock))
       const resolved = effectivePriceAndDiscount(base, variant)
       const final = resolved.price - resolved.discount
       if (final < cheapestFinal) {

@@ -185,6 +185,7 @@ export function MediaPicker({
             variant="outline"
             size={compact ? ICON : SM_SIZE_COMPACT_ICON}
             disabled={disabled}
+            className="min-h-11"
             aria-label={compact ? t('mediaLibrary') : undefined}
             title={compact ? t('mediaLibrary') : undefined}
             onClick={() => {

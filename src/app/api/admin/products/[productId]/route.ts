@@ -302,11 +302,18 @@ function buildProductUpdateData(
       attributeValues,
       options,
       variants,
+      stock: _submittedStock,
       ...fields
    } = input
    const resolvedCategoryIds = categoryIds ?? (categoryId ? [categoryId] : [])
    return {
       ...fields,
+      /* With variants the column is derived (syncProductVariants wrote the
+         sum); a submitted manual stock must not overwrite it. Without
+         variants the submitted stock is the stock. */
+      ...(variantCount === 0 && _submittedStock !== undefined
+         ? { stock: _submittedStock }
+         : {}),
       ...(status === undefined ? {} : { status }),
       ...(brandId ? { brand: { connect: { id: brandId } } } : {}),
       ...(resolvedCategoryIds.length > 0

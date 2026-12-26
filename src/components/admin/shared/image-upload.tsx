@@ -158,9 +158,7 @@ function UploadProgress({ percent }: Readonly<{ percent: number }>) {
          >
             <div
                className="h-full w-(--upload-progress) rounded-full bg-primary transition-all"
-               style={
-                  { '--upload-progress': `${percent}%` } as CSSProperties
-               }
+               style={{ '--upload-progress': `${percent}%` } as CSSProperties}
             />
          </div>
          <p className="mt-1 text-xs text-muted-foreground">
@@ -179,11 +177,11 @@ function UploadGallery({
 }>) {
    const t = useTranslations(MESSAGE_NAMESPACE.common)
    return (
-      <div className="mb-4 flex flex-wrap items-center gap-4">
+      <div className="mb-4 grid grid-cols-2 items-start gap-3 sm:grid-cols-3">
          {value.map((url) => (
             <div
                key={url}
-               className="relative h-40 w-40 max-w-full overflow-hidden rounded-md sm:h-50 sm:w-50"
+               className="relative aspect-square w-full overflow-hidden rounded-md bg-secondary"
             >
                <div className="absolute end-2 top-2 z-10">
                   <Button
@@ -231,7 +229,7 @@ function SourcePicker({
          >
             <SelectTrigger
                aria-label={t('uploadChooseSource')}
-               className="min-h-10 w-auto border-transparent bg-muted/60 px-2.5 text-xs shadow-none focus:bg-muted focus:ring-0 focus:ring-offset-0"
+               className="min-h-11 w-auto border-transparent bg-muted/60 px-2.5 text-xs shadow-none focus:bg-muted focus:ring-0 focus:ring-offset-0"
             >
                <SelectValue />
             </SelectTrigger>
@@ -341,7 +339,7 @@ function SourceState({
             type="button"
             disabled
             variant="outline"
-            className="flex gap-2"
+            className="flex min-h-11 gap-2"
             aria-busy="true"
          >
             <ImagePlus className="h-4" />
@@ -355,7 +353,7 @@ function SourceState({
             type="button"
             disabled
             variant="outline"
-            className="flex gap-2"
+            className="flex min-h-11 gap-2"
             title={runtimeT('titleLine280')}
          >
             <ImagePlus className="h-4" />
@@ -438,7 +436,6 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
          setUploadPercent,
       })
 
-
    /* Storage status is a server fact still in flight: a neutral checking
       state, never the "upload disabled" alarm that used to flash on every
       form load before the probe answered. */
@@ -446,16 +443,14 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
 
    return (
       <div>
-         {showGallery && (
-            <UploadGallery value={value} onRemove={onRemove} />
-         )}
+         {showGallery && <UploadGallery value={value} onRemove={onRemove} />}
 
          <SourceState
             checking={checkingSources}
             unavailable={!checkingSources && sources.length === 0}
          />
          {sources.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex min-h-11 flex-wrap items-stretch gap-2">
                {sources.length > 1 ? (
                   <SourcePicker
                      sources={sources}
@@ -483,7 +478,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                         type="button"
                         disabled={disabled || uploading}
                         variant="outline"
-                        className="flex gap-2"
+                        className="flex min-h-11 gap-2"
                         onClick={() => fileInput.current?.click()}
                      >
                         <ImagePlus className="h-4" />
@@ -508,7 +503,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                               disabled={disabled}
                               variant="outline"
                               onClick={onClick}
-                              className="flex gap-2"
+                              className="flex min-h-11 gap-2"
                            >
                               <ImagePlus className="h-4" />
                               <p>

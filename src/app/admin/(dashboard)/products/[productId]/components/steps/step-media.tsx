@@ -74,7 +74,7 @@ export function StepMedia({ form, disabled }: Readonly<StepMediaProps>) {
                      />
                   </FormControl>
                   {field.value.length > 0 ? (
-                     <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                     <ol className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3 lg:grid-cols-4">
                         {field.value.map((src, index) => {
                            const formatSrcIndex = () => {
                               const formatted = `${src}-${index}` as const

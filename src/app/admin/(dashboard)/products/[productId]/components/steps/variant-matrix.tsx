@@ -7,6 +7,7 @@ import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
+import { variantStockTotal } from '@/lib/variants'
 import { useTranslations } from 'next-intl'
 
 import { PersianNumberInput } from './persian-number-input'
@@ -70,131 +71,150 @@ export function VariantMatrix({
       )
    }
 
+   const totalStock = variantStockTotal(
+      rows.map((row) => ({
+         stock: row.stock ?? 0,
+         isAvailable: row.isAvailable !== false,
+      }))
+   )
+
    return (
-      <div className="overflow-x-auto">
-         <table className="w-full text-sm">
-            <thead>
-               <tr className="border-b border-border text-xs text-muted-foreground">
-                  <th className="py-2 text-start font-medium">
-                     {t('variantCombinationLabel')}
-                  </th>
-                  <th className="py-2 text-start font-medium">
-                     {t('variantSkuLabel')}
-                  </th>
-                  <th className="py-2 text-start font-medium">
-                     {t('variantPriceLabel')}
-                  </th>
-                  <th className="py-2 text-start font-medium">
-                     {t('variantDiscountLabel')}
-                  </th>
-                  <th className="py-2 text-start font-medium">
-                     {t('stockLabel')}
-                  </th>
-                  <th className="py-2 text-start font-medium">
-                     {t('variantImageLabel')}
-                  </th>
-                  <th className="py-2 text-start font-medium">
-                     {t('variantAvailableLabel')}
-                  </th>
-               </tr>
-            </thead>
-            <tbody>
-               {rows.map((row, rowIndex) => (
-                  <tr
-                     key={rowIndex}
-                     className="border-b border-border last:border-b-0"
-                  >
-                     <td className="py-2 font-medium">
-                        {/* Row numbers, so a support call can say «row 7»
-                           instead of «the black one, but the second». */}
-                        <span className="me-1.5 text-xs text-muted-foreground tabular-nums">
-                           {new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
-                              rowIndex + 1
-                           )}
-                        </span>
-                        {row.values.join(VARIANT_VALUE_SEPARATOR) ||
-                           t('emptyVariantValue')}
-                     </td>
-                     <td className="py-2">
-                        <Input
-                           aria-label={t('variantSkuLabel')}
-                           disabled={disabled}
-                           className="h-8 w-28 border-transparent bg-muted text-xs shadow-none focus-visible:bg-accent focus-visible:ring-0 focus-visible:ring-offset-0"
-                           value={row.sku ?? ''}
-                           onChange={(event) => {
-                              onPatch(rowIndex, { sku: event.target.value })
-                           }}
-                        />
-                     </td>
-                     <td className="py-2">
-                        <PersianNumberInput
-                           aria-label={t('variantPriceLabel')}
-                           disabled={disabled}
-                           className="h-8 w-32 text-xs"
-                           value={row.price}
-                           showZero
-                           onValueChange={(value) => {
-                              onPatch(rowIndex, { price: value })
-                           }}
-                        />
-                     </td>
-                     <td className="py-2">
-                        <PersianNumberInput
-                           aria-label={t('variantDiscountLabel')}
-                           disabled={disabled}
-                           className="h-8 w-28 text-xs"
-                           value={row.discount}
-                           showZero
-                           onValueChange={(value) => {
-                              onPatch(rowIndex, { discount: value })
-                           }}
-                        />
-                     </td>
-                     <td className="py-2">
-                        <PersianNumberInput
-                           aria-label={t('stockLabel')}
-                           disabled={disabled}
-                           className="h-8 w-24 text-xs"
-                           value={row.stock}
-                           showZero
-                           onValueChange={(value) => {
-                              onPatch(rowIndex, { stock: value })
-                           }}
-                        />
-                     </td>
-                     <td className="py-2">
-                        {/* Optional: an empty value means this combination
-                           shows the product's own gallery. */}
-                        <MediaField
-                           disabled={disabled}
-                           value={row.image ? [row.image] : []}
-                           onChange={(url) => {
-                              onPatch(rowIndex, { image: url })
-                           }}
-                           onRemove={() => {
-                              onPatch(rowIndex, { image: null })
-                           }}
-                           showGallery={false}
-                        />
-                     </td>
-                     <td className="py-2">
-                        <Checkbox
-                           aria-label={t('variantAvailableLabel')}
-                           disabled={disabled}
-                           /* `!== false` keeps the optional field branch-free:
-                              undefined means available. */
-                           checked={row.isAvailable !== false}
-                           onCheckedChange={(checked) => {
-                              onPatch(rowIndex, {
-                                 isAvailable: checked === true,
-                              })
-                           }}
-                        />
-                     </td>
+      <div className="space-y-3">
+         <p
+            aria-live="polite"
+            className="rounded-lg bg-muted px-3 py-2 text-sm font-bold"
+         >
+            {t('variantsStockTotal', {
+               count: new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+                  totalStock
+               ),
+            })}
+         </p>
+         <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+               <thead>
+                  <tr className="border-b border-border text-xs text-muted-foreground">
+                     <th className="py-2 text-start font-medium">
+                        {t('variantCombinationLabel')}
+                     </th>
+                     <th className="py-2 text-start font-medium">
+                        {t('variantSkuLabel')}
+                     </th>
+                     <th className="py-2 text-start font-medium">
+                        {t('variantPriceLabel')}
+                     </th>
+                     <th className="py-2 text-start font-medium">
+                        {t('variantDiscountLabel')}
+                     </th>
+                     <th className="py-2 text-start font-medium">
+                        {t('stockLabel')}
+                     </th>
+                     <th className="py-2 text-start font-medium">
+                        {t('variantImageLabel')}
+                     </th>
+                     <th className="py-2 text-start font-medium">
+                        {t('variantAvailableLabel')}
+                     </th>
                   </tr>
-               ))}
-            </tbody>
-         </table>
+               </thead>
+               <tbody>
+                  {rows.map((row, rowIndex) => (
+                     <tr
+                        key={rowIndex}
+                        className="border-b border-border last:border-b-0"
+                     >
+                        <td className="py-2 font-medium">
+                           {/* Row numbers, so a support call can say «row 7»
+                           instead of «the black one, but the second». */}
+                           <span className="me-1.5 text-xs text-muted-foreground tabular-nums">
+                              {new Intl.NumberFormat(
+                                 PERSIAN_FORMAT_LOCALE
+                              ).format(rowIndex + 1)}
+                           </span>
+                           {row.values.join(VARIANT_VALUE_SEPARATOR) ||
+                              t('emptyVariantValue')}
+                        </td>
+                        <td className="py-2">
+                           <Input
+                              aria-label={t('variantSkuLabel')}
+                              disabled={disabled}
+                              className="h-8 w-28 border-transparent bg-muted text-xs shadow-none focus-visible:bg-accent focus-visible:ring-0 focus-visible:ring-offset-0"
+                              value={row.sku ?? ''}
+                              onChange={(event) => {
+                                 onPatch(rowIndex, { sku: event.target.value })
+                              }}
+                           />
+                        </td>
+                        <td className="py-2">
+                           <PersianNumberInput
+                              aria-label={t('variantPriceLabel')}
+                              disabled={disabled}
+                              className="h-8 w-32 text-xs"
+                              value={row.price}
+                              showZero
+                              onValueChange={(value) => {
+                                 onPatch(rowIndex, { price: value })
+                              }}
+                           />
+                        </td>
+                        <td className="py-2">
+                           <PersianNumberInput
+                              aria-label={t('variantDiscountLabel')}
+                              disabled={disabled}
+                              className="h-8 w-28 text-xs"
+                              value={row.discount}
+                              showZero
+                              onValueChange={(value) => {
+                                 onPatch(rowIndex, { discount: value })
+                              }}
+                           />
+                        </td>
+                        <td className="py-2">
+                           <PersianNumberInput
+                              aria-label={t('stockLabel')}
+                              disabled={disabled}
+                              className="h-8 w-24 text-xs"
+                              value={row.stock}
+                              showZero
+                              onValueChange={(value) => {
+                                 onPatch(rowIndex, { stock: value })
+                              }}
+                           />
+                        </td>
+                        <td className="py-2">
+                           {/* Optional: an empty value means this combination
+                           shows the product's own gallery. */}
+                           <MediaField
+                              disabled={disabled}
+                              value={row.image ? [row.image] : []}
+                              onChange={(url) => {
+                                 onPatch(rowIndex, { image: url })
+                              }}
+                              onRemove={() => {
+                                 onPatch(rowIndex, { image: null })
+                              }}
+                              showGallery={false}
+                           />
+                        </td>
+                        <td className="py-2">
+                           <Checkbox
+                              aria-label={t('variantAvailableLabel')}
+                              disabled={disabled}
+                              /* `!== false` keeps the optional field branch-free:
+                              undefined means available. */
+                              checked={row.isAvailable !== false}
+                              onCheckedChange={(checked) => {
+                                 onPatch(rowIndex, {
+                                    isAvailable: checked === true,
+                                 })
+                              }}
+                           />
+                        </td>
+                     </tr>
+                  ))}
+               </tbody>
+            </table>
+         </div>
       </div>
    )
 }

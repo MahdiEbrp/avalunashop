@@ -208,7 +208,9 @@ function ArtworkField({
                      <FormLabel>{label}</FormLabel>
                      {required ? <RequiredMark /> : null}
                   </span>
-                  <FormDescription>{guidance}</FormDescription>
+                  <FormDescription className="min-h-10">
+                     {guidance}
+                  </FormDescription>
                   <FormControl>
                      <MediaField
                         value={field.value ? [field.value] : []}
@@ -279,7 +281,7 @@ export function BannerStepImages({
          ratio: ratioText(spec.width, spec.height),
       })
    return (
-      <div className="grid min-w-0 gap-6">
+      <div className="grid min-w-0 items-start gap-6 md:grid-cols-2">
          <ArtworkField
             form={form}
             name="image"
@@ -390,7 +392,7 @@ export function BannerStepDisplay({
 }: Readonly<StepProps>) {
    const placement = form.watch('placement')
    return (
-      <div className="grid min-w-0 gap-6">
+      <div className="grid min-w-0 items-start gap-6 md:grid-cols-2">
          <FormField
             control={form.control}
             name="placement"
@@ -667,7 +669,7 @@ export function BannerStepReview({
       ],
    ]
    return (
-      <div className="grid min-w-0 gap-6">
+      <div className="grid min-w-0 items-start gap-6 md:grid-cols-2">
          <BannerPreview form={form} />
          <dl className="grid min-w-0 gap-2 rounded-xl bg-muted/40 p-4">
             {rows.map(([term, value]) => (

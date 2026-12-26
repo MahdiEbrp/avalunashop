@@ -404,6 +404,12 @@ async function reserveInventory(tx: Tx, items: CartLine[]) {
             data: { stock: { decrement: item.count } },
          })
          if (updated.count !== 1) throw new Error(INSUFFICIENT_STOCK_2)
+         /* Keep the derived Product.stock mirror (sum of variant stock) in
+            step; guarded so a drifted mirror never blocks a real sale. */
+         await tx.product.updateMany({
+            where: { id: item.productId, stock: { gte: item.count } },
+            data: { stock: { decrement: item.count } },
+         })
          continue
       }
       const updated = await tx.product.updateMany({
