@@ -128,7 +128,13 @@ export interface SaleBase {
 }
 
 export interface VariantSaleSlice {
-   /** Null price/discount means "inherit the product-level value". */
+   /**
+    * Null price means "inherit the product price AND its discount".
+    * An explicit price is the variant's own shelf price: the product
+    * discount does NOT stack on top of it (that double-applied a sale
+    * already baked into the entered price); only an explicit variant
+    * discount applies. Null discount + explicit price = no discount.
+    */
    price: number | null
    discount: number | null
    stock: number
@@ -154,14 +160,21 @@ export interface EffectiveSale extends ReturnType<typeof getPriceBreakdown> {
    isAvailable: boolean
 }
 
-/** Clamp a variant discount to its own (possibly overridden) price. */
-function effectivePriceAndDiscount(
-   base: SaleBase,
+/**
+ * Resolve a variant's price/discount against the product base — the ONE
+ * place this rule lives (cards, PDP, cart and checkout all read it):
+ * explicit variant price = final shelf price, product discount never
+ * stacks on it; discount inherits only together with an inherited price.
+ * The discount is clamped to the effective price.
+ */
+export function resolveVariantPriceDiscount(
+   base: Pick<SaleBase, 'price' | 'discount'>,
    slice: Pick<VariantSaleSlice, 'price' | 'discount'>
 ): { price: number; discount: number } {
    const price = slice.price ?? base.price
+   const inheritedDiscount = slice.price == null ? base.discount : 0
    const discount = Math.min(
-      Math.max(0, slice.discount ?? base.discount),
+      Math.max(0, slice.discount ?? inheritedDiscount),
       price
    )
    return { price, discount }
@@ -175,7 +188,7 @@ export function resolveVariantSale(
    base: SaleBase,
    variant: VariantSaleSlice
 ): EffectiveSale {
-   const { price, discount } = effectivePriceAndDiscount(base, variant)
+   const { price, discount } = resolveVariantPriceDiscount(base, variant)
    const breakdown = getPriceBreakdown(price, discount)
    return {
       ...breakdown,
@@ -224,7 +237,7 @@ export function resolveEffectiveSale(
    for (const variant of usable) {
       if (!variant.isAvailable) continue
       anyAvailable = true
-      const resolved = effectivePriceAndDiscount(base, variant)
+      const resolved = resolveVariantPriceDiscount(base, variant)
       const final = resolved.price - resolved.discount
       if (final < cheapestFinal) {
          cheapestFinal = final
@@ -401,7 +414,7 @@ export function summarizeVariantsForCard(
    let maxFinalPrice = 0
    let maxDiscountPercent = 0
    for (const variant of buyable) {
-      const resolved = effectivePriceAndDiscount(base, variant)
+      const resolved = resolveVariantPriceDiscount(base, variant)
       const breakdown = getPriceBreakdown(resolved.price, resolved.discount)
       minFinalPrice = Math.min(minFinalPrice, breakdown.finalPrice)
       maxFinalPrice = Math.max(maxFinalPrice, breakdown.finalPrice)

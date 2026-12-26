@@ -90,6 +90,9 @@ export function VariantMatrix({
                ),
             })}
          </p>
+         <p className="text-xs leading-6 text-muted-foreground">
+            {t('variantPriceHint')}
+         </p>
          <div className="overflow-x-auto">
             <table className="w-full text-sm">
                <thead>

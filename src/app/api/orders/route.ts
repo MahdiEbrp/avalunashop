@@ -19,7 +19,11 @@ import {
    quoteShippingWithCarrier,
 } from '@/lib/shipping'
 import { rejectBannedUser } from '@/lib/user-guard'
-import { isProductSellable, variantTitleOf } from '@/lib/variants'
+import {
+   isProductSellable,
+   resolveVariantPriceDiscount,
+   variantTitleOf,
+} from '@/lib/variants'
 import { NextResponse } from 'next/server'
 import { createHash } from 'node:crypto'
 
@@ -294,9 +298,17 @@ function normalizeCartRow(row: RawCartRow): CartLine | null {
    }
    const sellable = hasVariants ? variant : null
 
-   const price = sellable?.price ?? row.product.price
-   const rawDiscount = sellable?.discount ?? row.product.discount
-   const discount = Math.min(Math.max(0, rawDiscount), price)
+   /* Explicit variant price is final: product discount never stacks on
+      it (see resolveVariantPriceDiscount). */
+   const { price, discount } = sellable
+      ? resolveVariantPriceDiscount(row.product, sellable)
+      : {
+           price: row.product.price,
+           discount: Math.min(
+              Math.max(0, row.product.discount),
+              row.product.price
+           ),
+        }
    const stock = sellable ? sellable.stock : row.product.stock
 
    return {
