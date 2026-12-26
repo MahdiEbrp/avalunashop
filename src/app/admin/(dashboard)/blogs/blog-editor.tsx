@@ -82,9 +82,13 @@ function toLocalInput(value: string | null) {
 export function BlogEditor({
    initial,
    authors,
+   defaultAuthorId,
 }: Readonly<{
    initial: BlogEditorValues | null
    authors: BlogAuthorOption[]
+   /* The signed-in administrator's own author row, preselected on a new
+      post so staff publish under their own name by default. */
+   defaultAuthorId?: string | null
 }>) {
    const router = useRouter()
    const t = useTranslations(MESSAGE_NAMESPACE.adminBlogs)
@@ -98,7 +102,10 @@ export function BlogEditor({
          content: '',
          categories: [],
          keywords: [],
-         authorId: authors[0]?.id ?? '',
+         authorId:
+            authors.find((author) => author.id === defaultAuthorId)?.id ??
+            authors[0]?.id ??
+            '',
          isPublished: false,
          publishedAt: null,
       }

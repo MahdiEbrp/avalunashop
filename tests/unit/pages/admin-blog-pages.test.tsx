@@ -11,6 +11,10 @@ vi.mock('@/lib/prisma', () =>
 vi.mock('next-intl/server', () => ({
    getTranslations: () => Promise.resolve((key: string) => key),
 }))
+vi.mock('@/lib/require-admin-page', () => ({
+   requireAdminPagePermission: () =>
+      Promise.resolve({ id: 'owner-1', roles: ['owner'] }),
+}))
 vi.mock('next/navigation', () => ({
    notFound: () => {
       throw new Error('NOT_FOUND')
@@ -97,6 +101,31 @@ describe('admin blog pages', () => {
       render(editPage)
       expect(screen.getAllByDisplayValue('راهنما')).toHaveLength(2)
       expect(screen.getByDisplayValue('# متن')).toBeInTheDocument()
+   })
+
+   it('bootstraps the signed-in admin as author on a fresh install', async () => {
+      /* No Author rows yet — the state that used to dead-end the editor.
+         The actor's user record becomes the first author, preselected. */
+      prismaMock.user.findUnique.mockResolvedValue({
+         email: author.email,
+         name: author.name,
+         phone: null,
+      })
+      prismaMock.author.findUnique.mockResolvedValue(null)
+      prismaMock.author.create.mockResolvedValue(author)
+      prismaMock.author.findMany.mockResolvedValue([author])
+
+      render(await NewBlogPage())
+
+      expect(prismaMock.author.create).toHaveBeenCalledWith(
+         expect.objectContaining({
+            data: { email: author.email, name: author.name, phone: null },
+         })
+      )
+      const option = screen.getByRole<HTMLOptionElement>('option', {
+         name: 'نویسنده',
+      })
+      expect(option.selected).toBe(true)
    })
 
    it('not-found is used for an unknown article', async () => {

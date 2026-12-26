@@ -1,5 +1,7 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { ensureBlogAuthorForActor } from '@/lib/admin/blog-author'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
@@ -7,12 +9,18 @@ import { notFound } from 'next/navigation'
 import { BlogEditor } from '../blog-editor'
 
 const SORT_ASCENDING = 'asc' as const
+const BLOGS_SECTION = 'blogs' as const
 
 export const dynamic = 'force-dynamic'
 
 export default async function EditBlogPage({
    params,
 }: Readonly<{ params: Promise<{ slug: string }> }>) {
+   /* In-page guard plus author bootstrap, as on the new-post page: the
+      actor's own author row must exist before the dropdown list is read,
+      so they can take over the byline of a post they are editing. */
+   const actor = await requireAdminPagePermission(BLOGS_SECTION)
+   await ensureBlogAuthorForActor(actor.id)
    const [{ slug }, t] = await Promise.all([
       params,
       getTranslations(MESSAGE_NAMESPACE.adminBlogs),
