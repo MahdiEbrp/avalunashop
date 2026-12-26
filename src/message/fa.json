@@ -474,7 +474,10 @@
     "previous": "صفحه قبل",
     "next": "صفحه بعد",
     "magazineSubtitle": "مجله آموزشی آوالونا شاپ",
-    "coverImageAlt": "تصویر کاور مقاله"
+    "coverImageAlt": "تصویر کاور مقاله",
+    "readingTime": "{minutes} دقیقه مطالعه",
+    "relatedArticles": "مقالات مرتبط",
+    "inThisArticle": "در این مقاله"
   },
   "privacy": {
     "title": "سیاست حریم خصوصی",

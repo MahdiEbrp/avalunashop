@@ -249,7 +249,7 @@ describe('blog', () => {
 
       expect(screen.getByRole('heading', { name: 'Post' })).toBeInTheDocument()
       expect(screen.getByText('# body')).toBeInTheDocument()
-      expect(screen.getByText('Other')).toBeInTheDocument()
+      expect(screen.getAllByText('Other').length).toBeGreaterThan(0)
       expect(prismaMock.blog.findMany).toHaveBeenCalledWith({
          where: expect.objectContaining({
             slug: { not: 'post' },
