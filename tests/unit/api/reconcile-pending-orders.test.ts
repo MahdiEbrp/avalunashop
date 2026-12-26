@@ -379,6 +379,50 @@ describe('POST /api/internal/orders/reconcile-pending', () => {
       expect(verifyTabapayPayment).not.toHaveBeenCalled()
    })
 
+   it('takes a transaction-scoped lock, held for the whole sweep', async () => {
+      /* Regression: the session-scoped `pg_try_advisory_lock` was taken in a
+         transaction that committed immediately, so the pooled connection
+         kept the lock forever and every later sweep skipped. The xact
+         variant releases at commit — and the sweep must run *inside* that
+         transaction, or the lock is gone before the work starts. */
+      stubPasses([], [])
+      let sweepRanInsideTransaction = false
+      prismaMock.$transaction.mockImplementation(
+         async (callback: (tx: unknown) => Promise<unknown>) => {
+            const result = await callback(prismaMock)
+            sweepRanInsideTransaction =
+               prismaMock.order.findMany.mock.calls.length > 0
+            return result
+         }
+      )
+
+      const result = await reconcilePendingOrders({ now: NOW })
+
+      expect(result.skippedForConcurrentRun).toBeUndefined()
+      const [statement] = prismaMock.$queryRaw.mock.calls[0] as [
+         { text: string },
+      ]
+      expect(statement.text).toContain('pg_try_advisory_xact_lock')
+      expect(statement.text).not.toContain('pg_try_advisory_lock(')
+      expect(sweepRanInsideTransaction).toBe(true)
+      expect(prismaMock.$transaction).toHaveBeenCalledWith(
+         expect.any(Function),
+         expect.objectContaining({ timeout: expect.any(Number) })
+      )
+   })
+
+   it('runs a second sequential sweep instead of staying locked out', async () => {
+      stubPasses([], [])
+      const first = await reconcilePendingOrders({ now: NOW })
+
+      stubPasses([], [])
+      const second = await reconcilePendingOrders({ now: NOW })
+
+      expect(first.skippedForConcurrentRun).toBeUndefined()
+      expect(second.skippedForConcurrentRun).toBeUndefined()
+      expect(prismaMock.order.findMany).toHaveBeenCalledTimes(4)
+   })
+
    it('reports a lock miss with the default clock when no time was given', async () => {
       prismaMock.$queryRaw.mockResolvedValue([{ locked: false }])
 

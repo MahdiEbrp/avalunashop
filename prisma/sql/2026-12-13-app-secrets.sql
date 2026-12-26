@@ -38,6 +38,44 @@ BEGIN
 END
 $$;
 
+-- Repairs before the constraint, for rows written before it existed. Each
+-- one keeps the value the readers actually use and drops only the column
+-- they ignore, so a dirty database can still be released:
+--
+-- * A sealed value under a `Setting` kind is a secret that was mislabelled
+--   (production had `smtp-password` and `blob-read-write-token` in exactly
+--   this shape, and adding the constraint failed the deploy). The ciphertext
+--   only ever comes from the sealing path, so the kind is what is wrong.
+-- * A row carrying both columns keeps the one its kind reads and loses the
+--   other, which also removes any plaintext copy of a sealed secret.
+-- * A row carrying neither is an unset key, which readers already treat the
+--   same as a missing row.
+--
+-- A `Secret` row with only a plaintext value is deliberately not repaired
+-- here: SQL cannot seal it, and silently deleting or relabelling a credential
+-- is worse than a failed deploy that names the problem.
+UPDATE "AppSetting"
+   SET "kind" = 'Secret'
+ WHERE "kind" = 'Setting'
+   AND "value" IS NULL
+   AND "valueEncrypted" IS NOT NULL;
+
+UPDATE "AppSetting"
+   SET "value" = NULL
+ WHERE "kind" = 'Secret'
+   AND "value" IS NOT NULL
+   AND "valueEncrypted" IS NOT NULL;
+
+UPDATE "AppSetting"
+   SET "valueEncrypted" = NULL
+ WHERE "kind" = 'Setting'
+   AND "value" IS NOT NULL
+   AND "valueEncrypted" IS NOT NULL;
+
+DELETE FROM "AppSetting"
+ WHERE "value" IS NULL
+   AND "valueEncrypted" IS NULL;
+
 -- A `Secret` row must carry a sealed value and a `Setting` row a plain one;
 -- enforcing it in the database means a bug in the API cannot store a secret in
 -- the readable column.

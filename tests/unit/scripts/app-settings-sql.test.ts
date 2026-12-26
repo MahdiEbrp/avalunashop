@@ -83,6 +83,118 @@ describe('AppSetting migration', () => {
       ])
    })
 
+   it('repairs rows written before the constraint existed', async () => {
+      /* The production shape that failed a deploy: declared secrets sealed
+         into `valueEncrypted` but labelled `Setting`, on a table created
+         before the CHECK existed. The other dirty shapes ride along so the
+         repair order is pinned, not just the one that bit. */
+      await db.query(`CREATE TABLE "AppSetting" (
+         "id" TEXT NOT NULL PRIMARY KEY,
+         "key" TEXT NOT NULL,
+         "label" TEXT,
+         "group" TEXT NOT NULL DEFAULT 'general',
+         "kind" TEXT NOT NULL DEFAULT 'Setting',
+         "value" TEXT,
+         "valueEncrypted" TEXT,
+         "valueUpdatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+         "isActive" BOOLEAN NOT NULL DEFAULT true,
+         "isSystem" BOOLEAN NOT NULL DEFAULT false,
+         "updatedBy" TEXT,
+         "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+         "updatedAt" TIMESTAMP(3) NOT NULL
+      )`)
+      await insert(db, {
+         id: 'row-1',
+         key: 'smtp-password',
+         updatedAt: base.updatedAt,
+         kind: 'Setting',
+         valueEncrypted: 'v2.aXY=.dGFn.Y2lwaGVy',
+      })
+      await insert(db, {
+         id: 'row-2',
+         key: 'both-secret',
+         updatedAt: base.updatedAt,
+         kind: 'Secret',
+         value: 'plain-copy',
+         valueEncrypted: 'v2.aXY=.dGFn.Y2lwaGVy',
+      })
+      await insert(db, {
+         id: 'row-3',
+         key: 'both-setting',
+         updatedAt: base.updatedAt,
+         kind: 'Setting',
+         value: 'plain',
+         valueEncrypted: 'v2.aXY=.dGFn.Y2lwaGVy',
+      })
+      await insert(db, {
+         id: 'row-4',
+         key: 'unset',
+         updatedAt: base.updatedAt,
+         kind: 'Setting',
+      })
+
+      await apply(db)
+      /* Re-running is the every-deploy case and must stay a no-op. */
+      await apply(db)
+
+      const rows = await db.query<{
+         key: string
+         kind: string
+         value: string | null
+         valueEncrypted: string | null
+      }>(
+         `SELECT key, kind, value, "valueEncrypted" FROM "AppSetting" ORDER BY key`
+      )
+      expect(rows.rows).toEqual([
+         {
+            key: 'both-secret',
+            kind: 'Secret',
+            value: null,
+            valueEncrypted: 'v2.aXY=.dGFn.Y2lwaGVy',
+         },
+         {
+            key: 'both-setting',
+            kind: 'Setting',
+            value: 'plain',
+            valueEncrypted: null,
+         },
+         {
+            key: 'smtp-password',
+            kind: 'Secret',
+            value: null,
+            valueEncrypted: 'v2.aXY=.dGFn.Y2lwaGVy',
+         },
+      ])
+   })
+
+   it('still refuses a plaintext-only secret instead of repairing it away', async () => {
+      await db.query(`CREATE TABLE "AppSetting" (
+         "id" TEXT NOT NULL PRIMARY KEY,
+         "key" TEXT NOT NULL,
+         "label" TEXT,
+         "group" TEXT NOT NULL DEFAULT 'general',
+         "kind" TEXT NOT NULL DEFAULT 'Setting',
+         "value" TEXT,
+         "valueEncrypted" TEXT,
+         "valueUpdatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+         "isActive" BOOLEAN NOT NULL DEFAULT true,
+         "isSystem" BOOLEAN NOT NULL DEFAULT false,
+         "updatedBy" TEXT,
+         "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+         "updatedAt" TIMESTAMP(3) NOT NULL
+      )`)
+      await insert(db, {
+         ...base,
+         key: 'sms-api-key',
+         kind: 'Secret',
+         value: 'plain-text-secret',
+      })
+
+      /* SQL cannot seal it, and deleting or relabelling a credential
+         silently is worse than a deploy that fails naming the problem. */
+      await expect(apply(db)).rejects.toThrow(/AppSetting_value_by_kind/)
+   })
+
    it('defaults a setting to the plain kind, active, and not system', async () => {
       await apply(db)
       await insert(db, { ...base, value: 'فروشگاه من' })
