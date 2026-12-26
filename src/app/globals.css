@@ -397,6 +397,11 @@
    }
    body {
       @apply bg-background text-foreground;
+      /* No off-canvas element may widen the document: in RTL the overflow
+         lands left of the content and mobile browsers can open the page on
+         that blank area (the contact honeypot did exactly this). clip, not
+         hidden, so sticky headers keep working. */
+      overflow-x: clip;
       font-feature-settings:
          'rlig' 1,
          'calt' 1;
