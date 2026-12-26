@@ -36,7 +36,9 @@ it('edits auth switches and saves a policy without changing currency', async () 
       .mockResolvedValueOnce(Response.json({ saved: true }))
    vi.stubGlobal('fetch', fetchMock)
    render(<AuthPolicyForm />)
-   await waitFor(() => expect(screen.getByRole('button')).toBeEnabled())
+   await waitFor(() =>
+      expect(screen.getByLabelText('پیام غیرفعال بودن')).toBeEnabled()
+   )
    await user().click(screen.getByLabelText('ورود مشتری'))
    await user().clear(screen.getByLabelText('پیام غیرفعال بودن'))
    await user().type(screen.getByLabelText('پیام غیرفعال بودن'), 'توقف موقت')
@@ -81,7 +83,10 @@ it.each(['http', 'network'])(
       else fetchMock.mockRejectedValueOnce(new Error('offline'))
       vi.stubGlobal('fetch', fetchMock)
       render(<AuthPolicyForm />)
-      await waitFor(() => expect(screen.getByRole('button')).toBeEnabled())
+      await waitFor(() =>
+         expect(screen.getByLabelText('پیام غیرفعال بودن')).toBeEnabled()
+      )
+      await user().click(screen.getByLabelText('ورود مشتری'))
       await user().click(screen.getByRole('button'))
       expect(
          await screen.findByText(

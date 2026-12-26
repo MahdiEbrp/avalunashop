@@ -4,7 +4,6 @@ import { ContentSettingsForm } from '@/components/content/content-settings-form'
 import { contentTab } from '@/lib/content-tabs'
 import { getEditablePageDefaults } from '@/lib/editable-page-defaults'
 import { isPrimaryAdministrator } from '@/lib/permissions'
-import prisma from '@/lib/prisma'
 import { adminActor } from '@/lib/require-permission'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { readContentDocument } from '@/lib/storefront-content'
@@ -15,8 +14,6 @@ import { notFound } from 'next/navigation'
 
 const HTTPS_INTERNAL_ADMIN_SETTINGS_CONTENT =
    'https://internal/admin/settings/content' as const
-const SORT_ASCENDING = 'asc' as const
-
 const RUNTIME_MESSAGE_NAMESPACE =
    'hardcodeMigration.app_admin_dashboard_settings_content_page' as const
 const runtimeT = createRuntimeTranslator({
@@ -37,13 +34,8 @@ export default async function StoreContentSettingsPage({
       })
    )
    if (!actor || !isPrimaryAdministrator(actor.roles)) notFound()
-   const [document, categories, pageDefaults] = await Promise.all([
+   const [document, pageDefaults] = await Promise.all([
       readContentDocument(),
-      prisma.category.findMany({
-         select: { id: true, title: true },
-         orderBy: [{ sortOrder: SORT_ASCENDING }, { title: SORT_ASCENDING }],
-         take: 200,
-      }),
       getEditablePageDefaults(),
    ])
    const resolvedSearchParams = await searchParams
@@ -58,7 +50,6 @@ export default async function StoreContentSettingsPage({
             <ContentSettingsForm
                initialTab={contentTab(requestedTab)}
                initialDocument={document}
-               categories={categories}
                pageDefaults={pageDefaults}
             />
          </div>

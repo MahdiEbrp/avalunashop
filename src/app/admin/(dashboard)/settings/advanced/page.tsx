@@ -53,7 +53,7 @@ export default async function AdvancedSettingsPage() {
    const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    return (
       <SettingsLayout currentPath="/admin/settings/advanced" roles={roles}>
-         <div className="space-y-5 py-5">
+         <div className="min-w-0 space-y-5 py-5">
             <AdminPageHeader
                title={t('keysSectionTitle')}
                description={t('keysSectionDesc')}

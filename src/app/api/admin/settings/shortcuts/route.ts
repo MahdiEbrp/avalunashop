@@ -14,6 +14,7 @@ import { ZodError } from 'zod'
 
 const INVALID_SHORTCUT_CATEGORIES_2 = 'INVALID_SHORTCUT_CATEGORIES' as const
 const ROOT_PATH = '/' as const
+const ADMIN_SETTINGS_CATEGORY_MENU = '/admin/settings/category-menu' as const
 const ADMIN_SETTINGS_SHORTCUTS = '/admin/settings/shortcuts' as const
 const INVALID_SHORTCUT_SETTINGS_2 = 'INVALID_SHORTCUT_SETTINGS' as const
 const HTTP_INTERNAL_ERROR_STATUS = 500
@@ -63,6 +64,7 @@ async function PUTImpl(req: Request) {
          update: data,
       })
       revalidatePath(ROOT_PATH)
+      revalidatePath(ADMIN_SETTINGS_CATEGORY_MENU)
       revalidatePath(ADMIN_SETTINGS_SHORTCUTS)
       return NextResponse.json({ saved: true })
    } catch (error) {

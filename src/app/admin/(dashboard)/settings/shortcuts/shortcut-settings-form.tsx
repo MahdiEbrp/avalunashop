@@ -21,7 +21,7 @@ import {
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 const API_ADMIN_SETTINGS_SHORTCUTS = '/api/admin/settings/shortcuts' as const
 const HTTP_PUT_METHOD = 'PUT' as const
@@ -67,7 +67,15 @@ export function ShortcutSettingsForm({
    const [entries, setEntries] = useSyncedState(serverEntries)
    const [saving, setSaving] = useState(false)
    const [result, setResult] = useState<'saved' | 'error' | null>(null)
+   const dirty = JSON.stringify(entries) !== JSON.stringify(serverEntries)
    const valid = shortcutSettingsSchema.safeParse(entries).success
+
+   useEffect(() => {
+      if (!dirty) return
+      const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); }
+      globalThis.addEventListener('beforeunload', warn)
+      return () => { globalThis.removeEventListener('beforeunload', warn); }
+   }, [dirty])
 
    function update(id: string, change: Partial<ShortcutSetting>) {
       setEntries((current) =>
@@ -220,10 +228,10 @@ export function ShortcutSettingsForm({
             />
          </section>
          {result && <p role={result === ERROR ? ALERT : STATUS}>{t(result)}</p>}
-         <div className="flex flex-wrap gap-3">
+         <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border bg-background/95 p-3 backdrop-blur">
             <Button
                type="button"
-               disabled={saving || !valid}
+               disabled={saving || !valid || !dirty}
                onClick={() => {
                   void save()
                }}
@@ -248,6 +256,11 @@ export function ShortcutSettingsForm({
             >
                {t('reset')}
             </Button>
+            {dirty ? (
+               <span className="text-xs text-muted-foreground">
+                  {t('unsaved')}
+               </span>
+            ) : null}
          </div>
       </div>
    )

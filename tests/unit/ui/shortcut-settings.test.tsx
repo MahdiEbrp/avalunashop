@@ -1,5 +1,7 @@
+import CategorySettingsPage from '@/app/admin/(dashboard)/settings/category-menu/page'
 import ShortcutSettingsPage from '@/app/admin/(dashboard)/settings/shortcuts/page'
 import { ShortcutSettingsForm } from '@/app/admin/(dashboard)/settings/shortcuts/shortcut-settings-form'
+import { defaultContent } from '@/lib/content-schema'
 import {
    act,
    fireEvent,
@@ -21,6 +23,12 @@ vi.mock('@/lib/prisma', () =>
 )
 vi.mock('@/lib/require-permission', () => ({
    adminActor: () => Promise.resolve(permission.actor),
+}))
+vi.mock('@/lib/require-admin-page', () => ({
+   requireAdminPageActor: () =>
+      permission.actor === null
+         ? Promise.reject(new Error('NEXT_NOT_FOUND'))
+         : Promise.resolve(permission.actor),
 }))
 vi.mock('@/components/admin/shared/settings-layout', () => ({
    SettingsLayout: ({ children }: { children: React.ReactNode }) => (
@@ -45,26 +53,40 @@ afterEach(() => {
    vi.unstubAllGlobals()
 })
 
-it('renders the owner editor from persisted settings and root choices', async () => {
-   prismaMock.category.findMany.mockResolvedValue(categories)
-   prismaMock.appSetting.findUnique.mockResolvedValue({
-      kind: 'Setting',
-      isActive: true,
-      value: '[]',
+it('renders the unified category editor with home shortcut controls', async () => {
+   prismaMock.category.findMany.mockResolvedValue(
+      categories.map((category) => ({
+         ...category,
+         parentId: null,
+         isActive: true,
+      }))
+   )
+   prismaMock.appSetting.findUnique.mockImplementation((args: unknown) => {
+      const key = (args as { where?: { key?: string } }).where?.key
+      return Promise.resolve(
+         key === 'storefront-content-v1'
+            ? {
+                 kind: 'Setting',
+                 isActive: true,
+                 value: JSON.stringify({
+                    revision: 'r',
+                    content: defaultContent,
+                 }),
+              }
+            : { kind: 'Setting', isActive: true, value: '[]' }
+      )
    })
-   render(await ShortcutSettingsPage())
+   render(await CategorySettingsPage())
    expect(
-      screen.getByRole('heading', { name: 'میانبرهای دسته‌بندی' })
+      screen.getByRole('heading', { name: 'دسته‌بندی‌های صفحهٔ اصلی' })
    ).toBeInTheDocument()
    expect(
       screen.getByRole('spinbutton', { name: 'ترتیب میانبر زیورآلات' })
    ).toHaveValue(0)
-   expect(prismaMock.category.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-         where: { parentId: null, isActive: true },
-         take: 200,
-      })
-   )
+})
+
+it('redirects the old shortcuts URL to the unified category settings page', async () => {
+   await expect(ShortcutSettingsPage()).rejects.toThrow('NEXT_REDIRECT')
 })
 
 it.each([null, { id: 'admin', roles: ['admin'] }])(
@@ -204,6 +226,10 @@ it.each(['rejected', 'offline'])(
       render(
          <ShortcutSettingsForm categories={categories} initialSettings={[]} />
       )
+      fireEvent.change(
+         screen.getByRole('spinbutton', { name: 'ترتیب میانبر زیورآلات' }),
+         { target: { value: '2' } }
+      )
       await user().click(screen.getByRole('button', { name: 'ذخیره میانبرها' }))
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'ذخیره انجام نشد'
@@ -227,6 +253,10 @@ it('locks controls until a pending save settles', async () => {
       )
    )
    render(<ShortcutSettingsForm categories={categories} initialSettings={[]} />)
+   fireEvent.change(
+      screen.getByRole('spinbutton', { name: 'ترتیب میانبر زیورآلات' }),
+      { target: { value: '2' } }
+   )
    await user().click(screen.getByRole('button', { name: 'ذخیره میانبرها' }))
    expect(screen.getByRole('button', { name: 'در حال ذخیره…' })).toBeDisabled()
    expect(
@@ -250,6 +280,10 @@ it('keeps the saved confirmation while refreshed server props synchronize rows a
    )
    const { rerender } = render(
       <ShortcutSettingsForm categories={categories} initialSettings={[]} />
+   )
+   fireEvent.change(
+      screen.getByRole('spinbutton', { name: 'ترتیب میانبر زیورآلات' }),
+      { target: { value: '2' } }
    )
    await user().click(screen.getByRole('button', { name: 'ذخیره میانبرها' }))
    expect(await screen.findByRole('status')).toHaveTextContent(

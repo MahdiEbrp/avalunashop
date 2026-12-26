@@ -8,8 +8,9 @@ import type { CategoryMenuSetting } from '@/lib/category-menu'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
+const BEFOREUNLOAD = 'beforeunload' as const
 const API_ADMIN_SETTINGS_CATEGORY_MENU_PATH =
    '/api/admin/settings/category-menu' as const
 const CONTRACT_PUT = 'PUT' as const
@@ -48,6 +49,19 @@ export function CategoryMenuForm({
    const [entries, setEntries] = useSyncedState(source)
    const [saving, setSaving] = useState(false)
    const [result, setResult] = useState<'saved' | 'error' | null>(null)
+   const dirty = JSON.stringify(entries) !== JSON.stringify(source)
+
+   useEffect(() => {
+      if (!dirty) return
+      const warn = (event: BeforeUnloadEvent) => {
+         event.preventDefault()
+      }
+      globalThis.addEventListener(BEFOREUNLOAD, warn)
+      return () => {
+         globalThis.removeEventListener(BEFOREUNLOAD, warn)
+      }
+   }, [dirty])
+
    function change(id: string, patch: Partial<CategoryMenuSetting>) {
       setResult(null)
       setEntries((rows) =>
@@ -132,8 +146,8 @@ export function CategoryMenuForm({
                {t(result)}
             </p>
          )}
-         <div className="flex flex-wrap gap-3">
-            <Button type="submit" disabled={saving}>
+         <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border bg-background/95 p-3 backdrop-blur">
+            <Button type="submit" disabled={saving || !dirty}>
                {t(saving ? CONTRACT_SAVING : CONTRACT_SAVE)}
             </Button>
             <Button
@@ -153,6 +167,11 @@ export function CategoryMenuForm({
             >
                {t('reset')}
             </Button>
+            {dirty ? (
+               <span className="text-xs text-muted-foreground">
+                  {t('unsaved')}
+               </span>
+            ) : null}
          </div>
       </form>
    )

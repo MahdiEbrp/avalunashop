@@ -121,7 +121,7 @@ describe('admin architecture', () => {
          const route = relative(file)
             .split('/settings/', 2)[1]
             ?.replace('/page.tsx', '')
-         if (route && route !== 'page.tsx')
+         if (route && route !== 'page.tsx' && route !== 'shortcuts')
             expect(hrefs, route).toContain(`/admin/settings/${route}`)
       }
       const exportRoutes = files(fromRoot('src/app/api/admin')).filter((file) =>

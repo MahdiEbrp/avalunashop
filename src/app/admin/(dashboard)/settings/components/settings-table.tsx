@@ -25,6 +25,7 @@ import {
    MoreHorizontalIcon,
    PencilIcon,
    PlusIcon,
+   SearchIcon,
    Trash2Icon,
 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -128,6 +129,38 @@ function sourceLabel(
    return t(SOURCE_LABEL[source])
 }
 
+function groupLabel(
+   t: ReturnType<typeof useTranslations<'adminSettings'>>,
+   group: string
+) {
+   switch (group) {
+      case 'store': {
+         return t('groupStore')
+      }
+      case 'payment': {
+         return t('groupPayment')
+      }
+      case 'mail': {
+         return t('groupMail')
+      }
+      case 'sms': {
+         return t('groupSms')
+      }
+      case 'shipping': {
+         return t('groupShipping')
+      }
+      case 'security': {
+         return t('groupSecurity')
+      }
+      case 'general': {
+         return t('groupGeneral')
+      }
+      default: {
+         return t('groupOther')
+      }
+   }
+}
+
 /** The value cell: readable text for a setting, a lock for a secret. */
 function ValueCell({
    item,
@@ -194,6 +227,7 @@ export function SettingsTable({
    const [removing, setRemoving] = React.useState<SettingRowView | null>(null)
    const [busy, setBusy] = React.useState(false)
    const [problem, setProblem] = React.useState('')
+   const [search, setSearch] = React.useState('')
 
    /* One line of state: the keys whose value is on screen. A toggle written
       inline in the row was nested four closures deep, and every closure is a
@@ -290,7 +324,16 @@ export function SettingsTable({
       }
    }
 
-   const groupNames = [...new Set(rows.map((row) => row.group))]
+   const normalizedSearch = search.trim().toLocaleLowerCase('fa')
+   const filteredRows = normalizedSearch
+      ? rows.filter((row) =>
+           [row.label, row.key, row.group, row.hint]
+              .join(' ')
+              .toLocaleLowerCase('fa')
+              .includes(normalizedSearch)
+        )
+      : rows
+   const groupNames = [...new Set(filteredRows.map((row) => row.group))]
 
    return (
       <section className="space-y-4 rounded-xl border p-5">
@@ -318,155 +361,151 @@ export function SettingsTable({
             </p>
          ) : null}
 
+         <div className="relative block max-w-xl">
+            <label htmlFor="settings-key-search" className="sr-only">
+               {t('keysSearchLabel')}
+            </label>
+            <SearchIcon
+               className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+               aria-hidden
+            />
+            <Input
+               id="settings-key-search"
+               type="search"
+               value={search}
+               onChange={(event) => {
+                  setSearch(event.target.value)
+               }}
+               placeholder={t('keysSearchPlaceholder')}
+               className="pe-9"
+            />
+         </div>
+
          {groupNames.map((group) => (
-            <div key={group} className="space-y-2">
-               <h3 className="text-sm font-semibold">{group}</h3>
-               <div className="relative overflow-x-auto rounded-lg border">
-                  <table className="w-full text-sm">
-                     <caption className="sr-only">{group}</caption>
-                     <thead className="bg-muted/40 text-xs text-muted-foreground">
-                        <tr>
-                           <th scope="col" className="p-2 text-start">
-                              {t('tableName')}
-                           </th>
-                           <th scope="col" className="p-2 text-start">
-                              {t('tableValue')}
-                           </th>
-                           <th scope="col" className="p-2 text-start">
-                              {t('tableSource')}
-                           </th>
-                           <th scope="col" className="p-2 text-start">
-                              {t('tableUpdated')}
-                           </th>
-                           <th scope="col" className="p-2">
-                              <span className="sr-only">{t('colActions')}</span>
-                           </th>
-                        </tr>
-                     </thead>
-                     <tbody>
-                        {rows
-                           .filter((row) => row.group === group)
-                           .map((item) => {
-                              const formatSettingItemKey = () => {
-                                 const formatted =
-                                    `setting-${item.key}` as const
-                                 return formatted
-                              }
-                              return (
-                                 <tr
-                                    key={item.key}
-                                    className="border-t"
-                                    data-testid={formatSettingItemKey()}
-                                 >
-                                    <td className="p-2">
-                                       <div className="flex items-center gap-1.5">
-                                          <span className="font-medium">
-                                             {item.label}
-                                          </span>
-                                          {item.isSystem ? (
-                                             <StatusBadge status="neutral">
-                                                {t('badgeSystem')}
-                                             </StatusBadge>
-                                          ) : null}
-                                       </div>
-                                       <span
-                                          className="font-mono text-xs text-muted-foreground"
-                                          dir="ltr"
-                                       >
-                                          {item.key}
-                                       </span>
-                                    </td>
-                                    <td className="p-2">
-                                       <ValueCell
-                                          item={item}
-                                          revealed={revealed.includes(item.key)}
-                                          onToggle={() => {
-                                             toggleRevealed(item.key)
-                                          }}
-                                       />
-                                    </td>
-                                    <td className="p-2">
-                                       <StatusBadge
-                                          status={SOURCE_TONE[item.source]}
-                                       >
-                                          {sourceLabel(t, item.source)}
+            <section key={group} className="space-y-2">
+               <h3 className="text-sm font-semibold">{groupLabel(t, group)}</h3>
+               <div className="divide-y rounded-lg border">
+                  {filteredRows
+                     .filter((row) => row.group === group)
+                     .map((item) => (
+                        <article
+                           key={item.key}
+                           className="grid min-w-0 gap-3 p-3 sm:grid-cols-3 sm:items-center"
+                           data-testid={`setting-${item.key}`}
+                        >
+                           <div className="flex min-w-0 items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                 <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="break-words font-medium">
+                                       {item.label}
+                                    </span>
+                                    {item.isSystem ? (
+                                       <StatusBadge status="neutral">
+                                          {t('badgeSystem')}
                                        </StatusBadge>
-                                    </td>
-                                    <td className="p-2 text-xs text-muted-foreground">
-                                       {shortDate(item.updatedAt) ??
-                                          EMPTY_VALUE_MARKER}
-                                       {item.updatedBy ? (
-                                          <span className="block text-xs opacity-70">
-                                             {item.updatedBy}
-                                          </span>
-                                       ) : null}
-                                    </td>
-                                    <td className="p-2 text-end">
-                                       <DropdownMenu>
-                                          <DropdownMenuTrigger asChild>
-                                             <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                className="size-8 p-0"
-                                                aria-label={t('colActions')}
-                                             >
-                                                <MoreHorizontalIcon className="size-4" />
-                                             </Button>
-                                          </DropdownMenuTrigger>
-                                          <DropdownMenuContent
-                                             align="end"
-                                             className="w-44"
-                                          >
-                                             <DropdownMenuItem
-                                                onSelect={() => {
-                                                   openEdit(item)
+                                    ) : null}
+                                 </div>
+                                 <details className="mt-1 text-xs text-muted-foreground">
+                                    <summary className="w-fit cursor-pointer">
+                                       {t('technicalKey')}
+                                    </summary>
+                                    <code
+                                       className="mt-1 block break-all font-mono"
+                                       dir="ltr"
+                                    >
+                                       {item.key}
+                                    </code>
+                                 </details>
+                              </div>
+                              <DropdownMenu>
+                                 <DropdownMenuTrigger asChild>
+                                    <Button
+                                       variant="ghost"
+                                       size="sm"
+                                       className="size-8 shrink-0 p-0"
+                                       aria-label={t('colActions')}
+                                    >
+                                       <MoreHorizontalIcon
+                                          className="size-4"
+                                          aria-hidden
+                                       />
+                                    </Button>
+                                 </DropdownMenuTrigger>
+                                 <DropdownMenuContent
+                                    align="end"
+                                    className="w-44"
+                                 >
+                                    <DropdownMenuItem
+                                       onSelect={() => {
+                                          openEdit(item)
+                                       }}
+                                    >
+                                       <PencilIcon
+                                          className="size-4"
+                                          aria-hidden
+                                       />
+                                       {commonT(EDIT)}
+                                    </DropdownMenuItem>
+                                    {item.isSystem ? null : (
+                                       <>
+                                          <DropdownMenuSeparator />
+                                          <DropdownMenuItem asChild>
+                                             <ButtonBase
+                                                type="button"
+                                                onClick={() => {
+                                                   setRemoving(item)
                                                 }}
+                                                className="flex w-full items-center gap-2 text-destructive"
                                              >
-                                                <PencilIcon className="size-4" />
-                                                {commonT(EDIT)}
-                                             </DropdownMenuItem>
-                                             {/* A declared key cannot be
-                                              deleted: a module reads it, and
-                                              its failure would surface
-                                              somewhere else entirely. */}
-                                             {item.isSystem ? null : (
-                                                <>
-                                                   <DropdownMenuSeparator />
-                                                   {/* The red sits on the inner
-                                                    button, as on the users
-                                                    table: the item owns its
-                                                    own colour, and a
-                                                    destructive variant is a
-                                                    design decision this menu
-                                                    does not get to make. */}
-                                                   <DropdownMenuItem asChild>
-                                                      <ButtonBase
-                                                         type="button"
-                                                         onClick={() => {
-                                                            setRemoving(item)
-                                                         }}
-                                                         className="flex w-full items-center gap-2 text-destructive"
-                                                      >
-                                                         <Trash2Icon className="size-4" />
-                                                         {commonT(DELETE_2)}
-                                                      </ButtonBase>
-                                                   </DropdownMenuItem>
-                                                </>
-                                             )}
-                                          </DropdownMenuContent>
-                                       </DropdownMenu>
-                                    </td>
-                                 </tr>
-                              )
-                           })}
-                     </tbody>
-                  </table>
+                                                <Trash2Icon
+                                                   className="size-4"
+                                                   aria-hidden
+                                                />
+                                                {commonT(DELETE_2)}
+                                             </ButtonBase>
+                                          </DropdownMenuItem>
+                                       </>
+                                    )}
+                                 </DropdownMenuContent>
+                              </DropdownMenu>
+                           </div>
+                           <div className="min-w-0">
+                              <span className="sr-only">{t('tableValue')}</span>
+                              <ValueCell
+                                 item={item}
+                                 revealed={revealed.includes(item.key)}
+                                 onToggle={() => {
+                                    toggleRevealed(item.key)
+                                 }}
+                              />
+                           </div>
+                           <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:justify-start">
+                              <div className="flex items-center gap-2">
+                                 <span className="sr-only">
+                                    {t('tableSource')}
+                                 </span>
+                                 <StatusBadge status={SOURCE_TONE[item.source]}>
+                                    {sourceLabel(t, item.source)}
+                                 </StatusBadge>
+                              </div>
+                              <p className="text-xs text-muted-foreground">
+                                 <span className="me-1">
+                                    {t('tableUpdated')}:
+                                 </span>
+                                 {shortDate(item.updatedAt) ??
+                                    EMPTY_VALUE_MARKER}
+                              </p>
+                           </div>
+                        </article>
+                     ))}
                </div>
-            </div>
+            </section>
          ))}
 
-         {rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('keysEmpty')}</p>
+         {filteredRows.length === 0 ? (
+            <p className="text-sm text-muted-foreground" role="status">
+               {rows.length === 0 ? t('keysEmpty') : t('keysSearchEmpty')}
+            </p>
          ) : null}
 
          <p className="text-xs text-muted-foreground">{t('keysNote')}</p>
