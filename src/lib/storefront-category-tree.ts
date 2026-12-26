@@ -55,32 +55,55 @@ export function resolveStorefrontCategory(
 
 /**
  * The listing heading: the active category's own name and description, not
- * the generic shop title and its «زیورآلات، کیف…» subtitle. Landing on
- * «جوراب» under «فروشگاه اکسسوری» reads as if the category link went nowhere.
- * `description` is the category's own text when it has one; the caller
- * derives a category subtitle otherwise, and no (or an unknown) selection
- * keeps the generic heading entirely.
+ * its parent's and not the generic shop title with its «زیورآلات، کیف…»
+ * subtitle. Landing on «جوراب» under «مد و پوشاک» (or «فروشگاه اکسسوری»)
+ * reads as if the category link went nowhere. Ancestors are returned only
+ * for the breadcrumb, root first; they never supply the heading or subtitle.
+ * `description` is the selected category's own text when it has one; the
+ * caller derives a subtitle from the selected title otherwise, and no (or an
+ * unknown) selection keeps the generic heading entirely.
  */
 export function listingHeading(
    categories: readonly {
       id: string
       title: string
       description?: string | null
+      parentId?: string | null
    }[],
    categoryId: string | undefined,
    fallbackTitle: string
-): { title: string; description: string | null; isCategory: boolean } {
-   const category = categoryId
-      ? categories.find((item) => item.id === categoryId)
-      : undefined
+): {
+   title: string
+   description: string | null
+   isCategory: boolean
+   ancestors: { id: string; title: string }[]
+} {
+   const byId = new Map(categories.map((item) => [item.id, item]))
+   const category = categoryId ? byId.get(categoryId) : undefined
    if (!category) {
-      return { title: fallbackTitle, description: null, isCategory: false }
+      return {
+         title: fallbackTitle,
+         description: null,
+         isCategory: false,
+         ancestors: [],
+      }
+   }
+   const ancestors: { id: string; title: string }[] = []
+   const seen = new Set([category.id])
+   let parentId = category.parentId
+   while (parentId && !seen.has(parentId)) {
+      seen.add(parentId)
+      const parent = byId.get(parentId)
+      if (!parent) break
+      ancestors.unshift({ id: parent.id, title: parent.title })
+      parentId = parent.parentId
    }
    const description = category.description?.trim()
    return {
       title: category.title,
       description: description || null,
       isCategory: true,
+      ancestors,
    }
 }
 
