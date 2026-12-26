@@ -1,4 +1,5 @@
 import { Heading } from '@/components/native/heading'
+import { Breadcrumb } from '@/components/product/breadcrumb'
 import { ProductCard } from '@/components/product/product-card'
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
@@ -37,6 +38,7 @@ import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { normalizeSearchInput, searchVariants } from '@/lib/search'
 import { getStorefrontCategories } from '@/lib/storefront-categories'
 import {
+   categoryHref,
    listingHeading,
    resolveStorefrontCategory,
    storefrontCategoryTree,
@@ -613,6 +615,18 @@ export default async function Products({
 
    return (
       <div dir="rtl">
+         {heading.ancestors.length > 0 ? (
+            <Breadcrumb
+               className="mt-4"
+               items={[
+                  ...heading.ancestors.map((ancestor) => ({
+                     label: ancestor.title,
+                     href: categoryHref(ancestor.id),
+                  })),
+                  { label: heading.title },
+               ]}
+            />
+         ) : null}
          <Heading
             title={heading.title}
             description={

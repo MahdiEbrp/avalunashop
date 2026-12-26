@@ -135,14 +135,21 @@ it('shares category reads across requests and reloads after catalog invalidation
    expect(await getStorefrontCategories()).toEqual([{ id: 'new-root' }])
 })
 
-it('heads the listing with the active category name and subtitle, not the generic shop text', async () => {
+it('heads the listing with the exact selected category, keeping ancestors for the breadcrumb only', async () => {
    const { listingHeading } = await import('@/lib/storefront-category-tree')
    const categories = [
-      { id: 'socks', title: 'جوراب', description: null },
+      {
+         id: 'fashion',
+         title: 'مد و پوشاک',
+         description: 'توضیحات دستهٔ والد',
+         parentId: null,
+      },
+      { id: 'socks', title: 'جوراب', description: null, parentId: 'fashion' },
       {
          id: 'women-socks',
          title: 'جوراب زنانه',
          description: 'جوراب‌های زنانه در طرح‌های متنوع',
+         parentId: 'socks',
       },
    ]
    expect(listingHeading(categories, 'women-socks', 'فروشگاه اکسسوری')).toEqual(
@@ -150,23 +157,31 @@ it('heads the listing with the active category name and subtitle, not the generi
          title: 'جوراب زنانه',
          description: 'جوراب‌های زنانه در طرح‌های متنوع',
          isCategory: true,
+         ancestors: [
+            { id: 'fashion', title: 'مد و پوشاک' },
+            { id: 'socks', title: 'جوراب' },
+         ],
       }
    )
-   // No category description: caller derives the subtitle from the title,
-   // never the generic «زیورآلات، کیف…» text.
+   // The selected child has no description: the caller derives the subtitle
+   // from «جوراب» itself — never the parent's title/description and never the
+   // generic «زیورآلات، کیف…» text.
    expect(listingHeading(categories, 'socks', 'فروشگاه اکسسوری')).toEqual({
       title: 'جوراب',
       description: null,
       isCategory: true,
+      ancestors: [{ id: 'fashion', title: 'مد و پوشاک' }],
    })
    expect(listingHeading(categories, undefined, 'فروشگاه اکسسوری')).toEqual({
       title: 'فروشگاه اکسسوری',
       description: null,
       isCategory: false,
+      ancestors: [],
    })
    expect(listingHeading(categories, 'missing', 'فروشگاه اکسسوری')).toEqual({
       title: 'فروشگاه اکسسوری',
       description: null,
       isCategory: false,
+      ancestors: [],
    })
 })

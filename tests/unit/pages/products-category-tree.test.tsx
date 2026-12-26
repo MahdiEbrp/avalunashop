@@ -1,4 +1,6 @@
-import ProductsPage from '@/app/(store)/(routes)/products/page'
+import ProductsPage, {
+   generateMetadata,
+} from '@/app/(store)/(routes)/products/page'
 import { render, screen, within } from '@testing-library/react'
 
 import { prismaMock } from '../support/db'
@@ -12,6 +14,7 @@ const categories = [
    {
       id: 'electronics',
       title: 'الکترونیک',
+      description: 'توضیحات دستهٔ والد',
       image: '/categories/electronics.webp',
       parentId: null,
       sortOrder: 0,
@@ -99,6 +102,43 @@ it.each(['electronics', 'الکترونیک'])(
       expect(screen.getAllByTestId('listing-filters')).toHaveLength(1)
    }
 )
+
+it('heads a child listing with the exact child, not its parent', async () => {
+   render(
+      await ProductsPage({
+         searchParams: Promise.resolve({ category: 'mobile' }),
+      })
+   )
+   expect(
+      screen.getByRole('heading', { level: 2, name: 'موبایل' })
+   ).toBeInTheDocument()
+   expect(
+      screen.getByText('محصولات دسته‌بندی «موبایل» در آوالونا شاپ')
+   ).toBeInTheDocument()
+   expect(screen.queryByText('توضیحات دستهٔ والد')).not.toBeInTheDocument()
+   const breadcrumb = screen.getByRole('navigation', { name: /مسیر/ })
+   expect(
+      within(breadcrumb).getByRole('link', { name: 'الکترونیک' })
+   ).toHaveAttribute('href', '/products?category=electronics')
+   expect(within(breadcrumb).getByText('موبایل')).toHaveAttribute(
+      'aria-current',
+      'page'
+   )
+   // Listing still expands to descendants; only the display name is exact.
+   expect(prismaMock.product.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+         categories: { some: { id: { in: ['mobile', 'samsung'] } } },
+      }),
+   })
+   await expect(
+      generateMetadata({
+         searchParams: Promise.resolve({ category: 'mobile' }),
+      })
+   ).resolves.toEqual({
+      title: 'موبایل',
+      description: 'محصولات دسته‌بندی «موبایل» در آوالونا شاپ',
+   })
+})
 
 it('does not turn an unknown category into an unfiltered catalogue', async () => {
    await ProductsPage({
