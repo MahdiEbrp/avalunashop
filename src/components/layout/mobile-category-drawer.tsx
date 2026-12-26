@@ -71,30 +71,43 @@ export function MobileCategoryDrawer({
          closeLabel={t('close')}
       >
          <nav aria-label={t('title')} className="flex h-full flex-col p-3">
-            <p className="px-2 pb-1 pt-1 text-xs font-bold uppercase tracking-normal text-muted-foreground">
-               {t('categoriesLabel')}
-            </p>
-            <DrawerCategoryTree
-               categories={
-                  expanded
-                     ? categories
-                     : categories.slice(0, CATEGORIES_EXPANDED_CATEG_9)
-               }
-               onNavigate={close}
-            />
-            {categories.length > CATEGORIES_EXPANDED_CATEG_9 && (
-               <Button
-                  variant="ghost"
-                  aria-expanded={expanded}
-                  onClick={() => {
-                     setExpanded((value) => !value)
-                  }}
-               >
-                  {menuT(expanded ? LESS : MORE)}
-               </Button>
+            {/* Storefront categories exclude branches with no published
+                products, so an empty catalog yields an empty list — hide the
+                whole section instead of leaving a bare heading. */}
+            {categories.length > 0 && (
+               <>
+                  <p className="px-2 pb-1 pt-1 text-xs font-bold uppercase tracking-normal text-muted-foreground">
+                     {t('categoriesLabel')}
+                  </p>
+                  <DrawerCategoryTree
+                     categories={
+                        expanded
+                           ? categories
+                           : categories.slice(0, CATEGORIES_EXPANDED_CATEG_9)
+                     }
+                     onNavigate={close}
+                  />
+                  {categories.length > CATEGORIES_EXPANDED_CATEG_9 && (
+                     <Button
+                        variant="ghost"
+                        aria-expanded={expanded}
+                        onClick={() => {
+                           setExpanded((value) => !value)
+                        }}
+                     >
+                        {menuT(expanded ? LESS : MORE)}
+                     </Button>
+                  )}
+               </>
             )}
 
-            <p className="mt-4 px-2 pb-1 text-xs font-bold uppercase tracking-normal text-muted-foreground">
+            <p
+               className={
+                  categories.length > 0
+                     ? 'mt-4 px-2 pb-1 text-xs font-bold uppercase tracking-normal text-muted-foreground'
+                     : 'px-2 pb-1 pt-1 text-xs font-bold uppercase tracking-normal text-muted-foreground'
+               }
+            >
                {t('pagesLabel')}
             </p>
             <ContentMenu
