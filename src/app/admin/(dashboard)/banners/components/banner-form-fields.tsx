@@ -203,7 +203,7 @@ function ArtworkField({
                   ? bannerRatioOff(natural.width, natural.height, spec)
                   : false
             return (
-               <FormItem className="min-w-0">
+               <FormItem className="flex h-full min-w-0 flex-col">
                   <span className="flex items-center">
                      <FormLabel>{label}</FormLabel>
                      {required ? <RequiredMark /> : null}
@@ -213,6 +213,7 @@ function ArtworkField({
                   </FormDescription>
                   <FormControl>
                      <MediaField
+                        layout="stacked"
                         value={field.value ? [field.value] : []}
                         disabled={disabled}
                         onChange={(url) => {
@@ -242,21 +243,23 @@ function ArtworkField({
                         }}
                      />
                   ) : null}
-                  {off && natural ? (
-                     <p
-                        role="alert"
-                        className="flex items-start gap-1.5 text-xs leading-6 text-destructive"
-                     >
-                        <TriangleAlertIcon
-                           className="mt-1 h-3.5 w-3.5 shrink-0"
-                           aria-hidden="true"
-                        />
-                        {t('imageRatioWarning', {
-                           actual: ratioText(natural.width, natural.height),
-                           ratio: ratioText(spec.width, spec.height),
-                        })}
-                     </p>
-                  ) : null}
+                  <div className="min-h-6">
+                     {off && natural ? (
+                        <p
+                           role="alert"
+                           className="flex items-start gap-1.5 text-xs leading-6 text-destructive"
+                        >
+                           <TriangleAlertIcon
+                              className="mt-1 h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                           />
+                           {t('imageRatioWarning', {
+                              actual: ratioText(natural.width, natural.height),
+                              ratio: ratioText(spec.width, spec.height),
+                           })}
+                        </p>
+                     ) : null}
+                  </div>
                   <FormMessage />
                </FormItem>
             )
@@ -281,7 +284,7 @@ export function BannerStepImages({
          ratio: ratioText(spec.width, spec.height),
       })
    return (
-      <div className="grid min-w-0 items-start gap-6 md:grid-cols-2">
+      <div className="grid min-w-0 items-stretch gap-6 md:grid-cols-2">
          <ArtworkField
             form={form}
             name="image"

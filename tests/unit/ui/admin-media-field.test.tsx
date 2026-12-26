@@ -45,6 +45,48 @@ describe('MediaField', () => {
       ).toHaveAttribute('data-gallery', 'true')
    })
 
+   it('stacked layout reserves a full-width aspect tile while empty', () => {
+      const { container } = render(
+         <MediaField
+            layout="stacked"
+            value={[]}
+            onChange={vi.fn()}
+            onRemove={vi.fn()}
+         />
+      )
+      const tile = container.querySelector('.aspect-video')
+      expect(tile?.className).toContain('w-full')
+      expect(
+         screen.getByRole('button', { name: 'upload mock' })
+      ).toHaveAttribute('data-gallery', 'false')
+      const row = screen
+         .getByRole('button', {
+            name: 'upload mock',
+         })
+         .closest('.flex-nowrap')
+      expect(row).not.toBeNull()
+      expect(row?.className).toContain('[&_button]:w-full')
+      expect(
+         screen.getByRole('button', { name: 'کتابخانهٔ رسانه' })
+      ).toBeVisible()
+   })
+
+   it('stacked layout previews the picked image in the tile with remove', () => {
+      const onRemove = vi.fn()
+      const { container } = render(
+         <MediaField
+            layout="stacked"
+            value={['/picked.webp']}
+            onChange={vi.fn()}
+            onRemove={onRemove}
+         />
+      )
+      const tile = container.querySelector('.aspect-video')
+      expect(tile?.querySelector('img')).not.toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'حذف' }))
+      expect(onRemove).toHaveBeenCalledWith('/picked.webp')
+   })
+
    it('can hide the gallery and the library while preserving upload callbacks', () => {
       const onChange = vi.fn()
       render(
