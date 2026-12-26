@@ -2,10 +2,11 @@
 
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { ControlInput } from '@/components/ui/control-input'
 import { useSyncedState } from '@/hooks/use-synced-state'
 import { parseBrandSelection } from '@/lib/brand-selection'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import { cn } from '@/lib/utils'
 import hardcodeMessages from '@/message/fa.json'
 import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -42,8 +43,9 @@ export function BrandChoices({
    const ids = parseBrandSelection(value)
    const matching = brands.filter((brand) => brand.title.includes(query))
    return (
-      <div className="space-y-3">
-         <Input
+      <div className="space-y-1">
+         <ControlInput
+            className="mb-2 h-10 rounded-xl border-transparent bg-secondary px-3.5 shadow-none transition-colors focus-visible:bg-accent focus-visible:ring-0"
             aria-label={runtimeT('aria_labelLine29')}
             value={query}
             onChange={(event) => {
@@ -54,7 +56,14 @@ export function BrandChoices({
             ? matching
             : matching.slice(0, MORE_MATCHING_MATCHING_SL_8)
          ).map((brand) => (
-            <label key={brand.id} className="flex min-h-10 items-center gap-2">
+            <label
+               key={brand.id}
+               className={cn(
+                  'flex min-h-10 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 text-sm transition-colors hover:bg-secondary',
+                  ids.includes(brand.id) &&
+                     'bg-accent font-semibold text-accent-foreground hover:bg-accent'
+               )}
+            >
                <Checkbox
                   checked={ids.includes(brand.id)}
                   onCheckedChange={(checked) => {
@@ -82,7 +91,7 @@ export function BrandChoices({
                />
                <span>{brand.title}</span>
                {brand.productCount !== undefined && (
-                  <span className="ms-auto text-xs tabular-nums text-muted-foreground">
+                  <span className="ms-auto shrink-0 rounded-full bg-secondary px-2 py-0.5 text-2xs font-medium tabular-nums text-muted-foreground">
                      {brand.productCount.toLocaleString(PERSIAN_REGION_LOCALE)}
                   </span>
                )}
@@ -91,6 +100,7 @@ export function BrandChoices({
          {matching.length > MORE_MATCHING_MATCHING_SL_8 && (
             <Button
                variant="ghost"
+               className="mt-1 min-h-10 w-full"
                type="button"
                aria-expanded={more}
                onClick={() => {

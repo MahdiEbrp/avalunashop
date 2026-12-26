@@ -38,7 +38,7 @@ export function ExpandableText({
             onClick={() => {
                setExpanded((value) => !value)
             }}
-            className="mt-1 inline-flex items-center gap-1 text-2xs font-bold text-digikala transition hover:text-crimson"
+            className="mt-1 inline-flex min-h-11 items-center gap-1 rounded-full text-xs font-black text-digikala transition hover:text-crimson"
          >
             {expanded ? collapseLabel : expandLabel}
             {expanded ? (

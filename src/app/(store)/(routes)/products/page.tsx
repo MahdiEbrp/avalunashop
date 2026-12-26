@@ -1,5 +1,4 @@
 import { HeroSlider } from '@/components/home/hero-slider'
-import { Heading } from '@/components/native/heading'
 import { Breadcrumb } from '@/components/product/breadcrumb'
 import { ProductCard } from '@/components/product/product-card'
 import { ButtonBase } from '@/components/ui/button-base'
@@ -15,6 +14,7 @@ import {
    getDiscoveryCategoryCounts,
 } from '@/lib/catalog-discovery-counts'
 import { resolveEffectiveAttributes } from '@/lib/effective-attributes'
+import { activeFilterChips, activeFilterCount } from '@/lib/facet-display'
 import prisma from '@/lib/prisma'
 import {
    FACET_EXPANDED_PARAM,
@@ -29,6 +29,7 @@ import {
    parseExpandedFacets,
    parseNumericRanges,
    rangeParamsOf,
+   toggleFacetValue,
 } from '@/lib/product-filters'
 import type {
    ActiveAttributeFilters,
@@ -46,7 +47,15 @@ import {
    resolveStorefrontCategory,
    storefrontCategoryTree,
 } from '@/lib/storefront-category-tree'
-import { SearchIcon } from 'lucide-react'
+import {
+   ChevronLeftIcon,
+   ChevronRightIcon,
+   EllipsisIcon,
+   PackageSearchIcon,
+   SearchIcon,
+   SparklesIcon,
+   XIcon,
+} from 'lucide-react'
 import type { Metadata } from 'next'
 import { useTranslations } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
@@ -119,6 +128,46 @@ function pageHref(page: number, filters: ProductsFilters) {
       return formatted
    }
    return formatProductsParamsToString()
+}
+
+/**
+ * The listing URL with some filters dropped and pagination reset — how a
+ * toolbar chip removes exactly one selection while every other filter,
+ * the search phrase and the sort survive untouched.
+ */
+function listingHref(
+   filters: ProductsFilters,
+   omit: string[],
+   overrides: ProductsFilters = {}
+) {
+   const params = new URLSearchParams()
+   for (const [key, value] of Object.entries({ ...filters, ...overrides })) {
+      if (omit.includes(key) || !value) continue
+      if (Array.isArray(value)) {
+         for (const entry of value) params.append(key, entry)
+      } else {
+         params.set(key, value)
+      }
+   }
+   const query = params.toString()
+   return query ? `/products?${query}` : '/products'
+}
+
+/** Page numbers to show: first, last, and a window around the current page. */
+function paginationWindow(page: number, totalPages: number): (number | null)[] {
+   const wanted = new Set(
+      [1, totalPages, page - 1, page, page + 1].filter(
+         (n) => n >= 1 && n <= totalPages
+      )
+   )
+   const sorted = [...wanted].toSorted((a, b) => a - b)
+   const window: (number | null)[] = []
+   for (const n of sorted) {
+      const previous = window.at(-1)
+      if (typeof previous === 'number' && n - previous > 1) window.push(null)
+      window.push(n)
+   }
+   return window
 }
 
 /**
@@ -201,48 +250,95 @@ function ProductsPagination({
    const commonT = useTranslations(MESSAGE_NAMESPACE.common)
 
    if (totalPages <= 1) return null
+   const stepClass =
+      'inline-flex min-h-11 items-center gap-1 rounded-xl bg-card px-4 text-sm font-medium shadow-card transition-colors hover:bg-secondary'
+   const disabledClass =
+      'inline-flex min-h-11 items-center gap-1 rounded-xl px-4 text-sm text-muted-foreground/50'
    return (
       <nav
          aria-label={t('paginationAria')}
-         className="mb-10 flex items-center justify-center gap-3"
+         className="mb-12 mt-8 flex flex-wrap items-center justify-center gap-2"
       >
-         {page > 1 ? (
-            <Link
-               href={pageHref(page - 1, filters)}
-               className="rounded-xl border border-border px-4 py-2 text-sm hover:bg-muted"
-            >
-               {commonT(PREVIOUS)}
-            </Link>
-         ) : (
-            <span
-               aria-disabled="true"
-               className="rounded-xl border border-border/50 px-4 py-2 text-sm text-muted-foreground/50"
-            >
-               {commonT(PREVIOUS)}
-            </span>
-         )}
-         <span className="text-sm text-muted-foreground">
+         {/* The numbers say it visually; this sentence says it to a screen
+            reader in one breath instead of a list of bare digits. */}
+         <span className="sr-only">
             {t('pageOf', {
                page: page.toLocaleString(PERSIAN_REGION_LOCALE),
                totalPages: totalPages.toLocaleString(PERSIAN_REGION_LOCALE),
             })}
          </span>
-         {page < totalPages ? (
-            <Link
-               href={pageHref(page + 1, filters)}
-               className="rounded-xl border border-border px-4 py-2 text-sm hover:bg-muted"
-            >
-               {commonT(NEXT)}
+         {page > 1 ? (
+            <Link href={pageHref(page - 1, filters)} className={stepClass}>
+               <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
+               {commonT(PREVIOUS)}
             </Link>
          ) : (
-            <span
-               aria-disabled="true"
-               className="rounded-xl border border-border/50 px-4 py-2 text-sm text-muted-foreground/50"
-            >
+            <span aria-disabled="true" className={disabledClass}>
+               <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
+               {commonT(PREVIOUS)}
+            </span>
+         )}
+         {paginationWindow(page, totalPages).map((entry, index) => (
+            <PaginationEntry
+               key={entry ?? `gap-${index}`}
+               entry={entry}
+               page={page}
+               filters={filters}
+            />
+         ))}
+         {page < totalPages ? (
+            <Link href={pageHref(page + 1, filters)} className={stepClass}>
                {commonT(NEXT)}
+               <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
+            </Link>
+         ) : (
+            <span aria-disabled="true" className={disabledClass}>
+               {commonT(NEXT)}
+               <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
             </span>
          )}
       </nav>
+   )
+}
+
+/** One numbered pagination slot: a gap, the current page, or a page link. */
+function PaginationEntry({
+   entry,
+   page,
+   filters,
+}: Readonly<{
+   entry: number | null
+   page: number
+   filters: ProductsFilters
+}>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.products)
+   if (entry === null)
+      return (
+         <span
+            aria-hidden="true"
+            className="inline-flex items-center px-1 text-muted-foreground"
+         >
+            <EllipsisIcon className="h-4 w-4" />
+         </span>
+      )
+   const label = entry.toLocaleString(PERSIAN_REGION_LOCALE)
+   if (entry === page)
+      return (
+         <span
+            aria-current="page"
+            className="inline-flex h-11 min-w-11 items-center justify-center rounded-xl bg-primary px-3 text-sm font-bold tabular-nums text-primary-foreground shadow-card"
+         >
+            {label}
+         </span>
+      )
+   return (
+      <Link
+         href={pageHref(entry, filters)}
+         aria-label={t('pageNumber', { page: label })}
+         className="inline-flex h-11 min-w-11 items-center justify-center rounded-xl bg-card px-3 text-sm font-medium tabular-nums shadow-card transition-colors hover:bg-secondary"
+      >
+         {label}
+      </Link>
    )
 }
 
@@ -479,7 +575,6 @@ export async function generateMetadata({
    }
 }
 
-
 async function getCategoryBanners(
    categoryId: string | undefined,
    ancestorIds: string[],
@@ -495,7 +590,9 @@ async function getCategoryBanners(
             {
                categories: {
                   some: {
-                     id: { in: [categoryId, ...ancestorIds, ...(subtreeIds ?? [])] },
+                     id: {
+                        in: [categoryId, ...ancestorIds, ...(subtreeIds ?? [])],
+                     },
                   },
                },
             },
@@ -512,10 +609,7 @@ async function getCategoryBanners(
          linkUrl: true,
          categories: { select: { title: true } },
       },
-      orderBy: [
-         { sortOrder: SORT_ASCENDING },
-         { createdAt: SORT_ASCENDING },
-      ],
+      orderBy: [{ sortOrder: SORT_ASCENDING }, { createdAt: SORT_ASCENDING }],
       take: 7,
    })
    return rows.map((banner) => ({
@@ -528,6 +622,211 @@ async function getCategoryBanners(
       mobileImage: banner.mobileImage,
       href: bannerHref(banner.linkUrl, banner.categories[0]?.title),
    }))
+}
+
+/**
+ * The listing header panel: breadcrumb, title, description and result
+ * count on one calm surface washed with the brand accent token
+ * (theme-aware in both light and dark), instead of a bare heading
+ * floating on the page ground.
+ */
+function ProductsHeader({
+   heading,
+   totalProducts,
+}: Readonly<{
+   heading: ReturnType<typeof listingHeading>
+   totalProducts: number
+}>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.products)
+   return (
+      <header className="relative mt-4 overflow-hidden rounded-3xl border border-border bg-card px-5 py-6 shadow-card sm:px-8 sm:py-8">
+         <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -end-20 -top-24 h-56 w-56 rounded-full bg-accent blur-2xl"
+         />
+         <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-28 start-1/3 h-48 w-48 rounded-full bg-brand-soft blur-2xl"
+         />
+         <div className="relative">
+            {heading.ancestors.length > 0 ? (
+               <Breadcrumb
+                  className="mb-4"
+                  items={[
+                     ...heading.ancestors.map((ancestor) => ({
+                        label: ancestor.title,
+                        href: categoryHref(ancestor.id),
+                     })),
+                     { label: heading.title },
+                  ]}
+               />
+            ) : null}
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">
+               <SparklesIcon className="h-3.5 w-3.5" aria-hidden="true" />
+               {t('eyebrow')}
+            </p>
+            <h2 className="mt-3 text-2xl font-extrabold leading-snug text-card-foreground sm:text-3xl">
+               {heading.title}
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-7 text-muted-foreground">
+               {heading.description ??
+                  (heading.isCategory
+                     ? t('categoryDescription', {
+                          category: heading.title,
+                       })
+                     : t('description'))}
+            </p>
+            <p className="mt-4 inline-flex items-center rounded-full bg-secondary px-3 py-1 text-xs font-semibold tabular-nums text-secondary-foreground">
+               {t('foundCount', {
+                  count: totalProducts.toLocaleString(PERSIAN_REGION_LOCALE),
+               })}
+            </p>
+         </div>
+      </header>
+   )
+}
+
+type ProductsTranslator = Awaited<
+   ReturnType<typeof getTranslations<'products'>>
+>
+
+/**
+ * Every selection in force, as removable toolbar chips, plus their count
+ * for the mobile filter trigger's badge. On a phone the facet list lives
+ * in a drawer, so without this row the shopper cannot see — or undo —
+ * what they filtered by. Each chip drops exactly its own parameter;
+ * search, sort and the rest survive.
+ */
+function buildToolbarChips({
+   t,
+   filters,
+   facetQuery,
+   query,
+   categoryId,
+   categoryTitle,
+   brands,
+   selectedBrandIds,
+   isAvailable,
+   facets,
+   numericFacets,
+}: Readonly<{
+   t: ProductsTranslator
+   filters: ProductsFilters
+   facetQuery: string
+   query: string | undefined
+   categoryId: string | undefined
+   categoryTitle: string
+   brands: { id: string; title: string }[]
+   selectedBrandIds: string[] | undefined
+   isAvailable: string | undefined
+   facets: Awaited<ReturnType<typeof loadFacets>>['facets']
+   numericFacets: Awaited<ReturnType<typeof loadFacets>>['numericFacets']
+}>) {
+   const selectedBrands = (selectedBrandIds ?? [])
+      .map((id) => brands.find((row) => row.id === id))
+      .filter((row) => row !== undefined)
+   const toolbarChips: { key: string; label: string; href: string }[] = [
+      ...(query
+         ? [
+              {
+                 key: 'q',
+                 label: t('resultsFor', { query }),
+                 href: listingHref(filters, ['q']),
+              },
+           ]
+         : []),
+      ...(categoryId
+         ? [
+              {
+                 key: 'category',
+                 label: categoryTitle,
+                 href: listingHref(filters, ['category']),
+              },
+           ]
+         : []),
+      ...selectedBrands.map((row) => {
+         const remaining = selectedBrands
+            .filter((other) => other.id !== row.id)
+            .map((other) => other.id)
+         return {
+            key: `brand-${row.id}`,
+            label: row.title,
+            href:
+               remaining.length > 0
+                  ? listingHref(filters, [], {
+                       brand: remaining.join(COMMA_SEPARATOR),
+                    })
+                  : listingHref(filters, ['brand']),
+         }
+      }),
+      ...(isAvailable === TRUE
+         ? [
+              {
+                 key: 'isAvailable',
+                 label: t('availableOnly'),
+                 href: listingHref(filters, ['isAvailable']),
+              },
+           ]
+         : []),
+      ...activeFilterChips(facets, (key, value) =>
+         toggleFacetValue(facetQuery, key, value)
+      ).map((chip) => ({
+         key: `attr-${chip.key}-${chip.value}`,
+         label: chip.label,
+         href: chip.removeHref,
+      })),
+      ...numericFacets
+         .filter(
+            (facet) =>
+               facet.selected.min !== undefined ||
+               facet.selected.max !== undefined
+         )
+         .map((facet) => {
+            const label = rangeChipLabel(t, facet)
+            return {
+               key: `range-${facet.key}`,
+               label,
+               href: listingHref(filters, [
+                  `min_${facet.key}`,
+                  `max_${facet.key}`,
+               ]),
+            }
+         }),
+   ]
+   const activeFilterTotal =
+      activeFilterCount(facets) +
+      selectedBrands.length +
+      (categoryId ? 1 : 0) +
+      (isAvailable === TRUE ? 1 : 0) +
+      numericFacets.filter(
+         (facet) =>
+            facet.selected.min !== undefined || facet.selected.max !== undefined
+      ).length
+   return { toolbarChips, activeFilterTotal }
+}
+
+/** The range chip's label for one selected numeric facet. */
+function rangeChipLabel(
+   t: ProductsTranslator,
+   facet: Awaited<ReturnType<typeof loadFacets>>['numericFacets'][number]
+) {
+   const unit = facet.unit ? ` ${facet.unit}` : ''
+   const { min, max } = facet.selected
+   if (min !== undefined && max !== undefined)
+      return t('rangeChip', {
+         name: facet.name,
+         min: `${min.toLocaleString(PERSIAN_REGION_LOCALE)}${unit}`,
+         max: `${max.toLocaleString(PERSIAN_REGION_LOCALE)}${unit}`,
+      })
+   if (min !== undefined)
+      return t('rangeChipFrom', {
+         name: facet.name,
+         min: `${min.toLocaleString(PERSIAN_REGION_LOCALE)}${unit}`,
+      })
+   return t('rangeChipTo', {
+      name: facet.name,
+      max: `${max?.toLocaleString(PERSIAN_REGION_LOCALE)}${unit}`,
+   })
 }
 
 export default async function Products({
@@ -674,129 +973,177 @@ export default async function Products({
       expandedFacets,
    })
 
+   const { toolbarChips, activeFilterTotal } = buildToolbarChips({
+      t,
+      filters,
+      facetQuery,
+      query,
+      categoryId,
+      categoryTitle: heading.title,
+      brands,
+      selectedBrandIds,
+      isAvailable,
+      facets,
+      numericFacets,
+   })
+   const hasActiveFilters = toolbarChips.length > 0
+
    return (
-      <div dir="rtl">
-         {heading.ancestors.length > 0 ? (
-            <Breadcrumb
-               className="mt-4"
-               items={[
-                  ...heading.ancestors.map((ancestor) => ({
-                     label: ancestor.title,
-                     href: categoryHref(ancestor.id),
-                  })),
-                  { label: heading.title },
-               ]}
-            />
-         ) : null}
-         <Heading
-            title={heading.title}
-            description={
-               heading.description ??
-               (heading.isCategory
-                  ? t('categoryDescription', { category: heading.title })
-                  : t('description'))
-            }
-         />
+      <div dir="rtl" className="pb-4">
+         <ProductsHeader heading={heading} totalProducts={totalProducts} />
          {categoryBanners.length > 0 ? (
             <HeroSlider
-               className="mb-5"
+               className="mt-5"
                ariaLabel={heading.title}
                previousLabel={t('prevSlide')}
                nextLabel={t('nextSlide')}
                banners={categoryBanners}
             />
          ) : null}
-         <form
-            action="/products"
-            method="get"
-            className="mb-5 flex flex-col gap-2 sm:flex-row"
-         >
-            <label htmlFor="product-search" className="sr-only">
-               {t('searchLabel')}
-            </label>
-            <div className="flex min-h-11 flex-1 items-center gap-2 rounded-xl border border-border bg-card px-3 focus-within:ring-2 focus-within:ring-ring">
-               <SearchIcon
-                  className="h-4 w-4 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-               />
-               <ControlInput
-                  id="product-search"
-                  name="q"
-                  type="search"
-                  maxLength={80}
-                  defaultValue={query}
-                  placeholder={t('searchPlaceholder')}
-                  className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-               />
-            </div>
-            {sort ? (
-               <ControlInput type="hidden" name="sort" value={sort} />
-            ) : null}
-            {category ? (
-               <ControlInput type="hidden" name="category" value={category} />
-            ) : null}
-            {brand ? (
-               <ControlInput type="hidden" name="brand" value={brand} />
-            ) : null}
-            {isAvailable ? (
-               <ControlInput
-                  type="hidden"
-                  name="isAvailable"
-                  value={isAvailable}
-               />
-            ) : null}
-            {Object.entries(rangeParams).map(([name, value]) => (
-               <ControlInput
-                  key={name}
-                  type="hidden"
-                  name={name}
-                  value={value}
-               />
-            ))}
-            {Object.entries(activeAttributes).flatMap(([key, values]) =>
-               values.map((value) => {
-                  const formatKeyValue = () => {
-                     const formatted = `${key}:${value}` as const
-                     return formatted
-                  }
-                  const formatAttrKey = `attr.${key}` as const
-                  return (
-                     <ControlInput
-                        key={formatKeyValue()}
-                        type="hidden"
-                        name={formatAttrKey}
-                        value={value}
-                     />
-                  )
-               })
-            )}
-            <ButtonBase
-               type="submit"
-               className="min-h-11 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+         {/* Toolbar: search and sort share one surface. The search field is
+             borderless on a distinct token background; focus deepens that
+             background instead of drawing a ring around the box. */}
+         <div className="mt-5 flex flex-col gap-2 rounded-2xl border border-border bg-card p-2 shadow-card md:flex-row md:items-center">
+            <form
+               action="/products"
+               method="get"
+               className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center"
             >
-               {t('searchButton')}
-            </ButtonBase>
-            {query ? (
-               <Link
-                  href={pageHref(1, {
-                     sort,
-                     category,
-                     brand,
-                     isAvailable,
-                     ...rangeParams,
-                     ...attributeParams,
-                  })}
-                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 text-sm text-muted-foreground hover:bg-muted"
-               >
-                  {t('clearSearch')}
-               </Link>
-            ) : null}
-         </form>
-         <div className="mb-5 max-w-xs">
-            <SortBy initialData={sort} />
+               <label htmlFor="product-search" className="sr-only">
+                  {t('searchLabel')}
+               </label>
+               <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-secondary px-3.5 transition-colors focus-within:bg-accent">
+                  <SearchIcon
+                     className="h-4.5 w-4.5 shrink-0 text-muted-foreground"
+                     aria-hidden="true"
+                  />
+                  <ControlInput
+                     id="product-search"
+                     name="q"
+                     type="search"
+                     maxLength={80}
+                     defaultValue={query}
+                     placeholder={t('searchPlaceholder')}
+                     className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                  />
+               </div>
+               {sort ? (
+                  <ControlInput type="hidden" name="sort" value={sort} />
+               ) : null}
+               {category ? (
+                  <ControlInput
+                     type="hidden"
+                     name="category"
+                     value={category}
+                  />
+               ) : null}
+               {brand ? (
+                  <ControlInput type="hidden" name="brand" value={brand} />
+               ) : null}
+               {isAvailable ? (
+                  <ControlInput
+                     type="hidden"
+                     name="isAvailable"
+                     value={isAvailable}
+                  />
+               ) : null}
+               {Object.entries(rangeParams).map(([name, value]) => (
+                  <ControlInput
+                     key={name}
+                     type="hidden"
+                     name={name}
+                     value={value}
+                  />
+               ))}
+               {Object.entries(activeAttributes).flatMap(([key, values]) =>
+                  values.map((value) => {
+                     const formatKeyValue = () => {
+                        const formatted = `${key}:${value}` as const
+                        return formatted
+                     }
+                     const formatAttrKey = `attr.${key}` as const
+                     return (
+                        <ControlInput
+                           key={formatKeyValue()}
+                           type="hidden"
+                           name={formatAttrKey}
+                           value={value}
+                        />
+                     )
+                  })
+               )}
+               <div className="flex shrink-0 items-center gap-2">
+                  <ButtonBase
+                     type="submit"
+                     className="min-h-11 flex-1 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:flex-none"
+                  >
+                     {t('searchButton')}
+                  </ButtonBase>
+                  {query ? (
+                     <Link
+                        href={pageHref(1, {
+                           sort,
+                           category,
+                           brand,
+                           isAvailable,
+                           ...rangeParams,
+                           ...attributeParams,
+                        })}
+                        className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                     >
+                        <XIcon className="h-4 w-4" aria-hidden="true" />
+                        {t('clearSearch')}
+                     </Link>
+                  ) : null}
+               </div>
+            </form>
+            <div className="w-full shrink-0 md:w-60">
+               <SortBy initialData={sort} />
+            </div>
          </div>
-         <div className="lg:grid lg:grid-cols-(--grid-listing) lg:items-start lg:gap-6">
-            <ResponsiveFilters title={t('filtersTitle')}>
+         {hasActiveFilters ? (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+               <span className="text-xs font-semibold text-muted-foreground">
+                  {t('facetActiveFilters')}
+               </span>
+               <ul
+                  aria-label={t('facetActiveFilters')}
+                  className="flex flex-wrap items-center gap-1.5"
+               >
+                  {toolbarChips.map((chip) => (
+                     <li key={chip.key}>
+                        <Link
+                           href={chip.href}
+                           aria-label={`${t('facetRemove')}: ${chip.label}`}
+                           className="group inline-flex min-h-9 items-center gap-1.5 rounded-full bg-primary py-1 pe-2.5 ps-3.5 text-xs font-medium text-primary-foreground shadow-card transition-colors hover:bg-primary/90"
+                        >
+                           {chip.label}
+                           <XIcon
+                              className="h-3.5 w-3.5 opacity-70 transition-opacity group-hover:opacity-100"
+                              aria-hidden="true"
+                           />
+                        </Link>
+                     </li>
+                  ))}
+               </ul>
+               <Link
+                  href={listingHref({ sort }, [])}
+                  className="inline-flex min-h-9 items-center rounded-full px-3 text-xs font-semibold text-digikala transition-colors hover:bg-digikala-soft"
+               >
+                  {t('clearAllFilters')}
+               </Link>
+            </div>
+         ) : null}
+         <div className="mt-5 lg:grid lg:grid-cols-(--grid-listing) lg:items-start lg:gap-6">
+            <ResponsiveFilters
+               title={t('filtersTitle')}
+               activeCount={activeFilterTotal}
+               activeCountLabel={t('filtersCount', {
+                  count: activeFilterTotal.toLocaleString(
+                     PERSIAN_REGION_LOCALE
+                  ),
+               })}
+            >
                <CatalogFilters
                   categories={storefrontCategoryTree(
                      categories.map((row) => ({
@@ -844,36 +1191,42 @@ export default async function Products({
                />
             </ResponsiveFilters>
             <div className="min-w-0">
-               <div className="mb-4 flex items-center justify-between gap-3 text-sm text-muted-foreground">
-                  <p>
-                     {t('foundCount', {
-                        count: totalProducts.toLocaleString(
-                           PERSIAN_REGION_LOCALE
-                        ),
-                     })}
-                  </p>
-                  {query ? (
-                     <p className="truncate">{t('resultsFor', { query })}</p>
-                  ) : null}
-               </div>
                {summaries.length > 0 ? (
-                  <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4">
-                     {summaries.map((summary) => (
-                        <ProductCard key={summary.id} product={summary} />
+                  <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+                     {summaries.map((summary, index) => (
+                        <ProductCard
+                           key={summary.id}
+                           product={summary}
+                           eager={index < 4}
+                        />
                      ))}
                   </div>
                ) : (
-                  <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
-                     <p className="font-semibold">
+                  <div className="flex flex-col items-center rounded-3xl border border-dashed border-border bg-card px-6 py-14 text-center shadow-card">
+                     <span className="flex h-16 w-16 items-center justify-center rounded-full bg-accent text-accent-foreground">
+                        <PackageSearchIcon
+                           className="h-8 w-8"
+                           aria-hidden="true"
+                        />
+                     </span>
+                     <p className="mt-5 text-base font-bold text-card-foreground">
                         {query ||
                         brand ||
                         Object.keys(activeAttributes).length > 0
                            ? t('noQueryResults')
                            : t('noCategoryProducts')}
                      </p>
-                     <p className="mt-2 text-sm text-muted-foreground">
+                     <p className="mt-2 max-w-sm text-sm leading-7 text-muted-foreground">
                         {t('emptyHint')}
                      </p>
+                     {hasActiveFilters ? (
+                        <Link
+                           href="/products"
+                           className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                        >
+                           {t('browseAll')}
+                        </Link>
+                     ) : null}
                   </div>
                )}
                <ProductsPagination

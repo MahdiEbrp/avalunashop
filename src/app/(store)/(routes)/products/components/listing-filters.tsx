@@ -1,4 +1,5 @@
 import type { AttributeFacet, NumericFacet } from '@/lib/product-filters'
+import { RulerIcon } from 'lucide-react'
 
 import { AttributeFacets } from './attribute-facets'
 import { NumericFacets } from './numeric-facets'
@@ -63,13 +64,20 @@ export function ListingFilters({
          {numericFacets.length > 0 ? (
             <section
                aria-label={labels.rangeTitle}
-               className="mb-5 rounded-2xl border border-border bg-card p-4"
+               className="mt-5 border-t border-border pt-5"
             >
-               <h2 className="mb-3 text-sm font-semibold">
+               <h2 className="mb-3 flex items-center gap-2 text-sm font-bold">
+                  <RulerIcon
+                     className="h-4 w-4 text-muted-foreground"
+                     aria-hidden="true"
+                  />
                   {labels.rangeTitle}
                </h2>
                {impossibleRange ? (
-                  <p role="alert" className="mb-3 text-sm text-destructive">
+                  <p
+                     role="alert"
+                     className="mb-3 rounded-xl bg-tone-danger/10 px-3 py-2 text-sm leading-6 text-tone-danger-text"
+                  >
                      {labels.rangeInvalid}
                   </p>
                ) : null}

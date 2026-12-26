@@ -1,7 +1,7 @@
-import type { ProductSummary } from '@/types/product'
 import { ProductCard } from '@/components/product/product-card'
 import { Carousel } from '@/components/ui/carousel'
 import { SectionHeader } from '@/components/ui/section-header'
+import type { ProductSummary } from '@/types/product'
 
 /**
  * Titled product rail (special offers, new arrivals…). Cards are the shared
@@ -36,7 +36,7 @@ export function ProductCarouselSection({
          />
          <Carousel
             ariaLabel={title}
-            itemClassName="basis-1/2 sm:basis-1/3 md:basis-1/4 xl:basis-1/5"
+            itemClassName="basis-3/5 sm:basis-1/3 lg:basis-1/4 xl:basis-1/5"
             previousLabel="قبلی"
             nextLabel="بعدی"
          >

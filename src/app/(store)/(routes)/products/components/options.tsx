@@ -25,7 +25,7 @@ import { useSyncedState } from '@/hooks/use-synced-state'
 import { categoryNavigationParams } from '@/lib/category-navigation'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
-import { Check, ChevronsUpDown } from 'lucide-react'
+import { ArrowUpDownIcon, Check, ChevronsUpDown } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import React from 'react'
@@ -77,11 +77,17 @@ export function SortBy({
          }}
       >
          <SelectTrigger
-            className="w-full"
+            className="h-11 w-full px-3.5"
             dir="rtl"
             aria-label={t('sortPlaceholder')}
          >
-            <SelectValue placeholder={t('sortPlaceholder')} />
+            <span className="flex min-w-0 items-center gap-2">
+               <ArrowUpDownIcon
+                  className="h-4 w-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+               />
+               <SelectValue placeholder={t('sortPlaceholder')} />
+            </span>
          </SelectTrigger>
          <SelectContent dir="rtl">
             <SelectItem value="featured">{t('sortFeatured')}</SelectItem>
@@ -287,9 +293,15 @@ export function AvailableToggle({
 
    return (
       <div
-         className="flex min-h-10 w-full items-center justify-center gap-3 rounded-md border border-border px-3"
+         className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl bg-secondary px-3.5 transition-colors hover:bg-accent"
          dir="rtl"
       >
+         <label
+            htmlFor="available"
+            className="cursor-pointer text-sm font-medium"
+         >
+            {t('availableOnly')}
+         </label>
          <Switch
             dir="rtl"
             checked={value}
@@ -308,9 +320,6 @@ export function AvailableToggle({
             }}
             id="available"
          />
-         <label htmlFor="available" className="text-sm">
-            {t('availableOnly')}
-         </label>
       </div>
    )
 }

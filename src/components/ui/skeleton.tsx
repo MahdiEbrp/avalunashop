@@ -13,8 +13,9 @@ export function Skeleton({
    ...props
 }: Readonly<
    React.HTMLAttributes<HTMLDivElement> & {
-      /** `square` fills edge-to-edge media slots (rounded card corners stay). */
-      variant?: 'default' | 'square'
+      /** `square` fills edge-to-edge media slots (rounded card corners stay);
+       * `pill` matches chip-shaped placeholders. */
+      variant?: 'default' | 'square' | 'pill'
    }
 >) {
    return (
@@ -23,6 +24,7 @@ export function Skeleton({
          className={cn(
             'animate-pulse rounded-lg bg-muted',
             variant === 'square' && 'rounded-none',
+            variant === 'pill' && 'rounded-full',
             className
          )}
          {...props}
@@ -35,10 +37,10 @@ export function ProductCardSkeleton() {
    return (
       <div
          aria-hidden="true"
-         className="overflow-hidden rounded-2xl border border-border bg-card"
+         className="overflow-hidden rounded-2xl border border-border bg-card shadow-card"
       >
-         <Skeleton variant="square" className="aspect-square w-full" />
-         <div className="space-y-2 p-3">
+         <Skeleton variant="square" className="aspect-4/3 w-full" />
+         <div className="space-y-2 p-2.5 sm:p-3">
             <Skeleton className="h-3 w-16" />
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-3/4" />

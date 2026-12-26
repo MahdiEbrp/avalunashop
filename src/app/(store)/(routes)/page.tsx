@@ -7,6 +7,7 @@ import { ProductCarouselSection } from '@/components/home/product-carousel-secti
 import { PromoBannerGrid } from '@/components/home/promo-banner-grid'
 import { SeoTextBlock } from '@/components/home/seo-text-block'
 import { ShortcutIcons } from '@/components/home/shortcut-icons'
+import { TrustBenefits } from '@/components/home/trust-benefits'
 import { buildAmazingOffers } from '@/lib/amazing-offers'
 import { bannerHref } from '@/lib/banner-link'
 import { bannerLiveWhere } from '@/lib/banners'
@@ -35,6 +36,7 @@ import type {
    PromoBanner,
    ShortcutItem,
 } from '@/types/home'
+import { ArrowLeftIcon } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
@@ -281,10 +283,14 @@ export default async function Index() {
       sectionSettings.get(id)?.href || fallback
    const sectionLinkLabel = (id: HomeSectionId, fallback: string) =>
       sectionSettings.get(id)?.linkLabel || fallback
+   /* Admin section descriptions surface as section subtitles; an empty
+      description stays absent rather than rendering an empty line. */
+   const sectionSubtitle = (id: HomeSectionId, fallback = '') =>
+      sectionDescription(id, fallback) || undefined
 
    const homeNodes = {
       hero: (
-         <section key="hero" className="space-y-4">
+         <section key="hero" className="space-y-4 md:space-y-5">
             {heroBanners.length > 0 ? (
                <h1 className="sr-only">
                   {sectionHeading(HERO, t('heroTitle'))}
@@ -297,21 +303,36 @@ export default async function Index() {
                nextLabel={t('nextSlide')}
             />
             {heroBanners.length === 0 ? (
-               <div className="relative isolate overflow-hidden rounded-3xl border border-primary/10 bg-gradient-to-l from-secondary via-background to-muted px-6 py-12 text-center md:py-16">
-                  <h1 className="mx-auto max-w-2xl text-2xl font-black leading-relaxed text-foreground md:text-4xl">
-                     {sectionHeading(HERO, t('heroTitle'))}
-                  </h1>
-                  <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-muted-foreground">
-                     {sectionDescription(HERO, t('heroSubtitle'))}
-                  </p>
-                  <Link
-                     href={sectionHref(HERO, PRODUCTS)}
-                     className="mt-6 inline-flex h-12 items-center rounded-xl bg-digikala px-6 text-sm font-bold text-digikala-foreground transition hover:bg-crimson"
-                  >
-                     {sectionLinkLabel(HERO, t('browseShop'))}
-                  </Link>
+               <div className="bg-hero-wash relative isolate overflow-hidden rounded-3xl border border-border px-6 py-14 shadow-lift md:px-12 md:py-20 lg:px-16">
+                  <span
+                     aria-hidden="true"
+                     className="absolute -end-16 -top-16 h-56 w-56 rounded-full bg-digikala-soft opacity-70 blur-3xl"
+                  />
+                  <span
+                     aria-hidden="true"
+                     className="absolute -bottom-24 start-1/3 h-48 w-48 rounded-full bg-brand-soft blur-3xl"
+                  />
+                  <div className="relative max-w-2xl">
+                     <span className="inline-flex items-center rounded-full bg-digikala-soft px-3.5 py-1.5 text-xs font-black text-brand-foreground">
+                        {t('heroBadge')}
+                     </span>
+                     <h1 className="mt-5 text-3xl font-black leading-snug text-foreground md:text-5xl md:leading-tight">
+                        {sectionHeading(HERO, t('heroTitle'))}
+                     </h1>
+                     <p className="mt-4 max-w-xl text-sm leading-8 text-muted-foreground md:text-base md:leading-8">
+                        {sectionDescription(HERO, t('heroSubtitle'))}
+                     </p>
+                     <Link
+                        href={sectionHref(HERO, PRODUCTS)}
+                        className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-full bg-digikala px-7 text-sm font-black text-digikala-foreground shadow-lift transition hover:bg-crimson"
+                     >
+                        {sectionLinkLabel(HERO, t('browseShop'))}
+                        <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
+                     </Link>
+                  </div>
                </div>
             ) : null}
+            <TrustBenefits marks={contentDocument.content.trust} />
          </section>
       ),
       shortcuts: (
@@ -319,6 +340,7 @@ export default async function Index() {
             key="shortcuts"
             items={shortcuts}
             ariaLabel={sectionHeading(SHORTCUTS, t('shortcutsLabel'))}
+            className="-mx-3 px-3 sm:-mx-5 sm:px-5 md:mx-0 md:px-0"
          />
       ),
       offers: (
@@ -326,6 +348,7 @@ export default async function Index() {
             key="offers"
             offers={offers}
             title={sectionHeading(OFFERS, t('amazingTitle'))}
+            subtitle={sectionSubtitle(OFFERS)}
             endsInLabel={t('amazingEndsIn')}
             seeAllHref={sectionHref(OFFERS, DISCOUNTED_PRODUCTS)}
             seeAllLabel={sectionLinkLabel(OFFERS, t('discountSelection'))}
@@ -340,6 +363,7 @@ export default async function Index() {
          >
             <ProductCarouselSection
                title={sectionHeading(DISCOUNTED, t('discountedTitle'))}
+               subtitle={sectionSubtitle(DISCOUNTED)}
                products={discountedProducts}
                actionLabel={sectionLinkLabel(DISCOUNTED, t('browseShop'))}
                actionHref={sectionHref(DISCOUNTED, PRODUCTS)}
@@ -358,6 +382,11 @@ export default async function Index() {
             key="categories"
             categories={categoryTiles}
             title={sectionHeading(CATEGORIES, t('categoriesTitle2'))}
+            subtitle={sectionSubtitle(
+               CATEGORIES,
+               t('popularCategoriesDescription')
+            )}
+            className="rounded-3xl border border-border bg-card p-4 shadow-card md:p-6"
             actionLabel={sectionLinkLabel(CATEGORIES, t('discountedSeeAll'))}
             actionHref={sectionHref(CATEGORIES, PRODUCTS)}
             countLabel={t.raw(CATEGORY_COUNT) as string}
@@ -367,6 +396,7 @@ export default async function Index() {
          <ProductCarouselSection
             key="newArrivals"
             title={sectionHeading(NEW_ARRIVALS, t('newArrivalsTitle'))}
+            subtitle={sectionSubtitle(NEW_ARRIVALS, t('curatedDescription'))}
             products={featuredProducts}
             actionLabel={sectionLinkLabel(NEW_ARRIVALS, t('newArrivalsSeeAll'))}
             actionHref={sectionHref(NEW_ARRIVALS, PRODUCTS)}
@@ -377,6 +407,7 @@ export default async function Index() {
             key="brands"
             brands={brandItems}
             title={sectionHeading(BRANDS, t('brandsTitle'))}
+            subtitle={sectionSubtitle(BRANDS)}
             ariaLabel={sectionHeading(BRANDS, t('brandsLabel'))}
          />
       ),
@@ -385,6 +416,7 @@ export default async function Index() {
             key="magazine"
             articles={magArticles}
             title={sectionHeading(MAGAZINE, t('magTitle'))}
+            subtitle={sectionSubtitle(MAGAZINE)}
             seeAllLabel={sectionLinkLabel(MAGAZINE, t('magSeeAll'))}
             seeAllHref={sectionHref(MAGAZINE, BLOG)}
             ariaLabel={sectionHeading(MAGAZINE, t('magLabel'))}
@@ -415,7 +447,10 @@ export default async function Index() {
       .map((section) => homeNodes[section.id])
 
    return (
-      <div className="flex flex-col gap-5 pb-6 md:gap-8" dir="rtl">
+      <div
+         className="flex flex-col gap-9 pb-10 md:gap-12 md:pb-14 lg:gap-14"
+         dir="rtl"
+      >
          {orderedHomeSections}
       </div>
    )

@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils'
 import type { SeoTextContent } from '@/types/home'
+
 import { ExpandableText } from './expandable-text'
 
 /**
@@ -21,18 +22,24 @@ export function SeoTextBlock({
       <section
          aria-label={content.title}
          className={cn(
-            'rounded-2xl border border-border bg-card p-4 md:p-6',
+            'rounded-3xl border border-border bg-card p-5 shadow-card md:p-8',
             className
          )}
       >
-         <h2 className="text-sm font-bold text-foreground md:text-base">
-            {content.title}
-         </h2>
+         <div className="flex items-start gap-3">
+            <span
+               aria-hidden="true"
+               className="mt-1 h-8 w-1.5 shrink-0 rounded-full bg-digikala"
+            />
+            <h2 className="text-base font-black leading-7 text-foreground md:text-xl md:leading-8">
+               {content.title}
+            </h2>
+         </div>
          <ExpandableText
             text={content.body}
             expandLabel={expandLabel}
             collapseLabel={collapseLabel}
-            className="mt-2"
+            className="mt-3 max-w-4xl"
          />
       </section>
    )

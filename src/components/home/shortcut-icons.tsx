@@ -48,7 +48,7 @@ export function ShortcutIcons({
       <nav
          aria-label={ariaLabel}
          className={cn(
-            'flex gap-4 overflow-x-auto pb-2 pt-1 md:flex-wrap md:justify-between md:gap-2 md:overflow-visible',
+            'scrollbar-none flex snap-x gap-3 overflow-x-auto pb-2 pt-1 md:flex-wrap md:justify-between md:gap-3 md:overflow-visible',
             className
          )}
       >
@@ -61,18 +61,18 @@ export function ShortcutIcons({
                <Link
                   key={item.id}
                   href={item.href}
-                  className="group flex w-16 shrink-0 flex-col items-center gap-2 md:w-auto md:min-w-20"
+                  className="group flex w-20 shrink-0 snap-start flex-col items-center gap-2.5 md:w-auto md:min-w-24"
                >
-                  <span className="relative flex h-14 w-14 overflow-hidden items-center justify-center rounded-2xl border border-border bg-card text-digikala shadow-sm transition motion-safe:group-hover:-translate-y-0.5 group-hover:border-digikala/40 md:h-16 md:w-16">
+                  <span className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-3xl border border-border bg-card text-digikala shadow-card transition motion-safe:group-hover:-translate-y-0.5 group-hover:border-digikala/40 group-hover:shadow-lift md:h-20 md:w-20">
                      <CategoryArtwork
                         image={item.image}
                         label={item.label}
                         icon={Icon}
                         iconName={item.iconName}
-                        sizes="(min-width: 768px) 64px, 56px"
+                        sizes="(min-width: 768px) 80px, 64px"
                      />
                   </span>
-                  <span className="line-clamp-2 max-w-16 text-center text-xs font-medium leading-4 text-foreground md:max-w-24 md:text-2xs">
+                  <span className="line-clamp-2 max-w-20 text-center text-xs font-semibold leading-5 text-foreground md:max-w-24">
                      {item.label}
                   </span>
                </Link>
