@@ -163,6 +163,48 @@ describe('lib/variants — effective sale', () => {
       ).toBe(false)
    })
 
+   it('never stacks the product discount on an explicit variant price', () => {
+      /* Live regression: product 220,000 − 35,000 = 185,000 final; variants
+         entered at 185,000 showed 150,000 because the product discount
+         inherited on top of the explicit variant price. */
+      const sale = resolveVariantSale(
+         { price: 220_000, discount: 35_000, stock: 40, isAvailable: true },
+         { price: 185_000, discount: null, stock: 10, isAvailable: true }
+      )
+      expect(sale.price).toBe(185_000)
+      expect(sale.discount).toBe(0)
+      expect(sale.finalPrice).toBe(185_000)
+      expect(sale.discountPercent).toBe(0)
+
+      /* Card view agrees. */
+      const card = resolveEffectiveSale(
+         { price: 220_000, discount: 35_000, stock: 40, isAvailable: true },
+         [{ price: 185_000, discount: null, stock: 10, isAvailable: true }]
+      )
+      expect(card.finalPrice).toBe(185_000)
+      expect(card.discount).toBe(0)
+   })
+
+   it('explicit variant discount still applies; inherited price inherits discount', () => {
+      const explicit = resolveVariantSale(base, {
+         price: 2000,
+         discount: 500,
+         stock: 1,
+         isAvailable: true,
+      })
+      expect(explicit.finalPrice).toBe(1500)
+
+      const inherited = resolveVariantSale(base, {
+         price: null,
+         discount: null,
+         stock: 1,
+         isAvailable: true,
+      })
+      expect(inherited.price).toBe(1000)
+      expect(inherited.discount).toBe(100)
+      expect(inherited.finalPrice).toBe(900)
+   })
+
    it('clamps a variant discount to its own effective price', () => {
       const sale = resolveVariantSale(base, {
          price: 300,

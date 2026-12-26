@@ -1723,6 +1723,7 @@
       "variantSkuLabel": "کد محصول",
       "variantPriceLabel": "قیمت",
       "variantDiscountLabel": "تخفیف",
+      "variantPriceHint": "قیمت هر ترکیب، قیمت نهایی فروش همان ترکیب است و تخفیف محصول روی آن اعمال نمی‌شود. اگر برای ترکیب تخفیف می‌خواهید، در ستون تخفیف همان ردیف وارد کنید. خالی گذاشتن قیمت یعنی استفاده از قیمت و تخفیف محصول.",
       "variantAvailableLabel": "قابل خرید",
       "variantImageLabel": "تصویر این ترکیب (اختیاری)",
       "quickCreateBrand": "برند جدید",

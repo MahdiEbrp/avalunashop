@@ -36,10 +36,12 @@ export function lineUnitSale(item: {
 }): { price: number; discount: number } {
    const product = item.product
    const variant = item.variant
-   /* `??` matches the DB semantics: a null variant price/discount inherits
-      the product's value. */
+   /* Same rule as `resolveVariantPriceDiscount`: an explicit variant
+      price is final — the product discount inherits only together with
+      an inherited (null) variant price, never stacked on top. */
    const price = variant?.price ?? product?.price ?? 0
-   const discount = variant?.discount ?? product?.discount ?? 0
+   const discount =
+      variant?.discount ?? (variant?.price == null ? product?.discount : 0) ?? 0
    const safePrice = Math.max(0, Math.floor(price || 0))
    const safeDiscount = Math.min(
       safePrice,
