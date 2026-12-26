@@ -11,6 +11,7 @@ import {
    SelectValue,
 } from '@/components/admin/ui/select'
 import { ControlInput } from '@/components/ui/control-input'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import {
    type ContentDocument,
    type ContentIconName,
@@ -50,7 +51,6 @@ const LINK = 'link' as const
 const ANNOUNCEMENT = 'announcement' as const
 const STRING_NEW_URLSEARCH_PARAMS_GLOB = 'tab' as const
 const POPSTATE = 'popstate' as const
-const BEFOREUNLOAD = 'beforeunload' as const
 const API_ADMIN_SETTINGS_CONTENT = '/api/admin/settings/content' as const
 const HTTP_PUT_METHOD = 'PUT' as const
 const JSON_CONTENT_TYPE = 'application/json' as const
@@ -236,16 +236,7 @@ export function ContentSettingsForm({
          globalThis.removeEventListener(POPSTATE, onBack)
       }
    }, [])
-   useEffect(() => {
-      if (!dirty) return
-      const warn = (event: BeforeUnloadEvent) => {
-         event.preventDefault()
-      }
-      globalThis.addEventListener(BEFOREUNLOAD, warn)
-      return () => {
-         globalThis.removeEventListener(BEFOREUNLOAD, warn)
-      }
-   }, [dirty])
+   useUnsavedChangesGuard(dirty, t('leaveWithoutSavingConfirm'))
    const selectTab = (next: ContentTab) => {
       const url = new URL(globalThis.location.href)
       url.searchParams.set(STRING_NEW_URLSEARCH_PARAMS_GLOB, next)

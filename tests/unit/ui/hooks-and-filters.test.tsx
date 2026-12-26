@@ -516,6 +516,92 @@ describe('useUnsavedChangesGuard', () => {
       expect(event.defaultPrevented).toBe(false)
       unmount()
    })
+
+   /* In-app navigation never unloads the window, so beforeunload alone let
+      the settings sub-nav discard a dirty form without a word. */
+   function GuardedForm({
+      isDirty,
+      onNavigate,
+   }: Readonly<{ isDirty: boolean; onNavigate: () => void }>) {
+      useUnsavedChangesGuard(isDirty, 'بدون ذخیره خارج می‌شوید؟')
+
+      return (
+         <nav>
+            <a
+               href="/admin/settings/advanced"
+               onClick={(event) => {
+                  event.preventDefault()
+                  onNavigate()
+               }}
+            >
+               کلیدها و تنظیمات
+            </a>
+            <a href="#home-shortcuts">میانبرها</a>
+         </nav>
+      )
+   }
+
+   it('asks before an in-app link discards a dirty form, and cancel keeps the user', () => {
+      const confirm = vi.spyOn(globalThis, 'confirm').mockReturnValue(false)
+      const onNavigate = vi.fn()
+      const { unmount } = render(
+         <GuardedForm isDirty onNavigate={onNavigate} />
+      )
+
+      fireEvent.click(screen.getByRole('link', { name: 'کلیدها و تنظیمات' }))
+
+      expect(confirm).toHaveBeenCalledWith('بدون ذخیره خارج می‌شوید؟')
+      expect(onNavigate).not.toHaveBeenCalled()
+      unmount()
+      confirm.mockRestore()
+   })
+
+   it('lets the navigation through once the user confirms leaving', () => {
+      const confirm = vi.spyOn(globalThis, 'confirm').mockReturnValue(true)
+      const onNavigate = vi.fn()
+      const { unmount } = render(
+         <GuardedForm isDirty onNavigate={onNavigate} />
+      )
+
+      fireEvent.click(screen.getByRole('link', { name: 'کلیدها و تنظیمات' }))
+
+      expect(confirm).toHaveBeenCalledTimes(1)
+      expect(onNavigate).toHaveBeenCalledTimes(1)
+      unmount()
+      confirm.mockRestore()
+   })
+
+   it('does not ask when the form is clean', () => {
+      const confirm = vi.spyOn(globalThis, 'confirm').mockReturnValue(false)
+      const onNavigate = vi.fn()
+      const { unmount } = render(
+         <GuardedForm isDirty={false} onNavigate={onNavigate} />
+      )
+
+      fireEvent.click(screen.getByRole('link', { name: 'کلیدها و تنظیمات' }))
+
+      expect(confirm).not.toHaveBeenCalled()
+      expect(onNavigate).toHaveBeenCalledTimes(1)
+      unmount()
+      confirm.mockRestore()
+   })
+
+   it('does not ask for hash jumps or modified clicks that keep the form', () => {
+      const confirm = vi.spyOn(globalThis, 'confirm').mockReturnValue(false)
+      const onNavigate = vi.fn()
+      const { unmount } = render(
+         <GuardedForm isDirty onNavigate={onNavigate} />
+      )
+
+      fireEvent.click(screen.getByRole('link', { name: 'میانبرها' }))
+      fireEvent.click(screen.getByRole('link', { name: 'کلیدها و تنظیمات' }), {
+         ctrlKey: true,
+      })
+
+      expect(confirm).not.toHaveBeenCalled()
+      unmount()
+      confirm.mockRestore()
+   })
 })
 
 describe('numeric range controls', () => {

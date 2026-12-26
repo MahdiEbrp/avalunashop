@@ -35,8 +35,10 @@ it('edits category icons from the consolidated category settings page and warns 
    globalThis.dispatchEvent(leaving)
    expect(leaving.defaultPrevented).toBe(true)
 
-   fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
-   await waitFor(() => { expect(fetchMock).toHaveBeenCalledTimes(1); })
+   fireEvent.click(screen.getByRole('button', { name: 'ذخیره آیکن دسته‌ها' }))
+   await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+   })
    expect(fetchMock).toHaveBeenCalledWith(
       '/api/admin/settings/content',
       expect.objectContaining({

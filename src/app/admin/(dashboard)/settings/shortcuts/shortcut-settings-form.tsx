@@ -12,6 +12,7 @@ import {
 } from '@/components/admin/ui/select'
 import { ShortcutIcons } from '@/components/home/shortcut-icons'
 import { useSyncedState } from '@/hooks/use-synced-state'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import {
    SHORTCUT_ICONS,
    type ShortcutSetting,
@@ -21,7 +22,7 @@ import {
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 const API_ADMIN_SETTINGS_SHORTCUTS = '/api/admin/settings/shortcuts' as const
 const HTTP_PUT_METHOD = 'PUT' as const
@@ -70,12 +71,8 @@ export function ShortcutSettingsForm({
    const dirty = JSON.stringify(entries) !== JSON.stringify(serverEntries)
    const valid = shortcutSettingsSchema.safeParse(entries).success
 
-   useEffect(() => {
-      if (!dirty) return
-      const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); }
-      globalThis.addEventListener('beforeunload', warn)
-      return () => { globalThis.removeEventListener('beforeunload', warn); }
-   }, [dirty])
+   const settingsT = useTranslations(MESSAGE_NAMESPACE.adminSettings)
+   useUnsavedChangesGuard(dirty, settingsT('leaveWithoutSavingConfirm'))
 
    function update(id: string, change: Partial<ShortcutSetting>) {
       setEntries((current) =>
