@@ -1,20 +1,12 @@
 'use client'
 
-import { JalaliRangeCalendar } from '@/components/admin/dashboard/jalali-range-calendar'
+import { JalaliDateRangeField } from '@/components/admin/shared/jalali-date-range-field'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
-import {
-   Popover,
-   PopoverContent,
-   PopoverTrigger,
-} from '@/components/ui/popover'
-import { parseIsoDate, toFaDigits } from '@/lib/dashboard-range'
 import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
-import { format as formatJalali } from 'date-fns-jalali'
-import { faIR } from 'date-fns-jalali/locale'
-import { CalendarDaysIcon, CheckIcon, ChevronDownIcon } from 'lucide-react'
+import { CheckIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { type ReactNode, type SyntheticEvent, useState } from 'react'
@@ -23,7 +15,6 @@ import { toast } from 'react-hot-toast'
 const PERSIAN_LOCALE = 'fa' as const
 const ADMIN_CODES = 'adminCodes' as const
 const COMMON = 'common' as const
-const D_MMMM_YYYY = 'd MMMM yyyy' as const
 const API_ADMIN_CODES = '/api/admin/codes' as const
 const HTTP_POST_METHOD = 'POST' as const
 const JSON_CONTENT_TYPE = 'application/json' as const
@@ -70,28 +61,6 @@ const commonT = createTranslator({
 const TEHRAN_START = 'T00:00:00.000+03:30'
 const TEHRAN_END = 'T23:59:59.999+03:30'
 
-const dayLabel = (iso?: string): string | null => {
-   const date = parseIsoDate(iso)
-
-   return date
-      ? toFaDigits(formatJalali(date, D_MMMM_YYYY, { locale: faIR }))
-      : null
-}
-
-/** «۱۴ آذر ۱۴۰۴ – ۲۸ آذر ۱۴۰۴» for the trigger; placeholder while unset. */
-function rangeLabel(from: string, to: string): string | null {
-   const fromLabel = dayLabel(from || undefined)
-   const toLabel = dayLabel(to || undefined)
-
-   const formatFromLabelToLabel = () => {
-      const formatted = `${fromLabel} – ${toLabel}` as const
-      return formatted
-   }
-   if (fromLabel && toLabel) return formatFromLabelToLabel()
-
-   return null
-}
-
 /** Label-over-control field — the label is part of the hit target. */
 function Field({
    label,
@@ -124,9 +93,7 @@ export function CodeForm() {
    const [form, setForm] = useState(initialForm)
    const [from, setFrom] = useState('')
    const [to, setTo] = useState('')
-   const [rangeOpen, setRangeOpen] = useState(false)
 
-   const validityLabel = rangeLabel(from, to)
    const canSubmit = Boolean(from && to) && !saving
 
    async function createCode(event: SyntheticEvent<HTMLFormElement>) {
@@ -272,51 +239,18 @@ export function CodeForm() {
             </Field>
 
             <Field label={codesT(VALIDITY_LABEL)} className="md:col-span-2">
-               <Popover open={rangeOpen} onOpenChange={setRangeOpen}>
-                  <PopoverTrigger asChild>
-                     <Button
-                        variant="outline"
-                        type="button"
-                        aria-label={codesT(VALIDITY_LABEL)}
-                        aria-expanded={rangeOpen}
-                        className="flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-sm font-normal shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                     >
-                        <span
-                           className={cn(
-                              'flex min-w-0 items-center gap-2 truncate',
-                              !validityLabel && 'text-muted-foreground'
-                           )}
-                        >
-                           <CalendarDaysIcon
-                              className="h-4 w-4 shrink-0"
-                              aria-hidden="true"
-                           />
-                           <span className="truncate tabular-nums">
-                              {validityLabel ?? codesT(VALIDITY_PLACEHOLDER)}
-                           </span>
-                        </span>
-                        <ChevronDownIcon
-                           className={cn(
-                              'h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200',
-                              rangeOpen && 'rotate-180'
-                           )}
-                           aria-hidden="true"
-                        />
-                     </Button>
-                  </PopoverTrigger>
-                  <PopoverContent align="start" className="w-auto p-2">
-                     <JalaliRangeCalendar
-                        fromIso={from || undefined}
-                        toIso={to || undefined}
-                        allowFutureDays
-                        onApply={(fromIso, toIso) => {
-                           setFrom(fromIso)
-                           setTo(toIso)
-                           setRangeOpen(false)
-                        }}
-                     />
-                  </PopoverContent>
-               </Popover>
+               <JalaliDateRangeField
+                  value={{ from: from || null, to: to || null }}
+                  onChange={({ from: nextFrom, to: nextTo }) => {
+                     setFrom(nextFrom ?? '')
+                     setTo(nextTo ?? '')
+                  }}
+                  label={codesT(VALIDITY_LABEL)}
+                  placeholder={codesT(VALIDITY_PLACEHOLDER)}
+                  allowFutureDays
+                  clearable
+                  triggerClassName="min-h-10 w-full"
+               />
             </Field>
 
             <Field label={codesT(DESCRIPTION_LABEL)}>

@@ -499,4 +499,41 @@ describe('BannerForm wizard', () => {
          endsAt: null,
       })
    })
+   it('schedules with the shared Jalali range picker preset', async () => {
+      const fetch = fetchMock([okResponse])
+      render(<BannerForm initialData={null} categories={catalog} />)
+
+      await user().type(
+         screen.getByPlaceholderText('مثلاً حراج زمستانه'),
+         'حراج زمستانه'
+      )
+      await nextStep()
+      await uploadBoth()
+      await nextStep()
+
+      /* Empty schedule = unlimited, shown on the range trigger. */
+      const trigger = screen.getByRole('button', {
+         name: 'زمان‌بندی نمایش',
+      })
+      expect(trigger).toHaveTextContent('بدون محدودیت زمانی')
+
+      await user().click(trigger)
+      await user().click(screen.getByRole('button', { name: '۷ روز آینده' }))
+      expect(trigger).not.toHaveTextContent('بدون محدودیت زمانی')
+
+      await nextStep()
+      await user().click(screen.getByRole('button', { name: 'انتشار بنر' }))
+
+      await waitFor(() => {
+         expect(fetch).toHaveBeenCalled()
+      })
+      const body = bodyOf(interactionCalls(fetch)[0][1])
+      const today = new Date()
+      const iso = (date: Date) =>
+         `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+      const inSixDays = new Date(today)
+      inSixDays.setDate(today.getDate() + 6)
+      expect(body.startsAt).toBe(`${iso(today)}T00:00:00.000Z`)
+      expect(body.endsAt).toBe(`${iso(inSixDays)}T23:59:59.999Z`)
+   })
 })

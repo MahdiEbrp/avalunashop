@@ -1,7 +1,7 @@
 'use client'
 
-import { JalaliRangeCalendar } from '@/components/admin/dashboard/jalali-range-calendar'
 import { FiltersCard } from '@/components/admin/filters-card'
+import { JalaliDateRangeField } from '@/components/admin/shared/jalali-date-range-field'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import {
@@ -11,24 +11,10 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
-import {
-   Popover,
-   PopoverContent,
-   PopoverTrigger,
-} from '@/components/ui/popover'
-import { parseIsoDate, toFaDigits } from '@/lib/dashboard-range'
 import { toLatinDigits } from '@/lib/digits'
-import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
-import { format as formatJalali } from 'date-fns-jalali'
-import { faIR } from 'date-fns-jalali/locale'
-import {
-   CalendarDaysIcon,
-   CheckIcon,
-   ChevronDownIcon,
-   XIcon,
-} from 'lucide-react'
+import { CheckIcon, XIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { type ReactNode, useState } from 'react'
@@ -36,7 +22,6 @@ import { type ReactNode, useState } from 'react'
 const PERSIAN_LOCALE = 'fa' as const
 const ADMIN_PAYMENTS = 'adminPayments' as const
 const NEWEST = 'newest' as const
-const D_MMMM_YYYY = 'd MMMM yyyy' as const
 const STRING_CONST_QUERY_SET_QUERY = 'q' as const
 const NUMBER = 'number' as const
 const FROM = 'from' as const
@@ -68,14 +53,6 @@ const FILTER_AMOUNT_PLACEHOLDER = 'filterAmountPlaceholder' as const
 const FILTER_AMOUNT_MAX = 'filterAmountMax' as const
 const FILTER_CLEAR = 'filterClear' as const
 const FILTER_APPLY = 'filterApply' as const
-
-const RUNTIME_MESSAGE_NAMESPACE =
-   'hardcodeMigration.app_admin_dashboard_payments_components_filters' as const
-const runtimeT = createTranslator({
-   locale: PERSIAN_SEGMENTER_LOCALE,
-   messages,
-   namespace: RUNTIME_MESSAGE_NAMESPACE,
-})
 
 const paymentsT = createTranslator({
    locale: PERSIAN_LOCALE,
@@ -115,29 +92,6 @@ function Field({
    )
 }
 
-const dayLabel = (iso: string | undefined): string | null => {
-   const date = parseIsoDate(iso)
-
-   return date
-      ? toFaDigits(formatJalali(date, D_MMMM_YYYY, { locale: faIR }))
-      : null
-}
-
-/** «۱ آذر ۱۴۰۵ – ۵ آذر ۱۴۰۵» for the trigger; falls back to partial labels. */
-function jalaliRangeLabel(from?: string, to?: string): string | null {
-   const fromLabel = dayLabel(from)
-   const toLabel = dayLabel(to)
-   const formatFromLabelToLabelLine129 = () => {
-      const formatted = `${fromLabel} – ${toLabel}` as const
-      return formatted
-   }
-   if (fromLabel && toLabel) return formatFromLabelToLabelLine129()
-   if (fromLabel) return runtimeT('formatLine87', { value0: fromLabel })
-   if (toLabel) return runtimeT('formatLine88', { value0: toLabel })
-
-   return null
-}
-
 /**
  * URL-driven filter bar: every choice lives in the query string so the
  * server component page can filter with Prisma directly. Payment/sort push
@@ -160,11 +114,9 @@ export function PaymentFilters() {
    const [maxAmount, setMaxAmount] = useState(
       searchParams.get(MAX_AMOUNT) ?? ''
    )
-   const [dateRangeOpen, setDateRangeOpen] = useState(false)
 
    const status = normalizeStatus(searchParams.get(STATUS))
    const sort = normalizeSort(searchParams.get(SORT))
-   const rangeLabel = jalaliRangeLabel(from, to)
    const activeCount =
       [
          STRING_CONST_QUERY_SET_QUERY,
@@ -304,51 +256,18 @@ export function PaymentFilters() {
                   label={paymentsT(FILTER_DATE_RANGE)}
                   className="col-span-2"
                >
-                  <Popover open={dateRangeOpen} onOpenChange={setDateRangeOpen}>
-                     <PopoverTrigger asChild>
-                        <Button
-                           variant="outline"
-                           type="button"
-                           aria-label={paymentsT(FILTER_DATE_RANGE)}
-                           aria-expanded={dateRangeOpen}
-                           className="flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-sm font-normal shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                        >
-                           <span
-                              className={cn(
-                                 'flex min-w-0 items-center gap-2 truncate',
-                                 !rangeLabel && 'text-muted-foreground'
-                              )}
-                           >
-                              <CalendarDaysIcon
-                                 className="h-4 w-4 shrink-0"
-                                 aria-hidden="true"
-                              />
-                              <span className="truncate tabular-nums">
-                                 {rangeLabel ??
-                                    paymentsT(FILTER_DATE_RANGE_PLACEHOLDER)}
-                              </span>
-                           </span>
-                           <ChevronDownIcon
-                              className={cn(
-                                 'h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200',
-                                 dateRangeOpen && 'rotate-180'
-                              )}
-                              aria-hidden="true"
-                           />
-                        </Button>
-                     </PopoverTrigger>
-                     <PopoverContent align="start" className="w-auto p-2">
-                        <JalaliRangeCalendar
-                           fromIso={from || undefined}
-                           toIso={to || undefined}
-                           onApply={(fromIso, toIso) => {
-                              setFrom(fromIso)
-                              setTo(toIso)
-                              setDateRangeOpen(false)
-                           }}
-                        />
-                     </PopoverContent>
-                  </Popover>
+                  <JalaliDateRangeField
+                     value={{ from: from || null, to: to || null }}
+                     onChange={({ from: nextFrom, to: nextTo }) => {
+                        setFrom(nextFrom ?? '')
+                        setTo(nextTo ?? '')
+                     }}
+                     label={paymentsT(FILTER_DATE_RANGE)}
+                     placeholder={paymentsT(FILTER_DATE_RANGE_PLACEHOLDER)}
+                     clearable
+                     allowPartial
+                     triggerClassName="min-h-10 w-full"
+                  />
                </Field>
 
                <Field label={paymentsT(FILTER_AMOUNT_MIN)}>
