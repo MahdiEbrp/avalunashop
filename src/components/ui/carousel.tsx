@@ -32,6 +32,7 @@ export function Carousel({
    options,
    className,
    viewportClassName,
+   edgeFade = false,
 }: Readonly<{
    children: React.ReactNode
    /** Width of each slide, e.g. `basis-2/3 sm:basis-1/3 lg:basis-1/6`. */
@@ -42,6 +43,8 @@ export function Carousel({
    options?: NonNullable<Parameters<typeof useEmblaCarousel>[0]>
    className?: string
    viewportClassName?: string
+   /** Fade the clipped edge(s) toward the page ground as a scroll cue. */
+   edgeFade?: boolean
 }>) {
    const t = useTranslations(CAROUSEL_NAMESPACE)
    const [emblaRef, emblaApi] = useEmblaCarousel({
@@ -102,6 +105,20 @@ export function Carousel({
                ))}
             </div>
          </div>
+         {edgeFade && canScrollNext ? (
+            <span
+               aria-hidden="true"
+               data-carousel-fade="next"
+               className="pointer-events-none absolute inset-y-0 end-0 z-10 w-14 bg-gradient-to-r from-background via-background/50 to-transparent"
+            />
+         ) : null}
+         {edgeFade && canScrollPrev ? (
+            <span
+               aria-hidden="true"
+               data-carousel-fade="previous"
+               className="pointer-events-none absolute inset-y-0 start-0 z-10 w-14 bg-gradient-to-l from-background via-background/50 to-transparent"
+            />
+         ) : null}
          <ButtonBase
             type="button"
             aria-label={previousLabel ?? t('previous')}

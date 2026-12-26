@@ -29,6 +29,8 @@ const ICONS: Record<NonNullable<ShortcutItem['icon']>, LucideIcon> = {
    home: HomeIcon,
 }
 
+const FEW_SHORTCUTS_MAX = 6
+
 /**
  * The round icon rail under the hero. Horizontal scroll on mobile, wrapped
  * grid on desktop. Entries come from the home page (derived from categories).
@@ -48,7 +50,12 @@ export function ShortcutIcons({
       <nav
          aria-label={ariaLabel}
          className={cn(
-            'scrollbar-none flex snap-x gap-3 overflow-x-auto pb-2 pt-1 md:flex-wrap md:justify-between md:gap-3 md:overflow-visible',
+            'scrollbar-none flex snap-x gap-3 overflow-x-auto pb-2 pt-1 md:flex-wrap md:gap-3 md:overflow-visible',
+            /* Few shortcuts centre as a group instead of pinning to the
+               inline-start with the rest of the row empty. */
+            items.length <= FEW_SHORTCUTS_MAX
+               ? 'justify-center md:justify-center'
+               : 'md:justify-between',
             className
          )}
       >

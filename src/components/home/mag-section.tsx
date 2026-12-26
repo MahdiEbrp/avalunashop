@@ -17,6 +17,59 @@ import Link from 'next/link'
 
 const MAX_TAGS = 3
 const TAG_PREFIX = '#'
+const PAIR_COUNT = 2
+const TRIO_COUNT = 3
+const FEATURED_MIN_COUNT = 4
+
+/**
+ * Grid shape by article count: one article centres as a wide horizontal
+ * card, two/three cap and centre, four or more earn the featured mosaic.
+ */
+const MAG_GRID_SINGLE = 'mx-auto max-w-4xl'
+const MAG_GRID_PAIR = 'mx-auto max-w-5xl sm:grid-cols-2 lg:grid-cols-2'
+const MAG_GRID_TRIO = 'sm:grid-cols-2 lg:grid-cols-3'
+const MAG_GRID_FEATURED = 'sm:grid-cols-2 lg:grid-cols-4'
+const MAG_IMAGE_SINGLE =
+   'aspect-video sm:aspect-auto sm:min-h-72 sm:w-1/2 sm:shrink-0'
+const MAG_IMAGE_FEATURED = 'aspect-video'
+const MAG_IMAGE_STANDARD = 'aspect-wide'
+
+function magGridClass(count: number) {
+   if (count === 1) return MAG_GRID_SINGLE
+   if (count === PAIR_COUNT) return MAG_GRID_PAIR
+   if (count === TRIO_COUNT) return MAG_GRID_TRIO
+   return MAG_GRID_FEATURED
+}
+
+function magImageClass(single: boolean, featuredFirst: boolean) {
+   if (single) return MAG_IMAGE_SINGLE
+   return featuredFirst ? MAG_IMAGE_FEATURED : MAG_IMAGE_STANDARD
+}
+
+/** Author / Jalali date / reading-time line on a magazine card. */
+function MagMeta({ article }: Readonly<{ article: MagArticle }>) {
+   const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.storefrontAssets)
+   return (
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs text-muted-foreground">
+         {article.authorName ? (
+            <span className="font-medium text-foreground">
+               {article.authorName}
+            </span>
+         ) : null}
+         <time dateTime={article.publishedAt} className="tabular-nums">
+            {jalaliDate.format(new Date(article.publishedAt))}
+         </time>
+         {article.readingMinutes ? (
+            <span className="inline-flex items-center gap-1">
+               <ClockIcon className="h-3.5 w-3.5" aria-hidden="true" />
+               {t('readingTime', {
+                  minutes: article.readingMinutes.toLocaleString(STORE_LOCALE),
+               })}
+            </span>
+         ) : null}
+      </span>
+   )
+}
 
 const jalaliDate = new Intl.DateTimeFormat(STORE_LOCALE, {
    year: DATE_PART_NUMERIC,
@@ -45,6 +98,9 @@ export function MagSection({
    const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.storefrontAssets)
    if (articles.length === 0) return null
 
+   const single = articles.length === 1
+   const featured = articles.length >= FEATURED_MIN_COUNT
+
    return (
       <section aria-label={ariaLabel} className={className}>
          <SectionHeader
@@ -53,20 +109,25 @@ export function MagSection({
             actionLabel={seeAllLabel}
             actionHref={seeAllHref}
          />
-         <div className="grid gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-4">
+         <div
+            className={cn('grid gap-4 md:gap-5', magGridClass(articles.length))}
+         >
             {articles.map((article, index) => (
                <article
                   key={article.slug}
                   className={cn(
                      'group flex flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-card transition motion-safe:hover:-translate-y-0.5 hover:shadow-lift',
-                     index === 0 && 'sm:col-span-2 sm:row-span-2 lg:col-span-2'
+                     single && 'sm:flex-row',
+                     featured &&
+                        index === 0 &&
+                        'sm:col-span-2 sm:row-span-2 lg:col-span-2'
                   )}
                >
                   <Link
                      href={article.href}
                      className={cn(
                         'relative block w-full overflow-hidden bg-secondary',
-                        index === 0 ? 'aspect-video' : 'aspect-wide'
+                        magImageClass(single, featured && index === 0)
                      )}
                   >
                      {article.image ? (
@@ -89,37 +150,11 @@ export function MagSection({
                      ) : null}
                   </Link>
                   <span className="flex flex-1 flex-col gap-2 p-4 md:p-5">
-                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs text-muted-foreground">
-                        {article.authorName ? (
-                           <span className="font-medium text-foreground">
-                              {article.authorName}
-                           </span>
-                        ) : null}
-                        <time
-                           dateTime={article.publishedAt}
-                           className="tabular-nums"
-                        >
-                           {jalaliDate.format(new Date(article.publishedAt))}
-                        </time>
-                        {article.readingMinutes ? (
-                           <span className="inline-flex items-center gap-1">
-                              <ClockIcon
-                                 className="h-3.5 w-3.5"
-                                 aria-hidden="true"
-                              />
-                              {t('readingTime', {
-                                 minutes:
-                                    article.readingMinutes.toLocaleString(
-                                       STORE_LOCALE
-                                    ),
-                              })}
-                           </span>
-                        ) : null}
-                     </span>
+                     <MagMeta article={article} />
                      <span
                         className={cn(
                            'line-clamp-2 text-foreground',
-                           index === 0
+                           single || (featured && index === 0)
                               ? 'text-base font-black leading-7 md:text-xl md:leading-9'
                               : 'text-sm font-bold leading-6 md:text-base md:leading-7'
                         )}
@@ -130,7 +165,9 @@ export function MagSection({
                         <span
                            className={cn(
                               'text-xs leading-6 text-muted-foreground',
-                              index === 0 ? 'line-clamp-3' : 'line-clamp-2'
+                              single || (featured && index === 0)
+                                 ? 'line-clamp-3'
+                                 : 'line-clamp-2'
                            )}
                         >
                            {article.description}

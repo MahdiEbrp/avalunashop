@@ -48,12 +48,20 @@ import {
    storefrontCategoryTree,
 } from '@/lib/storefront-category-tree'
 import {
+   BadgeCheckIcon,
    ChevronLeftIcon,
    ChevronRightIcon,
    EllipsisIcon,
+   LayoutGridIcon,
+   PackageIcon,
    PackageSearchIcon,
+   RotateCcwIcon,
    SearchIcon,
+   ShieldCheckIcon,
+   ShoppingBagIcon,
    SparklesIcon,
+   StoreIcon,
+   TruckIcon,
    XIcon,
 } from 'lucide-react'
 import type { Metadata } from 'next'
@@ -633,54 +641,111 @@ async function getCategoryBanners(
 function ProductsHeader({
    heading,
    totalProducts,
+   categoryCount,
+   brandCount,
 }: Readonly<{
    heading: ReturnType<typeof listingHeading>
    totalProducts: number
+   categoryCount: number
+   brandCount: number
 }>) {
    const t = useTranslations(MESSAGE_NAMESPACE.products)
+   const footerT = useTranslations(MESSAGE_NAMESPACE.footer)
+   const stats = [
+      { icon: PackageIcon, value: totalProducts, label: t('statProducts') },
+      {
+         icon: LayoutGridIcon,
+         value: categoryCount,
+         label: t('statCategories'),
+      },
+      { icon: StoreIcon, value: brandCount, label: t('statBrands') },
+   ]
+   const promises = [
+      { icon: BadgeCheckIcon, label: footerT('trustOriginality') },
+      { icon: RotateCcwIcon, label: footerT('trustReturns') },
+      { icon: TruckIcon, label: footerT('trustShipping') },
+      { icon: ShieldCheckIcon, label: footerT('trustPayment') },
+   ]
    return (
-      <header className="relative mt-4 overflow-hidden rounded-3xl border border-border bg-card px-5 py-6 shadow-card sm:px-8 sm:py-8">
+      <header className="bg-hero-wash relative mt-4 overflow-hidden rounded-3xl border border-border px-5 py-6 shadow-card sm:px-8 sm:py-8">
          <span
             aria-hidden="true"
-            className="pointer-events-none absolute -end-20 -top-24 h-56 w-56 rounded-full bg-accent blur-2xl"
+            className="bg-dot-grid pointer-events-none absolute inset-y-0 end-0 w-1/2"
          />
-         <span
+         <ShoppingBagIcon
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-28 start-1/3 h-48 w-48 rounded-full bg-brand-soft blur-2xl"
+            className="pointer-events-none absolute -bottom-10 end-6 h-44 w-44 -rotate-12 text-digikala/10 md:h-56 md:w-56"
          />
-         <div className="relative">
-            {heading.ancestors.length > 0 ? (
-               <Breadcrumb
-                  className="mb-4"
-                  items={[
-                     ...heading.ancestors.map((ancestor) => ({
-                        label: ancestor.title,
-                        href: categoryHref(ancestor.id),
-                     })),
-                     { label: heading.title },
-                  ]}
-               />
-            ) : null}
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">
-               <SparklesIcon className="h-3.5 w-3.5" aria-hidden="true" />
-               {t('eyebrow')}
-            </p>
-            <h2 className="mt-3 text-2xl font-extrabold leading-snug text-card-foreground sm:text-3xl">
-               {heading.title}
-            </h2>
-            <p className="mt-2 max-w-2xl text-sm leading-7 text-muted-foreground">
-               {heading.description ??
-                  (heading.isCategory
-                     ? t('categoryDescription', {
-                          category: heading.title,
-                       })
-                     : t('description'))}
-            </p>
-            <p className="mt-4 inline-flex items-center rounded-full bg-secondary px-3 py-1 text-xs font-semibold tabular-nums text-secondary-foreground">
-               {t('foundCount', {
-                  count: totalProducts.toLocaleString(PERSIAN_REGION_LOCALE),
-               })}
-            </p>
+         <div className="relative grid items-center gap-6 lg:grid-cols-2">
+            <div>
+               {heading.ancestors.length > 0 ? (
+                  <Breadcrumb
+                     className="mb-4"
+                     items={[
+                        ...heading.ancestors.map((ancestor) => ({
+                           label: ancestor.title,
+                           href: categoryHref(ancestor.id),
+                        })),
+                        { label: heading.title },
+                     ]}
+                  />
+               ) : null}
+               <p className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">
+                  <SparklesIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('eyebrow')}
+               </p>
+               <h2 className="mt-3 text-2xl font-extrabold leading-snug text-card-foreground sm:text-3xl">
+                  {heading.title}
+               </h2>
+               <p className="mt-2 max-w-2xl text-sm leading-7 text-muted-foreground">
+                  {heading.description ??
+                     (heading.isCategory
+                        ? t('categoryDescription', {
+                             category: heading.title,
+                          })
+                        : t('description'))}
+               </p>
+               <ul className="mt-4 flex flex-wrap gap-1.5">
+                  {promises.map((promise) => (
+                     <li
+                        key={promise.label}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-card/70 px-3 py-1.5 text-2xs font-bold text-foreground shadow-card backdrop-blur md:text-xs"
+                     >
+                        <promise.icon
+                           className="h-3.5 w-3.5 text-digikala"
+                           aria-hidden="true"
+                        />
+                        {promise.label}
+                     </li>
+                  ))}
+               </ul>
+            </div>
+            <div className="w-full max-w-md justify-self-start lg:justify-self-end">
+               <p className="inline-flex items-center rounded-full bg-secondary px-3 py-1 text-xs font-semibold tabular-nums text-secondary-foreground">
+                  {t('foundCount', {
+                     count: totalProducts.toLocaleString(PERSIAN_REGION_LOCALE),
+                  })}
+               </p>
+               <ul className="mt-3 grid grid-cols-3 gap-2.5">
+                  {stats.map((stat) => (
+                     <li
+                        key={stat.label}
+                        className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-card/80 px-2 py-4 text-center shadow-card backdrop-blur"
+                     >
+                        <stat.icon
+                           className="h-5 w-5 text-digikala"
+                           aria-hidden="true"
+                        />
+                        <span className="text-lg font-black tabular-nums text-card-foreground md:text-xl">
+                           {stat.value.toLocaleString(PERSIAN_REGION_LOCALE)}
+                        </span>
+                        <span className="text-2xs font-semibold text-muted-foreground md:text-xs">
+                           {stat.label}
+                        </span>
+                     </li>
+                  ))}
+               </ul>
+            </div>
          </div>
       </header>
    )
@@ -990,13 +1055,19 @@ export default async function Products({
 
    return (
       <div dir="rtl" className="pb-4">
-         <ProductsHeader heading={heading} totalProducts={totalProducts} />
+         <ProductsHeader
+            heading={heading}
+            totalProducts={totalProducts}
+            categoryCount={categories.length}
+            brandCount={brands.length}
+         />
          {categoryBanners.length > 0 ? (
             <HeroSlider
                className="mt-5"
                ariaLabel={heading.title}
                previousLabel={t('prevSlide')}
                nextLabel={t('nextSlide')}
+               defaultCtaLabel={t('browseAll')}
                banners={categoryBanners}
             />
          ) : null}

@@ -54,6 +54,64 @@ const reducedMotionSnapshot = () => globalThis.matchMedia(motionQuery).matches
 const serverMotionSnapshot = () => true
 
 /**
+ * One composed caption panel for the active slide: badge, the visible
+ * headline, the slide's own label/subtitle and its CTA together on a glass
+ * surface — never a lone caption floating over the artwork, and the H1 is
+ * rendered once, not per slide.
+ */
+function HeroCaption({
+   banner,
+   headline,
+   badge,
+   ctaLabel,
+}: Readonly<{
+   banner: HeroBanner
+   headline?: string
+   badge?: string
+   ctaLabel?: string | null
+}>) {
+   const active = banner
+   return (
+      <div className="pointer-events-none absolute inset-x-4 bottom-14 flex flex-col items-start gap-2 rounded-3xl bg-black/50 px-5 py-4 text-white shadow-lift backdrop-blur-md sm:inset-x-6 md:inset-x-auto md:bottom-10 md:start-16 md:max-w-xl md:gap-2.5 md:px-7 md:py-6">
+         {badge ? (
+            <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-2xs font-black text-white md:text-xs">
+               {badge}
+            </span>
+         ) : null}
+         {headline ? (
+            <h1 className="text-2xl font-black leading-9 md:text-4xl md:leading-tight">
+               {headline}
+            </h1>
+         ) : null}
+         <p
+            className={
+               headline
+                  ? 'text-sm font-bold leading-6 text-white md:text-base'
+                  : 'text-xl font-black leading-8 md:text-3xl md:leading-10'
+            }
+         >
+            {active.label}
+         </p>
+         {active.subtitle ? (
+            <p className="line-clamp-2 max-w-xl text-xs leading-6 text-white md:text-sm md:leading-7">
+               {active.subtitle}
+            </p>
+         ) : null}
+         {ctaLabel ? (
+            <Link
+               href={active.href}
+               aria-label={`${ctaLabel}: ${active.label}`}
+               className="pointer-events-auto mt-1.5 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-digikala px-5 text-xs font-black text-digikala-foreground shadow-lift transition hover:bg-crimson md:text-sm"
+            >
+               {ctaLabel}
+               <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
+            </Link>
+         ) : null}
+      </div>
+   )
+}
+
+/**
  * Hero slider fed by the admin-managed `Banner` table. Autoplays every 5s and
  * pauses on hover, focus and touch. Renders nothing when there are no banners.
  */
@@ -63,6 +121,9 @@ export function HeroSlider({
    previousLabel,
    nextLabel,
    className,
+   headline,
+   badge,
+   defaultCtaLabel,
    pauseLabel = runtimeT('messageLine46'),
    playLabel = runtimeT('messageLine47'),
 }: Readonly<{
@@ -71,6 +132,11 @@ export function HeroSlider({
    previousLabel: string
    nextLabel: string
    className?: string
+   /** Visible page headline composed into the caption panel (home only). */
+   headline?: string
+   badge?: string
+   /** CTA shown when a banner carries no label of its own. */
+   defaultCtaLabel?: string
    pauseLabel?: string
    playLabel?: string
 }>) {
@@ -152,6 +218,9 @@ export function HeroSlider({
 
    if (banners.length === 0) return null
 
+   const active = banners[selected] ?? banners[0]
+   const ctaLabel = active.ctaLabel || defaultCtaLabel
+
    return (
       <section
          aria-label={ariaLabel}
@@ -168,7 +237,7 @@ export function HeroSlider({
                      key={banner.id}
                      href={banner.href}
                      aria-label={banner.label}
-                     className="group relative block aspect-wide min-h-48 min-w-0 shrink-0 grow-0 basis-full overflow-hidden bg-secondary sm:aspect-ultrawide md:min-h-80 xl:aspect-superwide"
+                     className="group relative block aspect-wide min-h-80 min-w-0 shrink-0 grow-0 basis-full overflow-hidden bg-secondary sm:aspect-ultrawide md:min-h-80 xl:aspect-superwide"
                   >
                      <BannerImage
                         image={banner.image}
@@ -183,29 +252,17 @@ export function HeroSlider({
                         aria-hidden="true"
                         className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent"
                      />
-                     <span className="absolute inset-x-5 bottom-5 flex max-w-2xl flex-col items-start gap-2 text-white drop-shadow md:inset-x-10 md:bottom-9 md:gap-2.5">
-                        <span className="text-xl font-black leading-8 md:text-3xl md:leading-10">
-                           {banner.label}
-                        </span>
-                        {banner.subtitle ? (
-                           <span className="line-clamp-2 max-w-xl text-xs leading-6 text-white md:text-base md:leading-7">
-                              {banner.subtitle}
-                           </span>
-                        ) : null}
-                        {banner.ctaLabel ? (
-                           <span className="mt-1.5 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-digikala px-5 text-xs font-black text-digikala-foreground shadow-lift transition group-hover:bg-crimson md:text-sm">
-                              {banner.ctaLabel}
-                              <ArrowLeftIcon
-                                 className="h-4 w-4"
-                                 aria-hidden="true"
-                              />
-                           </span>
-                        ) : null}
-                     </span>
                   </Link>
                ))}
             </div>
          </div>
+
+         <HeroCaption
+            banner={active}
+            headline={headline}
+            badge={badge}
+            ctaLabel={ctaLabel}
+         />
 
          {banners.length > 1 ? (
             <>
@@ -217,7 +274,7 @@ export function HeroSlider({
                      onClick={() => {
                         setPaused((value) => !value)
                      }}
-                     className="absolute start-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/75"
+                     className="absolute end-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/75"
                   >
                      {rotating ? (
                         <PauseIcon className="h-5 w-5" aria-hidden="true" />
@@ -248,7 +305,7 @@ export function HeroSlider({
                >
                   <ChevronLeftIcon className="h-6 w-6" aria-hidden="true" />
                </ButtonBase>
-               <div className="absolute end-4 top-4 flex items-center gap-0.5 rounded-full bg-black/35 px-2 py-1 backdrop-blur">
+               <div className="absolute bottom-4 end-5 flex items-center gap-0.5 md:bottom-6 md:end-8 rounded-full bg-black/35 px-2 py-1 backdrop-blur">
                   {banners.map((banner, index) => {
                      const formatIndex1BannersLengthLine234 = () => {
                         const formatted =

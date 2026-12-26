@@ -5,11 +5,13 @@ import {
    STOREFRONT_MESSAGE_NAMESPACE,
    STORE_LOCALE,
 } from '@/lib/storefront-constants'
+import { cn } from '@/lib/utils'
 import type { CategoryTile } from '@/types/home'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 
 const faCount = new Intl.NumberFormat(STORE_LOCALE)
+const FEW_CATEGORIES_MAX = 6
 
 /** Category discovery with real admin artwork and honest visible-product counts. */
 export function CategoryGrid({
@@ -33,6 +35,10 @@ export function CategoryGrid({
    const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.storefrontAssets)
    if (categories.length === 0) return null
 
+   /* A handful of categories centres as a capped group; the full grid
+      only earns its six columns once there is enough to fill them. */
+   const few = categories.length <= FEW_CATEGORIES_MAX
+
    return (
       <section aria-label={title} className={className}>
          <SectionHeader
@@ -41,7 +47,13 @@ export function CategoryGrid({
             actionLabel={actionLabel}
             actionHref={actionHref}
          />
-         <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-3 lg:grid-cols-6 lg:gap-4">
+         <div
+            className={cn(
+               few
+                  ? 'mx-auto flex max-w-4xl flex-wrap justify-center gap-3 sm:gap-4'
+                  : 'grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-3 lg:grid-cols-6 lg:gap-4'
+            )}
+         >
             {categories.map((category) => (
                <Link
                   key={category.id}
@@ -53,7 +65,10 @@ export function CategoryGrid({
                         faCount.format(category.productCount)
                      ),
                   })}
-                  className="group flex min-w-0 flex-col items-center gap-2.5 rounded-3xl border border-border bg-secondary/60 p-3 text-center transition motion-safe:hover:-translate-y-0.5 hover:border-digikala/40 hover:bg-card hover:shadow-lift md:p-4"
+                  className={cn(
+                     'group flex min-w-0 flex-col items-center gap-2.5 rounded-3xl border border-border bg-secondary/60 p-3 text-center transition motion-safe:hover:-translate-y-0.5 hover:border-digikala/40 hover:bg-card hover:shadow-lift md:p-4',
+                     few && 'w-36 sm:w-44 lg:w-48'
+                  )}
                >
                   <span
                      aria-hidden="true"
