@@ -125,7 +125,7 @@ function BuyBoxInner({
                />
                <Link
                   href="/cart"
-                  className="inline-flex h-10 items-center rounded-lg bg-digikala px-4 text-xs font-bold text-white transition hover:bg-crimson"
+                  className="inline-flex h-10 items-center rounded-lg bg-digikala px-4 text-xs font-bold text-digikala-foreground transition hover:bg-crimson"
                >
                   {runtimeT('textLine110')}
                </Link>

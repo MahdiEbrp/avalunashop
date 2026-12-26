@@ -94,7 +94,7 @@ export function CountdownTimer({
       >
          {[pad(hours), pad(minutes), pad(seconds)].map((unit, index) => (
             <span key={index} className="flex items-center gap-1">
-               <span className="inline-flex min-w-7 items-center justify-center rounded-md bg-white px-1.5 py-0.5 text-sm font-bold tabular-nums text-digikala shadow-sm">
+               <span className="inline-flex min-w-7 items-center justify-center rounded-md bg-card px-1.5 py-0.5 text-sm font-bold tabular-nums text-digikala shadow-sm">
                   {now === null ? t('placeholder') : unit}
                </span>
                {index < COUNTDOWN_SEPARATOR_COUNT ? (

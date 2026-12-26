@@ -209,7 +209,7 @@ export function ProductCard({
       >
          <Link
             href={pdpHref}
-            className="relative block aspect-square overflow-hidden bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="relative block aspect-4/3 overflow-hidden bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={product.title}
          >
             {image ? (
@@ -218,7 +218,7 @@ export function ProductCard({
                   alt={product.title}
                   fill
                   sizes="(min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, (min-width: 640px) 25vw, 50vw"
-                  className="object-contain p-2 transition-transform duration-300 motion-safe:group-hover:scale-105"
+                  className="object-contain p-1 transition-transform duration-300 motion-safe:group-hover:scale-105"
                   priority={eager}
                />
             ) : (
@@ -247,18 +247,9 @@ export function ProductCard({
             />
          </div>
 
-         <div className="flex flex-1 flex-col gap-1 p-2 md:p-3">
-            <BrandCategoryLine product={product} />
-
-            <Link
-               href={pdpHref}
-               className="line-clamp-2 min-h-10 text-xs font-medium leading-5 text-card-foreground transition-colors hover:text-digikala md:text-sm"
-            >
-               {product.title}
-            </Link>
-
-            {/* Rating row — height reserved so unrated cards align. */}
-            <span className="flex min-h-5 items-center">
+         <div className="flex flex-1 flex-col gap-0.5 p-2">
+            <span className="flex min-h-4 items-center justify-between gap-1">
+               <BrandCategoryLine product={product} />
                {product.rating && product.rating.count > 0 ? (
                   <RatingStars
                      average={product.rating.average}
@@ -268,8 +259,15 @@ export function ProductCard({
                ) : null}
             </span>
 
+            <Link
+               href={pdpHref}
+               className="line-clamp-2 min-h-8 text-xs font-medium leading-4 text-card-foreground transition-colors hover:text-digikala md:text-sm"
+            >
+               {product.title}
+            </Link>
+
             {/* Variant axes + count — height reserved for variant-less cards. */}
-            <span className="flex min-h-12 flex-col justify-start gap-1 overflow-hidden">
+            <span className="flex min-h-5 items-center gap-1.5 overflow-hidden">
                {hasVariants ? (
                   <>
                      {(summary?.axes ?? [])
@@ -277,7 +275,7 @@ export function ProductCard({
                         .map((axis) => (
                            <VariantAxisRow key={axis.title} axis={axis} />
                         ))}
-                     <span className="text-2xs text-muted-foreground">
+                     <span className="shrink-0 text-2xs text-muted-foreground">
                         {cardT('variantCount', {
                            count: faDigits.format(summary?.count ?? 0),
                         })}
@@ -286,14 +284,13 @@ export function ProductCard({
                ) : null}
             </span>
 
-            <div className="mt-auto flex flex-col gap-1.5 pt-1">
-               <StockLine
-                  product={product}
-                  inStock={inStock}
-                  someVariantsOut={someVariantsOut}
-               />
-
-               <span className="flex min-h-10 items-end">
+            <div className="mt-auto flex flex-col gap-1 pt-0.5">
+               <span className="flex min-h-8 items-end justify-between gap-1">
+                  <StockLine
+                     product={product}
+                     inStock={inStock}
+                     someVariantsOut={someVariantsOut}
+                  />
                   {inStock ? (
                      <PriceTag
                         price={breakdown.price}
@@ -304,7 +301,6 @@ export function ProductCard({
                      />
                   ) : null}
                </span>
-
                <CardQuickAdd product={product} pdpHref={pdpHref} />
             </div>
          </div>

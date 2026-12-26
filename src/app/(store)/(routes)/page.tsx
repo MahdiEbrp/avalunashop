@@ -306,7 +306,7 @@ export default async function Index() {
                   </p>
                   <Link
                      href={sectionHref(HERO, PRODUCTS)}
-                     className="mt-6 inline-flex h-12 items-center rounded-xl bg-digikala px-6 text-sm font-bold text-white transition hover:bg-crimson"
+                     className="mt-6 inline-flex h-12 items-center rounded-xl bg-digikala px-6 text-sm font-bold text-digikala-foreground transition hover:bg-crimson"
                   >
                      {sectionLinkLabel(HERO, t('browseShop'))}
                   </Link>

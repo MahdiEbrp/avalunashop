@@ -106,7 +106,7 @@ export function AppInstallBanner({
       >
          <span
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-digikala text-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-digikala text-digikala-foreground"
          >
             <SmartphoneIcon className="h-5 w-5" />
          </span>
@@ -122,7 +122,7 @@ export function AppInstallBanner({
             href={appBannerHref(content, platform)}
             target="_blank"
             rel="noreferrer"
-            className="ms-auto me-8 inline-flex h-8 shrink-0 items-center rounded-lg bg-digikala px-3 text-2xs font-bold text-white transition hover:bg-crimson"
+            className="ms-auto me-8 inline-flex h-8 shrink-0 items-center rounded-lg bg-digikala px-3 text-2xs font-bold text-digikala-foreground transition hover:bg-crimson"
          >
             {t('action')}
          </Link>

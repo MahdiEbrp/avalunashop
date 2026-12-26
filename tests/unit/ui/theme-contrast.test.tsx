@@ -100,7 +100,17 @@ const SOFT_TOKENS = [
    'warning-foreground',
    'surface-alt',
 ]
-const WANTED = [...new Set([...PAIRS.flat(), 'foreground', ...SOFT_TOKENS])]
+const BRAND_TOKENS = [
+   'brand',
+   'digikala',
+   'digikala-foreground',
+   'crimson',
+   'background',
+   'surface-raised',
+]
+const WANTED = [
+   ...new Set([...PAIRS.flat(), 'foreground', ...SOFT_TOKENS, ...BRAND_TOKENS]),
+]
 
 /*
  * `background` and `accent` are excluded from the scan on purpose, and the
@@ -250,6 +260,43 @@ describe('theme tokens', () => {
     * is rendered. Both were admin-only / disabled while the dark tokens
     * existed, so the storefront inherited a theme it could not change.
     */
+   /*
+    * Brand-red text. As fixed hexes (#ef4056/#d32f2f) `text-digikala`
+    * measured 3.52:1 on the light page and `text-crimson` ~3.4:1 on dark
+    * surfaces — below AA for the small links, prices and stock lines that
+    * use them. The tokens are theme-aware now (darker red in light,
+    * lighter pink-red in dark) and the fill foreground flips to ink in
+    * dark, so every pairing that occurs must clear 4.5:1 in both themes.
+    */
+   test('brand-red text and fills clear 4.5:1 in both themes', () => {
+      const surfaces = [
+         'background',
+         'card',
+         'secondary',
+         'surface-raised',
+         'digikala-soft',
+      ]
+      for (const [name, theme] of [
+         ['light', lightTheme],
+         ['dark', darkTheme],
+      ] as const) {
+         for (const text of ['brand', 'digikala', 'crimson']) {
+            for (const surface of surfaces) {
+               expect(
+                  contrast(theme[text], theme[surface]),
+                  `${name}: ${text} on ${surface}`
+               ).toBeGreaterThanOrEqual(4.5)
+            }
+         }
+         for (const fill of ['digikala', 'crimson']) {
+            expect(
+               contrast(theme['digikala-foreground'], theme[fill]),
+               `${name}: digikala-foreground on ${fill}`
+            ).toBeGreaterThanOrEqual(4.5)
+         }
+      }
+   })
+
    test('system preference is enabled and the picker reaches every surface', () => {
       const layout = readSource(path.join(ROOT, 'src/app/layout.tsx'))
       expect(layout).toContain('defaultTheme="system"')
