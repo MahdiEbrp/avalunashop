@@ -24,7 +24,12 @@ describe('blog detail MDX rendering', () => {
       prismaMock.blog.findFirst.mockResolvedValue({
          slug: 'choosing-seasonal-socks',
          title: 'چطور جوراب مناسب هر فصل انتخاب کنیم؟',
-         image: null,
+         image: '/cover.webp',
+         description: 'راهنمای انتخاب جوراب برای چهار فصل',
+         categories: ['راهنمای خرید'],
+         keywords: [],
+         publishedAt: new Date('2026-12-26T00:00:00Z'),
+         createdAt: new Date('2026-12-26T00:00:00Z'),
          content: [
             'جوراب شاید کوچک‌ترین بخش استایل شما باشد.',
             '',
@@ -54,7 +59,67 @@ describe('blog detail MDX rendering', () => {
       expect(
          screen.getByRole('heading', { name: 'جمع‌بندی' })
       ).toBeInTheDocument()
-      expect(screen.getAllByRole('listitem')).toHaveLength(3)
+      expect(document.querySelectorAll('article ul.list-disc li')).toHaveLength(
+         3
+      )
       expect(screen.queryByText(/##/)).not.toBeInTheDocument()
+
+      /* Article chrome: hero cover, category chip, author/date/reading
+         meta, and styled (not preflight-reset) headings and lists. */
+      expect(screen.getByAltText('تصویر کاور مقاله')).toBeInTheDocument()
+      expect(screen.getByText('راهنمای خرید')).toBeInTheDocument()
+      expect(screen.getByText('مهدی ابراهیم پور')).toBeInTheDocument()
+      expect(screen.getByText(/۱۴۰۵/)).toBeInTheDocument()
+      expect(screen.getByText(/دقیقه مطالعه/)).toBeInTheDocument()
+      const heading = screen.getByRole('heading', {
+         name: 'پاییز: تعادل گرما و راحتی',
+      })
+      expect(heading.className).toContain('text-2xl')
+      expect(heading.className).toContain('font-bold')
+      const list = document.querySelector<HTMLElement>('article ul.list-disc')
+      expect(list?.className).toContain('list-disc')
+      expect(list?.className).toContain('ps-6')
+      expect(
+         screen
+            .getByRole('heading', {
+               name: 'چطور جوراب مناسب هر فصل انتخاب کنیم؟',
+            })
+            .closest('article')?.className
+      ).not.toContain('text-justify')
+
+      /* Jump-to-section TOC: every link targets a rendered heading id. */
+      expect(screen.getAllByText('در این مقاله').length).toBeGreaterThan(0)
+      const tocLinks = screen
+         .getAllByRole('link')
+         .filter((link) => link.getAttribute('href')?.startsWith('#'))
+      expect(tocLinks.length).toBeGreaterThanOrEqual(3)
+      for (const link of tocLinks) {
+         const id = link.getAttribute('href')?.slice(1)
+         expect(id).toBeTruthy()
+         expect(
+            document.querySelector(`[id="${CSS.escape(id ?? '')}"]`)
+         ).not.toBeNull()
+      }
+      expect(heading.id).toBe('پاییز-تعادل-گرما-و-راحتی')
+   })
+
+   it('hides the table of contents for short posts', async () => {
+      prismaMock.blog.findMany.mockResolvedValue([])
+      prismaMock.blog.findFirst.mockResolvedValue({
+         slug: 'short',
+         title: 'کوتاه',
+         image: null,
+         description: null,
+         categories: [],
+         keywords: [],
+         publishedAt: null,
+         createdAt: new Date('2026-12-26T00:00:00Z'),
+         content: 'فقط یک پاراگراف.\n\n## تنها تیتر\nمتن.',
+         author: { name: 'مهدی ابراهیم پور' },
+      })
+
+      render(await BlogPostPage({ params: Promise.resolve({ slug: 'short' }) }))
+
+      expect(screen.queryByText('در این مقاله')).not.toBeInTheDocument()
    })
 })
