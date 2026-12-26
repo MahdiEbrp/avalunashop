@@ -1,3 +1,4 @@
+import { ThemePicker } from '@/components/ui/theme-picker'
 import config from '@/config/site'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
@@ -28,7 +29,11 @@ export default function AuthenticationPage() {
 
    return (
       <div className="container relative h-screen flex-col items-center justify-center md:grid lg:max-w-none lg:grid-cols-2 lg:px-0">
-         <div className="relative hidden bg-brand-ink h-full flex-col bg-muted p-10 border-e lg:flex">
+         {/* `bg-brand-ink` alone, with white text: this panel also carried
+             `bg-muted`, and the inherited foreground is near-black in the
+             light theme — the same invisible-wordmark bug the admin login
+             panel was rebuilt for. */}
+         <div className="relative hidden bg-brand-ink h-full flex-col p-10 border-e text-white lg:flex">
             <Link
                href="/"
                className="relative z-20 flex items-center text-lg font-medium"
@@ -59,6 +64,7 @@ export default function AuthenticationPage() {
                   </p>
                </div>
                <UserAuthForm />
+               <ThemePicker className="mx-auto max-w-64 px-0 pb-0" />
                <p className="px-8 text-center text-sm text-muted-foreground">
                   {t('privacyPrefix')}{' '}
                   <Link

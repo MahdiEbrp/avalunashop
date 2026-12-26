@@ -18,7 +18,7 @@ export function AdminPage({
    className?: string
 }>) {
    return (
-      <div className={cn('mx-auto w-full max-w-360 pb-12', className)}>
+      <div className={cn('mx-auto w-full min-w-0 max-w-360 pb-12', className)}>
          {children}
       </div>
    )
@@ -29,5 +29,9 @@ export function AdminPageSection({
    children,
    className,
 }: Readonly<{ children: React.ReactNode; className?: string }>) {
-   return <section className={cn('flex flex-col gap-6', className)}>{children}</section>
+   return (
+      <section className={cn('flex flex-col gap-6', className)}>
+         {children}
+      </section>
+   )
 }

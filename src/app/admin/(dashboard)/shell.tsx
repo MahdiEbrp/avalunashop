@@ -60,8 +60,8 @@ export function AdminShell({
                 they had no `max-w`, no bottom spacing, and — on `/admin/products`
                 — a second `py-6` on top of this `pt-6` that doubled the gap under
                 the topbar and swallowed the `pb-12`. One place, one gutter. */}
-            <main className="admin-scrollbar flex-1 overflow-y-auto px-4 pb-0 pt-6 sm:px-6 lg:px-8">
-               <AdminPageSurface className="mx-auto w-full max-w-360">
+            <main className="admin-scrollbar min-w-0 flex-1 overflow-x-clip overflow-y-auto px-4 pb-0 pt-6 sm:px-6 lg:px-8">
+               <AdminPageSurface className="mx-auto w-full min-w-0 max-w-360">
                   <AdminPage>{children}</AdminPage>
                </AdminPageSurface>
             </main>

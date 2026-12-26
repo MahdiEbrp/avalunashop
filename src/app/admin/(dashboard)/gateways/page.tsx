@@ -434,7 +434,7 @@ function GatewaysContent() {
                />
             )}
             {!loading && visible.length > 0 && (
-               <div className="bg-card overflow-x-auto rounded-lg border border-border">
+               <div className="bg-card max-w-full min-w-0 overflow-hidden rounded-lg border border-border">
                   <div
                      aria-hidden="true"
                      className="hidden grid-cols-5 gap-3 bg-secondary/50 px-4 py-3 text-2xs font-semibold text-muted-foreground md:grid"
@@ -455,11 +455,11 @@ function GatewaysContent() {
                         return (
                            <article
                               key={provider.id}
-                              className="grid gap-3 p-4 transition-colors hover:bg-muted/30 md:grid-cols-5 md:items-center"
+                              className="grid grid-cols-1 gap-3 p-4 transition-colors hover:bg-muted/30 md:grid-cols-5 md:items-center"
                            >
                               <div className="min-w-0 space-y-1">
                                  <div className="flex flex-wrap items-center gap-2">
-                                    <h3 className="font-semibold">
+                                    <h3 className="min-w-0 font-semibold break-words">
                                        {provider.title}
                                     </h3>
                                     <span className="rounded-full border px-2 py-0.5 text-xs">
@@ -468,7 +468,7 @@ function GatewaysContent() {
                                           : t('inactive')}
                                     </span>
                                  </div>
-                                 <p className="text-xs text-muted-foreground">
+                                 <p className="text-xs break-all text-muted-foreground">
                                     {provider.code ?? t('customGateway')}
                                  </p>
                               </div>
@@ -485,7 +485,7 @@ function GatewaysContent() {
                                     count: provider.ordersCount,
                                  })}
                               </p>
-                              <div className="flex flex-wrap gap-2">
+                              <div className="flex min-w-0 flex-wrap gap-2">
                                  <Link
                                     href={formatAdminGatewaysProviderId()}
                                     className="rounded-lg border px-3 py-2 text-xs"

@@ -30,9 +30,12 @@ const ALL = '__all__'
 function Field({
    label,
    children,
-}: Readonly<{ label: string; children: ReactNode }>) {
+   className,
+}: Readonly<{ label: string; children: ReactNode; className?: string }>) {
    return (
-      <label className="block">
+      <label
+         className={className ? `block min-w-0 ${className}` : 'block min-w-0'}
+      >
          <span className="mb-1.5 block text-2xs leading-4 font-medium text-muted-foreground">
             {label}
          </span>
@@ -82,7 +85,10 @@ export function BannerFilters({
       >
          <FiltersCard title={t('filtersTitle')} activeCount={activeCount}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-               <Field label={t('filterSearch')}>
+               <Field
+                  label={t('filterSearch')}
+                  className="col-span-2 sm:col-span-1"
+               >
                   <Input
                      value={query}
                      onChange={(event) => {
@@ -90,7 +96,7 @@ export function BannerFilters({
                      }}
                      aria-label={t('filterSearch')}
                      autoComplete="off"
-                     className="h-10"
+                     className="h-10 min-w-0"
                   />
                </Field>
                <Field label={t('filterStatus')}>

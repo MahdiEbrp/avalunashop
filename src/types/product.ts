@@ -49,6 +49,41 @@ export interface RatingSummary {
    distribution: [number, number, number, number, number]
 }
 
+/** One value of a variant axis as a card chip renders it. */
+export interface CardVariantValue {
+   value: string
+   /** Swatch hex for colour-like values; null/absent renders a text chip. */
+   colorCode?: string | null
+   /** False when every variant offering this value is unavailable/out of stock. */
+   available: boolean
+}
+
+/** One variant axis (رنگ, سایز) summarised for a product card. */
+export interface CardVariantAxis {
+   title: string
+   values: CardVariantValue[]
+}
+
+/**
+ * The variant facts a card shows without opening the PDP.
+ *
+ * Prices are final (after discount) integer Toman across the *buyable*
+ * variants only: a range that included a sold-out variant would advertise a
+ * price nobody can pay. `minFinalPrice === maxFinalPrice` means every
+ * buyable variant costs the same and the card shows a single price.
+ */
+export interface CardVariantSummary {
+   /** Total variant rows, buyable or not. */
+   count: number
+   /** Variants that are available and in stock. */
+   availableCount: number
+   axes: CardVariantAxis[]
+   minFinalPrice: number
+   maxFinalPrice: number
+   /** Highest discount percent among buyable variants (badge «تا ٪…»). */
+   maxDiscountPercent: number
+}
+
 /** Everything a product card renders. Structurally compatible with `ProductWithIncludes`. */
 export interface ProductSummary {
    id: string
@@ -71,6 +106,12 @@ export interface ProductSummary {
    rating?: RatingSummary
    /** Units sold across settled orders — powers the "x عدد فروخته شد" bar. */
    soldCount?: number
+   /**
+    * Variant axes/range for richer cards. Absent (or `count: 0`) for
+    * variant-less products and for payloads that predate the card include —
+    * the card then renders exactly as it did before and quick-add is direct.
+    */
+   variantSummary?: CardVariantSummary
 }
 
 /** A single value of a variant option (e.g. «مشکی» of «رنگ»). */
@@ -99,6 +140,8 @@ export type VariantSelection = Record<string, string>
 export interface TechSpecRow {
    label: string
    value: string
+   /** Attribute definition key, when the row came from one (preset icons). */
+   key?: string
 }
 
 /** A titled group of specification rows. */

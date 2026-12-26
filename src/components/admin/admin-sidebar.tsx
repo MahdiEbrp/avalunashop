@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { ButtonBase } from '@/components/ui/button-base'
+import { ThemePicker } from '@/components/ui/theme-picker'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import {
@@ -19,7 +20,6 @@ import * as React from 'react'
 
 import { ConfirmDialog } from './confirm-dialog'
 import { buildAdminNavGroups } from './nav-routes'
-import { ThemePicker } from './theme-picker'
 import { Badge } from './ui/badge'
 import { useAdminLogout } from './use-admin-logout'
 

@@ -20,6 +20,7 @@ const WISHLIST_DELETE_2 = '[WISHLIST_DELETE]' as const
 const wishlistSelect = {
    id: true,
    title: true,
+   slug: true,
    description: true,
    images: true,
    price: true,
@@ -27,13 +28,31 @@ const wishlistSelect = {
    stock: true,
    isAvailable: true,
    isFastDelivery: true,
-   /* Variant subset so the card can show the effective «از» price and the
-      real (summed) stock instead of the legacy product-level columns. */
+   /* Variant subset so the card can show the effective «از» price, the real
+      (summed) stock and the size/colour chips instead of the legacy
+      product-level columns. Same shape as `VARIANT_CARD_INCLUDE`. */
    variants: {
-      select: { price: true, discount: true, stock: true, isAvailable: true },
+      select: {
+         price: true,
+         discount: true,
+         stock: true,
+         isAvailable: true,
+         optionValues: {
+            select: {
+               optionValue: {
+                  select: {
+                     value: true,
+                     colorCode: true,
+                     sortOrder: true,
+                     option: { select: { title: true, sortOrder: true } },
+                  },
+               },
+            },
+         },
+      },
    },
-   brand: { select: { id: true, title: true } },
-   categories: { select: { id: true, title: true } },
+   brand: { select: { id: true, title: true, logo: true } },
+   categories: { select: { id: true, title: true, description: true } },
 } as const
 
 function unauthorized() {

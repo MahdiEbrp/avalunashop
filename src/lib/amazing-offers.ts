@@ -33,6 +33,7 @@ export interface OfferCandidate<TProduct extends OfferSource> {
       discount: number
       stock: number
       isAvailable: boolean
+      variantSummary?: { count: number; maxFinalPrice: number }
    }
 }
 
@@ -76,6 +77,12 @@ export function buildAmazingOffers<TProduct extends OfferSource>(
             stock: sale.stock,
             soldCount: sold,
             soldPercent: soldPercent(sold, sale.stock),
+            ...(sale.variantSummary && sale.variantSummary.count > 0
+               ? {
+                    variantCount: sale.variantSummary.count,
+                    maxFinalPrice: sale.variantSummary.maxFinalPrice,
+                 }
+               : {}),
          }
       })
 }

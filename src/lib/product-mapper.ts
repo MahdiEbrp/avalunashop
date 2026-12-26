@@ -1,14 +1,32 @@
-import { resolveEffectiveSale } from '@/lib/variants'
+import { resolveEffectiveSale, summarizeVariantsForCard } from '@/lib/variants'
 import type { ProductWithIncludes } from '@/types/prisma'
 import type { ProductSummary, RatingSummary } from '@/types/product'
 
 /**
- * The minimal variant slice a product card needs for effective price/stock.
+ * The variant slice a product card needs: effective price/stock plus the
+ * option values behind the size/colour chips and the price range.
  * Spread into every public product query that feeds `toProductSummary`.
  */
 export const VARIANT_CARD_INCLUDE = {
    variants: {
-      select: { price: true, discount: true, stock: true, isAvailable: true },
+      select: {
+         price: true,
+         discount: true,
+         stock: true,
+         isAvailable: true,
+         optionValues: {
+            select: {
+               optionValue: {
+                  select: {
+                     value: true,
+                     colorCode: true,
+                     sortOrder: true,
+                     option: { select: { title: true, sortOrder: true } },
+                  },
+               },
+            },
+         },
+      },
    },
 } as const
 
@@ -18,21 +36,23 @@ export const VARIANT_CARD_INCLUDE = {
  *
  * Price/stock are resolved through `resolveEffectiveSale`: variant products
  * show the cheapest variant's price and the summed available stock, so a card
- * never advertises a price or stock the shop cannot actually sell.
+ * never advertises a price or stock the shop cannot actually sell. The
+ * `variantSummary` carries the rest of what a richer card shows — axes,
+ * buyable price range, highest discount — and is omitted entirely for
+ * variant-less products so their cards (and direct quick-add) stay as before.
  */
 export function toProductSummary(
    product: ProductWithIncludes,
    rating?: RatingSummary | null
 ): ProductSummary {
-   const sale = resolveEffectiveSale(
-      {
-         price: product.price,
-         discount: product.discount,
-         stock: product.stock,
-         isAvailable: product.isAvailable,
-      },
-      product.variants
-   )
+   const base = {
+      price: product.price,
+      discount: product.discount,
+      stock: product.stock,
+      isAvailable: product.isAvailable,
+   }
+   const sale = resolveEffectiveSale(base, product.variants)
+   const variantSummary = summarizeVariantsForCard(base, product.variants)
    return {
       id: product.id,
       title: product.title,
@@ -57,5 +77,6 @@ export function toProductSummary(
       stock: sale.stock,
       images: product.images,
       rating: rating ?? undefined,
+      ...(variantSummary.count > 0 ? { variantSummary } : {}),
    }
 }

@@ -85,7 +85,7 @@ export default async function BannersPage({
    const pages = Math.max(1, Math.ceil(filtered / BANNERS_PAGE_SIZE))
    const filtersActive = Boolean(query.q || query.status || query.category)
    return (
-      <div className="space-y-4 py-5 sm:py-6">
+      <div className="min-w-0 space-y-4 py-5 sm:py-6">
          <AdminPageHeader
             title={t('pageTitle', { count: nf.format(filtered) })}
             description={t('pageDescription')}
@@ -151,8 +151,8 @@ export default async function BannersPage({
             order={order}
             hasActiveFilters={filtersActive}
          />
-         <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">
+         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="min-w-0 text-muted-foreground">
                {t('pageOf', {
                   page: nf.format(query.page),
                   totalPages: nf.format(pages),

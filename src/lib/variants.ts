@@ -256,6 +256,172 @@ export function resolveEffectiveSale(
 }
 
 /* ------------------------------------------------------------------ *
+ * Card variant summary — axes, price range and badge for listing cards
+ * ------------------------------------------------------------------ */
+
+/** One option value as the card include selects it (axis title included). */
+export interface CardVariantOptionValue {
+   value: string
+   colorCode?: string | null
+   sortOrder?: number
+   option: { title: string; sortOrder?: number }
+}
+
+/** A variant row plus its option values, as the card summary consumes it. */
+export interface CardVariantRow extends VariantSaleSlice {
+   optionValues?: readonly { optionValue: CardVariantOptionValue }[] | null
+}
+
+export interface VariantCardSummary {
+   count: number
+   availableCount: number
+   axes: {
+      title: string
+      values: {
+         value: string
+         colorCode: string | null
+         available: boolean
+      }[]
+   }[]
+   minFinalPrice: number
+   maxFinalPrice: number
+   maxDiscountPercent: number
+}
+
+const NO_CARD_SUMMARY: VariantCardSummary = {
+   count: 0,
+   availableCount: 0,
+   axes: [],
+   minFinalPrice: 0,
+   maxFinalPrice: 0,
+   maxDiscountPercent: 0,
+}
+
+/**
+ * Axes keyed by title, values keyed by label; order is normalised by the
+ * stored sortOrders so «سایز» precedes «رنگ» exactly as the admin arranged
+ * them, not as rows happened to arrive.
+ */
+function cardAxesOf(
+   base: SaleBase,
+   usable: readonly CardVariantRow[]
+): VariantCardSummary['axes'] {
+   /* Axes keyed by title, values keyed by label; insertion order is then
+      normalised by the stored sortOrders so «سایز» precedes «رنگ» exactly as
+      the admin arranged them, not as rows happened to arrive. */
+   const axesByTitle = new Map<
+      string,
+      {
+         title: string
+         sortOrder: number
+         values: Map<
+            string,
+            {
+               value: string
+               colorCode: string | null
+               available: boolean
+               sortOrder: number
+            }
+         >
+      }
+   >()
+   for (const variant of usable) {
+      const isBuyable =
+         base.isAvailable && variant.isAvailable && variant.stock > 0
+      for (const line of variant.optionValues ?? []) {
+         const optionValue = line?.optionValue
+         if (!optionValue?.value || !optionValue.option?.title) continue
+         const axisTitle = optionValue.option.title
+         let axis = axesByTitle.get(axisTitle)
+         if (!axis) {
+            axis = {
+               title: axisTitle,
+               sortOrder: optionValue.option.sortOrder ?? 0,
+               values: new Map(),
+            }
+            axesByTitle.set(axisTitle, axis)
+         }
+         const existing = axis.values.get(optionValue.value)
+         if (existing) {
+            existing.available = existing.available || isBuyable
+            existing.colorCode =
+               existing.colorCode ?? optionValue.colorCode ?? null
+         } else {
+            axis.values.set(optionValue.value, {
+               value: optionValue.value,
+               colorCode: optionValue.colorCode ?? null,
+               available: isBuyable,
+               sortOrder: optionValue.sortOrder ?? 0,
+            })
+         }
+      }
+   }
+   return [...axesByTitle.values()]
+      .toSorted((a, b) => a.sortOrder - b.sortOrder)
+      .map((axis) => ({
+         title: axis.title,
+         values: [...axis.values.values()]
+            .toSorted((a, b) => a.sortOrder - b.sortOrder)
+            .map(({ value, colorCode, available }) => ({
+               value,
+               colorCode,
+               available,
+            })),
+      }))
+}
+
+/**
+ * Summarise a product's variants for its listing card.
+ *
+ * Only *buyable* variants (available, in stock, product itself available)
+ * feed the price range and the discount badge: including a sold-out variant
+ * would advertise a price or a «تا ٪۵۰» nobody can actually get. Axis values
+ * are the opposite — every value is listed, with `available: false` when no
+ * buyable variant offers it, so a sold-out size shows struck through instead
+ * of silently disappearing (the shopper learns it exists and may return).
+ *
+ * Rows without `optionValues` (payloads that predate the richer card
+ * include) still count toward `count`/range; they simply contribute no
+ * chips, so an old cached wishlist payload degrades instead of crashing.
+ */
+export function summarizeVariantsForCard(
+   base: SaleBase,
+   variants?: readonly CardVariantRow[] | null
+): VariantCardSummary {
+   const usable = (variants ?? []).filter(
+      (variant) => variant && Number.isFinite(variant.stock)
+   )
+   if (usable.length === 0) return NO_CARD_SUMMARY
+
+   const buyable = usable.filter(
+      (variant) => base.isAvailable && variant.isAvailable && variant.stock > 0
+   )
+
+   let minFinalPrice = Number.POSITIVE_INFINITY
+   let maxFinalPrice = 0
+   let maxDiscountPercent = 0
+   for (const variant of buyable) {
+      const resolved = effectivePriceAndDiscount(base, variant)
+      const breakdown = getPriceBreakdown(resolved.price, resolved.discount)
+      minFinalPrice = Math.min(minFinalPrice, breakdown.finalPrice)
+      maxFinalPrice = Math.max(maxFinalPrice, breakdown.finalPrice)
+      maxDiscountPercent = Math.max(
+         maxDiscountPercent,
+         breakdown.discountPercent
+      )
+   }
+
+   return {
+      count: usable.length,
+      availableCount: buyable.length,
+      axes: cardAxesOf(base, usable),
+      minFinalPrice: buyable.length > 0 ? minFinalPrice : 0,
+      maxFinalPrice,
+      maxDiscountPercent,
+   }
+}
+
+/* ------------------------------------------------------------------ *
  * Variant sync planning — pure diff between desired state and DB state
  * ------------------------------------------------------------------ */
 

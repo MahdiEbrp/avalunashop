@@ -1,4 +1,6 @@
 import {
+   type AttributeDefinitionForValidation,
+   type AttributeTypeName,
    AttributeValueError,
    buildSpecGroups,
    findMissingRequiredAttributes,
@@ -8,8 +10,6 @@ import {
    missingRequiredAttributeNames,
    normalizeAttributeKey,
    normalizeAttributeValue,
-   type AttributeDefinitionForValidation,
-   type AttributeTypeName,
 } from '@/lib/attributes'
 
 const definition = (
@@ -68,7 +68,10 @@ describe('lib/attributes — types & keys', () => {
 describe('lib/attributes — value normalisation', () => {
    it('normalises TEXT values (trimmed, blank → no row)', () => {
       expect(
-         normalizeAttributeValue({ definitionId: 'def1', text: ' آلومینیوم ' }, definition('TEXT'))
+         normalizeAttributeValue(
+            { definitionId: 'def1', text: ' آلومینیوم ' },
+            definition('TEXT')
+         )
       ).toEqual([
          {
             definitionId: 'def1',
@@ -80,9 +83,14 @@ describe('lib/attributes — value normalisation', () => {
          },
       ])
       expect(
-         normalizeAttributeValue({ definitionId: 'def1', text: ' '.repeat(3) }, definition('TEXT'))
+         normalizeAttributeValue(
+            { definitionId: 'def1', text: ' '.repeat(3) },
+            definition('TEXT')
+         )
       ).toEqual([])
-      expect(normalizeAttributeValue({ definitionId: 'def1' }, definition('TEXT'))).toEqual([])
+      expect(
+         normalizeAttributeValue({ definitionId: 'def1' }, definition('TEXT'))
+      ).toEqual([])
    })
 
    it('drops over-long TEXT values instead of storing them', () => {
@@ -96,17 +104,20 @@ describe('lib/attributes — value normalisation', () => {
 
    it('normalises NUMBER values, accepting Persian-comma decimals', () => {
       expect(
-         normalizeAttributeValue({ definitionId: 'def1', number: 12 }, definition('NUMBER'))
-      ).toEqual([
-         expect.objectContaining({ valueNumber: 12 }),
-      ])
+         normalizeAttributeValue(
+            { definitionId: 'def1', number: 12 },
+            definition('NUMBER')
+         )
+      ).toEqual([expect.objectContaining({ valueNumber: 12 })])
       expect(
          normalizeAttributeValue(
             { definitionId: 'def1', number: '6,4' },
             definition('NUMBER')
          )
       ).toEqual([expect.objectContaining({ valueNumber: 6.4 })])
-      expect(normalizeAttributeValue({ definitionId: 'def1' }, definition('NUMBER'))).toEqual([])
+      expect(
+         normalizeAttributeValue({ definitionId: 'def1' }, definition('NUMBER'))
+      ).toEqual([])
    })
 
    it('parses a number typed on a Persian keyboard', () => {
@@ -161,12 +172,23 @@ describe('lib/attributes — value normalisation', () => {
 
    it('normalises BOOLEAN values, keeping false distinct from empty', () => {
       expect(
-         normalizeAttributeValue({ definitionId: 'def1', boolean: false }, definition('BOOLEAN'))
+         normalizeAttributeValue(
+            { definitionId: 'def1', boolean: false },
+            definition('BOOLEAN')
+         )
       ).toEqual([expect.objectContaining({ valueBoolean: false })])
       expect(
-         normalizeAttributeValue({ definitionId: 'def1', boolean: true }, definition('BOOLEAN'))
+         normalizeAttributeValue(
+            { definitionId: 'def1', boolean: true },
+            definition('BOOLEAN')
+         )
       ).toEqual([expect.objectContaining({ valueBoolean: true })])
-      expect(normalizeAttributeValue({ definitionId: 'def1' }, definition('BOOLEAN'))).toEqual([])
+      expect(
+         normalizeAttributeValue(
+            { definitionId: 'def1' },
+            definition('BOOLEAN')
+         )
+      ).toEqual([])
    })
 
    it('normalises DATE values and rejects invalid ones', () => {
@@ -180,7 +202,9 @@ describe('lib/attributes — value normalisation', () => {
             valueDate: new Date('2026-01-02'),
          }),
       ])
-      expect(normalizeAttributeValue({ definitionId: 'def1' }, definition('DATE'))).toEqual([])
+      expect(
+         normalizeAttributeValue({ definitionId: 'def1' }, definition('DATE'))
+      ).toEqual([])
       expect(() =>
          normalizeAttributeValue(
             { definitionId: 'def1', date: 'not-a-date' },
@@ -197,9 +221,7 @@ describe('lib/attributes — value normalisation', () => {
             def
          )
       ).toEqual([expect.objectContaining({ optionId: 'opt2' })])
-      expect(
-         normalizeAttributeValue({ definitionId: 'def1' }, def)
-      ).toEqual([])
+      expect(normalizeAttributeValue({ definitionId: 'def1' }, def)).toEqual([])
 
       const color = definition('COLOR', [{ id: 'black' }])
       expect(
@@ -226,9 +248,7 @@ describe('lib/attributes — value normalisation', () => {
          normalizeAttributeValue({ definitionId: 'def1', optionIds: [] }, def)
       ).toEqual([])
       /* A missing optionIds key behaves like an empty selection. */
-      expect(
-         normalizeAttributeValue({ definitionId: 'def1' }, def)
-      ).toEqual([])
+      expect(normalizeAttributeValue({ definitionId: 'def1' }, def)).toEqual([])
    })
 
    it('refuses the same option selected twice in one MULTI_SELECT value', () => {
@@ -310,9 +330,9 @@ describe('lib/attributes — required gate', () => {
    ]
 
    it('lists required-but-unfilled attributes by name', () => {
-      expect(
-         findMissingRequiredAttributes(links, new Set(['a2']))
-      ).toEqual(['رنگ'])
+      expect(findMissingRequiredAttributes(links, new Set(['a2']))).toEqual([
+         'رنگ',
+      ])
       expect(findMissingRequiredAttributes(links, new Set())).toEqual([
          'رنگ',
          'سایز',
@@ -336,10 +356,13 @@ const row = (over: Record<string, unknown> = {}) => ({
 })
 
 describe('lib/attributes — display formatting', () => {
-
    it('prefers the option label, then text, then number+unit', () => {
-      expect(formatAttributeValue(row({ option: { label: 'مشکی' } }))).toBe('مشکی')
-      expect(formatAttributeValue(row({ valueText: 'آلومینیوم' }))).toBe('آلومینیوم')
+      expect(formatAttributeValue(row({ option: { label: 'مشکی' } }))).toBe(
+         'مشکی'
+      )
+      expect(formatAttributeValue(row({ valueText: 'آلومینیوم' }))).toBe(
+         'آلومینیوم'
+      )
       expect(
          formatAttributeValue(row({ valueNumber: 256 }), { unit: 'گیگابایت' })
       ).toBe('256 گیگابایت')
@@ -352,11 +375,11 @@ describe('lib/attributes — display formatting', () => {
             booleanLabels: ['بله', 'خیر'],
          })
       ).toBe('بله')
+      expect(formatAttributeValue(row({ valueBoolean: false }))).toBe('false')
       expect(
-         formatAttributeValue(row({ valueBoolean: false }))
-      ).toBe('false')
-      expect(
-         formatAttributeValue(row({ valueDate: new Date('2026-03-05T10:00:00Z') }))
+         formatAttributeValue(
+            row({ valueDate: new Date('2026-03-05T10:00:00Z') })
+         )
       ).toBe('2026-03-05')
    })
 
@@ -450,10 +473,12 @@ describe('lib/attributes — spec groups', () => {
          'صفحه‌نمایش',
       ])
       expect(groups[0].rows).toEqual([
-         { label: 'وزن', value: '۲۵۰ گرم' },
-         { label: 'رنگ', value: 'مشکی' },
+         { label: 'وزن', value: '۲۵۰ گرم', key: 'weight' },
+         { label: 'رنگ', value: 'مشکی', key: 'color' },
       ])
-      expect(groups[1].rows).toEqual([{ label: 'اندازه', value: '۶.۱ اینچ' }])
+      expect(groups[1].rows).toEqual([
+         { label: 'اندازه', value: '۶.۱ اینچ', key: 'screen_size' },
+      ])
    })
 
    it('appends the catch-all section after the real groups', () => {
@@ -465,7 +490,10 @@ describe('lib/attributes — spec groups', () => {
          ),
       ])
 
-      expect(groups.map((group) => group.title)).toEqual(['نمایش', 'سایر مشخصات'])
+      expect(groups.map((group) => group.title)).toEqual([
+         'نمایش',
+         'سایر مشخصات',
+      ])
    })
 
    it('joins MULTI_SELECT values into one row with the Persian comma', () => {
@@ -481,7 +509,11 @@ describe('lib/attributes — spec groups', () => {
 
       /* One row, not three rows with the same label. */
       expect(groups[0].rows).toEqual([
-         { label: 'قابلیت‌ها', value: 'ضدآب، ضدضربه، شارژ سریع' },
+         {
+            label: 'قابلیت‌ها',
+            value: 'ضدآب، ضدضربه، شارژ سریع',
+            key: 'features',
+         },
       ])
    })
 
@@ -495,12 +527,18 @@ describe('lib/attributes — spec groups', () => {
 
       /* Duplicate rows for a single-valued definition are a data error; the
          first value is shown rather than a nonsense concatenation. */
-      expect(groups[0].rows).toEqual([{ label: 'وزن', value: '۲۵۰ گرم' }])
+      expect(groups[0].rows).toEqual([
+         { label: 'وزن', value: '۲۵۰ گرم', key: 'weight' },
+      ])
    })
 
    it('renders a boolean with the supplied labels', () => {
       const groups = buildSpecGroups(
-         [specRow(specDefinition('warranty', 'گارانتی'), { valueBoolean: false })],
+         [
+            specRow(specDefinition('warranty', 'گارانتی'), {
+               valueBoolean: false,
+            }),
+         ],
          { other: 'سایر مشخصات', booleanLabels: ['بله', 'خیر'] }
       )
 
@@ -512,14 +550,18 @@ describe('lib/attributes — spec groups', () => {
          The pair has to keep working: it is the older call shape, and a silent
          `undefined` here would print «true»/«false» in a Persian table. */
       const groups = buildSpecGroups(
-         [specRow(specDefinition('warranty', 'گارانتی'), { valueBoolean: true })],
+         [
+            specRow(specDefinition('warranty', 'گارانتی'), {
+               valueBoolean: true,
+            }),
+         ],
          ['آری', 'نه']
       )
 
       expect(groups).toEqual([
          {
             title: 'سایر مشخصات',
-            rows: [{ label: 'گارانتی', value: 'آری' }],
+            rows: [{ label: 'گارانتی', value: 'آری', key: 'warranty' }],
          },
       ])
    })
@@ -545,10 +587,9 @@ describe('lib/attributes — spec groups', () => {
             valueText: 'قدیمی',
          }),
          specRow(specDefinition('material', 'جنس'), { valueText: '' }),
-         specRow(
-            specDefinition('gone', 'رفته', { group: hiddenGroup }),
-            { showOnProductPage: false },
-         ),
+         specRow(specDefinition('gone', 'رفته', { group: hiddenGroup }), {
+            showOnProductPage: false,
+         }),
       ])
 
       /* Every row dropped, so no section survives — including the one whose
@@ -584,7 +625,10 @@ describe('lib/attributes — spec groups', () => {
       ])
 
       expect(groups).toEqual([
-         { title: 'سایر مشخصات', rows: [{ label: 'وزن', value: '۲۵۰ گرم' }] },
+         {
+            title: 'سایر مشخصات',
+            rows: [{ label: 'وزن', value: '۲۵۰ گرم', key: 'weight' }],
+         },
       ])
    })
 

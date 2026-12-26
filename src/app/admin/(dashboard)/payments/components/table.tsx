@@ -142,7 +142,7 @@ export function PaymentTable({
    return (
       <>
          {/* Desktop / tablet table */}
-         <div className="bg-card hidden overflow-x-auto rounded-lg border border-border md:block">
+         <div className="bg-card hidden max-w-full min-w-0 overflow-x-auto rounded-lg border border-border md:block">
             <table className="w-full min-w-160 text-sm">
                <thead className="bg-secondary/50">
                   <tr>
@@ -172,7 +172,7 @@ export function PaymentTable({
                      </th>
                      <th
                         scope="col"
-                        className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-secondary px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                        className="sticky end-0 z-10 w-20 min-w-20 border-s border-border bg-secondary px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
                         {paymentsT(COL_ACTIONS)}
                      </th>
@@ -184,10 +184,10 @@ export function PaymentTable({
                         key={item.id}
                         className="group align-middle transition-colors hover:bg-muted/40"
                      >
-                        <td className="px-3 py-2 font-semibold">
+                        <td className="px-3 py-2 font-semibold whitespace-nowrap tabular-nums">
                            {item.number}
                         </td>
-                        <td className="px-3 py-2 tabular-nums text-muted-foreground">
+                        <td className="px-3 py-2 whitespace-nowrap tabular-nums text-muted-foreground">
                            {item.date}
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap tabular-nums font-semibold text-foreground">
@@ -196,7 +196,7 @@ export function PaymentTable({
                         <td className="px-3 py-2">
                            <StatusCell status={item.status} />
                         </td>
-                        <td className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-card group-hover:bg-secondary px-3 py-2">
+                        <td className="sticky end-0 z-10 w-20 min-w-20 border-s border-border bg-card group-hover:bg-secondary px-3 py-2">
                            <RowActions id={item.id} />
                         </td>
                      </tr>
@@ -206,18 +206,18 @@ export function PaymentTable({
          </div>
 
          {/* Mobile cards */}
-         <ul className="grid gap-2 md:hidden">
+         <ul className="grid grid-cols-1 gap-2 md:hidden">
             {data.map((item) => (
                <li
                   key={item.id}
-                  className="flex items-start gap-3 rounded-lg border border-border bg-card p-3"
+                  className="flex min-w-0 items-start gap-3 rounded-lg border border-border bg-card p-3"
                >
                   <div className="min-w-0 flex-1">
                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-sm font-semibold">
+                        <span className="min-w-0 truncate text-sm font-semibold">
                            {item.number}
                         </span>
-                        <span className="text-2xs tabular-nums text-muted-foreground">
+                        <span className="shrink-0 text-2xs whitespace-nowrap tabular-nums text-muted-foreground">
                            {item.date}
                         </span>
                      </div>

@@ -46,7 +46,7 @@ export function AdminPageHeader({
          ) : null}
          <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-               <h1 className="text-2xl font-semibold text-balance text-foreground">
+               <h1 className="text-2xl font-semibold text-balance break-words text-foreground">
                   {title}
                </h1>
                {description ? (
@@ -61,7 +61,7 @@ export function AdminPageHeader({
                   جدید» past the edge of the viewport where it was clipped and
                   unreachable. `w-full sm:w-auto` gives it its own line below the
                   title at 375px instead of fighting it for the same one. */
-               <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+               <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
                   {actions}
                </div>
             ) : null}

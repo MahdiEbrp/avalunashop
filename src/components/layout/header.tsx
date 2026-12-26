@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
+import { ThemePicker } from '@/components/ui/theme-picker'
 import { STOREFRONT_MESSAGE_NAMESPACE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { useMobileMenu } from '@/state/MobileMenu'
@@ -74,6 +75,11 @@ export default function Header({
                   <MainNavLinks />
                </div>
                <LocationSelector className="ms-auto min-w-0 max-w-full" />
+               {/* Desktop's theme control. The sticky row above is already
+                   logo + search + account + cart, so the picker lives in
+                   this navigation row instead of squeezing that row; on
+                   mobile the same control is in the category drawer. */}
+               <ThemePicker variant="compact" className="shrink-0" />
             </div>
          </div>
       </>

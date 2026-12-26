@@ -179,8 +179,8 @@ export function TicketsTable({
    }
 
    return (
-      <div className="overflow-hidden rounded-lg border border-border bg-card">
-         <div className="hidden md:block">
+      <div className="max-w-full min-w-0 overflow-hidden rounded-lg border border-border bg-card">
+         <div className="hidden max-w-full min-w-0 md:block">
             <Table>
                <TableHeader>
                   <TableRow>
@@ -212,10 +212,10 @@ export function TicketsTable({
                               {runtimeT('textLine177')}
                               {nf.format(ticket.number)}
                            </TableCell>
-                           <TableCell>
+                           <TableCell className="max-w-80">
                               <Link
                                  href={formatAdminTicketsLine193()}
-                                 className="font-medium hover:underline"
+                                 className="font-medium break-words hover:underline"
                               >
                                  {ticket.subject}
                               </Link>
@@ -242,7 +242,7 @@ export function TicketsTable({
                                  ) : null}
                               </div>
                            </TableCell>
-                           <TableCell className="truncate text-xs">
+                           <TableCell className="max-w-40 truncate text-xs">
                               {customerLabel ?? EMPTY_VALUE_MARKER}
                            </TableCell>
                            <TableCell>
@@ -251,7 +251,7 @@ export function TicketsTable({
                            <TableCell>
                               <TicketPriorityBadge ticket={ticket} />
                            </TableCell>
-                           <TableCell className="text-xs text-muted-foreground">
+                           <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
                               <time
                                  dateTime={ticket.lastMessageAt.toISOString()}
                               >
@@ -267,7 +267,7 @@ export function TicketsTable({
                </TableBody>
             </Table>
          </div>
-         <ul className="grid gap-2 p-2 md:hidden">
+         <ul className="grid grid-cols-1 gap-2 p-2 md:hidden">
             {tickets.map((ticket) => {
                const formatAdminTicketsLine255 = () => {
                   const formatted = `/admin/tickets/${ticket.id}` as const
@@ -276,7 +276,7 @@ export function TicketsTable({
                return (
                   <li
                      key={ticket.id}
-                     className="rounded-lg border border-border bg-card p-3"
+                     className="min-w-0 rounded-lg border border-border bg-card p-3"
                   >
                      <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">

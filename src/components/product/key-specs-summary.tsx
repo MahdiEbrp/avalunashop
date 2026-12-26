@@ -2,7 +2,10 @@ import { PRODUCT_SPEC_KEYS } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { PackageIcon, TagIcon, TruckIcon, ZapIcon } from 'lucide-react'
 
+import { SpecIcon, hasSpecIcon } from './spec-icon'
+
 const iconFor = (key: string) => {
+   if (hasSpecIcon(key)) return <SpecIcon specKey={key} />
    switch (key) {
       case PRODUCT_SPEC_KEYS.brand: {
          return <TagIcon className="h-4 w-4 text-digikala" aria-hidden="true" />

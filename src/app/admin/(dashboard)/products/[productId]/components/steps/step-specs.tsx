@@ -2,7 +2,7 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { ControlInput } from '@/components/ui/control-input'
-import { isDraftFilled, requiredProgress } from '@/lib/attribute-inputs'
+import { requiredProgress } from '@/lib/attribute-inputs'
 import { missingRequiredAttributeNames } from '@/lib/attributes'
 import { draftsToSubmit, orphanDrafts } from '@/lib/orphan-attribute-drafts'
 import type {
@@ -15,6 +15,7 @@ import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
+import { specPresetRank } from '@/lib/spec-presets'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import hardcodeMessages from '@/message/fa.json'
 import { Plus } from 'lucide-react'
@@ -27,8 +28,9 @@ import type { UseFormReturn } from 'react-hook-form'
 
 import type { ProductFormValues } from '../wizard-schema'
 import { AttributeCreateDialog } from './attribute-create-dialog'
-import { AttributeValueInput } from './attribute-fields'
 import { applyDraftPatch } from './lib/attribute-form-logic'
+import { SpecDefinitionRow, isDefinitionRequired } from './spec-definition-row'
+import { SpecPresetsRow } from './spec-presets-row'
 
 const CATEGORY_IDS = 'categoryIds' as const
 const COMMA_SEPARATOR = ',' as const
@@ -63,48 +65,46 @@ interface FetchState {
 }
 
 /**
- * The definition flag OR any required link that survived the API's
- * inheritance filter.
+ * Definitions grouped into their «مشخصات فنی» sections for display.
  *
- * The API only returns attributes that *apply* to the selected categories —
- * own links, inherited ones and globals — so a link whose `categoryId` is not
- * in the selection is inherited from an ancestor, and its `isRequired` still
- * counts. Testing `categoryIds.includes(...)` here would drop a requirement
- * the server gate enforces.
+ * Known presets sort in catalog order inside their section (جنس first,
+ * اصالت last); hand-made specs keep the API's name order after them.
+ * Ungrouped definitions land in a final section — the same bucket the PDP
+ * calls «سایر مشخصات» — so the form and the product page agree.
  */
-function isDefinitionRequired(definition: AdminAttributeDefinition): boolean {
-   return (
-      definition.isRequired ||
-      definition.categories.some((link) => link.isRequired)
+function specSections(
+   definitions: AdminAttributeDefinition[],
+   otherTitle: string
+): {
+   title: string
+   sortOrder: number
+   definitions: AdminAttributeDefinition[]
+}[] {
+   const ordered = [...definitions].toSorted(
+      (a, b) => specPresetRank(a.key) - specPresetRank(b.key)
    )
-}
-
-/**
- * The category a row came from, when it was not linked to the product's own
- * category — the «از دستهٔ …» badge.
- *
- * Returns `null` for a direct link and for a global: the first needs no
- * explanation, and a global was not inherited from any one category.
- */
-function inheritedFrom(
-   definition: AdminAttributeDefinition,
-   categoryIds: string[]
-): string | null {
-   if (definition.isGlobal === true) return null
-   if (definition.categories.length === 0) return null
-   if (
-      definition.categories.some((link) =>
-         categoryIds.includes(link.categoryId)
-      )
-   ) {
-      return null
+   const sections = new Map<
+      string,
+      {
+         title: string
+         sortOrder: number
+         definitions: AdminAttributeDefinition[]
+      }
+   >()
+   for (const definition of ordered) {
+      const title = definition.group?.name ?? otherTitle
+      const existing = sections.get(title)
+      if (existing) {
+         existing.definitions.push(definition)
+      } else {
+         sections.set(title, {
+            title,
+            sortOrder: definition.group?.sortOrder ?? Number.MAX_SAFE_INTEGER,
+            definitions: [definition],
+         })
+      }
    }
-
-   return (
-      definition.categoryLabels?.find(
-         (link) => !categoryIds.includes(link.categoryId)
-      )?.title ?? null
-   )
+   return [...sections.values()].toSorted((a, b) => a.sortOrder - b.sortOrder)
 }
 
 /**
@@ -349,6 +349,15 @@ export function StepSpecs({
                   </Button>
                </div>
             ) : null}
+            {attrStatus === READY ? (
+               <SpecPresetsRow
+                  definitions={definitions}
+                  disabled={disabled}
+                  onCreated={() => {
+                     setReloadKey((key) => key + 1)
+                  }}
+               />
+            ) : null}
             {attrStatus === READY && definitions.length === 0 ? (
                <div className="flex flex-col items-start gap-3 rounded-lg bg-muted/60 p-4">
                   <p className="text-sm text-muted-foreground">
@@ -368,65 +377,31 @@ export function StepSpecs({
                </div>
             ) : null}
 
-            {definitions.map((definition) => (
-               <div
-                  key={definition.id}
-                  className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 first:border-t-0 first:pt-0"
-               >
-                  <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
-                     {definition.name}
-                     {isDefinitionRequired(definition) ? (
-                        <span className="rounded-full bg-digikala-soft px-1.5 py-0.5 text-xs text-digikala">
-                           {t('requiredBadge')}
-                        </span>
+            {specSections(definitions, t('specsOtherGroup')).map(
+               (section, _sectionIndex, allSections) => (
+                  <div key={section.title} className="space-y-3">
+                     {allSections.length > 1 ? (
+                        <h4 className="pt-1 text-xs font-bold text-muted-foreground">
+                           {section.title}
+                        </h4>
                      ) : null}
-                     {/* A field that only applies through an ancestor would
-                        otherwise look like it was added by mistake: it is not
-                        in this category's own list, yet the server requires
-                        it. Naming the category is the whole explanation. */}
-                     {isDraftFilled(
-                        attributes.find(
-                           (draft) => draft.definitionId === definition.id
-                        )
-                     ) ? (
-                        <span
-                           className="text-xs text-digikala"
-                           title={t('filledBadge')}
-                        >
-                           {/* Decorative: the row's own aria-label carries the
-                              same fact, so a screen reader reading «✓» as
-                              «check mark» adds nothing. */}
-                           <span aria-hidden="true">
-                              {runtimeT('textLine338')}
-                           </span>
-                           <span className="sr-only">{t('filledBadge')}</span>
-                        </span>
-                     ) : null}
-                     {inheritedFrom(definition, categoryIds) ? (
-                        <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-                           {t('inheritedFromBadge', {
-                              /* The condition above already proved this is
-                                 a non-empty string; the fallback only keeps
-                                 the template's type total. */
-                              /* v8 ignore next */
-                              category:
-                                 inheritedFrom(definition, categoryIds) ?? '',
-                           })}
-                        </span>
-                     ) : null}
-                  </span>
-                  <AttributeValueInput
-                     definition={definition}
-                     draft={attributes.find(
-                        (draft) => draft.definitionId === definition.id
-                     )}
-                     disabled={disabled}
-                     onPatch={(patch) => {
-                        patchDraft(definition.id, patch)
-                     }}
-                  />
-               </div>
-            ))}
+                     {section.definitions.map((definition) => (
+                        <SpecDefinitionRow
+                           key={definition.id}
+                           definition={definition}
+                           draft={attributes.find(
+                              (draft) => draft.definitionId === definition.id
+                           )}
+                           categoryIds={categoryIds}
+                           disabled={disabled}
+                           onPatch={(patch) => {
+                              patchDraft(definition.id, patch)
+                           }}
+                        />
+                     ))}
+                  </div>
+               )
+            )}
 
             {missingRequired.length > 0 ? (
                <p role="alert" className="text-sm text-destructive">

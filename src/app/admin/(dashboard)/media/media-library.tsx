@@ -1109,10 +1109,10 @@ export function MediaLibrary({
                </div>
             }
          />
-         <section className="space-y-4 rounded-xl border bg-card p-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+         <section className="min-w-0 space-y-4 rounded-xl border bg-card p-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                <form
-                  className="flex gap-2"
+                  className="flex min-w-0 gap-2"
                   onSubmit={(event) => {
                      event.preventDefault()
                      setQuery(searchValue)
@@ -1120,6 +1120,7 @@ export function MediaLibrary({
                   }}
                >
                   <Input
+                     className="min-w-0 flex-1"
                      aria-label={runtimeT('aria_labelLine757')}
                      placeholder={runtimeT('placeholderLine758')}
                      value={searchValue}

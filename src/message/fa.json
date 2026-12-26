@@ -423,8 +423,19 @@
    },
    "productCard": {
       "discountBadge": "٪{percent} تخفیف",
+      "discountUpTo": "تا",
       "unavailable": "ناموجود",
-      "viewProduct": "مشاهده محصول"
+      "viewProduct": "مشاهده محصول",
+      "variantCount": "{count} تنوع",
+      "moreValues": "+{count}",
+      "chooseVariant": "انتخاب تنوع",
+      "quickAdd": "افزودن به سبد",
+      "quickAddAria": "افزودن {title} به سبد خرید",
+      "chooseVariantAria": "انتخاب تنوع {title}",
+      "inStock": "موجود",
+      "someVariantsUnavailable": "برخی تنوع‌ها ناموجود",
+      "priceFrom": "از",
+      "priceTo": "تا"
    },
    "blogCard": {
       "imageAlt": "تصویر مقاله",
@@ -1683,6 +1694,12 @@
       "attributeFilterableLabel": "قابل فیلتر",
       "attributeRequiredLabel": "اجباری",
       "attributeCreatedToast": "مشخصه ایجاد شد.",
+      "specPresetsTitle": "مشخصات آمادهٔ جوراب",
+      "specPresetsHint": "با یک کلیک مشخصه با گزینه‌های آماده ساخته می‌شود و در همهٔ دسته‌بندی‌ها قابل پر کردن است؛ فقط مواردی که پر کنید در صفحهٔ محصول نمایش داده می‌شوند.",
+      "specPresetAddAria": "افزودن مشخصهٔ {name}",
+      "specPresetCreatedToast": "مشخصهٔ {name} اضافه شد.",
+      "specPresetFailedToast": "افزودن مشخصهٔ آماده ناموفق بود؛ دوباره تلاش کنید.",
+      "specsOtherGroup": "سایر مشخصات",
       "typeText": "متنی",
       "typeNumber": "عددی",
       "typeBoolean": "بله/خیر",

@@ -262,11 +262,11 @@ function RowActions({
    const inUse = item.orders > 0
 
    return (
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
          <Button
             type="button"
             variant="ghost"
-            size="icon"
+            size="icon-sm"
             title={codesT(SAVE)}
             aria-label={codesT(SAVE)}
             disabled={saving}
@@ -279,7 +279,7 @@ function RowActions({
          <Button
             type="button"
             variant="ghost"
-            size="icon"
+            size="icon-sm"
             className="text-destructive hover:text-destructive"
             title={inUse ? codesT(ERR_IN_USE) : codesT(DELETE_2)}
             aria-label={codesT(DELETE_2)}
@@ -383,7 +383,7 @@ export function CodesTable({
    return (
       <>
          {/* Desktop / tablet table */}
-         <div className="bg-card hidden overflow-x-auto rounded-lg border border-border md:block">
+         <div className="bg-card hidden max-w-full min-w-0 overflow-x-auto rounded-lg border border-border md:block">
             <table className="w-full min-w-200 text-sm">
                <thead className="bg-secondary/50">
                   <tr>
@@ -431,7 +431,7 @@ export function CodesTable({
                      </th>
                      <th
                         scope="col"
-                        className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-secondary px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                        className="sticky end-0 z-10 w-28 min-w-28 border-s border-border bg-secondary px-2 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
                         {codesT(COL_ACTIONS)}
                      </th>
@@ -472,7 +472,7 @@ export function CodesTable({
                         <td className="px-3 py-2">
                            <StatusPill status={item.status} />
                         </td>
-                        <td className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-card group-hover:bg-secondary px-3 py-2">
+                        <td className="sticky end-0 z-10 w-28 min-w-28 border-s border-border bg-card group-hover:bg-secondary px-2 py-2">
                            <RowActions
                               item={item}
                               onSave={(target) => {
@@ -489,17 +489,17 @@ export function CodesTable({
          </div>
 
          {/* Mobile cards */}
-         <ul className="grid gap-2 md:hidden">
+         <ul className="grid grid-cols-1 gap-2 md:hidden">
             {rows.map((item) => (
                <li
                   key={item.id}
-                  className="rounded-lg border border-border bg-card p-3"
+                  className="min-w-0 rounded-lg border border-border bg-card p-3"
                >
                   <div className="flex items-start justify-between gap-2">
                      <CodeIdentity item={item} />
                      <StatusPill status={item.status} />
                   </div>
-                  <p className="mt-1 text-2xs tabular-nums text-muted-foreground">
+                  <p className="mt-1 text-2xs whitespace-nowrap tabular-nums text-muted-foreground">
                      {item.validity}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2">

@@ -72,7 +72,7 @@ export default async function BlogsAdminPage({
       return formatted
    }
    return (
-      <main className="space-y-5 py-5 sm:py-6">
+      <main className="min-w-0 space-y-5 py-5 sm:py-6">
          <AdminPageHeader
             title={t('title')}
             description={t('description')}
@@ -106,8 +106,8 @@ export default async function BlogsAdminPage({
          </form>
          {posts.length > 0 ? (
             <div className="space-y-2">
-               <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
-                  <table className="w-full text-start text-sm">
+               <div className="hidden max-w-full min-w-0 overflow-x-auto rounded-xl border border-border bg-card md:block">
+                  <table className="w-full min-w-160 text-start text-sm">
                      <thead className="border-b border-border text-muted-foreground">
                         <tr>
                            <th className="p-3">{t('titleLabel')}</th>
@@ -131,19 +131,19 @@ export default async function BlogsAdminPage({
                                  key={post.slug}
                                  className="border-b border-border last:border-0"
                               >
-                                 <td className="p-3">
+                                 <td className="max-w-96 p-3">
                                     <Link
-                                       className="font-semibold hover:underline"
+                                       className="font-semibold break-words hover:underline"
                                        href={formatAdminBlogsLine112()}
                                     >
                                        {post.title}
                                     </Link>
-                                    <div className="text-xs text-muted-foreground">
+                                    <div className="text-xs break-all text-muted-foreground">
                                        {runtimeT('textLine99')}
                                        {post.slug}
                                     </div>
                                  </td>
-                                 <td className="p-3">
+                                 <td className="max-w-40 truncate p-3">
                                     {post.author.name ?? EMPTY_VALUE_MARKER}
                                  </td>
                                  <td className="p-3">
@@ -155,14 +155,14 @@ export default async function BlogsAdminPage({
                                        )
                                     )}
                                  </td>
-                                 <td className="p-3">
+                                 <td className="p-3 whitespace-nowrap tabular-nums">
                                     {new Intl.DateTimeFormat(
                                        PERSIAN_FORMAT_LOCALE
                                     ).format(post.createdAt)}
                                  </td>
                                  <td className="p-3">
                                     <Link
-                                       className="text-primary underline-offset-4 hover:underline"
+                                       className="text-primary whitespace-nowrap underline-offset-4 hover:underline"
                                        href={formatAdminBlogsLine137}
                                     >
                                        {t('edit')}
@@ -174,13 +174,13 @@ export default async function BlogsAdminPage({
                      </tbody>
                   </table>
                </div>
-               <ul className="grid gap-2 md:hidden">
+               <ul className="grid grid-cols-1 gap-2 md:hidden">
                   {posts.map((post) => {
                      const blogHref = `/admin/blogs/${encodeURIComponent(post.slug)}`
                      return (
                         <li
                            key={post.slug}
-                           className="rounded-lg border border-border bg-card p-3"
+                           className="min-w-0 rounded-lg border border-border bg-card p-3"
                         >
                            <Link
                               className="block break-words font-semibold hover:underline"
@@ -244,7 +244,7 @@ export default async function BlogsAdminPage({
          )}
          <nav
             aria-label={t('title')}
-            className="flex items-center justify-between"
+            className="flex flex-wrap items-center justify-between gap-2"
          >
             <span className="text-sm text-muted-foreground">
                {page}

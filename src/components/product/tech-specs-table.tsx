@@ -1,6 +1,8 @@
 import { cn } from '@/lib/utils'
 import type { TechSpecGroup } from '@/types/product'
 
+import { SpecIcon } from './spec-icon'
+
 const SPEC_ROW_KEY_SEPARATOR = '-'
 const SPEC_STRIPE_INTERVAL = 2
 
@@ -64,7 +66,8 @@ export function TechSpecsTable({
                                  : 'bg-card'
                            )}
                         >
-                           <dt className="text-muted-foreground">
+                           <dt className="flex items-center gap-1.5 text-muted-foreground">
+                              <SpecIcon specKey={row.key} />
                               {row.label}
                            </dt>
                            <dd className="font-medium text-foreground md:col-span-2">

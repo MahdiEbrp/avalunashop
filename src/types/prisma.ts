@@ -17,6 +17,18 @@ export type ProductWithIncludes = Prisma.ProductGetPayload<{
             discount: true
             stock: true
             isAvailable: true
+            optionValues: {
+               select: {
+                  optionValue: {
+                     select: {
+                        value: true
+                        colorCode: true
+                        sortOrder: true
+                        option: { select: { title: true; sortOrder: true } }
+                     }
+                  }
+               }
+            }
          }
       }
    }

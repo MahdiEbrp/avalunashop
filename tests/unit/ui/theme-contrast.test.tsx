@@ -88,7 +88,19 @@ function tokensIn(
 const SURFACE_TOKENS = ['secondary', 'muted', 'card', 'popover']
 
 const PAIRS = SURFACE_TOKENS.map((token) => [token, `${token}-foreground`])
-const WANTED = [...new Set([...PAIRS.flat(), 'foreground'])]
+/*
+ * The storefront's soft washes. They used to be fixed light hexes in `@theme`
+ * (`#fbdde1`, `#fffbeb`) with no dark value at all, so inherited foreground
+ * text on them measured 1.05:1 in the dark theme. They are resolved here so
+ * the pairs below can be measured in both themes.
+ */
+const SOFT_TOKENS = [
+   'digikala-soft',
+   'warning-soft',
+   'warning-foreground',
+   'surface-alt',
+]
+const WANTED = [...new Set([...PAIRS.flat(), 'foreground', ...SOFT_TOKENS])]
 
 /*
  * `background` and `accent` are excluded from the scan on purpose, and the
@@ -203,6 +215,60 @@ describe('theme tokens', () => {
       expect(offenders).toEqual([])
    })
 
+   /*
+    * Measured, not eyeballed: the pairs that actually occur — inherited
+    * foreground on the soft washes (active search row, app-install bar),
+    * the warning text step on its wash and bare on a card (rating number,
+    * media status line) — must clear 4.5:1 in BOTH themes. The dark
+    * foreground-on-digikala-soft pair was 1.05:1 before the tokens gained
+    * dark values.
+    */
+   test('soft-wash pairs clear 4.5:1 in both themes', () => {
+      const measured: [string, string][] = [
+         ['foreground', 'digikala-soft'],
+         ['foreground', 'warning-soft'],
+         ['foreground', 'surface-alt'],
+         ['warning-foreground', 'warning-soft'],
+         ['warning-foreground', 'card'],
+      ]
+      for (const [name, theme] of [
+         ['light', lightTheme],
+         ['dark', darkTheme],
+      ] as const) {
+         for (const [text, surface] of measured) {
+            expect(
+               contrast(theme[text], theme[surface]),
+               `${name}: ${text} on ${surface}`
+            ).toBeGreaterThanOrEqual(4.5)
+         }
+      }
+   })
+
+   /*
+    * The wiring half of the same bug class: «سیستم» only works when the
+    * provider has system support enabled, and the picker only helps where it
+    * is rendered. Both were admin-only / disabled while the dark tokens
+    * existed, so the storefront inherited a theme it could not change.
+    */
+   test('system preference is enabled and the picker reaches every surface', () => {
+      const layout = readSource(path.join(ROOT, 'src/app/layout.tsx'))
+      expect(layout).toContain('defaultTheme="system"')
+      expect(layout).not.toContain('enableSystem={false}')
+
+      for (const file of [
+         'src/components/layout/header.tsx',
+         'src/components/layout/mobile-category-drawer.tsx',
+         'src/components/admin/admin-sidebar.tsx',
+         'src/components/admin/mobile-nav.tsx',
+         'src/app/login/page.tsx',
+         'src/app/admin/login/page.tsx',
+      ]) {
+         expect(readSource(path.join(ROOT, file)), file).toContain(
+            'ThemePicker'
+         )
+      }
+   })
+
    test('the note keeps its tone on both surfaces', () => {
       render(<AdminNote>note body</AdminNote>)
       const note = screen.getByRole('note')
@@ -218,6 +284,35 @@ describe('theme tokens', () => {
       expect(note.className).not.toMatch(/text-secondary(?!-)/)
    })
 })
+
+/** `h s% l%` (the token format) to a WCAG contrast ratio against another. */
+function contrast(text: string, surface: string): number {
+   const luminance = (value: string) => {
+      const match =
+         /^(\d+) (\d+)% (\d+)%/.exec(
+            value.trim()
+         )
+      if (!match) throw new Error(`not an hsl token value: ${value}`)
+      const [h, s, l] = [
+         Number(match[1]) / 360,
+         Number(match[2]) / 100,
+         Number(match[3]) / 100,
+      ]
+      const channel = (offset: number) => {
+         const k = (offset + h * 12) % 12
+         return (
+            l -
+            s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))
+         )
+      }
+      const linear = [channel(0), channel(8), channel(4)].map((c) =>
+         c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+      )
+      return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+   }
+   const [a, b] = [luminance(text), luminance(surface)]
+   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+}
 
 /** Recursive file walk — the repo has no glob dependency at test time. */
 function collect(dir: string, pattern: RegExp): string[] {

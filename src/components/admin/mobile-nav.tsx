@@ -1,6 +1,7 @@
 'use client'
 
 import { ButtonBase } from '@/components/ui/button-base'
+import { ThemePicker } from '@/components/ui/theme-picker'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import { LogOut, Menu, X } from 'lucide-react'
@@ -12,7 +13,6 @@ import { createPortal } from 'react-dom'
 
 import { ConfirmDialog } from './confirm-dialog'
 import { buildAdminNavGroups } from './nav-routes'
-import { ThemePicker } from './theme-picker'
 import { Button } from './ui/button'
 import { useAdminLogout } from './use-admin-logout'
 
