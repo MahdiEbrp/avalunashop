@@ -90,7 +90,17 @@ const tabNames: Record<ContentTab, keyof typeof messages.adminSettings> = {
 }
 
 const tabSearchTerms: Record<ContentTab, string[]> = {
-   announcement: ['اعلان', 'اطلاعیه', 'پیام', 'بنر', 'announcement'],
+   announcement: [
+      'اعلان',
+      'اطلاعیه',
+      'پیام',
+      'بنر',
+      'اپ',
+      'اپلیکیشن',
+      'نصب',
+      'announcement',
+      'app',
+   ],
    menus: ['منو', 'سربرگ', 'کشویی', 'ناوبری', 'menu', 'navigation'],
    footer: ['فوتر', 'پابرگ', 'پیوند', 'گروه', 'footer'],
    pages: ['صفحه', 'متن', 'درباره', 'قوانین', 'پرسش', 'html', 'mdx', 'pages'],
@@ -120,6 +130,7 @@ function mergeTabDocument(
    switch (tab) {
       case ANNOUNCEMENT: {
          content.announcement = source.content.announcement
+         content.appBanner = source.content.appBanner
          break
       }
       case MENUS: {
@@ -495,6 +506,104 @@ export function ContentSettingsForm({
                </div>
                <p className="text-xs text-muted-foreground">
                   {runtimeT('textLine336')}
+               </p>
+            </section>
+         )}
+         {tab === ANNOUNCEMENT && (
+            <section className="space-y-4 rounded-xl border bg-card p-5">
+               <div>
+                  <h2 className="text-lg font-bold">{t('appBannerTitle')}</h2>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                     {t('appBannerDescription')}
+                  </p>
+               </div>
+               <label className="flex flex-wrap items-center gap-2">
+                  <ControlInput
+                     type="checkbox"
+                     checked={c.appBanner.enabled}
+                     onChange={(e) => {
+                        patchContent({
+                           appBanner: {
+                              ...c.appBanner,
+                              enabled: e.target.checked,
+                           },
+                        })
+                     }}
+                  />
+                  {t('appBannerEnabled')}
+               </label>
+               <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block">
+                     {t('appBannerHeading')}
+                     <ControlInput
+                        className="mt-1 w-full rounded-lg border bg-background p-2"
+                        maxLength={80}
+                        value={c.appBanner.title}
+                        onChange={(e) => {
+                           patchContent({
+                              appBanner: {
+                                 ...c.appBanner,
+                                 title: e.target.value,
+                              },
+                           })
+                        }}
+                     />
+                  </label>
+                  <label className="block">
+                     {t('appBannerSubtitle')}
+                     <ControlInput
+                        className="mt-1 w-full rounded-lg border bg-background p-2"
+                        maxLength={160}
+                        value={c.appBanner.subtitle}
+                        onChange={(e) => {
+                           patchContent({
+                              appBanner: {
+                                 ...c.appBanner,
+                                 subtitle: e.target.value,
+                              },
+                           })
+                        }}
+                     />
+                  </label>
+                  <label className="block">
+                     {t('appBannerAndroidUrl')}
+                     <ControlInput
+                        className="mt-1 w-full rounded-lg border bg-background p-2"
+                        dir="ltr"
+                        inputMode="url"
+                        placeholder="https://"
+                        value={c.appBanner.androidUrl}
+                        onChange={(e) => {
+                           patchContent({
+                              appBanner: {
+                                 ...c.appBanner,
+                                 androidUrl: e.target.value,
+                              },
+                           })
+                        }}
+                     />
+                  </label>
+                  <label className="block">
+                     {t('appBannerIosUrl')}
+                     <ControlInput
+                        className="mt-1 w-full rounded-lg border bg-background p-2"
+                        dir="ltr"
+                        inputMode="url"
+                        placeholder="https://"
+                        value={c.appBanner.iosUrl}
+                        onChange={(e) => {
+                           patchContent({
+                              appBanner: {
+                                 ...c.appBanner,
+                                 iosUrl: e.target.value,
+                              },
+                           })
+                        }}
+                     />
+                  </label>
+               </div>
+               <p className="text-xs text-muted-foreground">
+                  {t('appBannerUrlHint')}
                </p>
             </section>
          )}

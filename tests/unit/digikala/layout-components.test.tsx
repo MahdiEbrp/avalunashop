@@ -41,6 +41,19 @@ const promo = () => (
       <PromoTopBanner />
    </ContentProvider>
 )
+const appBanner = (appBannerValue: object) => (
+   <ContentProvider
+      document={{
+         revision: 'app-banner-test',
+         content: {
+            ...defaultContent,
+            appBanner: { ...defaultContent.appBanner, ...appBannerValue },
+         },
+      }}
+   >
+      <AppInstallBanner />
+   </ContentProvider>
+)
 
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
@@ -487,20 +500,38 @@ describe('promo affordances', () => {
       setItem.mockRestore()
    })
 
+   it('hides the app install bar by default and when enabled without a store link', () => {
+      render(<AppInstallBanner />)
+      expect(screen.queryByRole('region')).not.toBeInTheDocument()
+      render(appBanner({ enabled: true }))
+      expect(screen.queryByRole('region')).not.toBeInTheDocument()
+      render(
+         appBanner({
+            enabled: false,
+            androidUrl: 'https://play.example/app',
+         })
+      )
+      expect(screen.queryByRole('region')).not.toBeInTheDocument()
+   })
+
    it('dismisses the app install bar and hides it on reload', async () => {
       const user = userEvent.setup()
-      const { unmount } = render(<AppInstallBanner />)
+      const enabled = {
+         enabled: true,
+         androidUrl: 'https://play.example/app',
+      }
+      const { unmount } = render(appBanner(enabled))
 
       expect(screen.getByRole('link', { name: 'نصب اپ' })).toHaveAttribute(
          'href',
-         '/install'
+         'https://play.example/app'
       )
       await user.click(screen.getByRole('button', { name: 'بستن پیشنهاد نصب' }))
       expect(sessionStorage.getItem('avalunashop:app-install-dismissed')).toBe(
          '1'
       )
       unmount()
-      render(<AppInstallBanner />)
+      render(appBanner(enabled))
       expect(screen.queryByRole('region')).not.toBeInTheDocument()
    })
 
@@ -511,8 +542,12 @@ describe('promo affordances', () => {
             throw new Error('blocked')
          })
 
-      render(<AppInstallBanner />)
+      render(appBanner({ enabled: true, iosUrl: 'https://apps.example/app' }))
       expect(screen.getByRole('region')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'نصب اپ' })).toHaveAttribute(
+         'href',
+         'https://apps.example/app'
+      )
       getItem.mockRestore()
    })
 

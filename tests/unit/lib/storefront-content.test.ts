@@ -1,5 +1,7 @@
 import {
    announcementVisible,
+   appBannerHref,
+   appBannerVisible,
    contentSchema,
    defaultContent,
    isSafeContentLink,
@@ -45,6 +47,55 @@ describe('safe storefront content contract', () => {
             ])
          )
       }
+   })
+
+   it('defaults the app banner off, backfills old documents, and requires a store link to enable', () => {
+      expect(defaultContent.appBanner).toEqual({
+         enabled: false,
+         title: '',
+         subtitle: '',
+         androidUrl: '',
+         iosUrl: '',
+      })
+      expect(appBannerVisible(defaultContent)).toBe(false)
+      const old: Record<string, unknown> = { ...defaultContent }
+      delete old.appBanner
+      expect(contentSchema.parse(old).appBanner).toEqual(
+         defaultContent.appBanner
+      )
+      const enabledNoUrl = {
+         ...defaultContent,
+         appBanner: { ...defaultContent.appBanner, enabled: true },
+      }
+      expect(contentSchema.safeParse(enabledNoUrl).success).toBe(false)
+      expect(appBannerVisible(enabledNoUrl)).toBe(false)
+      const internalUrl = {
+         ...defaultContent,
+         appBanner: {
+            ...defaultContent.appBanner,
+            enabled: true,
+            androidUrl: '/install',
+         },
+      }
+      expect(contentSchema.safeParse(internalUrl).success).toBe(false)
+      const configured = {
+         ...defaultContent,
+         appBanner: {
+            ...defaultContent.appBanner,
+            enabled: true,
+            androidUrl: 'https://play.example/app',
+            iosUrl: 'https://apps.example/app',
+         },
+      }
+      expect(contentSchema.safeParse(configured).success).toBe(true)
+      expect(appBannerVisible(configured)).toBe(true)
+      expect(appBannerHref(configured, 'ios')).toBe('https://apps.example/app')
+      expect(appBannerHref(configured, 'android')).toBe(
+         'https://play.example/app'
+      )
+      expect(appBannerHref(configured, 'other')).toBe(
+         'https://play.example/app'
+      )
    })
 
    it('keeps the default contract strict and does not invent contact or trust data', () => {

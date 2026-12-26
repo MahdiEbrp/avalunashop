@@ -24,6 +24,7 @@ const SECTIONS_Z_ARRAY_PAGE_SEC_40 = 40
 const TEXT_OPTIONAL_TEXT_300 = 300
 const CUSTOM = 'custom' as const
 const ANNOUNCEMENT_TEXT_REQUIRED_2 = 'ANNOUNCEMENT_TEXT_REQUIRED' as const
+const APP_BANNER_URL_REQUIRED = 'APP_BANNER_URL_REQUIRED' as const
 const INVALID_SCHEDULE_2 = 'INVALID_SCHEDULE' as const
 const HEADER_Z_ARRAY_CONTENT_ME_30 = 30
 const BOTTOM_Z_ARRAY_CONTENT_ME_6 = 6
@@ -126,6 +127,19 @@ export const contentLinkSchema = z
    .max(MILLISECONDS_PER_SECOND)
    .refine(isSafeContentLink, UNSAFE_LINK_2)
 const optionalText = (max: number) => z.string().trim().max(max)
+/* App-store links are external by definition: HTTPS only, never an internal
+   path (the old banner linked to /install, the shop setup wizard). */
+const optionalStoreUrl = z.union([
+   z.literal(''),
+   contentLinkSchema.refine((value) => value.startsWith(HTTPS), UNSAFE_LINK_2),
+])
+export const DEFAULT_APP_BANNER = {
+   enabled: false,
+   title: '',
+   subtitle: '',
+   androidUrl: '',
+   iosUrl: '',
+}
 const dateSchema = z.iso.datetime({ offset: true }).nullable()
 export const contentMenuItemSchema = z
    .object({
@@ -279,6 +293,27 @@ export const contentSchema = z
             )
                ctx.addIssue({ code: CUSTOM, message: INVALID_SCHEDULE_2 })
          }),
+      /* Mobile «install the app» bar. Defaulted so documents saved before
+         this field existed still parse; off until the admin enables it AND
+         configures a real store link — there is no app to promote until
+         then, so the storefront must not invent one. */
+      appBanner: z
+         .object({
+            enabled: z.boolean(),
+            title: optionalText(LABEL_Z_STRING_TRIM_MIN_M_80),
+            subtitle: optionalText(HEADING_Z_STRING_TRIM_MIN_160),
+            androidUrl: optionalStoreUrl,
+            iosUrl: optionalStoreUrl,
+         })
+         .strict()
+         .superRefine((value, ctx) => {
+            if (value.enabled && !value.androidUrl && !value.iosUrl)
+               ctx.addIssue({
+                  code: CUSTOM,
+                  message: APP_BANNER_URL_REQUIRED,
+               })
+         })
+         .default(DEFAULT_APP_BANNER),
       menus: z
          .object({
             header: z
@@ -477,6 +512,7 @@ export const defaultContent: StorefrontContent = {
       startsAt: null,
       endsAt: null,
    },
+   appBanner: DEFAULT_APP_BANNER,
    footerGroups: DEFAULT_FOOTER_GROUPS,
    menus: {
       header: links([
@@ -543,6 +579,20 @@ export function visibleMenu(content: StorefrontContent, region: ContentRegion) {
    return content.menus[region]
       .filter((item) => item.visible)
       .toSorted((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id))
+}
+/** The install bar shows only when the admin turned it on and a real app
+ *  link exists; enabled-without-a-link (or a link left disabled) stays hidden. */
+export function appBannerVisible(content: StorefrontContent) {
+   const value = content.appBanner
+   return value.enabled && Boolean(value.androidUrl || value.iosUrl)
+}
+export function appBannerHref(
+   content: StorefrontContent,
+   platform: 'android' | 'ios' | 'other'
+) {
+   const value = content.appBanner
+   if (platform === 'ios') return value.iosUrl || value.androidUrl
+   return value.androidUrl || value.iosUrl
 }
 export function announcementVisible(content: StorefrontContent, now: number) {
    const value = content.announcement
