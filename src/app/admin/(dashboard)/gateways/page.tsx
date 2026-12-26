@@ -8,9 +8,15 @@ import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
+import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+} from '@/components/admin/ui/select'
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
-import { SelectField } from '@/components/ui/select-field'
 import { useSyncedState } from '@/hooks/use-synced-state'
 import {
    FETCH_CACHE_NO_STORE,
@@ -33,6 +39,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 
 const PERSIAN_LOCALE = 'fa' as const
+const ALL = '__all__'
 const ADMIN_GATEWAYS = 'adminGateways' as const
 const ERR_READ_FAILED = 'errReadFailed' as const
 const ERR_SAVE_FAILED = 'errSaveFailed' as const
@@ -351,17 +358,30 @@ function GatewaysContent() {
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('filterStatus')}</span>
-                  <SelectField
-                     className={inputClass}
-                     value={status}
-                     onChange={(event) => {
-                        updateUrl({ status: event.target.value, page: '' })
+                  <Select
+                     dir="rtl"
+                     value={status || ALL}
+                     onValueChange={(value) => {
+                        updateUrl({
+                           status: value === ALL ? '' : value,
+                           page: '',
+                        })
                      }}
                   >
-                     <option value="">{t('filterAll')}</option>
-                     <option value="active">{t('active')}</option>
-                     <option value="inactive">{t('inactive')}</option>
-                  </SelectField>
+                     <SelectTrigger
+                        aria-label={t('filterStatus')}
+                        className="h-10 w-full border-0 bg-muted shadow-none focus:ring-0 focus:ring-offset-0 focus-visible:bg-accent data-[state=open]:bg-accent"
+                     >
+                        <SelectValue />
+                     </SelectTrigger>
+                     <SelectContent>
+                        <SelectItem value={ALL}>{t('filterAll')}</SelectItem>
+                        <SelectItem value="active">{t('active')}</SelectItem>
+                        <SelectItem value="inactive">
+                           {t('inactive')}
+                        </SelectItem>
+                     </SelectContent>
+                  </Select>
                </label>
                <div className="flex gap-2 sm:col-span-3">
                   <Button type="submit" size="sm">

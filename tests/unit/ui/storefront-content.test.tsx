@@ -12,6 +12,7 @@ import { PromoTopBanner } from '@/components/layout/promo-top-banner'
 import { defaultContent } from '@/lib/content-schema'
 import type { ContentDocument } from '@/lib/content-schema'
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { act } from 'react'
 
 vi.mock('next/navigation', () => import('../support/navigation'))
@@ -151,12 +152,12 @@ describe('owner-configured storefront content controls', () => {
          document.querySelector('datalist option[value="/contact"]')
       ).toHaveTextContent('تماس با ما')
    })
-   it('offers only static, registered icon names', () => {
+   it('offers only static, registered icon names', async () => {
       const changed = vi.fn()
       render(<IconPicker value="bag" onChange={changed} />)
-      fireEvent.change(screen.getByLabelText('آیکن'), {
-         target: { value: 'home' },
-      })
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('combobox', { name: 'آیکن' }))
+      await user.click(await screen.findByRole('option', { name: 'خانه' }))
       expect(changed).toHaveBeenCalledWith('home')
       const emptyIcon = render(<ContentIcon name="none" />)
       expect(emptyIcon.container.querySelector('svg')).toBeNull()

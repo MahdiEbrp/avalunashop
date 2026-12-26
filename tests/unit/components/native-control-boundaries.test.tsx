@@ -1,7 +1,6 @@
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
 import { ControlTextarea } from '@/components/ui/control-textarea'
-import { SelectField } from '@/components/ui/select-field'
 import { render, screen } from '@testing-library/react'
 import { createRef } from 'react'
 
@@ -36,14 +35,10 @@ describe('form control boundaries', () => {
       )
    })
 
-   it('forwards select and textarea semantics to the underlying controls', () => {
-      const selectRef = createRef<HTMLSelectElement>()
+   it('forwards textarea semantics to the underlying control', () => {
       const areaRef = createRef<HTMLTextAreaElement>()
       render(
          <>
-            <SelectField ref={selectRef} name="city" defaultValue="1">
-               <option value="1">Tehran</option>
-            </SelectField>
             <ControlTextarea
                ref={areaRef}
                name="description"
@@ -51,8 +46,6 @@ describe('form control boundaries', () => {
             />
          </>
       )
-      expect(selectRef.current).toHaveValue('1')
-      expect(selectRef.current).toHaveAttribute('name', 'city')
       expect(areaRef.current).toHaveValue('hello')
    })
 })

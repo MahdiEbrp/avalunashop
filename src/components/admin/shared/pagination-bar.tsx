@@ -1,6 +1,12 @@
 'use client'
 
-import { SelectField } from '@/components/ui/select-field'
+import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+} from '@/components/admin/ui/select'
 import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
@@ -139,25 +145,28 @@ export function PaginationBar({
             </p>
             <label className="text-muted-foreground flex items-center gap-1.5">
                <span className="sr-only">{commonT(ROWS_PER_PAGE)}</span>
-               <SelectField
-                  aria-label={commonT(ROWS_PER_PAGE)}
-                  value={pageSize}
-                  onChange={(event) => {
-                     /* A native select, not the Radix one: this is a form
-                        control inside a bar, and the browser's own menu is
-                        keyboard-complete on every platform. */
-                     globalThis.location.assign(
-                        sizeHref(Number(event.target.value))
-                     )
+               <Select
+                  value={String(pageSize)}
+                  onValueChange={(value) => {
+                     globalThis.location.assign(sizeHref(Number(value)))
                   }}
-                  className="border-input bg-card hover:bg-secondary focus-visible:ring-ring/20 h-8 rounded-sm border px-2 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
                >
-                  {PAGE_SIZES.map((size) => (
-                     <option key={size} value={size}>
-                        {nf.format(size)}
-                     </option>
-                  ))}
-               </SelectField>
+                  <SelectTrigger
+                     aria-label={commonT(ROWS_PER_PAGE)}
+                     className="w-auto min-h-10 border-transparent bg-muted/60 shadow-none focus:bg-muted focus:ring-0 focus:ring-offset-0 px-2.5 text-xs tabular-nums"
+                  >
+                     {/* A page size outside PAGE_SIZES (a hand-edited URL)
+                         still shows itself instead of a blank trigger. */}
+                     <SelectValue placeholder={nf.format(pageSize)} />
+                  </SelectTrigger>
+                  <SelectContent>
+                     {PAGE_SIZES.map((size) => (
+                        <SelectItem key={size} value={String(size)}>
+                           {nf.format(size)}
+                        </SelectItem>
+                     ))}
+                  </SelectContent>
+               </Select>
             </label>
             {actions}
          </div>

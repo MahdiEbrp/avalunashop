@@ -113,32 +113,36 @@ export const JalaliRangeCalendar = ({
    return (
       <div className="w-64 select-none" dir="rtl">
          <div className="mb-2 flex items-center justify-between">
-            <ButtonBase
+            <Button
                type="button"
+               variant="ghost"
+               size="icon-sm"
                aria-label={t('previousMonth')}
                onClick={() => {
                   setViewMonth((month) => subMonths(month, 1))
                }}
-               className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
+               className="grid h-8 w-8 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
             >
                <ChevronRight className="h-4 w-4" aria-hidden />
-            </ButtonBase>
+            </Button>
             <p className="text-sm font-semibold tabular-nums">
                {toFaDigits(
                   formatJalali(monthStart, MMMM_YYYY, { locale: faIR })
                )}
             </p>
-            <ButtonBase
+            <Button
                type="button"
+               variant="ghost"
+               size="icon-sm"
                aria-label={t('nextMonth')}
                disabled={atCurrentMonth}
                onClick={() => {
                   setViewMonth((month) => addMonths(month, 1))
                }}
-               className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+               className="grid h-8 w-8 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
             >
                <ChevronLeft className="h-4 w-4" aria-hidden />
-            </ButtonBase>
+            </Button>
          </div>
          <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-muted-foreground">
             {WEEKDAYS.map((day) => (

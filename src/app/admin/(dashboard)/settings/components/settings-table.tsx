@@ -3,6 +3,13 @@
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+} from '@/components/admin/ui/select'
 import { type Status, StatusBadge } from '@/components/admin/ui/status-badge'
 import { ButtonBase } from '@/components/ui/button-base'
 import {
@@ -12,7 +19,6 @@ import {
    DropdownMenuSeparator,
    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { SelectField } from '@/components/ui/select-field'
 import {
    FETCH_CACHE_NO_STORE,
    MESSAGE_NAMESPACE,
@@ -703,19 +709,30 @@ function SettingDialog({
             {isNew ? (
                <label className="block space-y-1 text-sm">
                   <span>{t('fieldKind')}</span>
-                  <SelectField
-                     className="h-10 w-full rounded-md border bg-background px-3"
+                  <Select
                      value={draft.kind}
-                     onChange={(event) => {
+                     onValueChange={(value) => {
                         onChange({
                            ...draft,
-                           kind: event.target.value as 'setting' | 'secret',
+                           kind: value as 'setting' | 'secret',
                         })
                      }}
                   >
-                     <option value="setting">{t('kindSetting')}</option>
-                     <option value="secret">{t('kindSecret')}</option>
-                  </SelectField>
+                     <SelectTrigger
+                        aria-label={t('fieldKind')}
+                        className="w-full min-h-11 border-transparent bg-muted/60 shadow-none focus:bg-muted focus:ring-0 focus:ring-offset-0"
+                     >
+                        <SelectValue />
+                     </SelectTrigger>
+                     <SelectContent>
+                        <SelectItem value="setting">
+                           {t('kindSetting')}
+                        </SelectItem>
+                        <SelectItem value="secret">
+                           {t('kindSecret')}
+                        </SelectItem>
+                     </SelectContent>
+                  </Select>
                </label>
             ) : null}
 

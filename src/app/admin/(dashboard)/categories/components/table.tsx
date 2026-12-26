@@ -4,7 +4,6 @@ import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
-import { ButtonBase } from '@/components/ui/button-base'
 import type { CategorySort } from '@/lib/admin/categories'
 import type { CategoryNode } from '@/lib/category-tree'
 import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
@@ -293,9 +292,11 @@ function TitleCell({
          style={{ '--tree-indent': formatDepth_1_25Rem() } as CSSProperties}
       >
          {hasChildren ? (
-            <ButtonBase
+            <Button
                type="button"
-               className="rounded p-1 hover:bg-secondary"
+               variant="ghost"
+               size="icon-sm"
+               className="h-6 w-6 cursor-pointer rounded p-1 hover:bg-secondary"
                onClick={() => {
                   toggle(node.id)
                }}
@@ -309,7 +310,7 @@ function TitleCell({
                ) : (
                   <ChevronRightIcon className="h-4 w-4 rtl:-scale-x-100" />
                )}
-            </ButtonBase>
+            </Button>
          ) : (
             <span className="h-6 w-6 shrink-0" aria-hidden="true" />
          )}
@@ -591,9 +592,11 @@ export function CategoryTable({
                            }
                         >
                            {hasChildren ? (
-                              <ButtonBase
+                              <Button
                                  type="button"
-                                 className="rounded p-1 hover:bg-secondary"
+                                 variant="ghost"
+                                 size="icon-sm"
+                                 className="h-6 w-6 cursor-pointer rounded p-1 hover:bg-secondary"
                                  onClick={() => {
                                     toggle(node.id)
                                  }}
@@ -607,7 +610,7 @@ export function CategoryTable({
                                  ) : (
                                     <ChevronRightIcon className="h-4 w-4 rtl:-scale-x-100" />
                                  )}
-                              </ButtonBase>
+                              </Button>
                            ) : (
                               <span
                                  className="h-6 w-6 shrink-0"

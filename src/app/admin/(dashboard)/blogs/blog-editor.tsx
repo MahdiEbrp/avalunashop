@@ -4,10 +4,16 @@ import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
+import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+} from '@/components/admin/ui/select'
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
 import { ControlTextarea } from '@/components/ui/control-textarea'
-import { SelectField } from '@/components/ui/select-field'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import {
    FETCH_CACHE_NO_STORE,
@@ -597,22 +603,32 @@ export function BlogEditor({
                      >
                         {t('authorLabel')}
                      </label>
-                     <SelectField
-                        id="blog-author"
+                     {/* `required` + `name` keep native form validation:
+                         Radix renders its hidden select only for a named
+                         control, and forbids an empty-string item, so the
+                         unchosen author is the placeholder, not an option. */}
+                     <Select
+                        name={AUTHOR_ID}
                         required
-                        className={fieldClass}
-                        value={values.authorId}
-                        onChange={(event) => {
-                           update(AUTHOR_ID, event.target.value)
+                        value={values.authorId || undefined}
+                        onValueChange={(value) => {
+                           update(AUTHOR_ID, value)
                         }}
                      >
-                        <option value="">{t('authorPlaceholder')}</option>
-                        {authors.map((author) => (
-                           <option key={author.id} value={author.id}>
-                              {author.name || author.email}
-                           </option>
-                        ))}
-                     </SelectField>
+                        <SelectTrigger
+                           id="blog-author"
+                           className={`${fieldClass} focus:ring-0 focus:ring-offset-0`}
+                        >
+                           <SelectValue placeholder={t('authorPlaceholder')} />
+                        </SelectTrigger>
+                        <SelectContent>
+                           {authors.map((author) => (
+                              <SelectItem key={author.id} value={author.id}>
+                                 {author.name || author.email}
+                              </SelectItem>
+                           ))}
+                        </SelectContent>
+                     </Select>
                      {authors.length === 0 ? (
                         <p className="text-sm text-destructive">
                            {t('noAuthor')}

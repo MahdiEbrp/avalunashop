@@ -13,7 +13,7 @@
  */
 'use client'
 
-import { ButtonBase } from '@/components/ui/button-base'
+import { Button } from '@/components/ui/button'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 import { useState } from 'react'
@@ -82,26 +82,27 @@ export function FakeGatewayPanel({
          </dl>
 
          <div className="flex flex-col gap-3 sm:flex-row-reverse">
-            <ButtonBase
+            <Button
                type="button"
                onClick={() => {
                   go(SUCCESS)
                }}
                disabled={busy !== null}
-               className="bg-primary text-primary-foreground flex-1 rounded-md px-4 py-2.5 text-sm font-medium disabled:opacity-60"
+               className="h-auto flex-1 cursor-pointer py-2.5"
             >
                {busy === PAY_SET_BUSY_OUTCOME_SUC ? t('paying') : t('pay')}
-            </ButtonBase>
-            <ButtonBase
+            </Button>
+            <Button
                type="button"
+               variant="outline"
                onClick={() => {
                   go(FAILED)
                }}
                disabled={busy !== null}
-               className="border-border hover:bg-secondary flex-1 rounded-md border px-4 py-2.5 text-sm font-medium disabled:opacity-60"
+               className="h-auto flex-1 cursor-pointer py-2.5"
             >
                {busy === CANCEL ? t('cancelling') : t('cancel')}
-            </ButtonBase>
+            </Button>
          </div>
       </div>
    )

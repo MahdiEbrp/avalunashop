@@ -138,9 +138,12 @@ describe('admin image upload', () => {
 
       await renderUploader()
 
-      const picker = screen.getByRole('combobox')
-      expect(picker).toHaveValue('blob')
-      expect(screen.getAllByRole('option')).toHaveLength(2)
+      const picker = screen.getByRole('combobox', { name: 'مقصد آپلود' })
+      expect(picker).toHaveTextContent('Vercel Blob')
+      const user = userEvent.setup({ pointerEventsCheck: 0 })
+      await user.click(picker)
+      expect(await screen.findAllByRole('option')).toHaveLength(2)
+      await user.keyboard('{Escape}')
    })
 
    it('keeps the chosen source through a re-render', async () => {
@@ -148,9 +151,14 @@ describe('admin image upload', () => {
       const user = userEvent.setup({ pointerEventsCheck: 0 })
 
       await renderUploader()
-      await user.selectOptions(screen.getByRole('combobox'), 'cloudinary')
+      await user.click(screen.getByRole('combobox', { name: 'مقصد آپلود' }))
+      await user.click(
+         await screen.findByRole('option', { name: 'Cloudinary' })
+      )
 
-      expect(screen.getByRole('combobox')).toHaveValue('cloudinary')
+      expect(
+         screen.getByRole('combobox', { name: 'مقصد آپلود' })
+      ).toHaveTextContent('Cloudinary')
       /* The Blob input is gone: the Cloudinary widget owns the upload now. */
       expect(fileInput()).toBeNull()
    })

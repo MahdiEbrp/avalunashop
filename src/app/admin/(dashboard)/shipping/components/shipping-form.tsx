@@ -2,9 +2,15 @@
 
 import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+} from '@/components/admin/ui/select'
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
-import { SelectField } from '@/components/ui/select-field'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
 import { createTranslator, useTranslations } from 'next-intl'
@@ -252,20 +258,32 @@ export function ShippingForm({
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('typeLabel')}</span>
-                  <SelectField
-                     className={inputClass}
+                  <Select
+                     dir="rtl"
                      value={draft.type}
-                     onChange={(event) => {
+                     onValueChange={(value) => {
                         setDraft({
                            ...draft,
-                           type: event.target.value as Draft['type'],
+                           type: value as Draft['type'],
                         })
                      }}
                   >
-                     <option value="FlatRate">{t('typeFlatRate')}</option>
-                     <option value="Free">{t('typeFree')}</option>
-                     <option value="FreeAbove">{t('typeFreeAbove')}</option>
-                  </SelectField>
+                     <SelectTrigger
+                        aria-label={t('typeLabel')}
+                        className="h-10 w-full border-0 bg-muted shadow-none focus:ring-0 focus:ring-offset-0 focus-visible:bg-accent data-[state=open]:bg-accent"
+                     >
+                        <SelectValue />
+                     </SelectTrigger>
+                     <SelectContent>
+                        <SelectItem value="FlatRate">
+                           {t('typeFlatRate')}
+                        </SelectItem>
+                        <SelectItem value="Free">{t('typeFree')}</SelectItem>
+                        <SelectItem value="FreeAbove">
+                           {t('typeFreeAbove')}
+                        </SelectItem>
+                     </SelectContent>
+                  </Select>
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('amountLabel')}</span>
@@ -314,13 +332,14 @@ export function ShippingForm({
                   provinceIds={draft.allowedProvinceIds}
                   cityIds={draft.allowedCityIds}
                   legacyCities={draft.legacyAllowedCities}
-                  onChange={(next) => { setDraft({
+                  onChange={(next) => {
+                     setDraft({
                         ...draft,
                         allowedProvinceIds: next.provinceIds,
                         allowedCityIds: next.cityIds,
                         legacyAllowedCities: next.legacyCities,
-                     }); }
-                  }
+                     })
+                  }}
                />
                <label className="space-y-1 text-sm sm:col-span-2">
                   <span>{t('descriptionLabel')}</span>

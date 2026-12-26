@@ -7,9 +7,15 @@ import ImageUpload from '@/components/admin/shared/image-upload'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+} from '@/components/admin/ui/select'
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
-import { SelectField } from '@/components/ui/select-field'
 import { replaceCloudinaryImage } from '@/lib/cloudinary-replace'
 import { isSafeMediaUrl } from '@/lib/media-url'
 import {
@@ -38,6 +44,8 @@ import Image from 'next/image'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 const BYTES_PER_KIBIBYTE = 1024
+const ALL = '__all__'
+const NONE = '__none__'
 const VIDEO = 'video/' as const
 const SOURCE = 'source' as const
 const VALUE_1 = '1' as const
@@ -473,7 +481,6 @@ function confirmationFor(
       }
    }
 }
-
 
 function resolveUploadSource(
    source: SourceFilter,
@@ -1128,66 +1135,110 @@ export function MediaLibrary({
                      <Search className="h-4 w-4" />
                   </Button>
                </form>
-               <SelectField
-                  aria-label={runtimeT('aria_labelLine769')}
-                  className="h-10 rounded-md border bg-background px-3"
+               <Select
+                  dir="rtl"
                   value={source}
-                  onChange={(event) => {
-                     setSource(event.target.value as SourceFilter)
+                  onValueChange={(value) => {
+                     setSource(value as SourceFilter)
                      resetFilterPage()
                   }}
                >
-                  <option value="all">{runtimeT('allSources')}</option>
-                  <option value={BLOB}>{VERCEL_BLOB}</option>
-                  <option value={CLOUDINARY_2}>{CLOUDINARY}</option>
-               </SelectField>
-               <SelectField
-                  aria-label={runtimeT('aria_labelLine784')}
-                  className="h-10 rounded-md border bg-background px-3"
-                  value={folder}
-                  onChange={(event) => {
-                     setFolder(event.target.value)
+                  <SelectTrigger
+                     aria-label={runtimeT('aria_labelLine769')}
+                     className="h-10 w-full border-0 bg-muted shadow-none focus:ring-0 focus:ring-offset-0 focus-visible:bg-accent data-[state=open]:bg-accent"
+                  >
+                     <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                     <SelectItem value="all">
+                        {runtimeT('allSources')}
+                     </SelectItem>
+                     <SelectItem value={BLOB}>{VERCEL_BLOB}</SelectItem>
+                     <SelectItem value={CLOUDINARY_2}>{CLOUDINARY}</SelectItem>
+                  </SelectContent>
+               </Select>
+               <Select
+                  dir="rtl"
+                  value={folder || ALL}
+                  onValueChange={(value) => {
+                     setFolder(value === ALL ? '' : value)
                      resetFilterPage()
                   }}
                >
-                  <option value="">{runtimeT('textLine792')}</option>
-                  {FOLDERS.map((item) => (
-                     <option key={item} value={item}>
-                        {FOLDER_LABELS[item]}
-                     </option>
-                  ))}
-               </SelectField>
-               <SelectField
-                  aria-label={runtimeT('typeLabel')}
-                  className="h-10 rounded-md border bg-background px-3"
-                  value={typeFilter}
-                  onChange={(event) => {
+                  <SelectTrigger
+                     aria-label={runtimeT('aria_labelLine784')}
+                     className="h-10 w-full border-0 bg-muted shadow-none focus:ring-0 focus:ring-offset-0 focus-visible:bg-accent data-[state=open]:bg-accent"
+                  >
+                     <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                     <SelectItem value={ALL}>
+                        {runtimeT('textLine792')}
+                     </SelectItem>
+                     {FOLDERS.map((item) => (
+                        <SelectItem key={item} value={item}>
+                           {FOLDER_LABELS[item]}
+                        </SelectItem>
+                     ))}
+                  </SelectContent>
+               </Select>
+               <Select
+                  dir="rtl"
+                  value={typeFilter || ALL}
+                  onValueChange={(value) => {
                      setTypeFilter(
-                        event.target.value as '' | 'image' | 'video' | 'other'
+                        value === ALL
+                           ? ''
+                           : (value as 'image' | 'video' | 'other')
                      )
                      resetFilterPage()
                   }}
                >
-                  <option value="">{runtimeT('allTypes')}</option>
-                  <option value="image">{runtimeT('typeImage')}</option>
-                  <option value="video">{runtimeT('typeVideo')}</option>
-                  <option value="other">{runtimeT('typeOther')}</option>
-               </SelectField>
-               <SelectField
-                  aria-label={runtimeT('usageLabel')}
-                  className="h-10 rounded-md border bg-background px-3"
-                  value={usageFilter}
-                  onChange={(event) => {
+                  <SelectTrigger
+                     aria-label={runtimeT('typeLabel')}
+                     className="h-10 w-full border-0 bg-muted shadow-none focus:ring-0 focus:ring-offset-0 focus-visible:bg-accent data-[state=open]:bg-accent"
+                  >
+                     <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                     <SelectItem value={ALL}>{runtimeT('allTypes')}</SelectItem>
+                     <SelectItem value="image">
+                        {runtimeT('typeImage')}
+                     </SelectItem>
+                     <SelectItem value="video">
+                        {runtimeT('typeVideo')}
+                     </SelectItem>
+                     <SelectItem value="other">
+                        {runtimeT('typeOther')}
+                     </SelectItem>
+                  </SelectContent>
+               </Select>
+               <Select
+                  dir="rtl"
+                  value={usageFilter || ALL}
+                  onValueChange={(value) => {
                      setUsageFilter(
-                        event.target.value as '' | 'used' | 'unused'
+                        value === ALL ? '' : (value as 'used' | 'unused')
                      )
                      resetFilterPage()
                   }}
                >
-                  <option value="">{runtimeT('usageAll')}</option>
-                  <option value="used">{runtimeT('usageUsed')}</option>
-                  <option value="unused">{runtimeT('usageUnused')}</option>
-               </SelectField>
+                  <SelectTrigger
+                     aria-label={runtimeT('usageLabel')}
+                     className="h-10 w-full border-0 bg-muted shadow-none focus:ring-0 focus:ring-offset-0 focus-visible:bg-accent data-[state=open]:bg-accent"
+                  >
+                     <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                     <SelectItem value={ALL}>{runtimeT('usageAll')}</SelectItem>
+                     <SelectItem value="used">
+                        {runtimeT('usageUsed')}
+                     </SelectItem>
+                     <SelectItem value="unused">
+                        {runtimeT('usageUnused')}
+                     </SelectItem>
+                  </SelectContent>
+               </Select>
                <label className="flex items-center gap-2 text-sm">
                   <ControlInput
                      type="checkbox"
@@ -1459,26 +1510,34 @@ export function MediaLibrary({
                         </label>
                         <label className="block text-sm">
                            {runtimeT('textLine1025')}
-                           <SelectField
-                              className="mt-1 h-10 w-full rounded-md border bg-background px-3"
+                           <Select
+                              dir="rtl"
                               disabled={!canWrite}
-                              value={active.folder ?? ''}
-                              onChange={(event) => {
+                              value={active.folder ?? NONE}
+                              onValueChange={(value) => {
                                  setActive({
                                     ...active,
-                                    folder: event.target.value || null,
+                                    folder: value === NONE ? null : value,
                                  })
                               }}
                            >
-                              <option value="">
-                                 {runtimeT('textLine1038')}
-                              </option>
-                              {FOLDERS.map((item) => (
-                                 <option key={item} value={item}>
-                                    {FOLDER_LABELS[item]}
-                                 </option>
-                              ))}
-                           </SelectField>
+                              <SelectTrigger
+                                 aria-label={runtimeT('textLine1025')}
+                                 className="mt-1 h-10 w-full border-0 bg-muted shadow-none focus:ring-0 focus:ring-offset-0 focus-visible:bg-accent data-[state=open]:bg-accent"
+                              >
+                                 <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                 <SelectItem value={NONE}>
+                                    {runtimeT('textLine1038')}
+                                 </SelectItem>
+                                 {FOLDERS.map((item) => (
+                                    <SelectItem key={item} value={item}>
+                                       {FOLDER_LABELS[item]}
+                                    </SelectItem>
+                                 ))}
+                              </SelectContent>
+                           </Select>
                         </label>
                         {canWrite && active.mime.startsWith(IMAGE) && (
                            <div className="space-y-2">

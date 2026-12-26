@@ -355,7 +355,8 @@ describe('admin gateways page', () => {
       })
 
       await openFilters(user)
-      await user.selectOptions(screen.getByLabelText('وضعیت'), 'inactive')
+      await user.click(screen.getByRole('combobox', { name: 'وضعیت' }))
+      await user.click(await screen.findByRole('option', { name: 'غیرفعال' }))
 
       expect(routerMock.push).toHaveBeenCalledWith(
          '/admin/gateways?status=inactive'

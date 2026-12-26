@@ -1,7 +1,13 @@
 'use client'
 
+import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+} from '@/components/admin/ui/select'
 import { ButtonBase } from '@/components/ui/button-base'
-import { SelectField } from '@/components/ui/select-field'
 import { type SyntheticEvent, useState } from 'react'
 
 const HTTP_PATCH_METHOD = 'PATCH' as const
@@ -72,18 +78,25 @@ export function InquiryStatusForm({
          <label className="sr-only" htmlFor={formatStatusId()}>
             {labels.save}
          </label>
-         <SelectField
-            id={formatStatusId()}
+         <Select
+            dir="rtl"
             value={status}
-            onChange={(event) => {
-               setStatus(event.target.value as Status)
+            onValueChange={(value) => {
+               setStatus(value as Status)
             }}
-            className="rounded-md border border-input bg-card px-3 py-2"
          >
-            <option value="OPEN">{labels.open}</option>
-            <option value="IN_PROGRESS">{labels.inProgress}</option>
-            <option value="CLOSED">{labels.closed}</option>
-         </SelectField>
+            <SelectTrigger
+               id={formatStatusId()}
+               className="h-10 w-auto min-w-40 border-0 bg-muted shadow-none focus:ring-0 focus:ring-offset-0 focus-visible:bg-accent data-[state=open]:bg-accent"
+            >
+               <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+               <SelectItem value="OPEN">{labels.open}</SelectItem>
+               <SelectItem value="IN_PROGRESS">{labels.inProgress}</SelectItem>
+               <SelectItem value="CLOSED">{labels.closed}</SelectItem>
+            </SelectContent>
+         </Select>
          <ButtonBase
             disabled={pending}
             className="rounded-md border border-border px-3 py-2 text-sm disabled:opacity-60"

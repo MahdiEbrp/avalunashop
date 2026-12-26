@@ -273,9 +273,13 @@ describe('owner content settings editing workflow', () => {
       fireEvent.change(screen.getAllByLabelText('پیوند').at(-1)!, {
          target: { value: '/about' },
       })
-      fireEvent.change(screen.getAllByLabelText('آیکن').at(-1)!, {
-         target: { value: 'home' },
-      })
+      const iconUser = userEvent.setup()
+      await iconUser.click(
+         screen.getAllByRole('combobox', { name: 'آیکن' }).at(-1)!
+      )
+      await iconUser.click(
+         await screen.findByRole('option', { name: 'خانه' })
+      )
       expect(screen.queryByLabelText('گروه منو')).not.toBeInTheDocument()
 
       fireEvent.click(
@@ -343,9 +347,12 @@ describe('owner content settings editing workflow', () => {
       fireEvent.change(socialHref, {
          target: { value: 'https://social.example/shop' },
       })
-      fireEvent.change(within(socialSection).getByLabelText('آیکن'), {
-         target: { value: 'instagram' },
-      })
+      await iconUser.click(
+         within(socialSection).getByRole('combobox', { name: 'آیکن' })
+      )
+      await iconUser.click(
+         await screen.findByRole('option', { name: 'شبکه اجتماعی' })
+      )
       fireEvent.click(screen.getByRole('button', { name: 'افزودن شبکه' }))
       const socialTitleInputs = within(socialSection).getAllByLabelText('عنوان')
       fireEvent.change(socialTitleInputs[0], {
@@ -355,9 +362,12 @@ describe('owner content settings editing workflow', () => {
          within(socialSection).getAllByLabelText('پیوند امن')[0],
          { target: { value: 'https://social.example/updated' } }
       )
-      fireEvent.change(within(socialSection).getAllByLabelText('آیکن')[0], {
-         target: { value: 'instagram' },
-      })
+      await iconUser.click(
+         within(socialSection).getAllByRole('combobox', { name: 'آیکن' })[0]
+      )
+      await iconUser.click(
+         await screen.findByRole('option', { name: 'شبکه اجتماعی' })
+      )
       fireEvent.click(
          within(socialSection).getAllByRole('button', { name: 'حذف' }).at(-1)!
       )

@@ -28,6 +28,13 @@ afterEach(() => {
    vi.unstubAllGlobals()
 })
 
+/* Radix Select: open the combobox, then pick the option by its label. */
+async function chooseOption(comboboxName: string, optionName: string) {
+   const user = userEvent.setup()
+   await user.click(screen.getByRole('combobox', { name: comboboxName }))
+   await user.click(await screen.findByRole('option', { name: optionName }))
+}
+
 describe('media library', () => {
    it('loads configured sources, shows assets and gates mutations for a reader', async () => {
       const fetchMock = vi.fn((input: RequestInfo | URL) => {
@@ -146,12 +153,7 @@ describe('media library', () => {
       expect(
          screen.getByRole('button', { name: 'بارگذاری فایل' })
       ).toBeEnabled()
-      await userEvent
-         .setup()
-         .selectOptions(
-            screen.getByRole('combobox', { name: 'وضعیت استفاده' }),
-            'unused'
-         )
+      await chooseOption('وضعیت استفاده', 'بدون استفاده')
       expect(
          await screen.findByRole('button', { name: 'پاک‌کردن فیلترها' })
       ).toBeInTheDocument()
@@ -165,7 +167,7 @@ describe('media library', () => {
       })
       expect(
          screen.getByRole('combobox', { name: 'وضعیت استفاده' })
-      ).toHaveValue('')
+      ).toHaveTextContent('همه')
    })
 
    it('discards an earlier provider response after changing sources', async () => {
@@ -199,12 +201,7 @@ describe('media library', () => {
             { cache: 'no-store' }
          )
       })
-      await userEvent
-         .setup()
-         .selectOptions(
-            screen.getByRole('combobox', { name: 'منبع' }),
-            'cloudinary'
-         )
+      await chooseOption('منبع', 'Cloudinary')
       expect(
          await screen.findByRole('button', { name: 'جزئیات cloud.png' })
       ).toBeInTheDocument()
@@ -265,13 +262,7 @@ describe('media library', () => {
       })
       vi.stubGlobal('fetch', fetchMock)
       render(<MediaLibrary canWrite canDelete />)
-      await screen.findByRole('option', { name: 'Cloudinary' })
-      await userEvent
-         .setup()
-         .selectOptions(
-            screen.getByRole('combobox', { name: 'منبع' }),
-            'cloudinary'
-         )
+      await chooseOption('منبع', 'Cloudinary')
       await waitFor(() =>
          expect(
             screen.getByRole('button', { name: 'آپلود چندفایلی Cloudinary' })
@@ -321,22 +312,15 @@ describe('media library', () => {
       })
       vi.stubGlobal('fetch', fetchMock)
       render(<MediaLibrary canWrite canDelete />)
-      const user = userEvent.setup()
       await screen.findByRole('button', { name: 'جزئیات test.png' })
-      await user.selectOptions(
-         screen.getByRole('combobox', { name: 'وضعیت استفاده' }),
-         'unused'
-      )
+      await chooseOption('وضعیت استفاده', 'بدون استفاده')
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalledWith(
             expect.stringContaining('usage=unused'),
             { cache: 'no-store' }
          )
       })
-      await user.selectOptions(
-         screen.getByRole('combobox', { name: 'وضعیت استفاده' }),
-         ''
-      )
+      await chooseOption('وضعیت استفاده', 'همه')
       expect(
          await screen.findByRole('button', { name: 'جزئیات test.png' })
       ).toBeInTheDocument()
@@ -406,10 +390,7 @@ describe('media library', () => {
       expect(
          screen.getByRole('button', { name: 'حذف نرم' })
       ).toBeInTheDocument()
-      await user.selectOptions(
-         screen.getByRole('combobox', { name: 'وضعیت استفاده' }),
-         'unused'
-      )
+      await chooseOption('وضعیت استفاده', 'بدون استفاده')
       expect(screen.queryByRole('button', { name: 'حذف نرم' })).toBeNull()
       expect(screen.queryByText('1 مورد انتخاب شده')).toBeNull()
       expect(fetchMock).not.toHaveBeenCalledWith(

@@ -266,16 +266,18 @@ export function AdminMobileNav({
 
                           <div className="bg-border my-2 h-px" />
 
-                          <ButtonBase
+                          <Button
                              type="button"
+                             variant="ghost"
+                             size="sm"
                              onClick={() => {
                                 setLogoutOpen(true)
                              }}
-                             className="text-destructive hover:bg-destructive/10 flex h-10 w-full items-center gap-2 rounded-sm px-2.5 text-xs"
+                             className="text-destructive hover:bg-destructive/10 flex h-10 w-full cursor-pointer items-center justify-start gap-2 rounded-sm px-2.5 text-xs font-normal"
                           >
                              <LogOut className="size-4" aria-hidden />
                              {t('logout')}
-                          </ButtonBase>
+                          </Button>
                        </div>
                     </div>
 

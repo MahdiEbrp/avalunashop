@@ -49,6 +49,13 @@ vi.mock('react-hot-toast', () => ({
 }))
 
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
+/* Radix Select: open the combobox, then pick the option by its label. */
+const pickOption = async (label: string, option: string) => {
+   const actor = user()
+   await actor.click(screen.getByRole('combobox', { name: label }))
+   await actor.click(await screen.findByRole('option', { name: option }))
+}
+
 
 const product = {
    id: 'p1',
@@ -375,11 +382,8 @@ describe('address form create failure', () => {
 
       render(<AddressForm initialData={null} />)
 
-      await user().selectOptions(screen.getByLabelText('استان'), 'amar-p-23')
-      await user().selectOptions(
-         screen.getByLabelText('شهر'),
-         'amar-c-2301021576'
-      )
+      await pickOption('استان', 'تهران')
+      await pickOption('شهر', 'تهران')
       await user().type(
          screen.getByPlaceholderText('۰۹۱۲۳۴۵۶۷۸۹'),
          '09120000000'

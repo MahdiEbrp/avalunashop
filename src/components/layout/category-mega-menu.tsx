@@ -2,7 +2,6 @@
 
 import { CategoryLabel } from '@/components/layout/category-label'
 import { Button } from '@/components/ui/button'
-import { ButtonBase } from '@/components/ui/button-base'
 import { productPath } from '@/lib/product-url'
 import {
    MESSAGE_NAMESPACE,
@@ -142,7 +141,9 @@ export function CategoryMegaMenu({
          onMouseEnter={scheduleOpen}
          onMouseLeave={scheduleClose}
       >
-         <ButtonBase
+         <Button
+            variant="ghost"
+            size="wide"
             ref={triggerRef}
             type="button"
             aria-expanded={open}
@@ -157,7 +158,7 @@ export function CategoryMegaMenu({
                   setOpen(true)
                }
             }}
-            className="inline-flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-foreground transition hover:bg-secondary"
+            className="h-11 cursor-pointer px-3"
          >
             <LayoutGridIcon
                className="h-5 w-5 text-digikala"
@@ -171,7 +172,7 @@ export function CategoryMegaMenu({
                   open && 'rotate-180'
                )}
             />
-         </ButtonBase>
+         </Button>
 
          {open ? (
             <div

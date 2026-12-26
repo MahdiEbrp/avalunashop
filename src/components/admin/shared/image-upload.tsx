@@ -1,8 +1,14 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
+import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+} from '@/components/admin/ui/select'
 import { ControlInput } from '@/components/ui/control-input'
-import { SelectField } from '@/components/ui/select-field'
 import { useIsClient } from '@/hooks/use-is-client'
 import {
    ALLOWED_IMAGE_FORMATS,
@@ -248,21 +254,28 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
          code guessing. A single configured source renders no picker at all. */
       <label className="flex items-center gap-2 text-xs text-muted-foreground">
          <span>{t('uploadChooseSource')}</span>
-         <SelectField
-            className="h-8 rounded-md border bg-background px-2"
+         <Select
             value={activeSource}
-            onChange={(event) => {
-               setUploadSource(event.target.value as Source)
+            onValueChange={(value) => {
+               setUploadSource(value as Source)
             }}
          >
-            {sources.map((source) => (
-               <option key={source} value={source}>
-                  {source === BLOB
-                     ? t('uploadSourceBlob')
-                     : t('uploadSourceCloudinary')}
-               </option>
-            ))}
-         </SelectField>
+            <SelectTrigger
+               aria-label={t('uploadChooseSource')}
+               className="w-auto min-h-10 border-transparent bg-muted/60 shadow-none focus:bg-muted focus:ring-0 focus:ring-offset-0 px-2.5 text-xs"
+            >
+               <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+               {sources.map((source) => (
+                  <SelectItem key={source} value={source}>
+                     {source === BLOB
+                        ? t('uploadSourceBlob')
+                        : t('uploadSourceCloudinary')}
+                  </SelectItem>
+               ))}
+            </SelectContent>
+         </Select>
       </label>
    )
 

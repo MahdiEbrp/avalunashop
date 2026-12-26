@@ -58,6 +58,13 @@ vi.mock('next/navigation', async (importOriginal) => {
 })
 
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
+/* Radix Select: open the combobox, then pick the option by its label. */
+const pickOption = async (label: string, option: string) => {
+   const actor = user()
+   await actor.click(screen.getByRole('combobox', { name: label }))
+   await actor.click(await screen.findByRole('option', { name: option }))
+}
+
 
 const cartWithItems = {
    items: [
@@ -306,11 +313,8 @@ describe('checkout — address selection', () => {
       await user().click(
          screen.getByRole('button', { name: 'افزودن نشانی جدید' })
       )
-      await user().selectOptions(screen.getByLabelText('استان'), 'amar-p-23')
-      await user().selectOptions(
-         screen.getByLabelText('شهر'),
-         'amar-c-2301021576'
-      )
+      await pickOption('استان', 'تهران')
+      await pickOption('شهر', 'تهران')
       await user().type(screen.getByLabelText('نشانی کامل'), 'خیابان ولیعصر')
       await user().type(screen.getByLabelText('شماره تماس'), '09120000000')
       await user().type(screen.getByLabelText('کد پستی'), '1234567890')
@@ -360,11 +364,8 @@ describe('checkout — address selection', () => {
       )
       /* The form validates Iranian formats before calling the API, so a
          well-formed address is needed to reach the rejected-save branch. */
-      await user().selectOptions(screen.getByLabelText('استان'), 'amar-p-23')
-      await user().selectOptions(
-         screen.getByLabelText('شهر'),
-         'amar-c-2301021576'
-      )
+      await pickOption('استان', 'تهران')
+      await pickOption('شهر', 'تهران')
       await user().type(
          screen.getByLabelText('نشانی کامل'),
          'خیابان ولیعصر، پلاک ۱۲'
