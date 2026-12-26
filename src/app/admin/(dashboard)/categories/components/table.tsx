@@ -136,7 +136,7 @@ interface RowProps extends RowHandlers {
 
 function ProductCountBadge({ count }: Readonly<{ count: number }>) {
    return (
-      <Badge variant="outline" className="tabular-nums text-xs">
+      <Badge variant="outline" className="shrink-0 tabular-nums text-xs">
          {categoriesT(TREE_PRODUCTS, { count })}
       </Badge>
    )
@@ -190,13 +190,13 @@ function RowActions({
       return formatted
    }
    return (
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
          {showReorder ? (
             <>
                <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
                   title={categoriesT(MOVE_UP)}
                   aria-label={categoriesT(MOVE_UP)}
                   onClick={() => {
@@ -208,7 +208,7 @@ function RowActions({
                <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
                   title={categoriesT(MOVE_DOWN)}
                   aria-label={categoriesT(MOVE_DOWN)}
                   onClick={() => {
@@ -222,7 +222,7 @@ function RowActions({
          <Button
             type="button"
             variant="ghost"
-            size="icon"
+            size="icon-sm"
             title={categoriesT(TREE_ADD_CHILD)}
             aria-label={categoriesT(TREE_ADD_CHILD)}
             onClick={() => {
@@ -234,7 +234,7 @@ function RowActions({
          <Button
             type="button"
             variant="ghost"
-            size="icon"
+            size="icon-sm"
             title={categoriesT(TREE_QUICK_EDIT)}
             aria-label={categoriesT(TREE_QUICK_EDIT)}
             onClick={() => {
@@ -244,7 +244,7 @@ function RowActions({
             <PencilIcon className="h-4 w-4" />
          </Button>
          <Button
-            size="icon"
+            size="icon-sm"
             variant="ghost"
             className="text-muted-foreground hover:text-foreground"
             asChild
@@ -260,7 +260,7 @@ function RowActions({
          <Button
             type="button"
             variant="ghost"
-            size="icon"
+            size="icon-sm"
             title={commonT(DELETE_2)}
             aria-label={commonT(DELETE_2)}
             onClick={() => {
@@ -316,7 +316,12 @@ function TitleCell({
          )}
          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-               <span className="truncate font-semibold">{node.title}</span>
+               <span
+                  className="min-w-0 truncate font-semibold"
+                  title={node.title}
+               >
+                  {node.title}
+               </span>
                {node.description ? (
                   <span className="hidden max-w-56 truncate text-2xs text-muted-foreground xl:inline">
                      {node.description}
@@ -485,7 +490,7 @@ export function CategoryTable({
    return (
       <>
          {/* Desktop / tablet table */}
-         <div className="bg-card hidden overflow-x-auto rounded-lg border border-border md:block">
+         <div className="bg-card hidden max-w-full min-w-0 overflow-x-auto rounded-lg border border-border md:block">
             <table className="w-full min-w-160 text-sm">
                <thead className="bg-secondary/50">
                   <tr>
@@ -509,7 +514,7 @@ export function CategoryTable({
                      </th>
                      <th
                         scope="col"
-                        className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-secondary px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                        className="sticky end-0 z-10 w-60 min-w-60 border-s border-border bg-secondary px-2 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
                         {categoriesT(COL_ACTIONS)}
                      </th>
@@ -540,7 +545,7 @@ export function CategoryTable({
                               }}
                            />
                         </td>
-                        <td className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-card group-hover:bg-secondary px-3 py-2">
+                        <td className="sticky end-0 z-10 w-60 min-w-60 border-s border-border bg-card group-hover:bg-secondary px-2 py-2">
                            <RowActions
                               node={node}
                               showReorder={showReorder}
@@ -563,7 +568,7 @@ export function CategoryTable({
          </div>
 
          {/* Mobile cards */}
-         <ul className="grid gap-2 md:hidden">
+         <ul className="grid grid-cols-1 gap-2 md:hidden">
             {rows.map(({ node, depth }) => {
                const hasChildren = node.children.length > 0
                const isExpanded = effectiveExpanded.has(node.id)
@@ -580,7 +585,7 @@ export function CategoryTable({
                return (
                   <li
                      key={node.id}
-                     className="rounded-lg border border-border bg-card p-3"
+                     className="min-w-0 rounded-lg border border-border bg-card p-3"
                   >
                      <div className="flex items-start justify-between gap-2">
                         <div
@@ -617,7 +622,7 @@ export function CategoryTable({
                                  aria-hidden="true"
                               />
                            )}
-                           <span className="truncate text-sm font-semibold">
+                           <span className="min-w-0 truncate text-sm font-semibold">
                               {node.title}
                            </span>
                            {node.isActive ? null : <InactiveBadge />}

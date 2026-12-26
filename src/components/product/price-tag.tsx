@@ -20,6 +20,12 @@ const runtimeT = createRuntimeTranslator({
    namespace: RUNTIME_MESSAGE_NAMESPACE,
 })
 
+const cardT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: 'productCard',
+})
+
 const toman = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 /**
@@ -30,6 +36,7 @@ const toman = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 export function PriceTag({
    price,
    discount = 0,
+   maxFinalPrice,
    size = STRING_SIZE_MD,
    className,
 }: Readonly<{
@@ -37,11 +44,21 @@ export function PriceTag({
    price: number
    /** Integer Toman, absolute discount (defaults to none). */
    discount?: number
+   /**
+    * Highest buyable variant final price. When it exceeds the (cheapest)
+    * final price the tag renders «از X تا Y تومان» instead of pretending
+    * every variant costs the cheapest one's price.
+    */
+   maxFinalPrice?: number
    size?: 'sm' | 'md' | 'lg'
    className?: string
 }>) {
    const breakdown = getPriceBreakdown(price, discount)
    const hasDiscount = breakdown.discount > 0
+   const hasRange =
+      typeof maxFinalPrice === 'number' &&
+      Number.isFinite(maxFinalPrice) &&
+      maxFinalPrice > breakdown.finalPrice
 
    const sizeClasses = {
       sm: { old: TEXT_2XS, final: TEXT_SM },
@@ -67,7 +84,20 @@ export function PriceTag({
                sizeClasses.final
             )}
          >
-            {toman.format(breakdown.finalPrice)}
+            {hasRange ? (
+               <>
+                  <span className="me-1 text-2xs font-medium text-muted-foreground">
+                     {cardT('priceFrom')}
+                  </span>
+                  {toman.format(breakdown.finalPrice)}
+                  <span className="mx-1 text-2xs font-medium text-muted-foreground">
+                     {cardT('priceTo')}
+                  </span>
+                  {toman.format(Math.floor(maxFinalPrice))}
+               </>
+            ) : (
+               toman.format(breakdown.finalPrice)
+            )}
             <span className="ms-1 text-2xs font-medium text-muted-foreground">
                {runtimeT('textLine53')}
             </span>

@@ -134,7 +134,7 @@ export function PaginationBar({
    const sizeHref = (size: number) => fillTemplate(sizeTemplate, { size })
 
    return (
-      <div className="flex flex-col gap-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-col gap-3 text-xs sm:flex-row sm:items-center sm:justify-between">
          <div className="flex flex-wrap items-center gap-3">
             <p className="text-muted-foreground tabular-nums">
                {commonT(SHOWING_RANGE, {
@@ -173,7 +173,7 @@ export function PaginationBar({
 
          <nav
             aria-label={commonT(PAGINATION)}
-            className="flex items-center gap-1"
+            className="flex max-w-full flex-wrap items-center gap-1"
          >
             {/* In RTL «قبلی» points right and «بعدی» points left, so each
                 arrow is the mirrored one. */}

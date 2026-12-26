@@ -151,8 +151,8 @@ export function AttributeTable({
    }
 
    return (
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
-         <div className="hidden md:block">
+      <div className="max-w-full min-w-0 overflow-hidden rounded-xl border border-border bg-card">
+         <div className="hidden max-w-full min-w-0 md:block">
             <Table>
                <TableHeader>
                   <TableRow>
@@ -175,9 +175,12 @@ export function AttributeTable({
                      }
                      return (
                         <TableRow key={attribute.id}>
-                           <TableCell>
-                              <div className="flex flex-col">
-                                 <span className="text-sm font-medium text-foreground">
+                           <TableCell className="max-w-56">
+                              <div className="flex min-w-0 flex-col">
+                                 <span
+                                    className="truncate text-sm font-medium text-foreground"
+                                    title={attribute.name}
+                                 >
                                     {attribute.name}
                                  </span>
                                  {/* The key is the immutable machine name; it is
@@ -185,7 +188,8 @@ export function AttributeTable({
                               label. */}
                                  <span
                                     dir="ltr"
-                                    className="text-2xs text-muted-foreground"
+                                    className="truncate text-2xs text-muted-foreground"
+                                    title={attribute.key}
                                  >
                                     {attribute.key}
                                  </span>
@@ -199,7 +203,7 @@ export function AttributeTable({
                               )}
                               {attribute.unit ? formatAttributeUnit() : null}
                            </TableCell>
-                           <TableCell className="text-xs text-muted-foreground">
+                           <TableCell className="max-w-40 truncate text-xs text-muted-foreground">
                               {attribute.groupName ?? t('noGroup')}
                            </TableCell>
                            <TableCell className="text-xs tabular-nums text-muted-foreground">
@@ -224,7 +228,7 @@ export function AttributeTable({
                </TableBody>
             </Table>
          </div>
-         <ul className="grid gap-2 p-2 md:hidden">
+         <ul className="grid grid-cols-1 gap-2 p-2 md:hidden">
             {data.map((attribute) => {
                const formatAdminAttributesAttributeId = () => {
                   const formatted = `/admin/attributes/${attribute.id}` as const
@@ -233,7 +237,7 @@ export function AttributeTable({
                return (
                   <li
                      key={attribute.id}
-                     className="rounded-lg border border-border bg-card p-3"
+                     className="min-w-0 rounded-lg border border-border bg-card p-3"
                   >
                      <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">

@@ -5,10 +5,11 @@ import { Carousel } from '@/components/ui/carousel'
 import { CountdownTimer } from '@/components/ui/countdown-timer'
 import { getPriceBreakdown } from '@/lib/price'
 import { productPath } from '@/lib/product-url'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import {
-   formatSoldPercentage,
    STOREFRONT_MESSAGE_NAMESPACE,
    STORE_LOCALE,
+   formatSoldPercentage,
 } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import type { AmazingOffer } from '@/types/home'
@@ -17,6 +18,8 @@ import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import Link from 'next/link'
 import type { CSSProperties } from 'react'
+
+const VARIANT_COUNT = 'variantCount' as const
 
 const faDigits = new Intl.NumberFormat(STORE_LOCALE)
 
@@ -44,6 +47,7 @@ export function AmazingOffersSection({
    className?: string
 }>) {
    const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.storefrontAssets)
+   const cardT = useTranslations(MESSAGE_NAMESPACE.productCard)
    if (offers.length === 0) return null
 
    return (
@@ -106,11 +110,14 @@ export function AmazingOffersSection({
          >
             {offers.map((offer) => {
                const breakdown = getPriceBreakdown(offer.price, offer.discount)
+               /* `bg-card`, not `bg-white`: the title and price inside use
+                  `text-foreground`, which is near-white in the dark theme —
+                  white on white, invisible. */
                return (
                   <Link
                      key={offer.id}
                      href={productPath(offer.id, offer.title)}
-                     className="flex h-full flex-col gap-2 rounded-xl bg-white p-2 transition-transform motion-safe:hover:-translate-y-0.5"
+                     className="flex h-full flex-col gap-2 rounded-xl bg-card p-2 transition-transform motion-safe:hover:-translate-y-0.5"
                   >
                      <span className="relative block aspect-square overflow-hidden rounded-lg bg-secondary">
                         {offer.image ? (
@@ -135,17 +142,25 @@ export function AmazingOffersSection({
                         {offer.isFastDelivery ? (
                            <DeliveryTag
                               isFastDelivery
-                              className="absolute bottom-1 start-1 !bg-white/90"
+                              className="absolute bottom-1 start-1"
                            />
                         ) : null}
                      </span>
                      <span className="line-clamp-2 min-h-8 text-xs font-medium leading-4 text-foreground">
                         {offer.title}
                      </span>
+                     <span className="min-h-4 text-2xs text-muted-foreground">
+                        {offer.variantCount
+                           ? cardT(VARIANT_COUNT, {
+                                count: faDigits.format(offer.variantCount),
+                             })
+                           : null}
+                     </span>
                      <span className="mt-auto flex flex-col gap-1">
                         <PriceTag
                            price={offer.price}
                            discount={offer.discount}
+                           maxFinalPrice={offer.maxFinalPrice}
                            size="sm"
                         />
                         <span className="flex items-center gap-1.5" dir="rtl">
@@ -161,7 +176,9 @@ export function AmazingOffersSection({
                                  className="block h-full w-(--sold) rounded-full bg-digikala transition-all"
                                  style={
                                     {
-                                       '--sold': formatSoldPercentage(offer.soldPercent),
+                                       '--sold': formatSoldPercentage(
+                                          offer.soldPercent
+                                       ),
                                     } as CSSProperties
                                  }
                               />

@@ -87,7 +87,10 @@ export function ExportMenu({
             cache: FETCH_CACHE_NO_STORE,
          })
          if (!response.ok) throw new Error(EXPORT_FAILED_2)
-         setTruncated(response.headers.get(X_EXPORT_TRUNCATED) === EXPORT_TRUNCATED_HEADER_VALUE)
+         setTruncated(
+            response.headers.get(X_EXPORT_TRUNCATED) ===
+               EXPORT_TRUNCATED_HEADER_VALUE
+         )
 
          const blob = await response.blob()
          const objectUrl = URL.createObjectURL(blob)
@@ -113,7 +116,7 @@ export function ExportMenu({
    }
 
    return (
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
          <DropdownMenu>
             <DropdownMenuTrigger asChild>
                <Button
@@ -121,6 +124,7 @@ export function ExportMenu({
                   variant="outline"
                   disabled={pending || count === 0}
                   aria-label={label}
+                  className="max-w-full"
                >
                   {pending ? (
                      <Loader2Icon
@@ -130,7 +134,7 @@ export function ExportMenu({
                   ) : (
                      <DownloadIcon className="me-2 size-4" aria-hidden="true" />
                   )}
-                  {label}
+                  <span className="min-w-0 truncate">{label}</span>
                </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

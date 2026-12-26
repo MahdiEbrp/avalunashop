@@ -66,7 +66,7 @@ function StatusCell({ isActive }: Readonly<{ isActive: boolean }>) {
    return (
       <span
          className={cn(
-            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-2xs font-semibold',
+            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-2xs font-semibold whitespace-nowrap',
             isActive
                ? 'bg-success/10 text-success'
                : 'bg-muted text-muted-foreground'
@@ -100,9 +100,7 @@ function ScheduleCell({ banner }: Readonly<{ banner: BannerWithIncludes }>) {
       banner.endsAt
          ? formatJalaliDate(new Date(banner.endsAt).toISOString().slice(0, 10))
          : null,
-   ]
-      .filter(Boolean)
-      .join(' ← ')
+   ].filter((date): date is string => date !== null)
    return (
       <span className="flex flex-col gap-0.5">
          <span
@@ -113,9 +111,14 @@ function ScheduleCell({ banner }: Readonly<{ banner: BannerWithIncludes }>) {
          >
             {label}
          </span>
-         {range ? (
-            <span className="text-2xs text-muted-foreground">{range}</span>
-         ) : null}
+         {range.map((date) => (
+            <span
+               key={date}
+               className="text-2xs whitespace-nowrap text-muted-foreground tabular-nums"
+            >
+               {date}
+            </span>
+         ))}
       </span>
    )
 }
@@ -130,7 +133,9 @@ function PlacementCell({ banner }: Readonly<{ banner: BannerWithIncludes }>) {
       PROMO: t('placementPromo'),
       CATEGORY: t('placementCategory'),
    }[placement]
-   return <span className="text-muted-foreground">{label}</span>
+   return (
+      <span className="whitespace-nowrap text-muted-foreground">{label}</span>
+   )
 }
 
 export function BannersTable({
@@ -262,7 +267,15 @@ export function BannersTable({
       )
    return (
       <>
-         <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
+         {/* Cards below `lg`, not `md`: eight columns — thumbnail, schedule
+            and four row actions — have a min-content width near 800px, so at
+            tablet widths the table spilled past the page («از صفحه می‌زنه
+            بیرون») even though it declared `min-w-160`. The actions cell is
+            now honestly `w-40` for four `icon-sm` buttons (it was `w-24`
+            around 172px of 40px buttons), the label and category cells
+            truncate against a max width, the schedule dates stack instead
+            of forming one wide range, and «تاریخ ثبت» waits for `xl`. */}
+         <div className="hidden max-w-full min-w-0 overflow-x-auto rounded-xl border border-border bg-card lg:block">
             <table className="w-full min-w-160 text-sm">
                <thead className="bg-secondary/50 text-start text-2xs font-semibold text-muted-foreground">
                   <tr>
@@ -275,19 +288,25 @@ export function BannersTable({
                         t('colCreatedAt'),
                         t('colSort'),
                         t('columnActions'),
-                     ].map((heading) => (
-                        <th
-                           key={heading}
-                           scope="col"
-                           className={
-                              heading === t('columnActions')
-                                 ? 'sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-secondary px-3 py-2.5 text-start'
-                                 : 'px-3 py-2.5 text-start'
-                           }
-                        >
-                           {heading}
-                        </th>
-                     ))}
+                     ].map((heading) => {
+                        let headingClass = 'px-3 py-2.5 text-start'
+                        if (heading === t('columnActions')) {
+                           headingClass =
+                              'sticky end-0 z-10 w-40 min-w-40 border-s border-border bg-secondary px-2 py-2.5 text-start'
+                        } else if (heading === t('colCreatedAt')) {
+                           headingClass =
+                              'hidden px-3 py-2.5 text-start xl:table-cell'
+                        }
+                        return (
+                           <th
+                              key={heading}
+                              scope="col"
+                              className={headingClass}
+                           >
+                              {heading}
+                           </th>
+                        )
+                     })}
                   </tr>
                </thead>
                <tbody className="divide-y divide-border">
@@ -317,8 +336,8 @@ export function BannersTable({
                               dragId === banner.id && 'opacity-50'
                            )}
                         >
-                           <td className="px-3 py-2">
-                              <div className="flex items-center gap-3">
+                           <td className="max-w-72 px-3 py-2">
+                              <div className="flex min-w-0 items-center gap-3">
                                  <GripVerticalIcon
                                     className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground"
                                     aria-label={t('dragToReorder')}
@@ -328,9 +347,12 @@ export function BannersTable({
                                     alt={banner.altText || ''}
                                     width={80}
                                     height={48}
-                                    className="h-12 w-20 shrink-0 rounded-md object-cover"
+                                    className="h-10 w-16 shrink-0 rounded-md object-cover"
                                  />
-                                 <span className="font-semibold">
+                                 <span
+                                    className="min-w-0 truncate font-semibold"
+                                    title={banner.label}
+                                 >
                                     {banner.label}
                                  </span>
                               </div>
@@ -344,25 +366,36 @@ export function BannersTable({
                            <td className="px-3 py-2">
                               <ScheduleCell banner={banner} />
                            </td>
-                           <td className="px-3 py-2 text-muted-foreground">
-                              {banner.categories
-                                 .map((category) => category.title)
-                                 .join(
-                                    runtimeT(
-                                       'categories_map_category_cateLine200'
-                                    )
-                                 ) || t('noCategory')}
+                           <td className="max-w-40 px-3 py-2 text-muted-foreground">
+                              <span
+                                 className="block truncate"
+                                 title={banner.categories
+                                    .map((category) => category.title)
+                                    .join(
+                                       runtimeT(
+                                          'categories_map_category_cateLine200'
+                                       )
+                                    )}
+                              >
+                                 {banner.categories
+                                    .map((category) => category.title)
+                                    .join(
+                                       runtimeT(
+                                          'categories_map_category_cateLine200'
+                                       )
+                                    ) || t('noCategory')}
+                              </span>
                            </td>
-                           <td className="px-3 py-2">
+                           <td className="hidden px-3 py-2 whitespace-nowrap tabular-nums xl:table-cell">
                               {format(
                                  banner.createdAt,
                                  STRING_FORMAT_BANNER_CREATED_AT
                               )}
                            </td>
-                           <td className="px-3 py-2">
+                           <td className="px-3 py-2 whitespace-nowrap tabular-nums">
                               {nf.format(banner.sortOrder)}
                            </td>
-                           <td className="sticky end-0 z-10 w-24 min-w-24 border-s border-border bg-card group-hover:bg-secondary px-3 py-2">
+                           <td className="sticky end-0 z-10 w-40 min-w-40 border-s border-border bg-card group-hover:bg-secondary px-2 py-2">
                               <Actions
                                  id={banner.id}
                                  index={index}
@@ -378,7 +411,7 @@ export function BannersTable({
                </tbody>
             </table>
          </div>
-         <ul className="grid gap-2 md:hidden">
+         <ul className="grid grid-cols-1 gap-2 lg:hidden">
             {banners.map((banner) => {
                const index = order.findIndex((item) => item.id === banner.id)
                return (
@@ -400,7 +433,7 @@ export function BannersTable({
                         void dropOn(banner.id)
                      }}
                      className={cn(
-                        'rounded-xl border border-border bg-card p-3',
+                        'min-w-0 rounded-xl border border-border bg-card p-3',
                         dragId === banner.id && 'opacity-50'
                      )}
                   >
@@ -418,17 +451,17 @@ export function BannersTable({
                         />
                         <div className="min-w-0 flex-1">
                            <div className="flex items-start justify-between gap-2">
-                              <span className="truncate text-sm font-semibold">
+                              <span className="min-w-0 truncate text-sm font-semibold">
                                  {banner.label}
                               </span>
-                              <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">
+                              <span className="shrink-0 text-2xs whitespace-nowrap tabular-nums text-muted-foreground">
                                  {format(
                                     banner.createdAt,
                                     STRING_FORMAT_BANNER_CREATED_AT
                                  )}
                               </span>
                            </div>
-                           <p className="mt-1 text-2xs text-muted-foreground">
+                           <p className="mt-1 min-w-0 text-2xs text-muted-foreground">
                               <PlacementCell banner={banner} />
                               {' · '}
                               <ScheduleCell banner={banner} />
@@ -504,10 +537,10 @@ function Actions({
       return formatted
    }
    return (
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
          <Button
             type="button"
-            size="icon"
+            size="icon-sm"
             variant="ghost"
             disabled={busy || index <= 0}
             aria-label={t('moveUp')}
@@ -520,7 +553,7 @@ function Actions({
          </Button>
          <Button
             type="button"
-            size="icon"
+            size="icon-sm"
             variant="ghost"
             disabled={busy || index < 0 || index >= count - 1}
             aria-label={t('moveDown')}
@@ -531,7 +564,7 @@ function Actions({
          >
             <ChevronDownIcon className="h-4 w-4" />
          </Button>
-         <Button asChild size="icon" variant="ghost">
+         <Button asChild size="icon-sm" variant="ghost">
             <Link
                href={formatAdminBannersLine359()}
                aria-label={common(EDIT)}
@@ -542,7 +575,7 @@ function Actions({
          </Button>
          <Button
             type="button"
-            size="icon"
+            size="icon-sm"
             variant="ghost"
             disabled={busy}
             aria-label={common(DELETE_2)}

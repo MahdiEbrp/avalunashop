@@ -83,12 +83,18 @@
       tell apart. They are now distinct. */
    --color-crimson: #d32f2f;
    --color-digikala: #ef4056;
-   --color-digikala-soft: #fbdde1;
+   /* The soft washes and their text step are theme-aware like the tone
+      triads below. As fixed light hexes they were pale-pink/cream patches in
+      the dark theme, and anything that put inherited `foreground` text on
+      them — the active search-suggestion row, the app-install bar — measured
+      1.05:1: near-white on pale pink, i.e. invisible. The fills above stay
+      fixed: they carry white text in both themes by design. */
+   --color-digikala-soft: hsl(var(--digikala-soft));
    --color-offer: #ef394e;
-   --color-surface-alt: #f5f5f5;
+   --color-surface-alt: hsl(var(--surface-alt));
    --color-warning: #f3a847;
-   --color-warning-soft: #fffbeb;
-   --color-warning-foreground: #b45309;
+   --color-warning-soft: hsl(var(--warning-soft));
+   --color-warning-foreground: hsl(var(--warning-foreground));
    --color-brand-twitter: #3ba9ee;
    --color-brand-ink: #111318;
 
@@ -353,6 +359,14 @@
       --tone-danger-text: 4 70% 32%;
       --tone-info: 212 70% 48%;
       --tone-info-text: 212 75% 32%;
+
+      /* Light values are the exact hexes these tokens used to hardcode
+         (#fbdde1, #fffbeb, #b45309, #f5f5f5), so the light theme does not
+         move; only the dark theme gains a real value. */
+      --digikala-soft: 352 79% 93%;
+      --warning-soft: 48 100% 96%;
+      --warning-foreground: 26 90% 37%;
+      --surface-alt: 0 0% 96%;
    }
 
    /* A real dark palette. It used to be a byte-for-byte copy of :root, which
@@ -413,6 +427,16 @@
       --tone-danger-text: 4 80% 78%;
       --tone-info: 212 70% 58%;
       --tone-info-text: 212 80% 80%;
+
+      /* Dark washes: the same hues at a lightness the dark surfaces can
+         carry. `foreground` on `--digikala-soft` is 13.9:1 here (was
+         1.05:1), `digikala` text on it 4.4:1, and the warning text step
+         flips light like `--tone-warning-text` — at its light value it
+         measured 3.6:1 on a dark card. */
+      --digikala-soft: 351 55% 14%;
+      --warning-soft: 38 55% 14%;
+      --warning-foreground: 36 90% 68%;
+      --surface-alt: 222 20% 14%;
    }
 
    * {

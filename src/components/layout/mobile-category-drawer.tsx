@@ -4,6 +4,7 @@ import { ContentMenu } from '@/components/content/content-menu'
 import { CategoryLabel } from '@/components/layout/category-label'
 import { Button } from '@/components/ui/button'
 import { Drawer } from '@/components/ui/drawer'
+import { ThemePicker } from '@/components/ui/theme-picker'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -115,6 +116,13 @@ export function MobileCategoryDrawer({
                className="flex flex-col"
                itemClassName="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-secondary"
             />
+
+            {/* Mobile's theme control — the header row has no room for it
+                beside search/account/cart, and without it a dark theme set
+                in the admin (same localStorage key) stranded the shopper. */}
+            <div className="mt-4 border-t border-border pt-3">
+               <ThemePicker className="px-0 pb-0" />
+            </div>
          </nav>
       </Drawer>
    )

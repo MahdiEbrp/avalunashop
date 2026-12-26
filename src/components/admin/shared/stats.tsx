@@ -40,7 +40,7 @@ const chipToneClasses: Record<NonNullable<AdminStatItem['tone']>, string> = {
  */
 export function AdminStats({ items }: Readonly<{ items: AdminStatItem[] }>) {
    return (
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <dl className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-4">
          {items.map((item) => {
             const tone = item.tone ?? DEFAULT_VARIANT
             const Icon = item.icon
@@ -48,7 +48,7 @@ export function AdminStats({ items }: Readonly<{ items: AdminStatItem[] }>) {
             return (
                <div
                   key={item.id}
-                  className="flex items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-3"
+                  className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-3"
                >
                   {Icon ? (
                      <span
@@ -61,7 +61,7 @@ export function AdminStats({ items }: Readonly<{ items: AdminStatItem[] }>) {
                      </span>
                   ) : null}
                   <span className="min-w-0 flex-1">
-                     <dt className="text-2xs leading-4 font-medium text-muted-foreground">
+                     <dt className="text-2xs leading-4 font-medium break-words text-muted-foreground">
                         {item.label}
                      </dt>
                      {/* The revenue total is a seven-digit number of تومان, and

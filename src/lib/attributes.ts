@@ -6,6 +6,7 @@ import {
    resolveEffectiveAttributes,
 } from '@/lib/effective-attributes'
 import { slugify } from '@/lib/slugify'
+import { specPresetRank } from '@/lib/spec-presets'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import hardcodeMessages from '@/message/fa.json'
 import type { TechSpecGroup, TechSpecRow } from '@/types/product'
@@ -614,10 +615,18 @@ export function buildSpecGroups(
    const sections = new Map<string, PendingSection>()
    const ungrouped: TechSpecRow[] = []
 
-   for (const entry of byDefinition.values()) {
+   /* Known presets render in catalog order (جنس before روش شستشو) whatever
+      order rows arrived in; hand-made specs keep first-seen order after. */
+   const orderedEntries = [...byDefinition.values()].toSorted(
+      (a, b) =>
+         specPresetRank(a.definition.key) - specPresetRank(b.definition.key)
+   )
+
+   for (const entry of orderedEntries) {
       const row = {
          label: entry.definition.name,
          value: entry.values.join(separator),
+         key: entry.definition.key,
       }
       const group = entry.definition.group
 

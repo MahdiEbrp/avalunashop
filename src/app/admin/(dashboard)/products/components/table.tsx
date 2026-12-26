@@ -507,7 +507,7 @@ export function ProductsTable({
          )}
          <div
             className={cn(
-               'bg-card hidden w-full overflow-x-auto rounded-lg border border-border md:block',
+               'bg-card hidden w-full max-w-full min-w-0 overflow-x-auto rounded-lg border border-border md:block',
                loading && 'opacity-60 transition-opacity'
             )}
             aria-busy={loading || undefined}
@@ -677,7 +677,7 @@ export function ProductsTable({
 
          {/* Below md the same data as cards: a horizontally scrolling table on a
              375px screen is a dead end, not a compromise. */}
-         <ul className="grid gap-2 md:hidden">
+         <ul className="grid grid-cols-1 gap-2 md:hidden">
             {data.map((item) => {
                const formatProductsTSELECTROWItemTitleLine667 =
                   `${productsT(SELECT_ROW)}: ${item.title}` as const
@@ -685,7 +685,7 @@ export function ProductsTable({
                   <li
                      key={item.id}
                      className={cn(
-                        'bg-card flex items-start gap-3 rounded-lg border border-border p-3',
+                        'bg-card flex min-w-0 items-start gap-3 rounded-lg border border-border p-3',
                         bulk.selected.has(item.id) && 'bg-secondary/40'
                      )}
                   >
@@ -701,7 +701,7 @@ export function ProductsTable({
                      )}
                      <Thumb item={item} />
                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                        <span className="line-clamp-2 text-xs font-medium">
+                        <span className="line-clamp-2 text-xs font-medium wrap-anywhere">
                            {item.title.trim() || runtimeT('messageLine565')}
                         </span>
                         <div className="flex flex-wrap items-center gap-2">

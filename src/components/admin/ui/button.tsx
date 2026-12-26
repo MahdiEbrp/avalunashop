@@ -46,7 +46,11 @@ const buttonVariants = cva(
                'bg-secondary text-secondary-foreground hover:bg-secondary/70',
             ghost: 'text-foreground hover:bg-secondary hover:text-secondary-foreground',
             link: 'text-foreground underline-offset-4 hover:underline',
-            brand: 'bg-brand text-white hover:bg-brand/90',
+            /* `text-primary-foreground`, not white: `--brand` lightens in
+               the dark theme so it survives as an accent, and white on that
+               pink is ~3.4:1. Primary-foreground is white in light and
+               near-black in dark, so it clears the fill in both. */
+            brand: 'bg-brand text-primary-foreground hover:bg-brand/90',
          },
          size: BUTTON_SIZE_CLASSES,
       },

@@ -1,3 +1,4 @@
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import {
    DISCOUNT_PERCENT_MAX,
    STOREFRONT_MESSAGE_NAMESPACE,
@@ -5,6 +6,8 @@ import {
 } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { useTranslations } from 'next-intl'
+
+const DISCOUNT_UP_TO = 'discountUpTo' as const
 
 const faDigits = new Intl.NumberFormat(STORE_LOCALE, { useGrouping: false })
 
@@ -14,12 +17,16 @@ const faDigits = new Intl.NumberFormat(STORE_LOCALE, { useGrouping: false })
  */
 export function DiscountBadge({
    percent,
+   upTo = false,
    className,
 }: Readonly<{
    percent: number
+   /** «تا ٪…» — the percent is the best variant's, not every variant's. */
+   upTo?: boolean
    className?: string
 }>) {
    const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.storefrontAssets)
+   const cardT = useTranslations(MESSAGE_NAMESPACE.productCard)
    if (!Number.isFinite(percent) || percent <= 0) return null
    const safe = Math.min(DISCOUNT_PERCENT_MAX, Math.round(percent))
 
@@ -30,6 +37,7 @@ export function DiscountBadge({
             className
          )}
       >
+         {upTo ? <span>{cardT(DISCOUNT_UP_TO)}</span> : null}
          {faDigits.format(safe)}
          {t('percentSign')}
       </span>

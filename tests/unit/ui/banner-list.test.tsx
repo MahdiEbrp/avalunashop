@@ -253,3 +253,63 @@ describe('banner table', () => {
       })
    })
 })
+
+describe('banner list small-screen containment', () => {
+   it('keeps the eight-column table for lg and up, cards below it', () => {
+      const long = {
+         ...b1,
+         label: 'عنوان بسیار طولانی بنر '.repeat(6).trim(),
+         categories: [
+            { id: 'c1', title: 'دسته‌بندی با عنوان بسیار طولانی '.repeat(4) },
+         ],
+      }
+      const { container } = render(
+         <BannersTable
+            banners={[long] as never}
+            order={order}
+            hasActiveFilters={false}
+         />
+      )
+
+      /* The table's min-content (thumbnail + schedule + four actions) is
+         far wider than a tablet, so it must not appear at `md` at all. */
+      const table = container.querySelector('table')
+      const wrapper = table?.parentElement
+      expect(wrapper).toHaveClass('hidden', 'lg:block', 'overflow-x-auto')
+      expect(wrapper).toHaveClass('max-w-full', 'min-w-0')
+      expect(wrapper).not.toHaveClass('md:block')
+
+      /* One explicit column: an implicit auto track sizes to the widest
+         card's min-content and pushes the list past the viewport. */
+      const cards = container.querySelector('ul')
+      expect(cards).toHaveClass('grid', 'grid-cols-1', 'lg:hidden')
+      expect(cards?.firstElementChild).toHaveClass('min-w-0')
+
+      /* Four icon-sm actions need 156px; the sticky cell must say so
+         instead of declaring w-24 around them. */
+      const actionsCell = table?.querySelector('tbody td:last-child')
+      expect(actionsCell).toHaveClass('w-40', 'min-w-40')
+      const actionButtons = actionsCell?.querySelectorAll('button, a')
+      expect(actionButtons).toHaveLength(4)
+      for (const button of actionButtons ?? []) {
+         expect(button).toHaveClass('h-9', 'w-9')
+      }
+
+      /* Long labels/categories truncate inside the table instead of
+         widening it. */
+      const label = table?.querySelector('tbody td span[title]')
+      expect(label).toHaveClass('min-w-0', 'truncate')
+   })
+
+   it('gives the filter search its own row on phones', () => {
+      render(<BannerFilters categories={[]} />)
+      fireEvent.click(screen.getByRole('button', { name: 'فیلتر بنرها' }))
+      const search = screen.getByLabelText('جستجوی عنوان بنر')
+      expect(search.closest('label')).toHaveClass(
+         'col-span-2',
+         'sm:col-span-1',
+         'min-w-0'
+      )
+      expect(search).toHaveClass('min-w-0')
+   })
+})

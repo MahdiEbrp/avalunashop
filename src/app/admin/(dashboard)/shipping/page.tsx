@@ -525,7 +525,7 @@ function ShippingContent() {
                />
             )}
             {!loading && visible.length > 0 && (
-               <div className="bg-card overflow-x-auto rounded-lg border border-border">
+               <div className="bg-card max-w-full min-w-0 overflow-hidden rounded-lg border border-border">
                   <div
                      aria-hidden="true"
                      className="hidden grid-cols-5 gap-3 bg-secondary/50 px-4 py-3 text-2xs font-semibold text-muted-foreground md:grid"
@@ -546,11 +546,11 @@ function ShippingContent() {
                         return (
                            <article
                               key={method.id}
-                              className="grid gap-3 p-4 transition-colors hover:bg-muted/30 md:grid-cols-5 md:items-center"
+                              className="grid grid-cols-1 gap-3 p-4 transition-colors hover:bg-muted/30 md:grid-cols-5 md:items-center"
                            >
                               <div className="min-w-0 space-y-1">
                                  <div className="flex flex-wrap items-center gap-2">
-                                    <h3 className="font-semibold">
+                                    <h3 className="min-w-0 font-semibold break-words">
                                        {method.title}
                                     </h3>
                                     <span className="rounded-full border px-2 py-0.5 text-xs">
@@ -559,14 +559,16 @@ function ShippingContent() {
                                           : t('inactive')}
                                     </span>
                                  </div>
-                                 <p className="text-xs text-muted-foreground">
+                                 <p className="text-xs break-all text-muted-foreground">
                                     {method.code}
                                     {runtimeT('textLine431')}
                                     {methodLabel(method.type)}
                                  </p>
                               </div>
-                              <p className="text-sm">{priceLabel(method)}</p>
-                              <p className="text-xs text-muted-foreground">
+                              <p className="min-w-0 text-sm break-words">
+                                 {priceLabel(method)}
+                              </p>
+                              <p className="min-w-0 text-xs break-words text-muted-foreground">
                                  {method.allowedCities.length > 0
                                     ? method.allowedCities.join(
                                          commonT(LIST_SEPARATOR)
@@ -584,7 +586,7 @@ function ShippingContent() {
                                     count: method._count?.orders ?? 0,
                                  })}
                               </p>
-                              <div className="flex flex-wrap gap-2">
+                              <div className="flex min-w-0 flex-wrap gap-2">
                                  {method.type === CARRIER_CALCULATED ? (
                                     <ButtonBase
                                        type="button"

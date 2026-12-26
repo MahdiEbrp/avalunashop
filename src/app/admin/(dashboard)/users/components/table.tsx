@@ -142,7 +142,7 @@ export function UsersTable({
       )
    return (
       <>
-         <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
+         <div className="hidden max-w-full min-w-0 overflow-x-auto rounded-xl border border-border bg-card md:block">
             <table className="w-full min-w-200 text-sm">
                <thead className="bg-secondary/50 text-2xs font-semibold text-muted-foreground">
                   <tr>
@@ -206,8 +206,13 @@ export function UsersTable({
                                  />
                               ) : null}
                            </td>
-                           <td className="px-3 py-3 font-semibold">
-                              {item.name || EMPTY_VALUE_MARKER}
+                           <td className="max-w-48 px-3 py-3 font-semibold">
+                              <span
+                                 className="block truncate"
+                                 title={item.name || undefined}
+                              >
+                                 {item.name || EMPTY_VALUE_MARKER}
+                              </span>
                            </td>
                            <td className="px-3 py-3">
                               <Badge
@@ -219,13 +224,18 @@ export function UsersTable({
                            <td className="px-3 py-3">
                               <StatusCell item={item} />
                            </td>
-                           <td className="px-3 py-3">
-                              {item.email || EMPTY_VALUE_MARKER}
+                           <td className="max-w-56 px-3 py-3">
+                              <span
+                                 className="block truncate"
+                                 title={item.email || undefined}
+                              >
+                                 {item.email || EMPTY_VALUE_MARKER}
+                              </span>
                            </td>
-                           <td className="px-3 py-3">
+                           <td className="px-3 py-3 whitespace-nowrap tabular-nums">
                               {item.phone || EMPTY_VALUE_MARKER}
                            </td>
-                           <td className="px-3 py-3 tabular-nums text-muted-foreground">
+                           <td className="px-3 py-3 whitespace-nowrap tabular-nums text-muted-foreground">
                               {dateFormatter.format(item.createdAt)}
                            </td>
                            <td className="px-3 py-3">
@@ -245,7 +255,7 @@ export function UsersTable({
                </tbody>
             </table>
          </div>
-         <div className="space-y-3 md:hidden">
+         <div className="min-w-0 space-y-3 md:hidden">
             {data.map((item) => {
                const formatItemTypeItemIdLine230 = () => {
                   const formatted = `${item.type}:${item.id}` as const
@@ -254,10 +264,10 @@ export function UsersTable({
                return (
                   <article
                      key={formatItemTypeItemIdLine230()}
-                     className="space-y-2 rounded-xl border border-border bg-card p-4"
+                     className="min-w-0 space-y-2 rounded-xl border border-border bg-card p-4"
                   >
                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-semibold">
+                        <h3 className="min-w-0 flex-1 truncate font-semibold">
                            {item.name || EMPTY_VALUE_MARKER}
                         </h3>
                         {canBeChanged(item.actions) ? (
@@ -276,7 +286,7 @@ export function UsersTable({
                            {t(item.type)}
                         </Badge>
                      </div>
-                     <p className="text-sm text-muted-foreground">
+                     <p className="text-sm break-all text-muted-foreground">
                         {item.email || EMPTY_VALUE_MARKER}
                         {runtimeT('textLine234')}
                         {item.phone || EMPTY_VALUE_MARKER}

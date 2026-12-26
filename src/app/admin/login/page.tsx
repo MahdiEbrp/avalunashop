@@ -1,4 +1,5 @@
 import { LoginBrandPanel } from '@/components/admin/login-brand-panel'
+import { ThemePicker } from '@/components/ui/theme-picker'
 import config from '@/config/site'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
@@ -54,6 +55,9 @@ export default function AuthenticationPage() {
                   </p>
                </div>
                <UserAuthForm />
+               {/* Sign-in sits outside the dashboard shell, so without this
+                   the theme could not be changed until after login. */}
+               <ThemePicker className="mx-auto mt-6 max-w-64 px-0 pb-0" />
                <p className="text-muted-foreground mt-6 text-center text-xs">
                   {authT(CONTRACT_PRIVACYPREFIX)}{' '}
                   <Link

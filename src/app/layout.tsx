@@ -34,6 +34,18 @@ const siteT = createTranslator({
    namespace: SITE,
 })
 
+/* Browser chrome follows the same two grounds as `--background`
+   (220 33% 97% / 222 25% 6% in globals.css). Without this the mobile URL bar
+   stayed white over a dark page. It keys off the OS preference, so a forced
+   in-app theme opposite to the OS keeps the OS chrome colour — the page
+   itself is what next-themes controls. */
+export const viewport = {
+   themeColor: [
+      { media: '(prefers-color-scheme: light)', color: '#f5f7fa' },
+      { media: '(prefers-color-scheme: dark)', color: '#0b0e13' },
+   ],
+}
+
 export const metadata = {
    title: {
       default: siteT(TITLE_DEFAULT),
@@ -67,10 +79,20 @@ export default function RootLayout({
          </head>
          <body className={formatBalooVariableFontSansAntialiased}>
             <NextIntlClientProvider locale="fa" messages={messages}>
+               {/* `enableSystem` must stay on: the picker offers «سیستم»,
+                   and with it off next-themes resolves that choice to a
+                   literal `system` class — no dark, no light, always the
+                   light tokens while the menu claimed otherwise. The
+                   default is `system` so a first visit follows the OS;
+                   an explicit روشن/تیره choice persists in localStorage
+                   (`theme`) and wins over the OS from then on. The
+                   pre-paint script next-themes injects plus
+                   `suppressHydrationWarning` on <html> is the FOUC guard. */}
                <ThemeProvider
                   attribute="class"
-                  defaultTheme="light"
-                  enableSystem={false}
+                  defaultTheme="system"
+                  enableSystem
+                  disableTransitionOnChange
                >
                   <ToastProvider />
                   <ModalProvider />

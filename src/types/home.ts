@@ -66,6 +66,10 @@ export interface AmazingOffer {
    soldCount: number
    /** 0–100: `soldCount / (soldCount + stock)`, rounded. */
    soldPercent: number
+   /** Variant rows behind the tile; absent/0 for variant-less products. */
+   variantCount?: number
+   /** Highest buyable variant final price, when it exceeds the tile price. */
+   maxFinalPrice?: number
 }
 
 /** The Amazing Offers gradient card, countdown included. */

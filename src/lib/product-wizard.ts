@@ -77,6 +77,8 @@ export interface StoredVariantRow {
 export interface AdminAttributeDefinition {
    id: string
    name: string
+   /** Stable machine key; spec presets and PDP icons key on it. */
+   key?: string
    type: AttributeTypeName
    unit: string | null
    isFilterable: boolean

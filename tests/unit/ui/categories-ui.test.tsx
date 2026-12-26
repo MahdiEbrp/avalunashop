@@ -1078,3 +1078,32 @@ it('lets an existing category choose another parent directly from quick edit', a
       parentId: 'r2',
    })
 })
+
+describe('CategoryTable small-screen containment', () => {
+   it('sizes the sticky actions cell for six buttons and wraps them in cards', () => {
+      const { container } = render(
+         <CategoryTable
+            tree={twoRoots()}
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={vi.fn()}
+         />
+      )
+
+      /* Six 40px buttons in a declared w-24 cell forced the table (and,
+         shrink-0, the mobile card) past small viewports. */
+      const actionsCell = container.querySelector('tbody td:last-child')
+      expect(actionsCell).toHaveClass('w-60', 'min-w-60')
+      const actions = actionsCell?.firstElementChild
+      expect(actions).toHaveClass('flex', 'flex-wrap')
+      expect(actions).not.toHaveClass('shrink-0')
+      for (const button of actions?.querySelectorAll('button, a') ?? []) {
+         expect(button).toHaveClass('h-9', 'w-9')
+      }
+
+      const cards = container.querySelector('ul')
+      expect(cards).toHaveClass('grid', 'grid-cols-1', 'md:hidden')
+      expect(cards?.firstElementChild).toHaveClass('min-w-0')
+   })
+})

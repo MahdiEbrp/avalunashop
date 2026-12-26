@@ -89,6 +89,16 @@ const QA_TITLE = 'qaTitle' as const
 const QA_EMPTY_TITLE = 'qaEmptyTitle' as const
 const QA_EMPTY_DESCRIPTION = 'qaEmptyDescription' as const
 const QA_ASK = 'qaAsk' as const
+/* Filled preset specs promoted into the key-specs grid, in this order. */
+const SPEC_HIGHLIGHT_KEYS = [
+   'material',
+   'leg_type',
+   'season',
+   'thickness',
+   'foot_size',
+   'authenticity',
+] as const
+const MAX_SPEC_HIGHLIGHTS = 3
 
 const RUNTIME_MESSAGE_NAMESPACE =
    'hardcodeMigration.app_store_routes_products_productId_product_page' as const
@@ -304,6 +314,19 @@ export default async function Product({
       booleanLabels: [pdpT(SPECS_YES), pdpT(SPECS_NO)],
       multiSeparator: pdpT(SPECS_MULTI_SEPARATOR),
    })
+   /* Only filled specs exist in attributeGroups, so highlights can never
+      advertise a spec the admin left blank. */
+   const specHighlights = SPEC_HIGHLIGHT_KEYS.flatMap((key) =>
+      attributeGroups.flatMap((group) =>
+         group.rows.filter((row) => row.key === key)
+      )
+   )
+      .slice(0, MAX_SPEC_HIGHLIGHTS)
+      .map((row) => ({
+         key: row.key ?? row.label,
+         label: row.label,
+         value: row.value,
+      }))
    const extraSpecs = legacySpecsFor(
       product.id,
       product.metadata,
@@ -409,6 +432,7 @@ export default async function Product({
                               ? pdpT(TECH_FAST_DELIVERY)
                               : pdpT(TECH_STANDARD_DELIVERY),
                         },
+                        ...specHighlights,
                      ]}
                   />
 
