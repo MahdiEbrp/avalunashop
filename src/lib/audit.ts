@@ -223,6 +223,12 @@ const AUDITABLE_PRODUCT_FIELDS = [
       whenever one side of the comparison was a partial select. */
    'title',
    'description',
+   /* Slug/SEO move the public URL and search snippet, so they are exactly
+      the kind of change the trail exists to explain. The PATCH route's
+      `existing` select must carry them too, or every save diffs null→value. */
+   'slug',
+   'seoTitle',
+   'seoDescription',
    'price',
    'discount',
    'stock',

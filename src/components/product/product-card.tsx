@@ -60,7 +60,7 @@ export function ProductCard({
          )}
       >
          <Link
-            href={productPath(product.id, product.title)}
+            href={productPath(product.id, product.title, product.slug)}
             className="relative block aspect-square overflow-hidden bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={product.title}
          >
@@ -108,7 +108,7 @@ export function ProductCard({
                </Link>
             ) : null}
             <Link
-               href={productPath(product.id, product.title)}
+               href={productPath(product.id, product.title, product.slug)}
                className="line-clamp-2 min-h-10 text-xs font-medium leading-5 text-card-foreground transition-colors hover:text-digikala md:text-sm"
             >
                {product.title}

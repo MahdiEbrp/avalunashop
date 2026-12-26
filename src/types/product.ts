@@ -53,6 +53,8 @@ export interface RatingSummary {
 export interface ProductSummary {
    id: string
    title: string
+   /** Stored canonical slug; null/absent derives the segment from `title`. */
+   slug?: string | null
    description?: string | null
    brand: ProductBrand | null
    categories: ProductCategory[]

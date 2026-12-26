@@ -9,8 +9,6 @@ import {
    FormLabel,
    FormMessage,
 } from '@/components/admin/ui/form'
-import { Input } from '@/components/admin/ui/input'
-import { parseNumberInput } from '@/lib/attribute-inputs'
 import { getPriceBreakdown } from '@/lib/price'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { formatter } from '@/lib/utils'
@@ -18,6 +16,8 @@ import { useTranslations } from 'next-intl'
 import type { UseFormReturn } from 'react-hook-form'
 
 import type { ProductFormValues } from '../wizard-schema'
+import { PersianNumberInput } from './persian-number-input'
+import { RequiredLabel } from './required-mark'
 
 const CONTRACT_PRICE = 'price' as const
 const CONTRACT_DISCOUNT = 'discount' as const
@@ -43,22 +43,18 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
                name="price"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>{t('priceLabel')}</FormLabel>
+                     <RequiredLabel>{t('priceLabel')}</RequiredLabel>
                      <FormControl>
-                        <Input
-                           /* Text, not `type="number"`: the number box throws
-                              away Persian digits, so «۲۵۰۰۰۰» typed on a
-                              Persian layout left the field empty. */
-                           inputMode="decimal"
-                           dir="ltr"
+                        <PersianNumberInput
                            disabled={disabled}
                            placeholder={t('pricePlaceholder')}
-                           {...field}
-                           value={field.value ?? ''}
-                           onChange={(event) => {
-                              field.onChange(
-                                 parseNumberInput(event.target.value) ?? 0
-                              )
+                           aria-required="true"
+                           name={field.name}
+                           ref={field.ref}
+                           onBlur={field.onBlur}
+                           value={field.value}
+                           onValueChange={(value) => {
+                              field.onChange(value ?? 0)
                            }}
                         />
                      </FormControl>
@@ -73,20 +69,15 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
                   <FormItem>
                      <FormLabel>{t('discountLabel')}</FormLabel>
                      <FormControl>
-                        <Input
-                           /* Text, not `type="number"`: the number box throws
-                              away Persian digits, so «۲۵۰۰۰۰» typed on a
-                              Persian layout left the field empty. */
-                           inputMode="decimal"
-                           dir="ltr"
+                        <PersianNumberInput
                            disabled={disabled}
                            placeholder={t('zeroPlaceholder')}
-                           {...field}
-                           value={field.value ?? ''}
-                           onChange={(event) => {
-                              field.onChange(
-                                 parseNumberInput(event.target.value) ?? 0
-                              )
+                           name={field.name}
+                           ref={field.ref}
+                           onBlur={field.onBlur}
+                           value={field.value}
+                           onValueChange={(value) => {
+                              field.onChange(value ?? 0)
                            }}
                         />
                      </FormControl>
@@ -101,20 +92,15 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
                   <FormItem>
                      <FormLabel>{t('stockLabel')}</FormLabel>
                      <FormControl>
-                        <Input
-                           /* Text, not `type="number"`: the number box throws
-                              away Persian digits, so «۲۵۰۰۰۰» typed on a
-                              Persian layout left the field empty. */
-                           inputMode="decimal"
-                           dir="ltr"
+                        <PersianNumberInput
                            disabled={disabled}
                            placeholder={t('stockPlaceholder')}
-                           {...field}
-                           value={field.value ?? ''}
-                           onChange={(event) => {
-                              field.onChange(
-                                 parseNumberInput(event.target.value) ?? 0
-                              )
+                           name={field.name}
+                           ref={field.ref}
+                           onBlur={field.onBlur}
+                           value={field.value}
+                           onValueChange={(value) => {
+                              field.onChange(value ?? 0)
                            }}
                         />
                      </FormControl>

@@ -391,6 +391,15 @@ model Product {
   id          String   @id @default(cuid())
   title       String
   description String?
+  /// Canonical URL segment (`/product/<id>/<slug>`). Nullable: rows that
+  /// predate the column keep the title-derived slug until their next save,
+  /// and a unique index permits any number of NULLs. The index itself ships
+  /// in `prisma/sql/2026-12-26-product-slug-seo.sql` — see AGENTS.md on why a
+  /// schema-only constraint is a claim, not a guarantee.
+  slug           String? @unique
+  /// Search-result overrides; null falls back to `title` / `description`.
+  seoTitle       String?
+  seoDescription String?
   images      String[]
   keywords    String[]
   videoUrl String?

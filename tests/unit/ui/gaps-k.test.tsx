@@ -191,7 +191,7 @@ describe('admin product form image list', () => {
 
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
-      await user().type(screen.getByPlaceholderText('۲۵۰۰۰۰'), '100')
+      await user().type(screen.getByPlaceholderText('۲۵۰٬۰۰۰'), '100')
 
       const stock = screen.getByPlaceholderText('۱۰')
       await user().clear(stock)

@@ -1,4 +1,5 @@
 import {
+   categorySpecTitles,
    deepestCategoryIds,
    normalizeProductCategoryIds,
 } from '@/lib/product-category-assignment'
@@ -58,5 +59,50 @@ it('skips hierarchy reads for a single assignment and loads intermediate ancesto
    ).toEqual(['samsung'])
    expect(prismaMock.category.findMany).toHaveBeenCalledWith({
       select: { id: true, parentId: true },
+   })
+})
+
+describe('categorySpecTitles', () => {
+   const tree = [
+      { id: 'socks', title: 'جوراب', parentId: null },
+      { id: 'women-socks', title: 'جوراب زنانه', parentId: 'socks' },
+      { id: 'sport', title: 'ورزشی', parentId: null },
+      { id: 'sport-socks', title: 'جوراب ورزشی', parentId: 'sport' },
+   ]
+
+   it('shows every selected category, ancestors included, root first', () => {
+      // Storage kept only the deepest ticked category; specs must still
+      // show the ancestor the admin selected alongside it.
+      expect(
+         categorySpecTitles([{ id: 'women-socks', title: 'جوراب زنانه' }], tree)
+      ).toEqual(['جوراب', 'جوراب زنانه'])
+   })
+
+   it('keeps independent branches and de-duplicates shared ancestors', () => {
+      expect(
+         categorySpecTitles(
+            [
+               { id: 'women-socks', title: 'جوراب زنانه' },
+               { id: 'sport-socks', title: 'جوراب ورزشی' },
+               { id: 'women-socks', title: 'جوراب زنانه' },
+            ],
+            tree
+         )
+      ).toEqual(['جوراب', 'جوراب زنانه', 'ورزشی', 'جوراب ورزشی'])
+   })
+
+   it('survives unknown ids and cyclic ancestry', () => {
+      expect(
+         categorySpecTitles([{ id: 'gone', title: 'حذف‌شده' }], tree)
+      ).toEqual(['حذف‌شده'])
+      const corrupt = [
+         { id: 'a', title: 'الف', parentId: 'b' },
+         { id: 'b', title: 'ب', parentId: 'a' },
+      ]
+      expect(categorySpecTitles([{ id: 'a', title: 'الف' }], corrupt)).toEqual([
+         'ب',
+         'الف',
+      ])
+      expect(categorySpecTitles([], tree)).toEqual([])
    })
 })

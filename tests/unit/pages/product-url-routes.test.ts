@@ -102,3 +102,26 @@ it('preserves multi-value query parameters when repairing a stale canonical slug
    })).rejects.toMatchObject({ url: productPath('p1', 'کفش ورزشی') + '?variant_id=v2&tag=one&tag=two' })
    expect(ProductPage).not.toHaveBeenCalled()
 })
+
+it('serves the stored slug and redirects the old title slug to it', async () => {
+   prismaMock.product.findFirst.mockResolvedValue({
+      title: 'کفش ورزشی',
+      slug: 'shoe-special',
+   })
+   expect(
+      await CanonicalProductPage({
+         params: Promise.resolve({ productId: 'p1', slug: ['shoe-special'] }),
+      })
+   ).toBe('product-content')
+
+   /* Existing /product/<id>/<title-slug> URLs keep working: they permanent-
+      redirect to the stored slug instead of 404ing or duplicating content. */
+   await expect(
+      CanonicalProductPage({
+         params: Promise.resolve({ productId: 'p1', slug: ['کفش-ورزشی'] }),
+      })
+   ).rejects.toMatchObject({ url: '/product/p1/shoe-special' })
+   await expect(
+      LegacyProductPage({ params: Promise.resolve({ productId: 'p1' }) })
+   ).rejects.toMatchObject({ url: '/product/p1/shoe-special' })
+})

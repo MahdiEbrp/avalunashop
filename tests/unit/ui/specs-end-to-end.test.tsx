@@ -152,7 +152,7 @@ describe('the specs path, end to end', () => {
       }
 
       /* A product without a price cannot move past pricing. */
-      const price = screen.getByPlaceholderText('۲۵۰۰۰۰')
+      const price = screen.getByPlaceholderText('۲۵۰٬۰۰۰')
       await user().clear(price)
       await user().type(price, '250000')
       await user().click(
@@ -223,7 +223,7 @@ describe('the specs path, end to end', () => {
          )
       }
 
-      const price = screen.getByPlaceholderText('۲۵۰۰۰۰')
+      const price = screen.getByPlaceholderText('۲۵۰٬۰۰۰')
       await user.clear(price)
       await user.type(price, '250000')
       await user.click(

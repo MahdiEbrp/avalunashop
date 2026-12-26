@@ -23,12 +23,12 @@ export default async function CanonicalProductPage({
    const { productId, slug } = await params
    const product = await prisma.product.findFirst({
       where: { id: productId, status: PUBLISHED_STATUS },
-      select: { title: true },
+      select: { title: true, slug: true },
    })
    if (!product) notFound()
-   if (!isCanonicalProductSlug(slug, product.title)) {
+   if (!isCanonicalProductSlug(slug, product.title, product.slug)) {
       permanentRedirect(
-         productPath(productId, product.title) +
+         productPath(productId, product.title, product.slug) +
             productQuery((await searchParams) ?? {})
       )
    }

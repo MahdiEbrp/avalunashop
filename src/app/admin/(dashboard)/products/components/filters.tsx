@@ -8,7 +8,7 @@ import {
    PopoverContent,
    PopoverTrigger,
 } from '@/components/ui/popover'
-import { cn } from '@/lib/utils'
+import { cn, formatter } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import {
    CheckIcon,
@@ -183,7 +183,10 @@ export function ProductsFilters({
          category: category === ALL ? undefined : category,
          brand: brand === ALL ? undefined : brand,
          availability: availability === ALL ? undefined : availability,
-         discount: searchParams.get(DISCOUNT) === DISCOUNT_ENABLED_QUERY_VALUE ? DISCOUNT_ENABLED_QUERY_VALUE : undefined,
+         discount:
+            searchParams.get(DISCOUNT) === DISCOUNT_ENABLED_QUERY_VALUE
+               ? DISCOUNT_ENABLED_QUERY_VALUE
+               : undefined,
          stock: stock === ALL ? undefined : stock,
       }),
       [availability, brand, category, searchParams, stock, urlQuery]
@@ -341,7 +344,7 @@ export function ProductsFilters({
                      {productsT(FILTERS)}
                      {chips.length > 0 ? (
                         <span className="bg-primary text-primary-foreground grid size-5 place-items-center rounded-full text-xs tabular-nums">
-                           {chips.length}
+                           {formatter.number(chips.length)}
                         </span>
                      ) : null}
                   </Button>
@@ -425,7 +428,10 @@ export function ProductsFilters({
                         value={current.discount ? DISCOUNTED : ALL}
                         onChange={(value) => {
                            push({
-                              discount: value === ALL ? undefined : DISCOUNT_ENABLED_QUERY_VALUE,
+                              discount:
+                                 value === ALL
+                                    ? undefined
+                                    : DISCOUNT_ENABLED_QUERY_VALUE,
                            })
                         }}
                         options={[

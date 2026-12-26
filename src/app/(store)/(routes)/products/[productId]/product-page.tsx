@@ -21,13 +21,13 @@ import {
 import { WishlistHeart } from '@/components/product/wishlist-heart'
 import { buildSpecGroups } from '@/lib/attributes'
 import prisma from '@/lib/prisma'
-import { productPath } from '@/lib/product-url'
+import { categorySpecTitles } from '@/lib/product-category-assignment'
+import { buildProductMetadata } from '@/lib/product-seo'
 import { getRatingSummaries } from '@/lib/ratings'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
-import { absoluteUrl } from '@/lib/site-url'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { variantTitleOf } from '@/lib/variants'
 import hardcodeMessages from '@/message/fa.json'
@@ -40,7 +40,6 @@ import { DescriptionDisclosure } from './components/description-disclosure'
 import { ProductExtras } from './components/product-extras'
 
 const PUBLISHED_2 = 'PUBLISHED' as const
-const WEBSITE = 'website' as const
 const IF_ENTRIES_LENGTH_BREAK_12 = 12
 const SORT_ASCENDING = 'asc' as const
 const SPECS_OTHER_GROUP = 'specsOtherGroup' as const
@@ -115,6 +114,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       select: {
          title: true,
          description: true,
+         slug: true,
+         seoTitle: true,
+         seoDescription: true,
          keywords: true,
          images: true,
       },
@@ -122,21 +124,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
    if (!product) return { title: t('notFoundTitle') }
 
-   return {
-      title: product.title,
-      description: product.description,
-      keywords: product.keywords,
-      alternates: {
-         canonical: absoluteUrl(productPath(productId, product.title)),
-      },
-      openGraph: {
-         url: absoluteUrl(productPath(productId, product.title)),
-         title: product.title,
-         description: product.description ?? undefined,
-         images: product.images,
-         type: WEBSITE,
-      },
-   }
+   /* SEO overrides win over title/description; the canonical carries the
+      stored slug (title-derived until one is stored). */
+   return buildProductMetadata({ id: productId, ...product })
 }
 
 const faDigits = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
@@ -248,6 +238,18 @@ export default async function Product({
    const ratingSummaries = await getRatingSummaries([product.id])
    const rating = ratingSummaries.get(product.id) ?? null
    const primaryCategory = product.categories[0]
+   /* Specs list every category the admin selected, ancestors included:
+      storage keeps only the deepest per branch, so the stored rows alone
+      under-report what was ticked. The full tree resolves the paths. */
+   const specCategoryTitles =
+      product.categories.length > 0
+         ? categorySpecTitles(
+              product.categories,
+              await prisma.category.findMany({
+                 select: { id: true, title: true, parentId: true },
+              })
+           )
+         : []
 
    /* Variant products swap the static buy box for the picker-driven purchase
       unit; the axes and rows below are its serialisable props. */
@@ -485,17 +487,15 @@ export default async function Product({
                                 },
                              ]
                            : []),
-                        ...(product.categories.length > 0
+                        ...(specCategoryTitles.length > 0
                            ? [
                                 {
                                    label: pdpT(TECH_CATEGORY),
-                                   value: product.categories
-                                      .map((category) => category.title)
-                                      .join(
-                                         runtimeT(
-                                            'categories_map_category_cateLine415'
-                                         )
-                                      ),
+                                   value: specCategoryTitles.join(
+                                      runtimeT(
+                                         'categories_map_category_cateLine415'
+                                      )
+                                   ),
                                 },
                              ]
                            : []),

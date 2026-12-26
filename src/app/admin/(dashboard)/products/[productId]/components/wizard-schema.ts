@@ -1,29 +1,64 @@
 import { MAX_TOMAN } from '@/lib/money'
-import { productDetailFields, validPackagedWeight } from '@/lib/product-details'
+import { validPackagedWeight } from '@/lib/product-details'
+import { productSeoFields } from '@/lib/product-seo'
+import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import { isSafeVideoUrl } from '@/lib/video-media'
 import hardcodeMessages from '@/message/fa.json'
 import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import * as z from 'zod'
 
-const TITLE_Z_STRING_TRIM_MIN_M_120 = 120
-const DESCRIPTION_Z_STRING_MAX__5000 = 5000
-const HTTP_BAD_REQUEST_STATUS = 400
-const IMAGES_Z_STRING_ARRAY_MAX_20 = 20
-const STOCK_Z_COERCE_NUMBER_INT_1000000 = 1_000_000
-const TEXT_Z_STRING_MAX_OPTIONA_2000 = 2000
-const DATE_Z_STRING_MAX_OPTIONA_40 = 40
+const TITLE_MAX_LENGTH = 120
+const DESCRIPTION_MAX_LENGTH = 5000
+const KEYWORDS_MAX_LENGTH = 400
+const IMAGES_MAX_COUNT = 20
+const CATEGORIES_MAX_COUNT = 20
+const STOCK_MAX = 1_000_000
+const ATTRIBUTE_TEXT_MAX_LENGTH = 2000
+const ATTRIBUTE_DATE_MAX_LENGTH = 40
+const VIDEO_URL_MAX_LENGTH = 2048
+const WEIGHT_MAX_GRAMS = 1_000_000
+const PREPARATION_MAX_DAYS = 365
 const PACKAGED_WEIGHT_GRAMS = 'packagedWeightGrams' as const
-const DISCOUNT_EXCEEDS_PRICE = 'discountExceedsPrice' as const
 const DISCOUNT = 'discount' as const
 const COMMA_SEPARATOR = ',' as const
+const ADMIN_PRODUCTS = 'adminProducts' as const
 
-const RUNTIME_MESSAGE_NAMESPACE =
-   'hardcodeMigration.app_admin_dashboard_products_productId_components_wizard_schema' as const
-const runtimeT = createRuntimeTranslator({
+/* Every message the wizard can surface is Persian and names the fix, never a
+   raw zod default or an internal code. The schema is built once at module
+   load, so the translator is the runtime one over the same fa.json the
+   components read. */
+const t = createRuntimeTranslator({
    locale: PERSIAN_SEGMENTER_LOCALE,
    messages: hardcodeMessages,
-   namespace: RUNTIME_MESSAGE_NAMESPACE,
+   namespace: ADMIN_PRODUCTS,
 })
+const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
+const packagedWeightT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace:
+      'hardcodeMigration.app_admin_dashboard_products_productId_components_wizard_schema',
+})
+
+const titleRequired = t('validationTitleRequired')
+const descriptionTooLong = t('validationDescriptionTooLong', {
+   max: nf.format(DESCRIPTION_MAX_LENGTH),
+})
+const keywordsTooLong = t('validationKeywordsTooLong', {
+   max: nf.format(KEYWORDS_MAX_LENGTH),
+})
+const imagesTooMany = t('validationImagesTooMany', {
+   max: nf.format(IMAGES_MAX_COUNT),
+})
+const categoryRequired = t('validationCategoryRequired')
+const brandRequired = t('validationBrandRequired')
+const attributeTooLong = t('validationAttributeTooLong', {
+   max: nf.format(ATTRIBUTE_TEXT_MAX_LENGTH),
+})
+const genericInvalid = t('validationGeneric')
+const genericString = z.string({ error: genericInvalid })
+const genericBoolean = z.boolean({ error: genericInvalid })
 
 /* Draft shapes for the specs & variants step. They mirror the types in
    `@/lib/product-wizard` / `@/lib/variants`; the zod schemas below are the
@@ -36,10 +71,10 @@ export const wizardSteps = [
    'pricing',
    'organization',
    'specs',
-   /* «تنوع‌ها» is its own step: the spec fields describe the product, the
-      variant axes decide how many SKUs exist and what each one costs. Mixing
-      them in one scroll made it easy to add an axis after filling prices and
-      silently regenerate the matrix. */
+   /* The variants step is separate: the spec fields describe the product,
+      the variant axes decide how many SKUs exist and what each one costs.
+      Mixing them in one scroll made it easy to add an axis after filling
+      prices and silently regenerate the matrix. */
    'variants',
    'review',
 ] as const
@@ -47,82 +82,180 @@ export type WizardStep = (typeof wizardSteps)[number]
 
 export const formSchema = z
    .object({
-      ...productDetailFields,
-      title: z.string().trim().min(1).max(TITLE_Z_STRING_TRIM_MIN_M_120),
+      ...productSeoFields,
+      /* The detail fields mirror `productDetailFields` in
+         `@/lib/product-details` (same limits, same video rule) but carry
+         Persian messages: the shared copy also serves the API, whose error
+         payloads are codes, while these strings land under the inputs. */
+      videoUrl: z
+         .string({ error: t('validationVideo') })
+         .trim()
+         .max(VIDEO_URL_MAX_LENGTH, t('validationVideo'))
+         .refine(isSafeVideoUrl, t('validationVideo'))
+         .nullable()
+         .optional(),
+      weightGrams: z
+         .number({ error: t('validationWeight') })
+         .int(t('validationWeight'))
+         .min(1, t('validationWeight'))
+         .max(WEIGHT_MAX_GRAMS, t('validationWeightTooLarge'))
+         .nullable()
+         .optional(),
+      packagedWeightGrams: z
+         .number({ error: t('validationWeight') })
+         .int(t('validationWeight'))
+         .min(1, t('validationWeight'))
+         .max(WEIGHT_MAX_GRAMS, t('validationWeightTooLarge'))
+         .nullable()
+         .optional(),
+      preparationDays: z
+         .number({ error: t('validationPreparation') })
+         .int(t('validationPreparation'))
+         .min(0, t('validationPreparation'))
+         .max(
+            PREPARATION_MAX_DAYS,
+            t('validationPreparationTooLarge', {
+               max: nf.format(PREPARATION_MAX_DAYS),
+            })
+         )
+         .nullable()
+         .optional(),
+      title: z
+         .string({ error: titleRequired })
+         .trim()
+         .min(1, titleRequired)
+         .max(
+            TITLE_MAX_LENGTH,
+            t('validationTitleTooLong', { max: nf.format(TITLE_MAX_LENGTH) })
+         ),
       description: z
-         .string()
-         .max(DESCRIPTION_Z_STRING_MAX__5000)
+         .string({ error: descriptionTooLong })
+         .max(DESCRIPTION_MAX_LENGTH, descriptionTooLong)
          .nullable()
          .optional(),
       /* Comma separated in the UI, split before submission. */
-      keywords: z.string().max(HTTP_BAD_REQUEST_STATUS).optional(),
-      images: z.string().array().max(IMAGES_Z_STRING_ARRAY_MAX_20),
-      price: z.coerce.number().int().min(1).max(MAX_TOMAN),
-      discount: z.coerce.number().int().min(0).max(MAX_TOMAN),
+      keywords: z
+         .string({ error: keywordsTooLong })
+         .max(KEYWORDS_MAX_LENGTH, keywordsTooLong)
+         .optional(),
+      images: z
+         .array(z.string({ error: imagesTooMany }), { error: imagesTooMany })
+         .max(IMAGES_MAX_COUNT, imagesTooMany),
+      price: z.coerce
+         .number({ error: t('validationPrice') })
+         .int(t('validationPrice'))
+         .min(1, t('validationPrice'))
+         .max(MAX_TOMAN, t('validationPriceTooLarge')),
+      discount: z.coerce
+         .number({ error: t('validationDiscount') })
+         .int(t('validationDiscount'))
+         .min(0, t('validationDiscount'))
+         .max(MAX_TOMAN, t('validationDiscountTooLarge')),
       stock: z.coerce
-         .number()
-         .int()
-         .min(0)
-         .max(STOCK_Z_COERCE_NUMBER_INT_1000000),
+         .number({ error: t('validationStock') })
+         .int(t('validationStock'))
+         .min(0, t('validationStock'))
+         .max(
+            STOCK_MAX,
+            t('validationStockTooLarge', { max: nf.format(STOCK_MAX) })
+         ),
       categoryIds: z
-         .array(z.string().min(1))
-         .min(1)
-         .max(IMAGES_Z_STRING_ARRAY_MAX_20),
-      brandId: z.string().min(1),
-      isFeatured: z.boolean().default(false).optional(),
-      isFastDelivery: z.boolean().default(false).optional(),
-      isPhysical: z.boolean().default(true).optional(),
+         .array(
+            z.string({ error: categoryRequired }).min(1, categoryRequired),
+            { error: categoryRequired }
+         )
+         .min(1, categoryRequired)
+         .max(
+            CATEGORIES_MAX_COUNT,
+            t('validationCategoriesTooMany', {
+               max: nf.format(CATEGORIES_MAX_COUNT),
+            })
+         ),
+      brandId: z.string({ error: brandRequired }).min(1, brandRequired),
+      isFeatured: genericBoolean.default(false).optional(),
+      isFastDelivery: genericBoolean.default(false).optional(),
+      isPhysical: genericBoolean.default(true).optional(),
       /* Specs & variants — all optional: a product without attributes or
          variants is perfectly valid, the step just has nothing to show. */
       attributes: z
          .array(
             z.object({
-               definitionId: z.string().min(1),
-               text: z.string().max(TEXT_Z_STRING_MAX_OPTIONA_2000).optional(),
-               number: z.number().optional(),
-               boolean: z.boolean().optional(),
-               date: z.string().max(DATE_Z_STRING_MAX_OPTIONA_40).optional(),
-               optionIds: z.array(z.string().min(1)).optional(),
-            })
+               definitionId: z
+                  .string({ error: attributeTooLong })
+                  .min(1, attributeTooLong),
+               text: z
+                  .string({ error: attributeTooLong })
+                  .max(ATTRIBUTE_TEXT_MAX_LENGTH, attributeTooLong)
+                  .optional(),
+               number: z.number({ error: attributeTooLong }).optional(),
+               boolean: genericBoolean.optional(),
+               date: z
+                  .string({ error: attributeTooLong })
+                  .max(
+                     ATTRIBUTE_DATE_MAX_LENGTH,
+                     t('validationAttributeTooLong', {
+                        max: nf.format(ATTRIBUTE_DATE_MAX_LENGTH),
+                     })
+                  )
+                  .optional(),
+               optionIds: z
+                  .array(
+                     z
+                        .string({ error: attributeTooLong })
+                        .min(1, attributeTooLong),
+                     { error: attributeTooLong }
+                  )
+                  .optional(),
+            }),
+            { error: attributeTooLong }
          )
          .optional(),
       options: z
          .array(
             z.object({
-               id: z.string().optional(),
-               title: z.string(),
+               id: genericString.optional(),
+               title: genericString,
                values: z.array(
                   z.object({
-                     id: z.string().optional(),
-                     value: z.string(),
-                     colorCode: z.string().optional(),
-                  })
+                     id: genericString.optional(),
+                     value: genericString,
+                     colorCode: genericString.optional(),
+                  }),
+                  { error: genericInvalid }
                ),
-            })
+            }),
+            { error: genericInvalid }
          )
          .optional(),
       variants: z
          .array(
             z.object({
-               id: z.string().nullish(),
-               values: z.array(z.string()),
-               sku: z.string().nullish(),
-               price: z.number().nullish(),
-               discount: z.number().nullish(),
-               stock: z.number().optional(),
-               isAvailable: z.boolean().optional(),
+               id: genericString.nullish(),
+               values: z.array(genericString, { error: genericInvalid }),
+               sku: genericString.nullish(),
+               price: z
+                  .number({ error: t('validationVariantNumber') })
+                  .nullish(),
+               discount: z
+                  .number({ error: t('validationVariantNumber') })
+                  .nullish(),
+               stock: z
+                  .number({ error: t('validationVariantNumber') })
+                  .optional(),
+               isAvailable: genericBoolean.optional(),
                /* Optional gallery image for this combination. */
-               image: z.string().nullish(),
-            })
+               image: genericString.nullish(),
+            }),
+            { error: genericInvalid }
          )
          .optional(),
    })
    .refine(validPackagedWeight, {
-      message: runtimeT('messageLine87'),
+      message: packagedWeightT('messageLine87'),
       path: [PACKAGED_WEIGHT_GRAMS],
    })
    .refine((value) => value.discount <= value.price, {
-      message: DISCOUNT_EXCEEDS_PRICE,
+      message: t('discountExceedsPrice'),
       path: [DISCOUNT],
    })
 
@@ -136,6 +269,9 @@ export const stepFields: Record<
    basic: [
       'title',
       'description',
+      'slug',
+      'seoTitle',
+      'seoDescription',
       'keywords',
       'brandId',
       'weightGrams',

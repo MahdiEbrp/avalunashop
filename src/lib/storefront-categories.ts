@@ -5,7 +5,7 @@ import type { StorefrontCategory } from '@/lib/storefront-category-tree'
 import { unstable_cache } from 'next/cache'
 import { cache } from 'react'
 
-const STOREFRONT_CATEGORY_TREE_V1 = 'storefront-category-tree-v1' as const
+const STOREFRONT_CATEGORY_TREE_V2 = 'storefront-category-tree-v2' as const
 
 /** Only root-reachable active branches, counting published products once per
  * subtree (even when a product belongs to both an ancestor and a descendant).
@@ -15,10 +15,10 @@ const STOREFRONT_CATEGORY_TREE_V1 = 'storefront-category-tree-v1' as const
 function loadStorefrontCategories(): Promise<StorefrontCategory[]> {
    const storefrontCategorySql = Prisma.sql`
       WITH RECURSIVE visible AS (
-         SELECT "id", "title", "image", "parentId", "sortOrder"
+         SELECT "id", "title", "description", "image", "parentId", "sortOrder"
          FROM "Category" WHERE "isActive" = true AND "parentId" IS NULL
          UNION
-         SELECT c."id", c."title", c."image", c."parentId", c."sortOrder"
+         SELECT c."id", c."title", c."description", c."image", c."parentId", c."sortOrder"
          FROM "Category" c JOIN visible v ON c."parentId" = v."id"
          WHERE c."isActive" = true
       ), branches AS (
@@ -27,13 +27,13 @@ function loadStorefrontCategories(): Promise<StorefrontCategory[]> {
          SELECT b.root, c."id" FROM branches b
          JOIN visible c ON c."parentId" = b.descendant
       )
-      SELECT v."id", v."title", v."image", v."parentId", v."sortOrder",
+      SELECT v."id", v."title", v."description", v."image", v."parentId", v."sortOrder",
          COUNT(DISTINCT p."id")::integer AS "productCount"
       FROM visible v
       JOIN branches b ON b.root = v."id"
       LEFT JOIN "_CategoryToProduct" cp ON cp."A" = b.descendant
       LEFT JOIN "Product" p ON p."id" = cp."B" AND p."status" = 'PUBLISHED'
-      GROUP BY v."id", v."title", v."image", v."parentId", v."sortOrder"
+      GROUP BY v."id", v."title", v."description", v."image", v."parentId", v."sortOrder"
       HAVING COUNT(DISTINCT p."id") > 0
       ORDER BY v."sortOrder", v."title", v."id"
    `
@@ -43,7 +43,7 @@ function loadStorefrontCategories(): Promise<StorefrontCategory[]> {
 // Share a short-lived result across requests and deduplicate layout/listing reads.
 // Every existing catalog/category write invalidates CATALOG_TAG immediately.
 export const getStorefrontCategories = cache(
-   unstable_cache(loadStorefrontCategories, [STOREFRONT_CATEGORY_TREE_V1], {
+   unstable_cache(loadStorefrontCategories, [STOREFRONT_CATEGORY_TREE_V2], {
       revalidate: 60,
       tags: [CATALOG_TAG],
    })

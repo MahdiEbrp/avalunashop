@@ -17,7 +17,7 @@ it('executes the production category SQL: unique subtree counts, active ancestry
    const db = new PGlite()
    try {
       await db.exec(`
-         CREATE TABLE "Category" ("id" text PRIMARY KEY, "title" text, "parentId" text, "sortOrder" integer, "isActive" boolean, "image" text);
+         CREATE TABLE "Category" ("id" text PRIMARY KEY, "title" text, "parentId" text, "sortOrder" integer, "isActive" boolean, "image" text, "description" text);
          CREATE TABLE "Product" ("id" text PRIMARY KEY, "status" text);
          CREATE TABLE "_CategoryToProduct" ("A" text, "B" text);
          INSERT INTO "Category" ("id", "title", "parentId", "sortOrder", "isActive") VALUES
@@ -87,7 +87,7 @@ it('Samsung A15 linked only to Samsung is counted and found through both ancesto
    const db = new PGlite()
    try {
       await db.exec(`
-         CREATE TABLE "Category" ("id" text PRIMARY KEY, "title" text, "parentId" text, "sortOrder" integer, "isActive" boolean, "image" text);
+         CREATE TABLE "Category" ("id" text PRIMARY KEY, "title" text, "parentId" text, "sortOrder" integer, "isActive" boolean, "image" text, "description" text);
          CREATE TABLE "Product" ("id" text PRIMARY KEY, "status" text);
          CREATE TABLE "_CategoryToProduct" ("A" text, "B" text);
          INSERT INTO "Category" VALUES ('electronics','الکترونیک',null,0,true,null), ('mobile','موبایل','electronics',0,true,null), ('samsung','سامسونگ','mobile',0,true,null);
@@ -133,4 +133,40 @@ it('shares category reads across requests and reloads after catalog invalidation
    expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(1)
    revalidateTag('catalog', { expire: 0 })
    expect(await getStorefrontCategories()).toEqual([{ id: 'new-root' }])
+})
+
+it('heads the listing with the active category name and subtitle, not the generic shop text', async () => {
+   const { listingHeading } = await import('@/lib/storefront-category-tree')
+   const categories = [
+      { id: 'socks', title: 'جوراب', description: null },
+      {
+         id: 'women-socks',
+         title: 'جوراب زنانه',
+         description: 'جوراب‌های زنانه در طرح‌های متنوع',
+      },
+   ]
+   expect(listingHeading(categories, 'women-socks', 'فروشگاه اکسسوری')).toEqual(
+      {
+         title: 'جوراب زنانه',
+         description: 'جوراب‌های زنانه در طرح‌های متنوع',
+         isCategory: true,
+      }
+   )
+   // No category description: caller derives the subtitle from the title,
+   // never the generic «زیورآلات، کیف…» text.
+   expect(listingHeading(categories, 'socks', 'فروشگاه اکسسوری')).toEqual({
+      title: 'جوراب',
+      description: null,
+      isCategory: true,
+   })
+   expect(listingHeading(categories, undefined, 'فروشگاه اکسسوری')).toEqual({
+      title: 'فروشگاه اکسسوری',
+      description: null,
+      isCategory: false,
+   })
+   expect(listingHeading(categories, 'missing', 'فروشگاه اکسسوری')).toEqual({
+      title: 'فروشگاه اکسسوری',
+      description: null,
+      isCategory: false,
+   })
 })
