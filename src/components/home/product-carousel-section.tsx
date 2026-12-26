@@ -36,7 +36,8 @@ export function ProductCarouselSection({
          />
          <Carousel
             ariaLabel={title}
-            itemClassName="basis-3/5 sm:basis-1/3 lg:basis-1/4 xl:basis-1/5"
+            itemClassName="basis-3/5 sm:basis-2/5 lg:basis-1/5 xl:basis-1/6"
+            edgeFade
             previousLabel="قبلی"
             nextLabel="بعدی"
          >

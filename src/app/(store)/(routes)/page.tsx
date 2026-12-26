@@ -291,16 +291,14 @@ export default async function Index() {
    const homeNodes = {
       hero: (
          <section key="hero" className="space-y-4 md:space-y-5">
-            {heroBanners.length > 0 ? (
-               <h1 className="sr-only">
-                  {sectionHeading(HERO, t('heroTitle'))}
-               </h1>
-            ) : null}
             <HeroSlider
                banners={heroBanners}
                ariaLabel={sectionHeading(HERO, t('heroSliderLabel'))}
                previousLabel={t('prevSlide')}
                nextLabel={t('nextSlide')}
+               headline={sectionHeading(HERO, t('heroTitle'))}
+               badge={t('heroBadge')}
+               defaultCtaLabel={sectionLinkLabel(HERO, t('browseShop'))}
             />
             {heroBanners.length === 0 ? (
                <div className="bg-hero-wash relative isolate overflow-hidden rounded-3xl border border-border px-6 py-14 shadow-lift md:px-12 md:py-20 lg:px-16">

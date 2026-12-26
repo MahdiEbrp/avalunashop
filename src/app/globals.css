@@ -302,6 +302,17 @@
       linear-gradient(135deg, hsl(var(--card)), hsl(var(--secondary)));
 }
 
+/* Dotted brand pattern for header panels: token-coloured, masked so it
+   dissolves toward the copy instead of ending on a hard edge. */
+@utility bg-dot-grid {
+   background-image: radial-gradient(
+      hsl(var(--brand) / 0.22) 1.5px,
+      transparent 1.5px
+   );
+   background-size: 18px 18px;
+   mask-image: linear-gradient(to right, black 30%, transparent 95%);
+}
+
 /* How tall a dialog may grow before its own content scrolls. A bottom sheet on
    a phone is anchored to the viewport's bottom edge, so an uncapped one pushes
    its header and close button above the top of the screen with no way to

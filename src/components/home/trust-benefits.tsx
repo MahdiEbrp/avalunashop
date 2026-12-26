@@ -22,10 +22,7 @@ export interface TrustMark {
 
 interface Benefit {
    labelKey:
-      | 'trustOriginality'
-      | 'trustReturns'
-      | 'trustShipping'
-      | 'trustPayment'
+      'trustOriginality' | 'trustReturns' | 'trustShipping' | 'trustPayment'
    href: string
    icon: LucideIcon
 }
@@ -81,15 +78,15 @@ export function TrustBenefits({
                <li key={benefit.href} className="bg-card">
                   <Link
                      href={benefit.href}
-                     className="group flex h-full items-center gap-3 px-4 py-4 transition-colors hover:bg-digikala-soft md:px-5 md:py-5"
+                     className="group flex h-full items-center justify-center gap-2.5 px-3 py-3.5 text-center transition-colors hover:bg-digikala-soft md:gap-3 md:px-4 md:py-4"
                   >
                      <span
                         aria-hidden="true"
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-digikala-soft text-brand-foreground transition group-hover:bg-card motion-safe:group-hover:-translate-y-0.5"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-digikala-soft text-brand-foreground transition group-hover:bg-card motion-safe:group-hover:-translate-y-0.5"
                      >
                         <benefit.icon className="h-5 w-5" />
                      </span>
-                     <span className="min-w-0 flex-1 text-xs font-bold leading-5 text-foreground md:text-sm">
+                     <span className="min-w-0 text-xs font-bold leading-5 text-foreground md:text-sm">
                         {footerT(benefit.labelKey)}
                      </span>
                      <ChevronLeftIcon

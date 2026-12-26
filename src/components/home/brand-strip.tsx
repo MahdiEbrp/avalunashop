@@ -1,7 +1,10 @@
 import { SectionHeader } from '@/components/ui/section-header'
+import { cn } from '@/lib/utils'
 import type { BrandItem } from '@/types/home'
 import Image from 'next/image'
 import Link from 'next/link'
+
+const FEW_BRANDS_MAX = 6
 
 /**
  * «برندهای محبوب» — brand logos when the admin uploaded them, a monogram
@@ -25,7 +28,13 @@ export function BrandStrip({
    return (
       <section aria-label={ariaLabel} className={className}>
          <SectionHeader title={title} subtitle={subtitle} />
-         <div className="scrollbar-none -mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-2 sm:-mx-5 sm:px-5 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
+         <div
+            className={cn(
+               'scrollbar-none -mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-2 sm:-mx-5 sm:px-5 md:mx-0 md:flex-wrap md:overflow-visible md:px-0',
+               brands.length <= FEW_BRANDS_MAX &&
+                  'justify-center md:justify-center'
+            )}
+         >
             {brands.map((brand) => (
                <Link
                   key={brand.id}

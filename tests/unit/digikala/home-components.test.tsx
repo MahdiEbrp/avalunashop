@@ -468,3 +468,113 @@ describe('expandable text primitive', () => {
       expect(screen.getByRole('button', { name: 'less' })).toHaveAttribute('aria-expanded', 'true')
    })
 })
+
+describe('landing polish after desktop QA', () => {
+   it('composes badge, visible H1, slide label and default CTA, dots at the bottom', () => {
+      render(
+         <HeroSlider
+            banners={[
+               {
+                  id: 'b1',
+                  label: 'Banner one',
+                  image: '/one.png',
+                  href: '/one',
+               },
+               {
+                  id: 'b2',
+                  label: 'Banner two',
+                  image: '/two.png',
+                  href: '/two',
+               },
+            ]}
+            ariaLabel="hero"
+            previousLabel="previous banner"
+            nextLabel="next banner"
+            headline="Headline here"
+            badge="Badge"
+            defaultCtaLabel="Shop now"
+         />
+      )
+
+      expect(
+         screen.getByRole('heading', { level: 1, name: 'Headline here' })
+      ).toBeInTheDocument()
+      expect(screen.getByText('Badge')).toBeInTheDocument()
+      /* selected snap is 1 in the embla double */
+      expect(screen.getByText('Banner two')).toBeInTheDocument()
+      expect(
+         screen.getByRole('link', { name: 'Shop now: Banner two' })
+      ).toHaveAttribute('href', '/two')
+      const dots = screen.getByRole('button', { name: '1 / 2' }).parentElement
+      expect(dots?.className).toContain('bottom-4')
+      expect(dots?.className).toContain('end-5')
+      expect(dots?.className).not.toContain('top-4')
+   })
+
+   it('centres trust cells and few-item shortcut, category and magazine groups', () => {
+      const { container } = render(
+         <>
+            <TrustBenefits />
+            <ShortcutIcons
+               items={[{ id: 's1', label: 'Only', href: '/only', icon: 'bag' }]}
+               ariaLabel="shortcuts"
+            />
+            <CategoryGrid
+               categories={[
+                  {
+                     id: 'c1',
+                     title: 'Shoes',
+                     href: '/products',
+                     productCount: 5,
+                  },
+               ]}
+               title="Categories"
+               countLabel="{count} item"
+            />
+            <MagSection
+               articles={[
+                  {
+                     slug: 'one',
+                     title: 'Solo article',
+                     image: '/one.png',
+                     description: 'Lead',
+                     publishedAt: '2026-01-01',
+                     href: '/blog/one',
+                  },
+               ]}
+               title="Magazine"
+               ariaLabel="Magazine rail"
+            />
+         </>
+      )
+
+      const trustLink = screen.getByRole('link', { name: /ضمانت اصالت کالا/ })
+      expect(trustLink.className).toContain('justify-center')
+      expect(
+         screen.getByRole('navigation', { name: 'shortcuts' }).className
+      ).toContain('justify-center')
+      const category = screen.getByRole('link', { name: /Shoes/ })
+      expect(category.parentElement?.className).toContain('justify-center')
+      expect(category.parentElement?.className).toContain('max-w-4xl')
+      const article = screen.getByText('Solo article').closest('article')
+      expect(article?.className).toContain('sm:flex-row')
+      expect(article?.parentElement?.className).toContain('max-w-4xl')
+      expect(container).toBeTruthy()
+   })
+
+   it('fades the clipped carousel edge as a scroll cue', () => {
+      const { container } = render(
+         <Carousel ariaLabel="rail" edgeFade>
+            <p>one</p>
+            <p>two</p>
+         </Carousel>
+      )
+
+      expect(
+         container.querySelector('[data-carousel-fade="next"]')
+      ).not.toBeNull()
+      expect(
+         container.querySelector('[data-carousel-fade="previous"]')
+      ).not.toBeNull()
+   })
+})
