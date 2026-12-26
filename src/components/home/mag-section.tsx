@@ -62,17 +62,19 @@ export function MagSection({
                         index === 0 ? 'aspect-video' : 'aspect-wide'
                      )}
                   >
-                     <Image
-                        src={article.image}
-                        alt={article.title}
-                        fill
-                        sizes={
-                           index === 0
-                              ? ARTICLE_FEATURED_SIZES
-                              : ARTICLE_STANDARD_SIZES
-                        }
-                        className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
-                     />
+                     {article.image ? (
+                        <Image
+                           src={article.image}
+                           alt={article.title}
+                           fill
+                           sizes={
+                              index === 0
+                                 ? ARTICLE_FEATURED_SIZES
+                                 : ARTICLE_STANDARD_SIZES
+                           }
+                           className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
+                        />
+                     ) : null}
                   </span>
                   <span className="flex flex-1 flex-col gap-1.5 p-3">
                      <time

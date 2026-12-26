@@ -164,31 +164,140 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
    })
 }
 
+type PreviewBlock =
+   | { kind: 'heading'; level: number; text: string }
+   | { kind: 'paragraph'; text: string }
+   | { kind: 'list'; ordered: boolean; items: string[] }
+   | { kind: 'quote'; text: string }
+   | { kind: 'rule' }
+
+const HEADING_LINE = /^(#{1,3}) (\S.*)$/u
+const LIST_LINE = /^[-*] (\S.*)$/u
+const ORDERED_LINE = /^\d+[.)] (\S.*)$/u
+const RULE_LINE = /^(-{3,}|\*{3,})$/u
+
+function listPatternFor(line: string): RegExp | null {
+   if (LIST_LINE.test(line)) return LIST_LINE
+   if (ORDERED_LINE.test(line)) return ORDERED_LINE
+   return null
+}
+
+/** Consume consecutive lines matching `pattern` from `start`. */
+function collectRun(
+   lines: string[],
+   start: number,
+   pattern: RegExp
+): { items: string[]; next: number } {
+   const items: string[] = []
+   let index = start
+   while (index < lines.length) {
+      const match = pattern.exec(lines[index].trim())
+      if (!match) break
+      items.push(match[1].trim())
+      index += 1
+   }
+   return { items, next: index }
+}
+
+function collectQuote(
+   lines: string[],
+   start: number
+): { text: string; next: number } {
+   const quoted: string[] = []
+   let index = start
+   while (
+      index < lines.length &&
+      lines[index].trim().startsWith(QUOTE_PREFIX)
+   ) {
+      quoted.push(lines[index].trim().slice(QUOTE_PREFIX.length).trim())
+      index += 1
+   }
+   return { text: quoted.join(' '), next: index }
+}
+
+/**
+ * Line-based block parsing. Authors write a heading, press Enter once
+ * and keep typing the paragraph — block-splitting on blank lines alone
+ * glued `## تیتر` to its paragraph and rendered both literally, which
+ * is exactly what the first real post did in production. A heading,
+ * list item, quote or rule line therefore always starts its own block,
+ * with or without a blank line before it.
+ */
+function parsePreviewBlocks(content: string): PreviewBlock[] {
+   const blocks: PreviewBlock[] = []
+   let paragraph: string[] = []
+   const flushParagraph = () => {
+      if (paragraph.length > 0)
+         blocks.push({ kind: 'paragraph', text: paragraph.join(' ') })
+      paragraph = []
+   }
+   const lines = content.split('\n')
+   let index = 0
+   while (index < lines.length) {
+      const line = lines[index].trim()
+      index += 1
+      if (!line) {
+         flushParagraph()
+         continue
+      }
+      const heading = HEADING_LINE.exec(line)
+      if (heading) {
+         flushParagraph()
+         blocks.push({
+            kind: 'heading',
+            level: heading[1].length,
+            text: heading[2].trim(),
+         })
+         continue
+      }
+      if (RULE_LINE.test(line)) {
+         flushParagraph()
+         blocks.push({ kind: 'rule' })
+         continue
+      }
+      const listPattern = listPatternFor(line)
+      if (listPattern) {
+         flushParagraph()
+         const run = collectRun(lines, index - 1, listPattern)
+         blocks.push({
+            kind: 'list',
+            ordered: listPattern === ORDERED_LINE,
+            items: run.items,
+         })
+         index = run.next
+         continue
+      }
+      if (line.startsWith(QUOTE_PREFIX)) {
+         flushParagraph()
+         const quote = collectQuote(lines, index - 1)
+         blocks.push({ kind: 'quote', text: quote.text })
+         index = quote.next
+         continue
+      }
+      paragraph.push(line)
+   }
+   flushParagraph()
+   return blocks
+}
+
 /** Safe block preview: headings, lists, quotes, rules and paragraphs. */
 export function BlogMarkdownPreview({
    content,
 }: Readonly<{ content: string }>) {
-   const blocks = content.split(/\n{2,}/u).filter((block) => block.trim())
+   const blocks = parsePreviewBlocks(content)
    return (
       <div className="space-y-4 text-base leading-9">
          {blocks.map((block, blockIndex) => {
             const key = `block-${blockIndex}`
-            const lines = block.split('\n')
-            const trimmed = block.trim()
-            const hashes = /^#{1,3}/u.exec(trimmed)?.[0] ?? ''
-            const headingText =
-               hashes && trimmed[hashes.length] === ' '
-                  ? trimmed.slice(hashes.length + 1).trim()
-                  : ''
-            if (headingText && lines.length === 1) {
-               const text = renderInline(headingText, key)
-               if (hashes.length === 1)
+            if (block.kind === 'heading') {
+               const text = renderInline(block.text, key)
+               if (block.level === 1)
                   return (
                      <h2 key={key} className="text-2xl font-bold leading-10">
                         {text}
                      </h2>
                   )
-               if (hashes.length === 2)
+               if (block.level === 2)
                   return (
                      <h3 key={key} className="text-xl font-bold leading-9">
                         {text}
@@ -200,51 +309,34 @@ export function BlogMarkdownPreview({
                   </h4>
                )
             }
-            if (/^(-{3,}|\*{3,})$/u.test(block.trim()))
+            if (block.kind === 'rule')
                return <hr key={key} className="border-border" />
-            if (lines.every((line) => line.trim().startsWith(QUOTE_PREFIX)))
+            if (block.kind === 'quote')
                return (
                   <blockquote
                      key={key}
                      className="border-s-4 border-primary/40 bg-muted/50 px-4 py-2 text-muted-foreground"
                   >
-                     {renderInline(
-                        lines
-                           .map((line) =>
-                              line.trim().slice(QUOTE_PREFIX.length)
-                           )
-                           .join(' '),
-                        key
-                     )}
+                     {renderInline(block.text, key)}
                   </blockquote>
                )
-            if (lines.every((line) => /^[-*]\s+/u.test(line.trim())))
-               return (
+            if (block.kind === 'list') {
+               const items = block.items.map((item, itemIndex) => (
+                  <li key={`${key}-${itemIndex}`}>
+                     {renderInline(item, `${key}-${itemIndex}`)}
+                  </li>
+               ))
+               return block.ordered ? (
+                  <ol key={key} className="list-decimal space-y-1 ps-6">
+                     {items}
+                  </ol>
+               ) : (
                   <ul key={key} className="list-disc space-y-1 ps-6">
-                     {lines.map((line, lineIndex) => (
-                        <li key={`${key}-${lineIndex}`}>
-                           {renderInline(
-                              line.trim().replace(/^[-*]\s+/u, ''),
-                              `${key}-${lineIndex}`
-                           )}
-                        </li>
-                     ))}
+                     {items}
                   </ul>
                )
-            if (lines.every((line) => /^\d+[.)]\s+/u.test(line.trim())))
-               return (
-                  <ol key={key} className="list-decimal space-y-1 ps-6">
-                     {lines.map((line, lineIndex) => (
-                        <li key={`${key}-${lineIndex}`}>
-                           {renderInline(
-                              line.trim().replace(/^\d+[.)]\s+/u, ''),
-                              `${key}-${lineIndex}`
-                           )}
-                        </li>
-                     ))}
-                  </ol>
-               )
-            return <p key={key}>{renderInline(lines.join(' '), key)}</p>
+            }
+            return <p key={key}>{renderInline(block.text, key)}</p>
          })}
       </div>
    )

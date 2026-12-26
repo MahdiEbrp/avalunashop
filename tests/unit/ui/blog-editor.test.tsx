@@ -152,6 +152,67 @@ describe('admin blog editor', () => {
       expect(screen.getByText(/پیوند/)).toBeInTheDocument()
    })
 
+   it('previews a real post whose headings touch their paragraphs', () => {
+      /* Regression from production: heading + paragraph separated by a
+         single newline rendered literally («## پاییز: …») because the
+         old parser only recognized a heading alone in its block. */
+      render(<BlogEditor initial={null} authors={authors} />)
+      const body = [
+         'جوراب شاید کوچک‌ترین بخش استایل شما باشد.',
+         '',
+         '## بهار و تابستان: سبک و خنک',
+         'در فصل‌های گرم، جوراب نخی نازک بهترین انتخاب است.',
+         '',
+         '## پاییز: تعادل گرما و راحتی',
+         'پاییز فصل جوراب‌های ساقدار نخی است.',
+         '',
+         '## سه نکته برای عمر بیشتر جوراب',
+         '- جوراب را پشت‌ورو بشویید.',
+         '- از خشک‌کن با حرارت بالا پرهیز کنید.',
+         '',
+         '## جمع‌بندی',
+         'با انتخاب جنس مناسب هر فصل، راحت‌ترید.',
+      ].join('\n')
+      fireEvent.change(screen.getByLabelText('متن مقاله'), {
+         target: { value: body },
+      })
+      fireEvent.click(screen.getByRole('tab', { name: 'پیش‌نمایش' }))
+      for (const heading of [
+         'بهار و تابستان: سبک و خنک',
+         'پاییز: تعادل گرما و راحتی',
+         'سه نکته برای عمر بیشتر جوراب',
+         'جمع‌بندی',
+      ])
+         expect(
+            screen.getByRole('heading', { name: heading })
+         ).toBeInTheDocument()
+      expect(screen.getAllByRole('listitem')).toHaveLength(2)
+      expect(screen.queryByText(/##/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/^- /)).not.toBeInTheDocument()
+   })
+
+   it('saves a draft without a cover while publish stays gated', async () => {
+      render(<BlogEditor initial={null} authors={authors} />)
+      fireEvent.change(screen.getByLabelText('عنوان مقاله'), {
+         target: { value: 'پیش‌نویس بدون جلد' },
+      })
+      expect(
+         screen.getByRole('button', { name: 'ذخیرهٔ پیش‌نویس' })
+      ).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'انتشار' })).toBeDisabled()
+      expect(screen.getByText(/پیش‌نویس قابل ذخیره است/)).toHaveTextContent(
+         'تصویر جلد'
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیرهٔ پیش‌نویس' }))
+      await waitFor(() => {
+         expect(globalThis.fetch).toHaveBeenCalledOnce()
+      })
+      expect(lastBody().body).toMatchObject({
+         image: '',
+         isPublished: false,
+      })
+   })
+
    it('shows why saving is disabled and disables it without authors', () => {
       const { rerender } = render(
          <BlogEditor initial={null} authors={authors} />

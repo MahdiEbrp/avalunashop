@@ -980,6 +980,7 @@
     "allSaved": "همهٔ تغییرات ذخیره شده است",
     "leaveWithoutSavingConfirm": "تغییرات ذخیره‌نشده دارید. بدون ذخیره از این صفحه خارج می‌شوید؟",
     "missingPrefix": "برای ذخیره، این‌ها را کامل کنید: {fields}",
+    "missingForPublishPrefix": "پیش‌نویس قابل ذخیره است؛ برای انتشار این‌ها را کامل کنید: {fields}",
     "missingTitle": "عنوان",
     "missingExcerpt": "خلاصه",
     "missingContent": "متن مقاله",

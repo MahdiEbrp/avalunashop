@@ -270,14 +270,30 @@ export function BlogEditor({
       setValues((current) => ({ ...current, [key]: value }))
    }
 
-   const missing = [
+   /* A draft needs only a title and an author; cover, excerpt and body
+      gate publishing, not saving. The checklist says which is which so
+      a missing cover never reads as "you cannot save at all". */
+   const missingForDraft = [
       values.title.trim() ? null : t('missingTitle'),
+      values.authorId ? null : t('missingAuthor'),
+   ].filter((field): field is string => field !== null)
+   const missingForPublish = [
+      ...missingForDraft,
       values.description.trim() ? null : t('missingExcerpt'),
       values.content.trim() ? null : t('missingContent'),
       values.image ? null : t('missingCover'),
-      values.authorId ? null : t('missingAuthor'),
    ].filter((field): field is string => field !== null)
-   const canSave = missing.length === 0 && !busy
+   const canSaveDraft = missingForDraft.length === 0 && !busy
+   const canPublish = missingForPublish.length === 0 && !busy
+   let missingMessage = ''
+   if (missingForDraft.length > 0)
+      missingMessage = t('missingPrefix', {
+         fields: missingForDraft.join('، '),
+      })
+   else if (missingForPublish.length > 0)
+      missingMessage = t('missingForPublishPrefix', {
+         fields: missingForPublish.join('، '),
+      })
 
    const scheduledDate = scheduledAt ? new Date(scheduledAt) : null
    let status: { label: string; tone: 'neutral' | 'warning' | 'success' } = {
@@ -308,7 +324,7 @@ export function BlogEditor({
    }
 
    async function save(isPublished: boolean) {
-      if (!canSave) return
+      if (isPublished ? !canPublish : !canSaveDraft) return
       setBusy(true)
       setError('')
       const slug = values.slug.trim() || slugify(values.title)
@@ -737,9 +753,9 @@ export function BlogEditor({
                />
                {dirty ? t('unsavedChanges') : t('allSaved')}
             </span>
-            {missing.length > 0 ? (
+            {missingMessage ? (
                <span className="text-sm text-muted-foreground">
-                  {t('missingPrefix', { fields: missing.join('، ') })}
+                  {missingMessage}
                </span>
             ) : null}
             <div className="ms-auto flex flex-wrap gap-2">
@@ -755,7 +771,7 @@ export function BlogEditor({
                   type="button"
                   variant="outline"
                   className="min-h-11"
-                  disabled={!canSave}
+                  disabled={!canSaveDraft}
                   onClick={() => {
                      void save(false)
                   }}
@@ -765,7 +781,7 @@ export function BlogEditor({
                <Button
                   type="submit"
                   className="min-h-11"
-                  disabled={!canSave}
+                  disabled={!canPublish}
                   onClick={(event) => {
                      event.preventDefault()
                      void save(true)

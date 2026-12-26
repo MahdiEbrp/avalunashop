@@ -103,7 +103,7 @@ function Recomendations({
    recommendations: {
       slug: string
       title: string
-      image: string
+      image: string | null
       author: { name: string | null } | null
    }[]
 }>) {
@@ -115,7 +115,7 @@ function Recomendations({
             (rec: {
                slug: string
                title: string
-               image: string
+               image: string | null
                author: { name: string | null } | null
             }) => {
                const { slug, author, title, image } = rec
@@ -128,14 +128,16 @@ function Recomendations({
                   <div key={slug} className="mb-4 w-full">
                      <Link href={formatBlogSlug()}>
                         <div className="w-full rounded-lg border border-border bg-card">
-                           <div className="relative h-40 w-full">
-                              <Image
-                                 className="rounded-t-lg object-cover"
-                                 src={image}
-                                 alt={t('coverImageAlt')}
-                                 fill
-                                 sizes="(min-width: 1000px) 30vw, 50vw"
-                              />
+                           <div className="relative h-40 w-full bg-muted">
+                              {image ? (
+                                 <Image
+                                    className="rounded-t-lg object-cover"
+                                    src={image}
+                                    alt={t('coverImageAlt')}
+                                    fill
+                                    sizes="(min-width: 1000px) 30vw, 50vw"
+                                 />
+                              ) : null}
                            </div>
                            <div className="p-5">
                               <div className="w-full">
