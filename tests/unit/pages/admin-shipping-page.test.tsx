@@ -7,7 +7,6 @@ import {
    waitFor,
    within,
 } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { toast } from 'react-hot-toast'
 
 import { present } from '../support/assert'
@@ -175,7 +174,7 @@ describe('admin shipping page', () => {
       )
    })
 
-   it('creates a method and splits the city list on Persian commas', async () => {
+   it('creates a method with cities picked from the coverage picker', async () => {
       const fetchMock = stubFetch(jsonResponse({ id: 'new' }, true))
 
       render(<ShippingForm />)
@@ -189,9 +188,14 @@ describe('admin shipping page', () => {
       fireEvent.change(screen.getByLabelText('هزینه ارسال (تومان)'), {
          target: { value: '45000' },
       })
-      fireEvent.change(screen.getByLabelText(/شهرهای مجاز/), {
-         target: { value: 'تهران، کرج' },
+      fireEvent.change(screen.getByLabelText('جستجوی استان یا شهر'), {
+         target: { value: 'تهران' },
       })
+      fireEvent.click(screen.getByLabelText('تهران'))
+      fireEvent.change(screen.getByLabelText('جستجوی استان یا شهر'), {
+         target: { value: 'کرج' },
+      })
+      fireEvent.click(screen.getByLabelText('کرج'))
       fireEvent.submit(screen.getByRole('button', { name: 'افزودن روش ارسال' }))
 
       await waitFor(() => {
@@ -207,7 +211,9 @@ describe('admin shipping page', () => {
          amount: 45_000,
          freeAbove: null,
          isActive: true,
-         allowedCities: ['تهران', 'کرج'],
+         allowedCities: [],
+         allowedProvinceIds: [],
+         allowedCityIds: ['amar-c-2301021576', 'amar-c-3001011590'],
       })
       expect(fetchMock.mock.calls[0][0]).toBe('/api/admin/shipping-methods')
       expect(fetchMock.mock.calls[0][1]?.method).toBe('POST')
@@ -676,20 +682,14 @@ describe('disable dialog dismissal', () => {
    })
 })
 
-it('edits province and city coverage using canonical IDs', async () => {
+it('edits province and city coverage using canonical IDs', () => {
    render(<ShippingForm />)
-   await userEvent
-      .setup()
-      .selectOptions(screen.getByLabelText(/استان‌های تحت پوشش/), 'amar-p-23')
-   await userEvent
-      .setup()
-      .selectOptions(
-         screen.getByLabelText(/شهرهای تحت پوشش/),
-         'amar-c-2301021576'
-      )
-   expect(
-      screen.getByRole<HTMLOptionElement>('option', {
-         name: 'تهران — تهران',
-      }).selected
-   ).toBe(true)
+   fireEvent.change(screen.getByLabelText('جستجوی استان یا شهر'), {
+      target: { value: 'تهران' },
+   })
+   fireEvent.click(screen.getByLabelText(/تهران.*شهر/))
+   fireEvent.click(screen.getByLabelText('تهران'))
+   expect(screen.getByLabelText(/تهران.*شهر/)).toBeChecked()
+   expect(screen.getByLabelText('تهران')).toBeChecked()
+   expect(screen.getByText('تهران — تهران')).toBeInTheDocument()
 })
