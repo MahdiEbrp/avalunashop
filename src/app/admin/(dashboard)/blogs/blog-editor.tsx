@@ -2,35 +2,54 @@
 
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { MediaField } from '@/components/admin/shared/media-field'
+import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
+import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
 import { ControlTextarea } from '@/components/ui/control-textarea'
 import { SelectField } from '@/components/ui/select-field'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import {
    FETCH_CACHE_NO_STORE,
    MESSAGE_NAMESPACE,
+   PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
 import { slugify } from '@/lib/slugify'
-import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
-import hardcodeMessages from '@/message/fa.json'
 import {
-   createTranslator as createRuntimeTranslator,
-   useTranslations,
-} from 'next-intl'
+   BoldIcon,
+   Heading2Icon,
+   ItalicIcon,
+   Link2Icon,
+   ListIcon,
+   QuoteIcon,
+   XIcon,
+} from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { type SyntheticEvent, useState } from 'react'
+import {
+   type KeyboardEvent,
+   type SyntheticEvent,
+   useId,
+   useRef,
+   useState,
+} from 'react'
 
-const RETURN_NEW_DATE_DATE_GET__60000 = 60_000
-const SLICE_16 = 16
+import {
+   BlogMarkdownPreview,
+   type MarkdownAction,
+   applyMarkdown,
+   countWords,
+   readingMinutes,
+} from './blog-markdown'
+
 const API_ADMIN_BLOGS = '/api/admin/blogs' as const
+const ADMIN_BLOGS = '/admin/blogs' as const
 const HTTP_PATCH_METHOD = 'PATCH' as const
 const HTTP_POST_METHOD = 'POST' as const
-const JSON_CONTENT_TYPE = 'application/json' as const
-const BLOG_SLUG_TAKEN_2 = 'BLOG_SLUG_TAKEN' as const
-const INVALID_BLOG_2 = 'INVALID_BLOG' as const
-const ADMIN_BLOGS = '/admin/blogs' as const
 const HTTP_DELETE_METHOD = 'DELETE' as const
-const DELETE_FAILED_2 = 'DELETE_FAILED' as const
+const JSON_CONTENT_TYPE = 'application/json' as const
+const BLOG_SLUG_TAKEN = 'BLOG_SLUG_TAKEN' as const
+const INVALID_BLOG = 'INVALID_BLOG' as const
 const TITLE = 'title' as const
 const SLUG = 'slug' as const
 const IMAGE = 'image' as const
@@ -39,15 +58,15 @@ const CONTENT = 'content' as const
 const CATEGORIES = 'categories' as const
 const KEYWORDS = 'keywords' as const
 const AUTHOR_ID = 'authorId' as const
-const IS_PUBLISHED = 'isPublished' as const
-
-const RUNTIME_MESSAGE_NAMESPACE =
-   'hardcodeMigration.app_admin_dashboard_blogs_blog_editor' as const
-const runtimeT = createRuntimeTranslator({
-   locale: PERSIAN_SEGMENTER_LOCALE,
-   messages: hardcodeMessages,
-   namespace: RUNTIME_MESSAGE_NAMESPACE,
-})
+const WRITE_TAB = 'write' as const
+const PREVIEW_TAB = 'preview' as const
+const ENTER_KEY = 'Enter' as const
+const BACKSPACE_KEY = 'Backspace' as const
+const MAX_CATEGORIES = 20
+const MAX_KEYWORDS = 30
+const MAX_CHIP_LENGTH = 80
+const MINUTES_MS = 60_000
+const LOCAL_INPUT_LENGTH = 16
 
 export interface BlogEditorValues {
    slug: string
@@ -71,14 +90,126 @@ export interface BlogAuthorOption {
 function toLocalInput(value: string | null) {
    if (!value) return ''
    const date = new Date(value)
-   return new Date(
-      date.getTime() -
-         date.getTimezoneOffset() * RETURN_NEW_DATE_DATE_GET__60000
-   )
+   return new Date(date.getTime() - date.getTimezoneOffset() * MINUTES_MS)
       .toISOString()
-      .slice(0, SLICE_16)
+      .slice(0, LOCAL_INPUT_LENGTH)
 }
 
+/**
+ * Chip input for categories and keywords.
+ *
+ * The old editor edited these as one-item-per-line textareas whose
+ * controlled value was re-trimmed on every keystroke, so typing
+ * «راهنمای خرید» lost the space the moment it was typed and the words
+ * fused into «راهنمایخرید». Here the draft is local state that is never
+ * rewritten while typing; an entry is committed whole on Enter, comma
+ * or blur, with only its outer whitespace trimmed.
+ */
+function ChipInput({
+   label,
+   values,
+   onChange,
+   placeholder,
+   hint,
+   maxItems,
+}: Readonly<{
+   label: string
+   values: string[]
+   onChange: (values: string[]) => void
+   placeholder: string
+   hint: string
+   maxItems: number
+}>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.adminBlogs)
+   const inputId = useId()
+   const [draft, setDraft] = useState('')
+
+   function commit(raw: string) {
+      const item = raw.trim().slice(0, MAX_CHIP_LENGTH)
+      setDraft('')
+      if (!item || values.includes(item) || values.length >= maxItems) return
+      onChange([...values, item])
+   }
+
+   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+      if ([ENTER_KEY, ',', '،'].includes(event.key)) {
+         event.preventDefault()
+         commit(draft)
+      } else if (
+         event.key === BACKSPACE_KEY &&
+         draft === '' &&
+         values.length > 0
+      ) {
+         onChange(values.slice(0, -1))
+      }
+   }
+
+   return (
+      <div className="space-y-1.5">
+         <label htmlFor={inputId} className="text-sm font-medium">
+            {label}
+         </label>
+         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/60 px-2 py-1.5 transition-colors focus-within:bg-muted">
+            {values.map((item) => (
+               <span
+                  key={item}
+                  className="inline-flex items-center gap-1 rounded-full bg-accent py-0.5 pe-1 ps-3 text-sm text-accent-foreground"
+               >
+                  {item}
+                  <ButtonBase
+                     type="button"
+                     aria-label={t('removeChip', { item })}
+                     className="grid h-7 w-7 place-items-center rounded-full hover:bg-background/60"
+                     onClick={() => {
+                        onChange(values.filter((value) => value !== item))
+                     }}
+                  >
+                     <XIcon className="h-3.5 w-3.5" aria-hidden />
+                  </ButtonBase>
+               </span>
+            ))}
+            <ControlInput
+               id={inputId}
+               value={draft}
+               placeholder={placeholder}
+               className="h-10 min-w-32 flex-1 border-transparent bg-transparent px-1 text-sm shadow-none outline-none placeholder:text-muted-foreground focus-visible:border-transparent focus-visible:outline-none focus-visible:ring-0"
+               onChange={(event) => {
+                  setDraft(event.target.value)
+               }}
+               onKeyDown={handleKeyDown}
+               onBlur={() => {
+                  commit(draft)
+               }}
+            />
+         </div>
+         <p className="text-xs text-muted-foreground">{hint}</p>
+      </div>
+   )
+}
+
+function SidebarCard({
+   title,
+   children,
+}: Readonly<{ title: string; children: React.ReactNode }>) {
+   return (
+      <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+         <h2 className="text-sm font-bold">{title}</h2>
+         {children}
+      </section>
+   )
+}
+
+/**
+ * The blog writing screen.
+ *
+ * A writing column (title, excerpt, body with a markdown toolbar and a
+ * safe preview) beside a sidebar of publish/cover/taxonomy/slug cards,
+ * collapsing to one column on mobile. Inputs follow the owner's stated
+ * preference: no border or ring emphasis — a distinct token background
+ * carries the focus state. Draft and publish are explicit actions in a
+ * sticky bar instead of a checkbox whose effect only appeared at save.
+ */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- one writing screen: title, body, sidebar cards and the sticky action bar share the same draft state
 export function BlogEditor({
    initial,
    authors,
@@ -93,6 +224,10 @@ export function BlogEditor({
    const router = useRouter()
    const t = useTranslations(MESSAGE_NAMESPACE.adminBlogs)
    const [confirmDelete, setConfirmDelete] = useState(false)
+   const [confirmLeave, setConfirmLeave] = useState(false)
+   const [tab, setTab] = useState<typeof WRITE_TAB | typeof PREVIEW_TAB>(
+      WRITE_TAB
+   )
    const [values, setValues] = useState<BlogEditorValues>(
       initial ?? {
          slug: '',
@@ -115,7 +250,18 @@ export function BlogEditor({
    )
    const [busy, setBusy] = useState(false)
    const [error, setError] = useState('')
+   const contentRef = useRef<HTMLTextAreaElement>(null)
    const editing = initial !== null
+
+   const [snapshot, setSnapshot] = useState(() =>
+      JSON.stringify({
+         values,
+         scheduledAt: toLocalInput(initial?.publishedAt ?? null),
+      })
+   )
+   const [now] = useState(() => Date.now())
+   const dirty = JSON.stringify({ values, scheduledAt }) !== snapshot
+   useUnsavedChangesGuard(dirty && !busy, t('leaveWithoutSavingConfirm'))
 
    function update<K extends keyof BlogEditorValues>(
       key: K,
@@ -124,12 +270,45 @@ export function BlogEditor({
       setValues((current) => ({ ...current, [key]: value }))
    }
 
-   function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
-      event.preventDefault()
-      void save()
+   const missing = [
+      values.title.trim() ? null : t('missingTitle'),
+      values.description.trim() ? null : t('missingExcerpt'),
+      values.content.trim() ? null : t('missingContent'),
+      values.image ? null : t('missingCover'),
+      values.authorId ? null : t('missingAuthor'),
+   ].filter((field): field is string => field !== null)
+   const canSave = missing.length === 0 && !busy
+
+   const scheduledDate = scheduledAt ? new Date(scheduledAt) : null
+   let status: { label: string; tone: 'neutral' | 'warning' | 'success' } = {
+      label: t('draft'),
+      tone: 'neutral',
+   }
+   if (values.isPublished) {
+      status =
+         scheduledDate && scheduledDate.getTime() > now
+            ? { label: t('scheduled'), tone: 'warning' }
+            : { label: t('published'), tone: 'success' }
    }
 
-   async function save() {
+   function applyToolbar(action: MarkdownAction) {
+      const textarea = contentRef.current
+      if (!textarea) return
+      const edit = applyMarkdown(
+         values.content,
+         textarea.selectionStart ?? values.content.length,
+         textarea.selectionEnd ?? values.content.length,
+         action
+      )
+      update(CONTENT, edit.content)
+      requestAnimationFrame(() => {
+         textarea.focus()
+         textarea.setSelectionRange(edit.selectionStart, edit.selectionEnd)
+      })
+   }
+
+   async function save(isPublished: boolean) {
+      if (!canSave) return
       setBusy(true)
       setError('')
       const slug = values.slug.trim() || slugify(values.title)
@@ -137,43 +316,47 @@ export function BlogEditor({
       if (scheduledAt) {
          const parsed = new Date(scheduledAt)
          if (Number.isNaN(parsed.getTime())) {
-            setError(runtimeT('setErrorLine93'))
+            setError(t('invalidSchedule'))
             setBusy(false)
             return
          }
          publishedAt = parsed.toISOString()
       }
       try {
-         const formatApiAdminBlogsLine130 = () => {
-            const formatted =
-               `/api/admin/blogs/${encodeURIComponent(initial?.slug ?? '')}` as const
-            return formatted
-         }
          const response = await fetch(
-            editing ? formatApiAdminBlogsLine130() : API_ADMIN_BLOGS,
+            editing
+               ? `${API_ADMIN_BLOGS}/${encodeURIComponent(initial.slug)}`
+               : API_ADMIN_BLOGS,
             {
                method: editing ? HTTP_PATCH_METHOD : HTTP_POST_METHOD,
                headers: { 'content-type': JSON_CONTENT_TYPE },
                cache: FETCH_CACHE_NO_STORE,
-               body: JSON.stringify({ ...values, slug, publishedAt }),
+               body: JSON.stringify({
+                  ...values,
+                  slug,
+                  isPublished,
+                  publishedAt,
+               }),
             }
          )
          if (!response.ok) {
             const payload = (await response.json().catch(() => null)) as {
                message?: string
             } | null
-            let message = runtimeT('messageLine115')
-            if (payload?.message === BLOG_SLUG_TAKEN_2)
-               message = runtimeT('messageLine117')
-            else if (payload?.message === INVALID_BLOG_2)
-               message = runtimeT('messageLine119')
+            let message = t('saveFailed')
+            if (payload?.message === BLOG_SLUG_TAKEN) message = t('slugTaken')
+            else if (payload?.message === INVALID_BLOG)
+               message = t('invalidPost')
             setError(message)
             return
          }
+         setSnapshot(
+            JSON.stringify({ values: { ...values, isPublished }, scheduledAt })
+         )
          router.push(ADMIN_BLOGS)
          router.refresh()
       } catch {
-         setError(runtimeT('setErrorLine126'))
+         setError(t('networkFailed'))
       } finally {
          setBusy(false)
       }
@@ -183,211 +366,427 @@ export function BlogEditor({
       if (!initial) return
       setBusy(true)
       try {
-         const formatApiAdminBlogsLine165 =
-            `/api/admin/blogs/${encodeURIComponent(initial?.slug ?? '')}` as const
-         const response = await fetch(formatApiAdminBlogsLine165, {
-            method: HTTP_DELETE_METHOD,
-            cache: FETCH_CACHE_NO_STORE,
-         })
-         if (!response.ok) throw new Error(DELETE_FAILED_2)
+         const response = await fetch(
+            `${API_ADMIN_BLOGS}/${encodeURIComponent(initial.slug)}`,
+            { method: HTTP_DELETE_METHOD, cache: FETCH_CACHE_NO_STORE }
+         )
+         if (!response.ok) throw new Error(t('deleteFailed'))
+         setSnapshot(JSON.stringify({ values, scheduledAt }))
          router.push(ADMIN_BLOGS)
          router.refresh()
       } catch {
-         setError(runtimeT('setErrorLine144'))
+         setError(t('deleteFailed'))
       } finally {
          setBusy(false)
       }
    }
 
+   function leave() {
+      if (dirty) setConfirmLeave(true)
+      else router.push(ADMIN_BLOGS)
+   }
+
+   const toolbar: {
+      action: MarkdownAction
+      label: string
+      icon: React.ReactNode
+   }[] = [
+      {
+         action: 'heading',
+         label: t('toolbarHeading'),
+         icon: <Heading2Icon className="h-4.5 w-4.5" aria-hidden />,
+      },
+      {
+         action: 'bold',
+         label: t('toolbarBold'),
+         icon: <BoldIcon className="h-4.5 w-4.5" aria-hidden />,
+      },
+      {
+         action: 'italic',
+         label: t('toolbarItalic'),
+         icon: <ItalicIcon className="h-4.5 w-4.5" aria-hidden />,
+      },
+      {
+         action: 'list',
+         label: t('toolbarList'),
+         icon: <ListIcon className="h-4.5 w-4.5" aria-hidden />,
+      },
+      {
+         action: 'quote',
+         label: t('toolbarQuote'),
+         icon: <QuoteIcon className="h-4.5 w-4.5" aria-hidden />,
+      },
+      {
+         action: 'link',
+         label: t('toolbarLink'),
+         icon: <Link2Icon className="h-4.5 w-4.5" aria-hidden />,
+      },
+   ]
+   const words = countWords(values.content)
    const fieldClass =
-      'w-full rounded-md border border-input bg-card px-3 py-2 text-sm'
+      'h-11 w-full rounded-xl border-transparent bg-muted/60 px-3 text-sm shadow-none transition-colors focus-visible:border-transparent focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-0'
 
    return (
       <form
-         onSubmit={handleSubmit}
-         className="mx-auto max-w-4xl space-y-5 py-5 sm:py-6"
+         onSubmit={(event: SyntheticEvent<HTMLFormElement>) => {
+            event.preventDefault()
+            void save(values.isPublished)
+         }}
+         className="mx-auto max-w-6xl space-y-4 py-4 sm:py-6"
       >
-         <label className="block space-y-1">
-            <span>{runtimeT('textLine158')}</span>
-            <ControlInput
-               required
-               maxLength={200}
-               className={fieldClass}
-               value={values.title}
-               onChange={(event) => {
-                  update(TITLE, event.target.value)
-               }}
-            />
-         </label>
-         <label className="block space-y-1">
-            <span>{runtimeT('textLine170')}</span>
-            <ControlInput
-               maxLength={160}
-               className={fieldClass}
-               dir="ltr"
-               value={values.slug}
-               onChange={(event) => {
-                  update(SLUG, slugify(event.target.value))
-               }}
-               placeholder={slugify(values.title)}
-            />
-            <span className="text-xs text-muted-foreground">
-               {runtimeT('textLine181')}
-            </span>
-         </label>
-         <div className="space-y-2">
-            <span className="text-sm font-medium">
-               {runtimeT('textLine186')}
-            </span>
-            <MediaField
-               value={values.image ? [values.image] : []}
-               onChange={(url) => {
-                  update(IMAGE, url)
-               }}
-               onRemove={() => {
-                  update(IMAGE, '')
-               }}
-            />
+         <div className="grid items-start gap-4 lg:grid-cols-3 lg:gap-6">
+            <div className="space-y-6 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-8 lg:col-span-2">
+               <div className="space-y-1.5">
+                  <label htmlFor="blog-title" className="text-sm font-medium">
+                     {t('titleLabel')}
+                  </label>
+                  <ControlInput
+                     id="blog-title"
+                     required
+                     maxLength={200}
+                     placeholder={t('titlePlaceholder')}
+                     className="h-auto w-full rounded-xl border-transparent bg-muted/60 px-4 py-3 text-2xl font-bold leading-10 shadow-none transition-colors placeholder:font-medium placeholder:text-muted-foreground focus-visible:border-transparent focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none focus-visible:ring-0 sm:text-3xl sm:leading-11"
+                     value={values.title}
+                     onChange={(event) => {
+                        update(TITLE, event.target.value)
+                     }}
+                  />
+               </div>
+               <div className="space-y-1.5">
+                  <label htmlFor="blog-excerpt" className="text-sm font-medium">
+                     {t('descriptionLabel')}
+                  </label>
+                  <ControlTextarea
+                     id="blog-excerpt"
+                     required
+                     maxLength={500}
+                     placeholder={t('excerptPlaceholder')}
+                     className="min-h-24 w-full resize-y rounded-xl border-transparent bg-muted/60 px-4 py-3 text-base leading-8 transition-colors placeholder:text-muted-foreground focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-0"
+                     value={values.description}
+                     onChange={(event) => {
+                        update(DESCRIPTION, event.target.value)
+                     }}
+                  />
+               </div>
+               <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                     <label
+                        htmlFor="blog-content"
+                        className="text-sm font-medium"
+                     >
+                        {t('contentLabel')}
+                     </label>
+                     <div
+                        role="tablist"
+                        aria-label={t('editorMode')}
+                        className="flex rounded-full bg-muted p-1"
+                     >
+                        {(
+                           [
+                              [WRITE_TAB, t('writeTab')],
+                              [PREVIEW_TAB, t('previewTab')],
+                           ] as const
+                        ).map(([value, label]) => (
+                           <ButtonBase
+                              key={value}
+                              type="button"
+                              role="tab"
+                              aria-selected={tab === value}
+                              className={
+                                 tab === value
+                                    ? 'min-h-10 rounded-full bg-card px-4 text-sm font-medium shadow-sm'
+                                    : 'min-h-10 rounded-full px-4 text-sm text-muted-foreground hover:text-foreground'
+                              }
+                              onClick={() => {
+                                 setTab(value)
+                              }}
+                           >
+                              {label}
+                           </ButtonBase>
+                        ))}
+                     </div>
+                  </div>
+                  {tab === WRITE_TAB ? (
+                     <>
+                        <div className="flex flex-wrap gap-1 rounded-xl bg-muted/60 p-1.5">
+                           {toolbar.map((item) => (
+                              <ButtonBase
+                                 key={item.action}
+                                 type="button"
+                                 aria-label={item.label}
+                                 title={item.label}
+                                 className="grid h-10 min-w-10 place-items-center rounded-lg px-2 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                                 onClick={() => {
+                                    applyToolbar(item.action)
+                                 }}
+                              >
+                                 {item.icon}
+                              </ButtonBase>
+                           ))}
+                           <span className="ms-auto self-center px-2 text-xs text-muted-foreground">
+                              {t('wordCount', {
+                                 count: words.toLocaleString(
+                                    PERSIAN_FORMAT_LOCALE
+                                 ),
+                              })}
+                              {words > 0
+                                 ? ` · ${t('readingTime', {
+                                      minutes: readingMinutes(
+                                         values.content
+                                      ).toLocaleString(PERSIAN_FORMAT_LOCALE),
+                                   })}`
+                                 : ''}
+                           </span>
+                        </div>
+                        <ControlTextarea
+                           id="blog-content"
+                           ref={contentRef}
+                           required
+                           maxLength={100_000}
+                           dir="auto"
+                           placeholder={t('contentPlaceholder')}
+                           className="min-h-112 w-full resize-y rounded-xl border-transparent bg-muted/40 px-4 py-3 text-base leading-9 transition-colors placeholder:text-muted-foreground focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-0"
+                           value={values.content}
+                           onChange={(event) => {
+                              update(CONTENT, event.target.value)
+                           }}
+                        />
+                     </>
+                  ) : (
+                     <div className="min-h-112 rounded-xl bg-muted/40 px-4 py-3">
+                        {values.content.trim() ? (
+                           <BlogMarkdownPreview content={values.content} />
+                        ) : (
+                           <p className="text-muted-foreground">
+                              {t('previewEmpty')}
+                           </p>
+                        )}
+                     </div>
+                  )}
+               </div>
+            </div>
+
+            <div className="space-y-4 lg:sticky lg:top-4">
+               <SidebarCard title={t('publishCard')}>
+                  <div className="flex items-center justify-between gap-2">
+                     <span className="text-sm text-muted-foreground">
+                        {t('currentStatus')}
+                     </span>
+                     <Badge tone={status.tone}>{status.label}</Badge>
+                  </div>
+                  <div className="space-y-1.5">
+                     <label
+                        htmlFor="blog-author"
+                        className="text-sm font-medium"
+                     >
+                        {t('authorLabel')}
+                     </label>
+                     <SelectField
+                        id="blog-author"
+                        required
+                        className={fieldClass}
+                        value={values.authorId}
+                        onChange={(event) => {
+                           update(AUTHOR_ID, event.target.value)
+                        }}
+                     >
+                        <option value="">{t('authorPlaceholder')}</option>
+                        {authors.map((author) => (
+                           <option key={author.id} value={author.id}>
+                              {author.name || author.email}
+                           </option>
+                        ))}
+                     </SelectField>
+                     {authors.length === 0 ? (
+                        <p className="text-sm text-destructive">
+                           {t('noAuthor')}
+                        </p>
+                     ) : null}
+                  </div>
+                  <div className="space-y-1.5">
+                     <label
+                        htmlFor="blog-schedule"
+                        className="text-sm font-medium"
+                     >
+                        {t('publishAtLabel')}
+                     </label>
+                     <ControlInput
+                        id="blog-schedule"
+                        type="datetime-local"
+                        className={fieldClass}
+                        value={scheduledAt}
+                        onChange={(event) => {
+                           setScheduledAt(event.target.value)
+                        }}
+                     />
+                     {scheduledDate &&
+                     !Number.isNaN(scheduledDate.getTime()) ? (
+                        <p className="text-xs text-muted-foreground">
+                           {t('scheduleJalali', {
+                              date: new Intl.DateTimeFormat(
+                                 PERSIAN_FORMAT_LOCALE,
+                                 { dateStyle: 'full', timeStyle: 'short' }
+                              ).format(scheduledDate),
+                           })}
+                        </p>
+                     ) : null}
+                     <p className="text-xs text-muted-foreground">
+                        {t('scheduleHint')}
+                     </p>
+                  </div>
+                  {editing ? (
+                     <Button
+                        type="button"
+                        variant="destructive"
+                        className="min-h-11 w-full"
+                        disabled={busy}
+                        onClick={() => {
+                           setConfirmDelete(true)
+                        }}
+                     >
+                        {t('delete')}
+                     </Button>
+                  ) : null}
+               </SidebarCard>
+
+               <SidebarCard title={t('coverLabel')}>
+                  <MediaField
+                     value={values.image ? [values.image] : []}
+                     onChange={(url) => {
+                        update(IMAGE, url)
+                     }}
+                     onRemove={() => {
+                        update(IMAGE, '')
+                     }}
+                  />
+               </SidebarCard>
+
+               <SidebarCard title={t('categoriesLabel')}>
+                  <ChipInput
+                     label={t('categoriesLabel')}
+                     values={values.categories}
+                     placeholder={t('categoriesPlaceholder')}
+                     hint={t('chipHint')}
+                     maxItems={MAX_CATEGORIES}
+                     onChange={(categories) => {
+                        update(CATEGORIES, categories)
+                     }}
+                  />
+                  <ChipInput
+                     label={t('keywordsLabel')}
+                     values={values.keywords}
+                     placeholder={t('keywordsPlaceholder')}
+                     hint={t('chipHint')}
+                     maxItems={MAX_KEYWORDS}
+                     onChange={(keywords) => {
+                        update(KEYWORDS, keywords)
+                     }}
+                  />
+               </SidebarCard>
+
+               <SidebarCard title={t('slugLabel')}>
+                  <div className="space-y-1.5">
+                     <label htmlFor="blog-slug" className="sr-only">
+                        {t('slugLabel')}
+                     </label>
+                     <ControlInput
+                        id="blog-slug"
+                        maxLength={160}
+                        dir="ltr"
+                        className={fieldClass}
+                        value={values.slug}
+                        placeholder={slugify(values.title)}
+                        onChange={(event) => {
+                           update(SLUG, slugify(event.target.value))
+                        }}
+                     />
+                     <p className="text-xs text-muted-foreground">
+                        {t('slugHint')}
+                     </p>
+                     <p
+                        className="break-all text-xs text-muted-foreground"
+                        dir="ltr"
+                     >
+                        {t('slugPreview', {
+                           path: `/blog/${values.slug.trim() || slugify(values.title)}`,
+                        })}
+                     </p>
+                  </div>
+               </SidebarCard>
+            </div>
          </div>
-         <label className="block space-y-1">
-            <span>{runtimeT('textLine198')}</span>
-            <ControlTextarea
-               required
-               maxLength={500}
-               className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm min-h-20"
-               value={values.description}
-               onChange={(event) => {
-                  update(DESCRIPTION, event.target.value)
-               }}
-            />
-         </label>
-         <label className="block space-y-1">
-            <span>{runtimeT('textLine210')}</span>
-            <ControlTextarea
-               required
-               maxLength={100_000}
-               className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm min-h-80 font-mono"
-               dir="auto"
-               value={values.content}
-               onChange={(event) => {
-                  update(CONTENT, event.target.value)
-               }}
-            />
-         </label>
-         <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block space-y-1">
-               <span>{runtimeT('textLine224')}</span>
-               <ControlTextarea
-                  className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm min-h-24"
-                  value={values.categories.join('\n')}
-                  onChange={(event) => {
-                     update(
-                        CATEGORIES,
-                        event.target.value
-                           .split('\n')
-                           .map((item) => item.trim())
-                           .filter(Boolean)
-                     )
-                  }}
-               />
-            </label>
-            <label className="block space-y-1">
-               <span>{runtimeT('textLine240')}</span>
-               <ControlTextarea
-                  className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm min-h-24"
-                  value={values.keywords.join('\n')}
-                  onChange={(event) => {
-                     update(
-                        KEYWORDS,
-                        event.target.value
-                           .split('\n')
-                           .map((item) => item.trim())
-                           .filter(Boolean)
-                     )
-                  }}
-               />
-            </label>
-         </div>
-         <label className="block space-y-1">
-            <span>{runtimeT('textLine257')}</span>
-            <SelectField
-               required
-               className={fieldClass}
-               value={values.authorId}
-               onChange={(event) => {
-                  update(AUTHOR_ID, event.target.value)
-               }}
-            >
-               <option value="">{runtimeT('textLine266')}</option>
-               {authors.map((author) => (
-                  <option key={author.id} value={author.id}>
-                     {author.name || author.email}
-                  </option>
-               ))}
-            </SelectField>
-            {authors.length === 0 ? (
-               <span className="text-sm text-destructive">
-                  {runtimeT('textLine274')}
-               </span>
-            ) : null}
-         </label>
-         <label className="block space-y-1">
-            <span>{runtimeT('textLine281')}</span>
-            <ControlInput
-               className={fieldClass}
-               type="datetime-local"
-               value={scheduledAt}
-               onChange={(event) => {
-                  setScheduledAt(event.target.value)
-               }}
-            />
-            <span className="text-xs text-muted-foreground">
-               {runtimeT('textLine290')}
-            </span>
-         </label>
-         <label className="flex items-center gap-2">
-            <ControlInput
-               type="checkbox"
-               checked={values.isPublished}
-               onChange={(event) => {
-                  update(IS_PUBLISHED, event.target.checked)
-               }}
-            />
-            {runtimeT('textLine301')}
-         </label>
+
          {error ? (
-            <p role="alert" className="text-sm text-destructive">
+            <p
+               role="alert"
+               className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+            >
                {error}
             </p>
          ) : null}
-         <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={busy || authors.length === 0}>
-               {busy
-                  ? runtimeT('messageLine311')
-                  : runtimeT('messageLine311_2')}
-            </Button>
-            <Button
-               type="button"
-               variant="outline"
-               onClick={() => {
-                  router.push(ADMIN_BLOGS)
-               }}
-            >
-               {runtimeT('textLine319')}
-            </Button>
-            {editing ? (
+
+         <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur sm:gap-3">
+            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+               <span
+                  aria-hidden
+                  className={
+                     dirty
+                        ? 'h-2 w-2 rounded-full bg-warning'
+                        : 'h-2 w-2 rounded-full bg-success'
+                  }
+               />
+               {dirty ? t('unsavedChanges') : t('allSaved')}
+            </span>
+            {missing.length > 0 ? (
+               <span className="text-sm text-muted-foreground">
+                  {t('missingPrefix', { fields: missing.join('، ') })}
+               </span>
+            ) : null}
+            <div className="ms-auto flex flex-wrap gap-2">
                <Button
                   type="button"
-                  variant="destructive"
-                  disabled={busy}
+                  variant="ghost"
+                  className="min-h-11"
+                  onClick={leave}
+               >
+                  {t('backShort')}
+               </Button>
+               <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  disabled={!canSave}
                   onClick={() => {
-                     setConfirmDelete(true)
+                     void save(false)
                   }}
                >
-                  {runtimeT('textLine330')}
+                  {busy ? t('saving') : t('saveDraft')}
                </Button>
-            ) : null}
+               <Button
+                  type="submit"
+                  className="min-h-11"
+                  disabled={!canSave}
+                  onClick={(event) => {
+                     event.preventDefault()
+                     void save(true)
+                  }}
+               >
+                  {busy ? t('saving') : t('publish')}
+               </Button>
+            </div>
          </div>
+
+         <ConfirmDialog
+            open={confirmLeave}
+            onOpenChange={setConfirmLeave}
+            title={t('backShort')}
+            description={t('leaveWithoutSavingConfirm')}
+            confirmLabel={t('backShort')}
+            onConfirm={() => {
+               setConfirmLeave(false)
+               router.push(ADMIN_BLOGS)
+            }}
+         />
          <ConfirmDialog
             open={confirmDelete}
             onOpenChange={setConfirmDelete}

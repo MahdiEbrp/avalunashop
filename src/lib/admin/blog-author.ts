@@ -45,8 +45,7 @@ export interface EnsuredBlogAuthor {
    transaction delegates are not mutually assignable even though both run
    the same queries. Accept either and narrow to the two calls used. */
 type AuthorClient =
-   | Pick<Prisma.TransactionClient, 'author'>
-   | { author: typeof prisma.author }
+   Pick<Prisma.TransactionClient, 'author'> | { author: typeof prisma.author }
 
 interface AuthorDelegate {
    findUnique(args: {

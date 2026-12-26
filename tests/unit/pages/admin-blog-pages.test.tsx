@@ -99,7 +99,11 @@ describe('admin blog pages', () => {
          params: Promise.resolve({ slug: 'guide' }),
       })
       render(editPage)
-      expect(screen.getAllByDisplayValue('راهنما')).toHaveLength(2)
+      expect(screen.getAllByDisplayValue('راهنما')).toHaveLength(1)
+      /* Categories render as chips now, not a per-line textarea. */
+      expect(
+         screen.getByRole('button', { name: 'حذف راهنما' })
+      ).toBeInTheDocument()
       expect(screen.getByDisplayValue('# متن')).toBeInTheDocument()
    })
 

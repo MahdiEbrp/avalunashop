@@ -1,24 +1,33 @@
 import { BlogEditor } from '@/app/admin/(dashboard)/blogs/blog-editor'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+   applyMarkdown,
+   countWords,
+   readingMinutes,
+} from '@/app/admin/(dashboard)/blogs/blog-markdown'
+import {
+   fireEvent,
+   render,
+   screen,
+   waitFor,
+   within,
+} from '@testing-library/react'
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
 vi.mock('@/components/admin/shared/media-field', () => ({
    MediaField: ({ onChange }: { onChange: (url: string) => void }) => (
-      <button type="button" onClick={() => { onChange('/uploads/new.webp'); }}>
+      <button
+         type="button"
+         onClick={() => {
+            onChange('/uploads/new.webp')
+         }}
+      >
          انتخاب تصویر جلد
       </button>
    ),
 }))
 
 const authors = [{ id: 'a1', name: 'نویسنده', email: 'author@example.test' }]
-function editorForm() {
-   const form = screen
-      .getByRole('button', { name: 'ذخیرهٔ مقاله' })
-      .closest('form')
-   if (!form) throw new Error('Blog editor form was not rendered')
-   return form
-}
 
 const initial = {
    slug: 'old-slug',
@@ -33,6 +42,34 @@ const initial = {
    publishedAt: null,
 }
 
+function fillRequired() {
+   fireEvent.change(screen.getByLabelText('عنوان مقاله'), {
+      target: { value: 'راهنمای جدید' },
+   })
+   fireEvent.click(screen.getByRole('button', { name: 'انتخاب تصویر جلد' }))
+   fireEvent.change(screen.getByLabelText('خلاصه'), {
+      target: { value: 'خلاصه' },
+   })
+   fireEvent.change(screen.getByLabelText('متن مقاله'), {
+      target: { value: '# مقاله' },
+   })
+}
+
+function addChip(label: string, text: string) {
+   const input = screen.getByLabelText(label)
+   fireEvent.change(input, { target: { value: text } })
+   fireEvent.keyDown(input, { key: 'Enter' })
+}
+
+function lastBody() {
+   const call = vi.mocked(globalThis.fetch).mock.calls.at(-1)
+   if (!call) throw new Error('Expected a blog request')
+   const [url, options] = call
+   if (typeof options?.body !== 'string')
+      throw new Error('Expected JSON request body')
+   return { url, body: JSON.parse(options.body) as Record<string, unknown> }
+}
+
 beforeEach(() => {
    vi.clearAllMocks()
    globalThis.fetch = vi
@@ -41,48 +78,95 @@ beforeEach(() => {
 })
 
 describe('admin blog editor', () => {
-   it('creates a scheduled article with normalized slug and array fields', async () => {
+   it('publishes a scheduled article with chips and normalized slug', async () => {
       render(<BlogEditor initial={null} authors={authors} />)
-      fireEvent.change(screen.getByLabelText('عنوان مقاله'), {
-         target: { value: 'راهنمای جدید' },
-      })
-      fireEvent.click(screen.getByRole('button', { name: 'انتخاب تصویر جلد' }))
-      fireEvent.change(screen.getByLabelText('خلاصه'), {
-         target: { value: 'خلاصه' },
-      })
-      fireEvent.change(screen.getByLabelText('متن مقاله (MDX امن)'), {
-         target: { value: '# مقاله' },
-      })
-      fireEvent.change(
-         screen.getByLabelText('دسته‌بندی‌ها (هر مورد در یک خط)'),
-         { target: { value: 'راهنما\nخرید' } }
-      )
-      fireEvent.change(
-         screen.getByLabelText('کلیدواژه‌ها (هر مورد در یک خط)'),
-         { target: { value: 'راهنما\nفروشگاه' } }
-      )
+      fillRequired()
+      addChip('دسته‌بندی‌ها', 'راهنمای خرید')
+      addChip('کلیدواژه‌ها', 'راهنما')
       fireEvent.change(screen.getByLabelText(/زمان انتشار/), {
          target: { value: '2030-01-01T10:00' },
       })
-      fireEvent.submit(editorForm())
+      /* The schedule is echoed back in Jalali, not mm/dd/yyyy. */
+      expect(screen.getByText(/۱۴۰۸/)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'انتشار' }))
       await waitFor(() => {
          expect(globalThis.fetch).toHaveBeenCalledOnce()
       })
-      const call = vi.mocked(globalThis.fetch).mock.calls.at(0)
-      if (!call) throw new Error('Expected a blog creation request')
-      const [url, options] = call
+      const { url, body } = lastBody()
       expect(url).toBe('/api/admin/blogs')
-      if (typeof options?.body !== 'string')
-         throw new Error('Expected JSON request body')
-      expect(JSON.parse(options.body)).toMatchObject({
+      expect(body).toMatchObject({
          slug: 'راهنمای-جدید',
          image: '/uploads/new.webp',
-         categories: ['راهنما', 'خرید'],
-         keywords: ['راهنما', 'فروشگاه'],
-         isPublished: false,
+         categories: ['راهنمای خرید'],
+         keywords: ['راهنما'],
+         isPublished: true,
          publishedAt: '2030-01-01T10:00:00.000Z',
       })
       expect(router.push).toHaveBeenCalledWith('/admin/blogs')
+   })
+
+   it('saves a draft with isPublished false and shows the dirty state', async () => {
+      render(<BlogEditor initial={null} authors={authors} />)
+      expect(screen.getByText('همهٔ تغییرات ذخیره شده است')).toBeInTheDocument()
+      fillRequired()
+      expect(screen.getByText('تغییرات ذخیره‌نشده')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'ذخیرهٔ پیش‌نویس' }))
+      await waitFor(() => {
+         expect(globalThis.fetch).toHaveBeenCalledOnce()
+      })
+      expect(lastBody().body).toMatchObject({ isPublished: false })
+   })
+
+   it('keeps spaces inside chip entries typed character by character', () => {
+      /* Regression: the old per-line textarea re-trimmed its controlled
+         value on every keystroke, fusing «راهنمای خرید» into
+         «راهنمایخرید». The chip draft is never rewritten while typing. */
+      render(<BlogEditor initial={null} authors={authors} />)
+      const input = screen.getByLabelText('دسته‌بندی‌ها')
+      for (const value of ['راهنمای', 'راهنمای ', 'راهنمای خرید'])
+         fireEvent.change(input, { target: { value } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+      expect(screen.getByText('راهنمای خرید')).toBeInTheDocument()
+      expect(screen.queryByText('راهنمایخرید')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'حذف راهنمای خرید' }))
+      expect(screen.queryByText('راهنمای خرید')).not.toBeInTheDocument()
+   })
+
+   it('inserts markdown from the toolbar and previews it safely', () => {
+      render(<BlogEditor initial={null} authors={authors} />)
+      const content = screen.getByLabelText<HTMLTextAreaElement>('متن مقاله')
+      fireEvent.change(content, { target: { value: 'سلام دنیا' } })
+      content.setSelectionRange(0, 4)
+      fireEvent.click(screen.getByRole('button', { name: 'پررنگ' }))
+      expect(content.value).toBe('**سلام** دنیا')
+      fireEvent.change(content, {
+         target: {
+            value: '## تیتر\n\nمتن **پررنگ** و [پیوند](javascript:alert(1))',
+         },
+      })
+      fireEvent.click(screen.getByRole('tab', { name: 'پیش‌نمایش' }))
+      expect(screen.getByRole('heading', { name: 'تیتر' })).toBeInTheDocument()
+      expect(screen.getByText('پررنگ').tagName).toBe('STRONG')
+      /* Unsafe link targets render as plain text, never as an anchor. */
+      expect(screen.queryByRole('link', { name: 'پیوند' })).toBeNull()
+      expect(screen.getByText(/پیوند/)).toBeInTheDocument()
+   })
+
+   it('shows why saving is disabled and disables it without authors', () => {
+      const { rerender } = render(
+         <BlogEditor initial={null} authors={authors} />
+      )
+      expect(screen.getByRole('button', { name: 'انتشار' })).toBeDisabled()
+      expect(
+         screen.getByText(/برای ذخیره، این‌ها را کامل کنید/)
+      ).toHaveTextContent('عنوان')
+      rerender(<BlogEditor initial={null} authors={[]} />)
+      expect(
+         screen.getByText(
+            'برای ایجاد مقاله، ابتدا باید نویسنده‌ای در سامانه وجود داشته باشد.'
+         )
+      ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'انتشار' })).toBeDisabled()
    })
 
    it('shows server conflicts and transport errors without navigating', async () => {
@@ -91,25 +175,17 @@ describe('admin blog editor', () => {
          json: () => Promise.resolve({ message: 'BLOG_SLUG_TAKEN' }),
       } as Response)
       render(<BlogEditor initial={null} authors={authors} />)
-      fireEvent.change(screen.getByLabelText('عنوان مقاله'), {
-         target: { value: 'راهنما' },
-      })
-      fireEvent.click(screen.getByRole('button', { name: 'انتخاب تصویر جلد' }))
-      fireEvent.change(screen.getByLabelText('خلاصه'), {
-         target: { value: 'خلاصه' },
-      })
-      fireEvent.change(screen.getByLabelText('متن مقاله (MDX امن)'), {
-         target: { value: '# متن' },
-      })
-      fireEvent.submit(editorForm())
+      fillRequired()
+      fireEvent.click(screen.getByRole('button', { name: 'انتشار' }))
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'این نشانی قبلاً استفاده شده است.'
       )
       vi.mocked(globalThis.fetch).mockRejectedValueOnce(new Error('offline'))
-      fireEvent.submit(editorForm())
+      fireEvent.click(screen.getByRole('button', { name: 'انتشار' }))
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'ارتباط با سرور برقرار نشد.'
       )
+      expect(router.push).not.toHaveBeenCalled()
    })
 
    it('updates, handles invalid server input, and deletes only after confirmation', async () => {
@@ -121,14 +197,15 @@ describe('admin blog editor', () => {
          .mockResolvedValueOnce({ ok: true } as Response)
          .mockResolvedValueOnce({ ok: false } as Response)
       render(<BlogEditor initial={initial} authors={authors} />)
+      expect(screen.getByText('منتشرشده')).toBeInTheDocument()
       fireEvent.change(screen.getByLabelText('عنوان مقاله'), {
          target: { value: 'عنوان جدید' },
       })
-      fireEvent.submit(editorForm())
+      fireEvent.click(screen.getByRole('button', { name: 'انتشار' }))
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'اطلاعات مقاله معتبر نیست'
       )
-      fireEvent.click(screen.getByRole('button', { name: 'ذخیرهٔ مقاله' }))
+      fireEvent.click(screen.getByRole('button', { name: 'انتشار' }))
       await waitFor(() => {
          expect(router.push).toHaveBeenCalledWith('/admin/blogs')
       })
@@ -142,19 +219,36 @@ describe('admin blog editor', () => {
       )
    })
 
-   it('keeps deletion cancelled when the operator declines and disables create without authors', () => {
-      const { rerender } = render(
-         <BlogEditor initial={initial} authors={authors} />
-      )
+   it('keeps deletion cancelled when the operator declines', () => {
+      render(<BlogEditor initial={initial} authors={authors} />)
       fireEvent.click(screen.getByRole('button', { name: 'حذف مقاله' }))
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'انصراف' }))
+      fireEvent.click(
+         within(screen.getByRole('dialog')).getByRole('button', {
+            name: 'انصراف',
+         })
+      )
       expect(globalThis.fetch).not.toHaveBeenCalled()
-      rerender(<BlogEditor initial={null} authors={[]} />)
-      expect(screen.getByRole('button', { name: 'ذخیرهٔ مقاله' })).toBeDisabled()
-      expect(
-         screen.getByText(
-            'برای ایجاد مقاله، ابتدا باید نویسنده‌ای در سامانه وجود داشته باشد.'
-         )
-      ).toBeInTheDocument()
+   })
+})
+
+describe('blog markdown helpers', () => {
+   it('wraps, prefixes and links the selection', () => {
+      expect(applyMarkdown('سلام', 0, 4, 'bold').content).toBe('**سلام**')
+      expect(applyMarkdown('سلام', 0, 4, 'italic').content).toBe('*سلام*')
+      expect(applyMarkdown('تیتر', 0, 0, 'heading').content).toBe('## تیتر')
+      expect(applyMarkdown('یک\nدو', 0, 6, 'list').content).toBe('- یک\n- دو')
+      expect(applyMarkdown('نقل', 0, 3, 'quote').content).toBe('> نقل')
+      const link = applyMarkdown('اینجا', 0, 5, 'link')
+      expect(link.content).toBe('[اینجا](https://)')
+      expect(link.content.slice(link.selectionStart, link.selectionEnd)).toBe(
+         'https://'
+      )
+   })
+
+   it('counts words and reading time', () => {
+      expect(countWords('')).toBe(0)
+      expect(countWords('یک دو سه')).toBe(3)
+      expect(readingMinutes('')).toBe(0)
+      expect(readingMinutes('یک دو سه')).toBe(1)
    })
 })
