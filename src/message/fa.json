@@ -367,7 +367,8 @@
       "notifications": "پیام‌های آزمایشی",
       "tickets": "تیکت‌های پشتیبانی",
       "myAccount": "حساب من",
-      "changePassword": "تغییر رمز عبور"
+      "changePassword": "تغییر رمز عبور",
+      "account": "حساب من"
    },
    "storeNav": {
       "allAccessories": "همه اکسسوری‌ها",
@@ -2149,7 +2150,29 @@
       "passwordStrengthWeak": "ضعیف",
       "passwordStrengthFair": "متوسط",
       "passwordStrengthStrong": "قوی",
-      "passwordStrengthLabel": "قدرت رمز"
+      "passwordStrengthLabel": "قدرت رمز",
+      "roleRank": "رتبه {rank}",
+      "roleSensitiveBadge": "نقش حساس",
+      "roleMoreSections": "+{count} بخش دیگر",
+      "section_orders": "سفارش‌ها",
+      "section_payments": "پرداخت‌ها",
+      "section_codes": "کدهای تخفیف",
+      "section_products": "محصولات",
+      "section_categories": "دسته‌بندی‌ها",
+      "section_brands": "برندها",
+      "section_attributes": "ویژگی‌ها",
+      "section_attributeGroups": "گروه ویژگی‌ها",
+      "section_banners": "بنرها",
+      "section_blogs": "وبلاگ",
+      "section_contactInquiries": "پیام‌های تماس",
+      "section_users": "کاربران",
+      "section_shippingMethods": "روش‌های ارسال",
+      "section_taxRates": "مالیات",
+      "section_paymentProviders": "درگاه پرداخت",
+      "section_settings": "تنظیمات سایت",
+      "section_tickets": "تیکت‌ها",
+      "section_media": "رسانه‌ها",
+      "section_inventory": "موجودی انبار"
    },
    "adminCodes": {
       "pageTitle": "کدهای تخفیف ({count})",
