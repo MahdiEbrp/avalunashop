@@ -97,7 +97,7 @@ function StickyMobileBuyBarInner({
                <Link
                   href="/cart"
                   aria-label={t('summaryTitle')}
-                  className="inline-flex h-10 w-12 items-center justify-center rounded-lg bg-digikala text-white transition hover:bg-crimson"
+                  className="inline-flex h-10 w-12 items-center justify-center rounded-lg bg-digikala text-digikala-foreground transition hover:bg-crimson"
                >
                   <ShoppingBasketIcon className="h-5 w-5" aria-hidden="true" />
                </Link>

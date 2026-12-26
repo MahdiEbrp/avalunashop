@@ -142,7 +142,7 @@ export function MiniCart({
                   </Link>
                   <Link
                      href="/checkout"
-                     className="inline-flex h-10 items-center justify-center gap-1 rounded-xl bg-digikala text-xs font-bold text-white transition hover:bg-crimson"
+                     className="inline-flex h-10 items-center justify-center gap-1 rounded-xl bg-digikala text-xs font-bold text-digikala-foreground transition hover:bg-crimson"
                   >
                      {checkoutLabel}
                      <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />

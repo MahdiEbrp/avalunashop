@@ -98,7 +98,7 @@ function MobileBottomNavInner() {
                         <span className="relative">
                            <ContentIcon name={item.icon} />
                            {itemsCount > 0 ? (
-                              <span className="absolute -end-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-digikala px-1 text-xs font-black tabular-nums leading-none text-white">
+                              <span className="absolute -end-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-digikala px-1 text-xs font-black tabular-nums leading-none text-digikala-foreground">
                                  {faCount.format(itemsCount)}
                               </span>
                            ) : null}

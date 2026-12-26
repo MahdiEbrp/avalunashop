@@ -81,16 +81,21 @@
       referenced; `--color-primary` and `--color-digikala` used to be the same
       red, which made a red "primary" and a red "brand accent" impossible to
       tell apart. They are now distinct. */
-   --color-crimson: #d32f2f;
-   --color-digikala: #ef4056;
+   --color-crimson: hsl(var(--crimson));
+   --color-digikala: hsl(var(--digikala));
+   --color-digikala-foreground: hsl(var(--digikala-foreground));
    /* The soft washes and their text step are theme-aware like the tone
       triads below. As fixed light hexes they were pale-pink/cream patches in
       the dark theme, and anything that put inherited `foreground` text on
       them — the active search-suggestion row, the app-install bar — measured
-      1.05:1: near-white on pale pink, i.e. invisible. The fills above stay
-      fixed: they carry white text in both themes by design. */
+      1.05:1: near-white on pale pink, i.e. invisible. The brand reds above
+      are theme-aware for the same reason: as fixed hexes (#ef4056/#d32f2f)
+      brand-red text measured 3.5:1 on the light page and crimson text
+      ~3.4:1 on dark surfaces. Light darkens the red, dark lightens it to a
+      pink-red, and `--digikala-foreground` flips white→ink so text on a
+      brand fill clears 4.5:1 in both themes too. */
    --color-digikala-soft: hsl(var(--digikala-soft));
-   --color-offer: #ef394e;
+   --color-offer: hsl(var(--offer));
    --color-surface-alt: hsl(var(--surface-alt));
    --color-warning: #f3a847;
    --color-warning-soft: hsl(var(--warning-soft));
@@ -314,11 +319,19 @@
       --primary: 222 18% 9%;
       --primary-foreground: 0 0% 100%;
 
-      /* Brand accent. Darkened from #EF4056 to #C62A47 so pink text on white
-         clears 4.5:1 instead of sitting at 3.8:1. */
-      --brand: 348 65% 47%;
-      --brand-soft: 348 65% 47% / 0.08;
+      /* Brand accent. Darkened from #EF4056 so pink text clears 4.5:1 even
+         on the soft wash (4.54:1), not just on white (5.69:1). */
+      --brand: 348 65% 46%;
+      --brand-soft: 348 65% 46% / 0.08;
       --brand-foreground: 348 65% 34%;
+
+      /* Storefront brand reds, light steps: `digikala` text 5.28:1 on the
+         page, 4.54:1 on its soft wash; white text on the fill 5.69:1.
+         `crimson` (hover/urgency) one step deeper again. */
+      --digikala: 348 65% 46%;
+      --digikala-foreground: 0 0% 100%;
+      --crimson: 0 61% 47%;
+      --offer: 348 80% 40%;
 
       --secondary: 220 16% 96%;
       --secondary-foreground: 222 25% 17%;
@@ -326,7 +339,7 @@
       --muted-foreground: 220 10% 42%;
 
       /* Active nav / selected row wash. 8% pink, never a solid pink fill. */
-      --accent: 348 65% 47% / 0.08;
+      --accent: 348 65% 46% / 0.08;
       --accent-foreground: 348 65% 32%;
 
       /* Destructive is a terracotta red, distinct from the pink accent, and it
@@ -340,9 +353,9 @@
          `--input` is one step darker so a text field is findable. */
       --border: 220 16% 90%;
       --input: 220 12% 80%;
-      --ring: 348 65% 47%;
+      --ring: 348 65% 46%;
 
-      --chart-1: 348 65% 47%;
+      --chart-1: 348 65% 46%;
       --chart-2: 28 55% 55%;
       --chart-3: 145 45% 38%;
       --chart-4: 12 55% 55%;
@@ -389,16 +402,27 @@
       --primary: 220 14% 92%;
       --primary-foreground: 222 25% 6%;
 
-      --brand: 348 72% 60%;
-      --brand-soft: 348 72% 60% / 0.12;
+      --brand: 348 72% 64%;
+      --brand-soft: 348 72% 64% / 0.12;
       --brand-foreground: 348 80% 74%;
+
+      /* Storefront brand reds, dark steps: lightened pink-red so text
+         clears 4.5:1 on every dark surface (4.79:1 on raised, 5.07:1 on
+         the soft wash). A fill that light cannot carry white text
+         (3.31:1), so the foreground flips to ink (5.84:1 on digikala,
+         5.56:1 on crimson). `offer` stays deep: it is a gradient ground
+         for white text in both themes. */
+      --digikala: 348 72% 64%;
+      --digikala-foreground: 222 25% 6%;
+      --crimson: 0 70% 63%;
+      --offer: 348 60% 32%;
 
       --secondary: 222 20% 14%;
       --secondary-foreground: 220 14% 92%;
       --muted: 222 20% 14%;
       --muted-foreground: 220 10% 64%;
 
-      --accent: 348 72% 60% / 0.12;
+      --accent: 348 72% 64% / 0.12;
       --accent-foreground: 348 80% 74%;
 
       --destructive: 4 58% 52%;
@@ -408,7 +432,7 @@
 
       --border: 0 0% 100% / 0.09;
       --input: 0 0% 100% / 0.14;
-      --ring: 348 72% 60%;
+      --ring: 348 72% 64%;
 
       --chart-1: 348 72% 62%;
       --chart-2: 28 65% 62%;
