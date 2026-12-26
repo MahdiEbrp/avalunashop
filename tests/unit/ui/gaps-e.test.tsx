@@ -86,7 +86,30 @@ describe('server snapshots', () => {
             </ContentProvider>
          )
       ).toContain('role="region"')
-      expect(renderToString(<AppInstallBanner />)).toContain('role="region"')
+      /* The install bar is admin-controlled and off by default: nothing on
+         the server pass until enabled with a real store link. */
+      expect(renderToString(<AppInstallBanner />)).not.toContain(
+         'role="region"'
+      )
+      expect(
+         renderToString(
+            <ContentProvider
+               document={{
+                  revision: 'server-test',
+                  content: {
+                     ...defaultContent,
+                     appBanner: {
+                        ...defaultContent.appBanner,
+                        enabled: true,
+                        androidUrl: 'https://play.example/app',
+                     },
+                  },
+               }}
+            >
+               <AppInstallBanner />
+            </ContentProvider>
+         )
+      ).toContain('role="region"')
    })
 
    it('CityProvider falls back to the default city on the server pass', () => {

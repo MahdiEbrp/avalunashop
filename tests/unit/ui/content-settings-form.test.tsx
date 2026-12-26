@@ -231,8 +231,28 @@ describe('owner content settings editing workflow', () => {
       })
       fireEvent.change(dateInputs[0], { target: { value: '' } })
       fireEvent.change(dateInputs[1], { target: { value: '' } })
+      /* App-install banner lives in the same tab, off until configured. */
+      expect(
+         screen.getByRole('checkbox', { name: 'فعال‌سازی بنر نصب اپ' })
+      ).not.toBeChecked()
+      fireEvent.click(
+         screen.getByRole('checkbox', { name: 'فعال‌سازی بنر نصب اپ' })
+      )
+      fireEvent.change(screen.getByLabelText('پیوند اپ اندروید'), {
+         target: { value: 'https://play.example/app' },
+      })
       fireEvent.click(screen.getByRole('button', { name: 'ذخیره تغییرات این بخش' }))
       await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalledTimes(1); })
+      const savedBody = JSON.parse(
+         (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body
+      )
+      expect(savedBody.content.appBanner).toEqual({
+         enabled: true,
+         title: '',
+         subtitle: '',
+         androidUrl: 'https://play.example/app',
+         iosUrl: '',
+      })
       openTab('منوها')
       const headerPreview = screen.getByRole('navigation', {
          name: 'پیش‌نمایش سربرگ',

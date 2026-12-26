@@ -1,6 +1,8 @@
 'use client'
 
+import { useStorefrontContent } from '@/components/content/content-provider'
 import { ButtonBase } from '@/components/ui/button-base'
+import { appBannerHref, appBannerVisible } from '@/lib/content-schema'
 import {
    DISMISSED_SESSION_VALUE,
    STOREFRONT_MESSAGE_NAMESPACE,
@@ -47,23 +49,51 @@ function dismiss() {
    }
 }
 
+const IOS = 'ios' as const
+const ANDROID = 'android' as const
+const OTHER = 'other' as const
+const IOS_AGENT = /iphone|ipad|ipod/i
+const ANDROID_AGENT = /android/i
+
+function getPlatformSnapshot(): typeof ANDROID | typeof IOS | typeof OTHER {
+   const agent = globalThis.navigator?.userAgent ?? ''
+   if (IOS_AGENT.test(agent)) return IOS
+   if (ANDROID_AGENT.test(agent)) return ANDROID
+   return OTHER
+}
+
+function getPlatformServerSnapshot(): typeof OTHER {
+   return OTHER
+}
+
 /**
- * Mobile-only «install the app» bar with a link to the real /install wizard.
- * Dismissal persists for the session only. Hidden at ≥md entirely.
+ * Mobile-only «install the app» bar, controlled from the admin panel
+ * (settings → storefront content → announcement tab): it renders only when
+ * the admin enabled it and configured a real store link, so a shop with no
+ * app never advertises one. Content arrives server-side via
+ * ContentProvider, so a disabled banner never flashes. Dismissal persists
+ * for the session only. Hidden at ≥md entirely.
  */
 export function AppInstallBanner({
    className,
 }: Readonly<{ className?: string }>) {
    const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.appInstall)
+   const { content } = useStorefrontContent()
    const [dismissedLocally, setDismissedLocally] = useState(false)
    const dismissedThisSession = useSyncExternalStore(
       subscribeNoop,
       getSnapshot,
       getServerSnapshot
    )
+   const platform = useSyncExternalStore(
+      subscribeNoop,
+      getPlatformSnapshot,
+      getPlatformServerSnapshot
+   )
    const dismissed = dismissedLocally || dismissedThisSession
 
-   if (dismissed) return null
+   if (dismissed || !appBannerVisible(content)) return null
+   const banner = content.appBanner
 
    return (
       <div
@@ -82,14 +112,16 @@ export function AppInstallBanner({
          </span>
          <span className="flex min-w-0 flex-col leading-4">
             <span className="text-2xs font-bold text-foreground">
-               {t('title')}
+               {banner.title || t('title')}
             </span>
             <span className="text-xs text-muted-foreground">
-               {t('subtitle')}
+               {banner.subtitle || t('subtitle')}
             </span>
          </span>
          <Link
-            href="/install"
+            href={appBannerHref(content, platform)}
+            target="_blank"
+            rel="noreferrer"
             className="ms-auto me-8 inline-flex h-8 shrink-0 items-center rounded-lg bg-digikala px-3 text-2xs font-bold text-white transition hover:bg-crimson"
          >
             {t('action')}
