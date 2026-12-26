@@ -11,8 +11,13 @@ export interface CategoryPreviewProduct {
  * starve another leaf by occupying a global latest-products candidate window.
  * Callers supply visible leaf ids from the active storefront tree, not URL input.
  */
-export function getCategoryPreviewProducts(categoryIds: readonly string[]) {
+export async function getCategoryPreviewProducts(
+   categoryIds: readonly string[]
+): Promise<CategoryPreviewProduct[]> {
    const ids = [...new Set(categoryIds)]
+   /* Always a promise, even with nothing to preview: the storefront layout
+      calls `.catch()` on the result, and a bare `[]` here crashed every
+      storefront page on a fresh install with zero categories. */
    if (ids.length === 0) return []
    const categoryPreviewSql = Prisma.sql`
       SELECT leaf.id AS "categoryId", product."id", product."title"
