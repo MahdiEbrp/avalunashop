@@ -60,14 +60,14 @@ describe('CoveragePicker', () => {
       fireEvent.click(screen.getByLabelText('کرج'))
       expect(screen.getByLabelText('کرج')).toBeChecked()
       expect(screen.getByText('البرز — کرج')).toBeInTheDocument()
-      expect(screen.getByText(/۱ شهر انتخاب شده/)).toBeInTheDocument()
+      expect(screen.getByText(/۱ شهر انتخاب‌شده/)).toBeInTheDocument()
    })
 
    it('selects and clears all cities of one province', () => {
       render(<Harness />)
       fireEvent.click(screen.getByRole('button', { name: 'نمایش شهرهای قم' }))
       fireEvent.click(screen.getByLabelText('انتخاب همه شهرهای استان'))
-      expect(screen.getByText(/۶ شهر انتخاب شده/)).toBeInTheDocument()
+      expect(screen.getByText(/۶ شهر انتخاب‌شده/)).toBeInTheDocument()
       fireEvent.click(screen.getByLabelText('حذف همه شهرهای استان'))
       expect(
          screen.getByText('همه استان‌ها و شهرها (بدون محدودیت)')
@@ -87,7 +87,60 @@ describe('CoveragePicker', () => {
       expect(screen.getByText('تهران — تهران')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'حذف البرز — کرج' }))
       expect(screen.queryByText('البرز — کرج')).not.toBeInTheDocument()
-      expect(screen.getByText(/۱ شهر انتخاب شده/)).toBeInTheDocument()
+      expect(screen.getByText(/۱ شهر انتخاب‌شده/)).toBeInTheDocument()
+   })
+
+   it('collapses many chips behind a show-all toggle', () => {
+      render(<Harness />)
+      fireEvent.click(
+         screen.getByRole('button', { name: 'نمایش شهرهای تهران' })
+      )
+      fireEvent.click(screen.getByLabelText('انتخاب همه شهرهای استان'))
+      expect(
+         screen.getAllByRole('button', { name: /^حذف تهران —/ })
+      ).toHaveLength(12)
+      fireEvent.click(
+         screen.getByRole('button', { name: 'نمایش همه‌ی ۴۶ انتخاب' })
+      )
+      expect(
+         screen.getAllByRole('button', { name: /^حذف تهران —/ })
+      ).toHaveLength(46)
+      fireEvent.click(screen.getByRole('button', { name: 'نمایش کمتر' }))
+      expect(
+         screen.getAllByRole('button', { name: /^حذف تهران —/ })
+      ).toHaveLength(12)
+      expect(
+         screen.getByRole('button', { name: 'پاک‌کردن همه انتخاب‌ها' })
+      ).toBeInTheDocument()
+   })
+
+   it('marks selected rows with the accent background, not a border', () => {
+      render(
+         <Harness
+            initial={{
+               provinceIds: [TEHRAN_PROVINCE],
+               cityIds: [TEHRAN_CITY],
+               legacyCities: [],
+            }}
+         />
+      )
+      const provinceLabel = screen.getByLabelText(/تهران.*شهر/).closest('label')
+      expect(provinceLabel).toHaveClass('bg-accent')
+      expect(provinceLabel?.className).not.toMatch(/border/)
+      fireEvent.click(
+         screen.getByRole('button', { name: 'نمایش شهرهای تهران' })
+      )
+      const cityLabel = screen.getByLabelText('تهران').closest('label')
+      expect(cityLabel).toHaveClass('bg-accent')
+   })
+
+   it('gives the search textbox a distinct background instead of a border', () => {
+      render(<Harness />)
+      const search = screen.getByLabelText('جستجوی استان یا شهر')
+      expect(search).toHaveClass('border-transparent')
+      expect(search).toHaveClass('bg-muted')
+      expect(search).toHaveClass('focus-visible:bg-accent')
+      expect(search).toHaveClass('focus-visible:border-transparent')
    })
 
    it('pre-selects stored provinces and cities when editing', () => {
@@ -136,7 +189,9 @@ describe('ShippingForm legacy allowedCities', () => {
       expect(screen.getByText(/شهرهای ثبت‌شده با نام/)).toBeInTheDocument()
 
       fireEvent.submit(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
-      await waitFor(() => { expect(toast.success).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(toast.success).toHaveBeenCalled()
+      })
       const body = JSON.parse(fetchMock.mock.calls[0][1].body)
       expect(body.allowedCityIds).toEqual([TEHRAN_CITY])
       expect(body.allowedCities).toEqual(['اردکان'])

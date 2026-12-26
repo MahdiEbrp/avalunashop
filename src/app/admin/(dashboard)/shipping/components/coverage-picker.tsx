@@ -61,6 +61,9 @@ const toggleIn = (list: string[], id: string) =>
 
 const faCount = (value: number) => value.toLocaleString(FA_LOCALE)
 
+/** Chips beyond this count collapse behind a show-all toggle. */
+const COLLAPSED_CHIP_COUNT = 12
+
 export function CoveragePicker({
    provinceIds,
    cityIds,
@@ -72,6 +75,7 @@ export function CoveragePicker({
    const t = useTranslations(MESSAGE_NAMESPACE.adminShipping)
    const [query, setQuery] = useState('')
    const [expanded, setExpanded] = useState<string[]>([])
+   const [chipsExpanded, setChipsExpanded] = useState(false)
 
    const normalizedQuery = normalizeLocation(query)
 
@@ -125,7 +129,7 @@ export function CoveragePicker({
             type="button"
             aria-label={t('coverageRemove', { name: label })}
             onClick={remove}
-            className="rounded-full focus-visible:ring-2 focus-visible:ring-ring"
+            className="grid h-6 w-6 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-ring"
          >
             <X className="h-3.5 w-3.5" aria-hidden />
          </ButtonBase>
@@ -137,54 +141,91 @@ export function CoveragePicker({
          <legend className="text-sm font-medium">{t('coverageLabel')}</legend>
          <p className="text-xs text-muted-foreground">{t('coverageHint')}</p>
 
-         {hasSelection ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-               {provinceIds.map((id) =>
-                  chip(
-                     `province-${id}`,
-                     provinceById.get(id)?.name ?? id,
-                     () => {
+         {hasSelection &&
+            (() => {
+               const chips = [
+                  ...provinceIds.map((id) => ({
+                     key: `province-${id}`,
+                     label: provinceById.get(id)?.name ?? id,
+                     remove: () => {
                         emit({
                            provinceIds: provinceIds.filter(
                               (entry) => entry !== id
                            ),
                         })
+                     },
+                  })),
+                  ...cityIds.map((id) => {
+                     const city = cityById.get(id)
+                     return {
+                        key: `city-${id}`,
+                        label: city
+                           ? `${provinceById.get(city.provinceId)?.name ?? ''} — ${city.name}`
+                           : id,
+                        remove: () => {
+                           emit({
+                              cityIds: cityIds.filter((entry) => entry !== id),
+                           })
+                        },
                      }
-                  )
-               )}
-               {cityIds.map((id) => {
-                  const city = cityById.get(id)
-                  const label = city
-                     ? `${provinceById.get(city.provinceId)?.name ?? ''} — ${city.name}`
-                     : id
-                  return chip(`city-${id}`, label, () => {
-                     emit({ cityIds: cityIds.filter((entry) => entry !== id) })
-                  })
-               })}
-               {legacyCities.map((name) =>
-                  chip(`legacy-${name}`, name, () => {
-                     emit({
-                        legacyCities: legacyCities.filter(
-                           (entry) => entry !== name
-                        ),
-                     })
-                  })
-               )}
-               <ButtonBase
-                  type="button"
-                  onClick={() => {
-                     onChange({
-                        provinceIds: [],
-                        cityIds: [],
-                        legacyCities: [],
-                     })
-                  }}
-                  className="text-xs text-muted-foreground underline-offset-2 hover:underline"
-               >
-                  {t('coverageClearAll')}
-               </ButtonBase>
-            </div>
-         ) : (
+                  }),
+                  ...legacyCities.map((name) => ({
+                     key: `legacy-${name}`,
+                     label: name,
+                     remove: () => {
+                        emit({
+                           legacyCities: legacyCities.filter(
+                              (entry) => entry !== name
+                           ),
+                        })
+                     },
+                  })),
+               ]
+               const visibleChips = chipsExpanded
+                  ? chips
+                  : chips.slice(0, COLLAPSED_CHIP_COUNT)
+               return (
+                  <div className="grid gap-2">
+                     <div className="flex flex-wrap items-center gap-1.5">
+                        {visibleChips.map((entry) =>
+                           chip(entry.key, entry.label, entry.remove)
+                        )}
+                     </div>
+                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                        {chips.length > COLLAPSED_CHIP_COUNT && (
+                           <ButtonBase
+                              type="button"
+                              aria-expanded={chipsExpanded}
+                              onClick={() => {
+                                 setChipsExpanded(!chipsExpanded)
+                              }}
+                              className="min-h-10 text-xs font-medium text-accent-foreground underline-offset-2 hover:underline"
+                           >
+                              {chipsExpanded
+                                 ? t('coverageShowLess')
+                                 : t('coverageShowAllChips', {
+                                      count: faCount(chips.length),
+                                   })}
+                           </ButtonBase>
+                        )}
+                        <ButtonBase
+                           type="button"
+                           onClick={() => {
+                              onChange({
+                                 provinceIds: [],
+                                 cityIds: [],
+                                 legacyCities: [],
+                              })
+                           }}
+                           className="min-h-10 text-xs text-muted-foreground underline-offset-2 hover:underline"
+                        >
+                           {t('coverageClearAll')}
+                        </ButtonBase>
+                     </div>
+                  </div>
+               )
+            })()}
+         {!hasSelection && (
             <p className="text-sm font-medium">{t('coverageAll')}</p>
          )}
 
@@ -211,10 +252,10 @@ export function CoveragePicker({
             onChange={(event) => {
                setQuery(event.target.value)
             }}
-            className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+            className="h-11 w-full rounded-lg border-transparent bg-muted px-3 text-sm shadow-none transition-colors placeholder:text-muted-foreground focus-visible:border-transparent focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
          />
 
-         <div className="max-h-80 overflow-y-auto rounded-lg border">
+         <div className="max-h-80 overflow-y-auto rounded-xl bg-muted/40 p-1.5">
             {visible.length === 0 && (
                <p className="p-3 text-sm text-muted-foreground">
                   {t('coverageNoResults')}
@@ -232,9 +273,15 @@ export function CoveragePicker({
                   provinceCities.length > 0 &&
                   selectedInProvince === provinceCities.length
                return (
-                  <div key={province.id} className="border-b last:border-b-0">
-                     <div className="flex items-center gap-2 px-3 py-2">
-                        <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+                  <div key={province.id}>
+                     <div className="flex items-center gap-1">
+                        <label
+                           className={cn(
+                              'flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg px-3 text-sm transition-colors hover:bg-background',
+                              provinceIds.includes(province.id) &&
+                                 'bg-accent font-medium text-accent-foreground hover:bg-accent'
+                           )}
+                        >
                            <ControlInput
                               type="checkbox"
                               checked={provinceIds.includes(province.id)}
@@ -268,7 +315,7 @@ export function CoveragePicker({
                            onClick={() => {
                               setExpanded(toggleIn(expanded, province.id))
                            }}
-                           className="rounded-md p-1 focus-visible:ring-2 focus-visible:ring-ring"
+                           className="grid h-11 w-11 shrink-0 place-items-center rounded-lg hover:bg-background focus-visible:ring-2 focus-visible:ring-ring"
                         >
                            <ChevronDown
                               aria-hidden
@@ -280,10 +327,17 @@ export function CoveragePicker({
                         </ButtonBase>
                      </div>
                      {isExpanded && (
-                        <div className="grid gap-1 px-3 pb-3 ps-9">
-                           <label className="flex items-center gap-2 text-sm font-medium">
+                        <div className="grid gap-0.5 px-1 pb-2 ps-8">
+                           <label
+                              className={cn(
+                                 'flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-sm font-medium transition-colors hover:bg-background',
+                                 allCitiesSelected &&
+                                    'bg-accent text-accent-foreground hover:bg-accent'
+                              )}
+                           >
                               <ControlInput
                                  type="checkbox"
+                                 className="h-5 w-5 shrink-0"
                                  checked={allCitiesSelected}
                                  onChange={() => {
                                     toggleProvinceCities(province.id)
@@ -301,10 +355,15 @@ export function CoveragePicker({
                               {shownCities.map((city) => (
                                  <label
                                     key={city.id}
-                                    className="flex items-center gap-2 text-sm"
+                                    className={cn(
+                                       'flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-sm transition-colors hover:bg-background',
+                                       cityIds.includes(city.id) &&
+                                          'bg-accent font-medium text-accent-foreground hover:bg-accent'
+                                    )}
                                  >
                                     <ControlInput
                                        type="checkbox"
+                                       className="h-5 w-5 shrink-0"
                                        checked={cityIds.includes(city.id)}
                                        onChange={() => {
                                           emit({
