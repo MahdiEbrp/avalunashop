@@ -67,7 +67,8 @@
     "cable": "کابل",
     "zap": "برق",
     "instagram": "شبکه اجتماعی",
-    "link": "پیوند"
+    "link": "پیوند",
+    "book": "مجله"
   },
   "locationPicker": {
     "province": "استان",
@@ -456,7 +457,7 @@
     "categoryCount": "{count} محصول",
     "brandsTitle": "برندهای فروشگاه",
     "brandsLabel": "برندهای فروشگاه",
-    "magTitle": "آی‌والا مگ | مجله سبک زندگی",
+    "magTitle": "مجله آوالونا | مجله سبک زندگی",
     "magSeeAll": "مشاهده همه مطالب",
     "magLabel": "مجله آوالونا",
     "heroSliderLabel": "بنرهای ویژه",
@@ -2580,7 +2581,7 @@
     "aria": "پیوندهای فروشگاه",
     "amazing": "شگفت‌انگیزها",
     "allProducts": "همه محصولات",
-    "blog": "وبلاگ آی‌والا",
+    "blog": "مجله آوالونا",
     "about": "درباره ما",
     "contact": "تماس با ما"
   },
@@ -3311,6 +3312,7 @@
       "messageLine363": "شگفت‌انگیزها",
       "messageLine364": "همه محصولات",
       "messageLine365": "بلاگ",
+      "drawerBlog": "مجله",
       "messageLine367": "تماس با ما",
       "messageLine370": "خانه",
       "messageLine374": "پرسش‌های متداول",

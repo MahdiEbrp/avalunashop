@@ -23,8 +23,11 @@ export default async function AboutPage() {
             POLICY_SECTION_COUNT
          )}
          extra={
-            <nav aria-label={t('title')} className="flex flex-wrap gap-4">
-               <Link href="/faq" className="text-primary hover:underline">
+            <nav aria-label={t('title')} className="flex flex-wrap gap-2">
+               <Link
+                  href="/faq"
+                  className="inline-flex min-h-11 items-center rounded-full bg-accent px-5 font-medium text-accent-foreground transition hover:bg-secondary"
+               >
                   {t('guideLink')}
                </Link>
             </nav>

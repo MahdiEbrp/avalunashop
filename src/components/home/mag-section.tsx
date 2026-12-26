@@ -20,7 +20,7 @@ const jalaliDate = new Intl.DateTimeFormat(STORE_LOCALE, {
    day: DATE_PART_NUMERIC,
 })
 
-/** «آی‌والا مگ»-style magazine rail — fed by the published `Blog` table. */
+/** «مجله آوالونا» magazine rail — fed by the published `Blog` table. */
 export function MagSection({
    articles,
    title,

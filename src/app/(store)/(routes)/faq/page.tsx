@@ -20,19 +20,28 @@ export default async function FaqPage() {
          showUpdated={false}
          sections={await policySections(CONTRACT_FAQPAGE, POLICY_SECTION_COUNT)}
          extra={
-            <nav aria-label={t('title')} className="flex flex-wrap gap-4">
-               <Link href="/shipping" className="text-primary hover:underline">
+            <nav aria-label={t('title')} className="flex flex-wrap gap-2">
+               <Link
+                  href="/shipping"
+                  className="inline-flex min-h-11 items-center rounded-full bg-accent px-5 font-medium text-accent-foreground transition hover:bg-secondary"
+               >
                   {t('shippingLink')}
                </Link>
-               <Link href="/returns" className="text-primary hover:underline">
+               <Link
+                  href="/returns"
+                  className="inline-flex min-h-11 items-center rounded-full bg-accent px-5 font-medium text-accent-foreground transition hover:bg-secondary"
+               >
                   {t('returnsLink')}
                </Link>
-               <Link href="/contact" className="text-primary hover:underline">
+               <Link
+                  href="/contact"
+                  className="inline-flex min-h-11 items-center rounded-full bg-accent px-5 font-medium text-accent-foreground transition hover:bg-secondary"
+               >
                   {t('contactLink')}
                </Link>
                <Link
                   href="/profile/orders"
-                  className="text-primary hover:underline"
+                  className="inline-flex min-h-11 items-center rounded-full bg-accent px-5 font-medium text-accent-foreground transition hover:bg-secondary"
                >
                   {t('ordersLink')}
                </Link>

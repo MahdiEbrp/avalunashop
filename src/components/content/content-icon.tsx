@@ -1,6 +1,7 @@
 import type { ContentIconName } from '@/lib/content-schema'
 import { InstagramLogoIcon } from '@radix-ui/react-icons'
 import {
+   BookOpenIcon,
    CableIcon,
    CircleHelpIcon,
    GiftIcon,
@@ -44,6 +45,7 @@ const icons = {
    zap: ZapIcon,
    instagram: InstagramLogoIcon,
    link: LinkIcon,
+   book: BookOpenIcon,
 }
 export function ContentIcon({
    name,
