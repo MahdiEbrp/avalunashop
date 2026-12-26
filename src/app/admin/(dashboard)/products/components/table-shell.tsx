@@ -28,6 +28,7 @@ interface ProductsTableShellProps {
    hasActiveFilters: boolean
    sort: { key: ProductSortKey; dir: SortDirection } | null
    params: Record<string, string | undefined>
+   canEditStock?: boolean
 }
 
 /**
@@ -111,6 +112,7 @@ export function ProductsTableShell({
    hasActiveFilters,
    sort,
    params,
+   canEditStock = false,
 }: Readonly<ProductsTableShellProps>) {
    return (
       <ProductsTable
@@ -119,6 +121,7 @@ export function ProductsTableShell({
          sort={sort}
          params={params}
          onBulkAction={postBulkAction}
+         canEditStock={canEditStock}
       />
    )
 }

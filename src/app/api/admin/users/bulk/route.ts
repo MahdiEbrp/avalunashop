@@ -1,5 +1,6 @@
 import { recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
+import { canManageStaffTarget } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revokeSubjectSessions } from '@/lib/session-store'
@@ -81,13 +82,27 @@ async function POSTImpl(req: Request) {
 
       const existing = await prisma.user.findMany({
          where: { id: { in: unique } },
-         select: { id: true, isBanned: true, isEmailVerified: true },
+         select: {
+            id: true,
+            isBanned: true,
+            isEmailVerified: true,
+            roles: { select: { roleId: true } },
+         },
       })
 
       /* Only the rows whose flag actually moves. A row that is already in the
          requested state is not an error; counting it as changed would be. */
+      /* Bulk must not become the side door around the single-user guards:
+         site-level accounts (owner/admin/seller for a seller; owner/admin
+         peers for an admin) are skipped, never banned en masse. */
       const changing = existing.filter(
-         (row) => row[config.field] !== config.value
+         (row) =>
+            row[config.field] !== config.value &&
+            (row.id === actor.id ||
+               canManageStaffTarget(
+                  actor.roles,
+                  row.roles.map((entry) => entry.roleId)
+               ))
       )
 
       if (changing.length === 0) {

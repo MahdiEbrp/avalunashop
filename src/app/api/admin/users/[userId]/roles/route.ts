@@ -1,7 +1,11 @@
 import { recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { verifyPassword } from '@/lib/password'
-import { SYSTEM_ROLE_IDS, isPrimaryAdministrator } from '@/lib/permissions'
+import {
+   SYSTEM_ROLE_IDS,
+   canAssignRoles,
+   canManageStaffTarget,
+} from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import {
    ADMIN_WRITE_POLICY,
@@ -86,7 +90,9 @@ const bodySchema = z.object({
  */
 async function checkChange(
    actorId: string,
-   targetUserId: string
+   actorRoleIds: readonly string[],
+   targetUserId: string,
+   requestedRoleIds: readonly string[]
 ): Promise<NextResponse | null> {
    if (targetUserId === actorId) {
       return getErrorResponse(HTTP_FORBIDDEN_STATUS, SELF_ROLE_CHANGE_2)
@@ -102,38 +108,26 @@ async function checkChange(
       return getErrorResponse(HTTP_FORBIDDEN_STATUS, PRIMARY_OWNER_IMMUTABLE_2)
    }
 
-   return checkAuthority(actorId)
-}
-
-/**
- * Whether the actor may grant these roles at all.
- *
- * Returns the refusal to send, or `null` to proceed. Owner-only because an
- * `admin` minting an `admin` is a second owner by another name — rank 80 handed
- * out twice is a peer the first one cannot remove. And the requested rank may
- * not exceed the actor's own, otherwise `sales` grants itself `admin` one step
- * at a time.
- */
-async function checkAuthority(actorId: string): Promise<NextResponse | null> {
-   const actorRoles = await prisma.userRole.findMany({
-      where: { userId: actorId },
-      select: { roleId: true },
-   })
-   const actorRoleIds = actorRoles.map((entry) => entry.roleId)
-
-   /* One check, not two. `isPrimaryAdministrator` is the only role that reads
-      `settings`, and it is `owner` — rank 100, the ceiling of `ROLE_RANK`. So
-      «owner-only» already implies «no role above the actor»: every grantable id
-      is at or below the owner's rank by construction. A second rank comparison
-      after this guard could never fire, and a guard that cannot fire is a lie
-      in the shape of a reassurance.
-
-      The ordering still matters. An `admin` (80) is refused here, before the
-      write and before re-auth, so a stolen `admin` session learns nothing about
-      the password it would need. */
-   if (!isPrimaryAdministrator(actorRoleIds)) {
+   if (!canAssignRoles(actorRoleIds, requestedRoleIds)) {
       return getErrorResponse(HTTP_FORBIDDEN_STATUS, OWNER_ONLY_2)
    }
+
+   /* A seller manages only their own staff: a target already holding a
+      site-level role (owner/admin/seller) is out of reach even if the
+      requested set itself is harmless. */
+   const targetRoles = await prisma.userRole.findMany({
+      where: { userId: targetUserId },
+      select: { roleId: true },
+   })
+   if (
+      !canManageStaffTarget(
+         actorRoleIds,
+         targetRoles.map((entry) => entry.roleId)
+      )
+   ) {
+      return getErrorResponse(HTTP_FORBIDDEN_STATUS, OWNER_ONLY_2)
+   }
+
    return null
 }
 
@@ -188,16 +182,26 @@ async function PATCHImpl(
    try {
       const input = bodySchema.parse(await req.json())
 
-      const refusal = await checkChange(actor.id, userId)
+      const refusal = await checkChange(
+         actor.id,
+         actor.roles,
+         userId,
+         input.roleIds
+      )
       if (refusal) return refusal
 
       const account = await prisma.user.findUnique({
          where: { id: userId },
          select: {
             id: true,
-            passwordHash: true,
             roles: { select: { roleId: true } },
          },
+      })
+      /* Re-auth proves the *actor*, never the target: verifying against the
+         target's hash would ask the operator for somebody else's password. */
+      const actorAccount = await prisma.user.findUnique({
+         where: { id: actor.id },
+         select: { passwordHash: true },
       })
       if (!account)
          return getErrorResponse(HTTP_NOT_FOUND_STATUS, USER_NOT_FOUND)
@@ -206,13 +210,16 @@ async function PATCHImpl(
          there is nothing to verify here, and accepting "no password" as proof
          would make the check optional for exactly the accounts most likely to
          be shared. */
-      if (!account.passwordHash) {
+      if (!actorAccount?.passwordHash) {
          return getErrorResponse(
             HTTP_CONFLICT_STATUS,
             REAUTH_PASSWORD_REQUIRED_2
          )
       }
-      const trusted = await verifyPassword(account.passwordHash, input.password)
+      const trusted = await verifyPassword(
+         actorAccount.passwordHash,
+         input.password
+      )
       if (!trusted)
          return getErrorResponse(HTTP_FORBIDDEN_STATUS, REAUTH_FAILED_2)
 

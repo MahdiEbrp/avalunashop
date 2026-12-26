@@ -3,8 +3,15 @@
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { ControlInput } from '@/components/ui/control-input'
-import { ROLE_RANK, SYSTEM_ROLE_IDS } from '@/lib/permissions'
+import {
+   ROLE_RANK,
+   SYSTEM_ROLE_IDS,
+   canAssignRoles,
+   isSensitiveRole,
+} from '@/lib/permissions'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import { cn } from '@/lib/utils'
+import { LockIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
@@ -40,8 +47,10 @@ const INVALID_ROLES_2 = 'INVALID_ROLES' as const
 const ROLE_LABELS = {
    owner: 'role_owner',
    admin: 'role_admin',
+   seller: 'role_seller',
    sales: 'role_sales',
    catalog: 'role_catalog',
+   warehouse: 'role_warehouse',
    support: 'role_support',
 } as const
 
@@ -51,8 +60,10 @@ type SystemRole = keyof typeof ROLE_LABELS
 const ROLE_SECTIONS = {
    owner: 'accessSectionsOwner',
    admin: 'accessSectionsAdmin',
+   seller: 'accessSectionsSeller',
    sales: 'accessSectionsSales',
    catalog: 'accessSectionsCatalog',
+   warehouse: 'accessSectionsWarehouse',
    support: 'accessSectionsSupport',
 } as const
 
@@ -139,6 +150,11 @@ export function AccessPanel({
             <legend className="text-sm font-semibold">
                {t('accessRolesTitle')}
             </legend>
+            {actorRoleIds.includes('seller') ? (
+               <p className="rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground">
+                  {t('accessSellerHint')}
+               </p>
+            ) : null}
             {SYSTEM_ROLE_IDS.map((roleId) => {
                /* Total by construction: `SYSTEM_ROLE_IDS` is the key set of
                   `ROLE_MATRIX`, and `ROLE_RANK` carries the same five ids. */
@@ -148,18 +164,26 @@ export function AccessPanel({
                   `admin`. Equality is allowed by the route and by this
                   checkbox; both say the same thing. */
                const tooHigh = rank > actorRank
+               /* Sensitive site roles are locked for a seller/admin: visible
+                  with the reason, never silently grantable. The route
+                  re-checks with the same helper. */
+               const locked = !canAssignRoles(actorRoleIds, [roleId])
                const checked = selected.includes(roleId)
 
                return (
                   <label
                      key={roleId}
-                     className="flex items-start gap-3 rounded-lg border border-border p-3"
+                     className={cn(
+                        'flex items-start gap-3 rounded-xl bg-muted/50 p-3 transition-colors',
+                        checked && 'bg-accent',
+                        locked && 'opacity-60'
+                     )}
                   >
                      <ControlInput
                         type="checkbox"
                         className="mt-1"
                         checked={checked}
-                        disabled={tooHigh || pending}
+                        disabled={tooHigh || locked || pending}
                         onChange={() => {
                            toggle(roleId)
                         }}
@@ -174,7 +198,13 @@ export function AccessPanel({
                         <span className="mt-0.5 block text-xs text-muted-foreground">
                            {t(ROLE_SECTIONS[roleId as SystemRole])}
                         </span>
-                        {tooHigh ? (
+                        {locked && isSensitiveRole(roleId) ? (
+                           <span className="mt-1 flex items-center gap-1 text-xs text-tone-warning">
+                              <LockIcon className="size-3" aria-hidden />
+                              {t('accessSensitiveLocked')}
+                           </span>
+                        ) : null}
+                        {!locked && tooHigh ? (
                            <span className="mt-1 block text-xs text-tone-warning">
                               {t('accessRankTooHigh')}
                            </span>

@@ -4,7 +4,7 @@ import { ButtonBase } from '@/components/ui/button-base'
 import { ThemePicker } from '@/components/ui/theme-picker'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
-import { LogOut, Menu, X } from 'lucide-react'
+import { KeyRound, LogOut, Menu, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -41,7 +41,11 @@ const SIDEBAR_PX = 280
  */
 export function AdminMobileNav({
    user,
-}: Readonly<{ user?: { name: string | null; email: string | null } }> = {}) {
+   visibleSections,
+}: Readonly<{
+   user?: { name: string | null; email: string | null }
+   visibleSections?: string[]
+}> = {}) {
    const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
    const pathname = usePathname()
    const [open, setOpen] = React.useState(false)
@@ -50,7 +54,11 @@ export function AdminMobileNav({
    const { logOut, pending } = useAdminLogout()
    const startX = React.useRef<number | null>(null)
    const panelRef = React.useRef<HTMLDivElement>(null)
-   const groups = buildAdminNavGroups((key) => t(key as never), pathname)
+   const groups = buildAdminNavGroups(
+      (key) => t(key as never),
+      pathname,
+      visibleSections
+   )
 
    const close = React.useCallback(() => {
       setOpen(false)
@@ -258,6 +266,17 @@ export function AdminMobileNav({
                                 </span>
                              </span>
                           </div>
+
+                          <Link
+                             href="/admin/account"
+                             className="hover:bg-secondary flex h-10 items-center gap-2 rounded-sm px-2.5 text-xs"
+                             onClick={() => {
+                                setOpen(false)
+                             }}
+                          >
+                             <KeyRound className="size-4" aria-hidden />
+                             {t('myAccount')} · {t('changePassword')}
+                          </Link>
 
                           <p className="text-muted-foreground px-1 text-xs">
                              {t('theme')}

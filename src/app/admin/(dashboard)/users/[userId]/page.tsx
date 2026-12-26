@@ -8,7 +8,9 @@ import {
    loadRelation,
    loadUser,
 } from '@/lib/admin/user-detail'
+import { canManageStaffTarget } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -47,6 +49,8 @@ const PAYMENTS = 'payments' as const
 const REVIEWS = 'reviews' as const
 const USER = 'User' as const
 
+const USERS_SECTION = 'users' as const
+
 export const dynamic = 'force-dynamic'
 
 const STATUS_BADGE = {
@@ -70,6 +74,7 @@ const UserPage = async ({
       getTranslations(MESSAGE_NAMESPACE.common),
    ])
 
+   const actor = await requireAdminPagePermission(USERS_SECTION)
    const user = await loadUser(userId)
 
    /* A stale admin link (or a hand-typed id) used to reach the render and blow up
@@ -80,29 +85,18 @@ const UserPage = async ({
    const viewerId = headerBag.get(X_USER_ID)
 
    const isSelf = user.id === viewerId
-   const tab: UserTab = isUserTab(query.tab) ? query.tab : OVERVIEW
+   const tab = resolveTab(query.tab)
    const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    const status = userStatusTone(user)
    const isAdministrator = user.roles.length > 0
 
    const actorRoles = await viewerRoles(viewerId)
 
-   const formattedOrders: OrderColumn[] = user.orders.map((order) => {
-      const formattedDate = format(order.createdAt, P_CONST_FORMATTED_DATE_FO)
-      return {
-         id: order.id,
-         number: ordersT(ORDER_NUMBER_ITEM, {
-            number: nf.format(order.number),
-         }),
-         date: formattedDate,
-         payable: commonT(TOMAN, {
-            amount: nf.format(Math.round(order.payable)),
-         }),
-         isPaid: order.isPaid,
-         status: order.status,
-         createdAt: formattedDate,
-      }
-   })
+   /* Seller scope in-page: a site-level account's file does not exist for a
+      seller (the API refuses it too; the page must not stream it either). */
+   if (sellerScopeBlocked(isSelf, actor.roles, user.roles)) notFound()
+
+   const formattedOrders = formatOrders(user.orders, nf, ordersT, commonT)
 
    const formatStatusStatus = () => {
       const formatted = `status_${status}` as const
@@ -114,7 +108,7 @@ const UserPage = async ({
             six tabs needs to know which customer each one is without reading
             the body. */}
          <AdminPageHeader
-            title={user.name || user.email || user.phone || t('unnamedUser')}
+            title={userTitle(user, t('unnamedUser'))}
             description={t('joinedOn', {
                date: format(user.createdAt, P_CONST_FORMATTED_DATE_FO),
             })}
@@ -126,7 +120,9 @@ const UserPage = async ({
             </StatusBadge>
             {isAdministrator ? (
                <span className="text-xs text-muted-foreground">
-                  {user.roles.map((entry) => entry.role.labelKey).join(MIDDLE_DOT_SEPARATOR)}
+                  {user.roles
+                     .map((entry) => entry.role.labelKey)
+                     .join(MIDDLE_DOT_SEPARATOR)}
                </span>
             ) : null}
          </AdminPageHeader>
@@ -311,3 +307,57 @@ async function ActivityTab({
 }
 
 export default UserPage
+
+function sellerScopeBlocked(
+   isSelf: boolean,
+   actorRoles: readonly string[],
+   targetRoles: readonly { role: { id: string } }[]
+): boolean {
+   if (isSelf || targetRoles.length === 0) return false
+   return !canManageStaffTarget(
+      actorRoles,
+      targetRoles.map((entry) => entry.role.id)
+   )
+}
+
+function formatOrders(
+   orders: readonly {
+      id: string
+      number: number
+      createdAt: Date
+      payable: number
+      isPaid: boolean
+      status: OrderColumn['status']
+   }[],
+   nf: Intl.NumberFormat,
+   ordersT: (key: 'orderNumberItem', values: { number: string }) => string,
+   commonT: (key: 'toman', values: { amount: string }) => string
+): OrderColumn[] {
+   return orders.map((order) => {
+      const formattedDate = format(order.createdAt, P_CONST_FORMATTED_DATE_FO)
+      return {
+         id: order.id,
+         number: ordersT(ORDER_NUMBER_ITEM, {
+            number: nf.format(order.number),
+         }),
+         date: formattedDate,
+         payable: commonT(TOMAN, {
+            amount: nf.format(Math.round(order.payable)),
+         }),
+         isPaid: order.isPaid,
+         status: order.status,
+         createdAt: formattedDate,
+      }
+   })
+}
+
+function resolveTab(tab: string | undefined): UserTab {
+   return isUserTab(tab) ? tab : OVERVIEW
+}
+
+function userTitle(
+   user: { name: string | null; email: string | null; phone: string | null },
+   fallback: string
+): string {
+   return user.name || user.email || user.phone || fallback
+}

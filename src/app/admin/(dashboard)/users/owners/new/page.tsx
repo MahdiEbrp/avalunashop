@@ -1,9 +1,13 @@
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Card, CardContent } from '@/components/admin/ui/card'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { getTranslations } from 'next-intl/server'
 
 import { InviteAdminForm } from './invite-form'
+
+const USERS_SECTION = 'users' as const
+const WRITE_ACCESS = 'write' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -17,6 +21,7 @@ export const dynamic = 'force-dynamic'
  * mailed, 30-minute link.
  */
 const NewOwnerPage = async () => {
+   const actor = await requireAdminPagePermission(USERS_SECTION, WRITE_ACCESS)
    const t = await getTranslations(MESSAGE_NAMESPACE.adminUsers)
 
    return (
@@ -29,7 +34,7 @@ const NewOwnerPage = async () => {
          />
          <Card className="p-5">
             <CardContent>
-               <InviteAdminForm />
+               <InviteAdminForm actorRoleIds={actor.roles} />
             </CardContent>
          </Card>
       </div>

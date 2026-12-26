@@ -37,6 +37,8 @@ export interface NavItem {
    href: string
    key: string
    icon: LucideIcon
+   /** Permission section that gates this destination, if any. */
+   section?: string
 }
 
 export interface NavGroup {
@@ -55,43 +57,114 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
    {
       titleKey: 'groupSales',
       items: [
-         { href: '/admin/orders', key: 'orders', icon: ShoppingCart },
-         { href: '/admin/tickets', key: 'tickets', icon: Ticket },
+         {
+            href: '/admin/orders',
+            section: 'orders',
+            key: 'orders',
+            icon: ShoppingCart,
+         },
+         {
+            href: '/admin/tickets',
+            section: 'tickets',
+            key: 'tickets',
+            icon: Ticket,
+         },
          {
             href: '/admin/contact-inquiries',
+            section: 'contact-inquiries',
             key: 'contactInquiries',
             icon: MessageCircle,
          },
-         { href: '/admin/payments', key: 'payments', icon: CreditCard },
+         {
+            href: '/admin/payments',
+            section: 'payments',
+            key: 'payments',
+            icon: CreditCard,
+         },
       ],
    },
    {
       titleKey: 'groupCatalog',
       items: [
-         { href: '/admin/products', key: 'products', icon: Package },
-         { href: '/admin/categories', key: 'categories', icon: FolderTree },
-         { href: '/admin/brands', key: 'brands', icon: Tag },
-         { href: '/admin/attributes', key: 'attributes', icon: Shapes },
+         {
+            href: '/admin/products',
+            section: 'products',
+            key: 'products',
+            icon: Package,
+         },
+         {
+            href: '/admin/categories',
+            section: 'categories',
+            key: 'categories',
+            icon: FolderTree,
+         },
+         { href: '/admin/brands', section: 'brands', key: 'brands', icon: Tag },
+         {
+            href: '/admin/attributes',
+            section: 'attributes',
+            key: 'attributes',
+            icon: Shapes,
+         },
       ],
    },
    {
       titleKey: 'groupMarketing',
       items: [
-         { href: '/admin/codes', key: 'codes', icon: Percent },
-         { href: '/admin/banners', key: 'banners', icon: Image },
-         { href: '/admin/blogs', key: 'blogs', icon: BookOpen },
-         { href: '/admin/media', key: 'media', icon: Images },
+         {
+            href: '/admin/codes',
+            section: 'codes',
+            key: 'codes',
+            icon: Percent,
+         },
+         {
+            href: '/admin/banners',
+            section: 'banners',
+            key: 'banners',
+            icon: Image,
+         },
+         {
+            href: '/admin/blogs',
+            section: 'blogs',
+            key: 'blogs',
+            icon: BookOpen,
+         },
+         { href: '/admin/media', section: 'media', key: 'media', icon: Images },
       ],
    },
    {
       titleKey: 'groupSystem',
       items: [
-         { href: '/admin/users', key: 'users', icon: Users },
-         { href: '/admin/shipping', key: 'shipping', icon: Truck },
-         { href: '/admin/tax', key: 'tax', icon: Receipt },
-         { href: '/admin/gateways', key: 'gateways', icon: Wallet },
-         { href: '/admin/notifications', key: 'notifications', icon: Mail },
-         { href: '/admin/settings', key: 'settings', icon: Settings },
+         { href: '/admin/users', section: 'users', key: 'users', icon: Users },
+         {
+            href: '/admin/shipping',
+            section: 'shipping-methods',
+            key: 'shipping',
+            icon: Truck,
+         },
+         {
+            href: '/admin/tax',
+            section: 'tax-rates',
+            key: 'tax',
+            icon: Receipt,
+         },
+         {
+            href: '/admin/gateways',
+            section: 'payment-providers',
+            key: 'gateways',
+            icon: Wallet,
+         },
+         {
+            href: '/admin/notifications',
+            section: 'settings',
+            key: 'notifications',
+            icon: Mail,
+         },
+         {
+            href: '/admin/settings',
+            section: 'settings',
+            key: 'settings',
+            icon: Settings,
+         },
       ],
    },
 ]
@@ -142,9 +215,15 @@ export const isRouteActive = (href: string, currentPath: string): boolean => {
 
 export const buildAdminNavRoutes = (
    translate: (key: AdminNavRouteKey) => string,
-   currentPath: string
+   currentPath: string,
+   visibleSections?: readonly string[]
 ): AdminNavRoute[] =>
-   ADMIN_NAV_ROUTES.map(({ href, key, icon }) => ({
+   ADMIN_NAV_ROUTES.filter(
+      (item) =>
+         !visibleSections ||
+         !item.section ||
+         visibleSections.includes(item.section)
+   ).map(({ href, key, icon }) => ({
       href,
       label: translate(key as AdminNavRouteKey),
       icon,
@@ -158,7 +237,8 @@ export const buildAdminNavRoutes = (
  */
 export const buildAdminNavGroups = (
    translate: (key: AdminNavRouteKey) => string,
-   currentPath: string
+   currentPath: string,
+   visibleSections?: readonly string[]
 ) => [
    {
       titleKey: null as string | null,
@@ -173,11 +253,18 @@ export const buildAdminNavGroups = (
    },
    ...ADMIN_NAV_GROUPS.map((group) => ({
       titleKey: group.titleKey,
-      items: group.items.map(({ href, key, icon }) => ({
-         href,
-         label: translate(key as AdminNavRouteKey),
-         icon,
-         active: isRouteActive(href, currentPath),
-      })),
-   })),
+      items: group.items
+         .filter(
+            (item) =>
+               !visibleSections ||
+               !item.section ||
+               visibleSections.includes(item.section)
+         )
+         .map(({ href, key, icon }) => ({
+            href,
+            label: translate(key as AdminNavRouteKey),
+            icon,
+            active: isRouteActive(href, currentPath),
+         })),
+   })).filter((group) => group.items.length > 0),
 ]

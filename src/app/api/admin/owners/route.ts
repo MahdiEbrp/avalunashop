@@ -5,11 +5,7 @@ import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { sendMail } from '@/lib/mail'
 import { hashPassword } from '@/lib/password'
 import { PASSWORD_MIN_LENGTH, validateNewPassword } from '@/lib/password-policy'
-import {
-   ROLE_RANK,
-   SYSTEM_ROLE_IDS,
-   isPrimaryAdministrator,
-} from '@/lib/permissions'
+import { ROLE_RANK, SYSTEM_ROLE_IDS, canAssignRoles } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import {
    ADMIN_WRITE_POLICY,
@@ -220,6 +216,7 @@ function failureResponse(error: unknown) {
 /** The write: one user row with its role, and the audit entry beside it. */
 async function insertAdministrator(
    tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+   actorId: string,
    input: { name?: string; roleId: string },
    contact: { email: string | null; phone: string | null },
    credential: {
@@ -250,7 +247,7 @@ async function insertAdministrator(
          passwordResetExpiresAt: credential.digest
             ? new Date(Date.now() + INVITE_TTL_MS)
             : null,
-         roles: { create: { roleId: input.roleId } },
+         roles: { create: { roleId: input.roleId, assignedById: actorId } },
       },
       select: { id: true, name: true, email: true, phone: true },
    })
@@ -261,7 +258,9 @@ async function insertAdministrator(
 async function POSTImpl(req: Request) {
    const actor = await requirePermission(req, USERS, WRITE)
    if (!actor) return forbidden()
-   if (!isPrimaryAdministrator(actor.roles)) return forbidden()
+   /* Owner creates anyone; a seller/admin creates only their own staff with
+      non-sensitive roles — checked against the requested role below, once
+      the body is parsed. */
 
    const limit = await consumeAll([
       {
@@ -276,6 +275,9 @@ async function POSTImpl(req: Request) {
       const email = input.email?.toLowerCase() ?? null
       const phone = input.phone ?? null
 
+      if (!canAssignRoles(actor.roles, [input.roleId])) {
+         return getErrorResponse(HTTP_FORBIDDEN_STATUS, ROLE_TOO_HIGH_2)
+      }
       const refusal = preflight(input, actor.roles)
       if (refusal) return refusal
 
@@ -314,6 +316,7 @@ async function POSTImpl(req: Request) {
       const created = await prisma.$transaction(async (tx) => {
          const user = await insertAdministrator(
             tx,
+            actor.id,
             input,
             { email, phone },
             { passwordHash, recoveryCodes, digest }

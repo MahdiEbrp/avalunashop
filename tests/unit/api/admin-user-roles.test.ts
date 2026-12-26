@@ -22,7 +22,9 @@ const verifyPassword = vi.hoisted(() => vi.fn())
 const revoke = vi.hoisted(() => vi.fn())
 const consumeAll = vi.hoisted(() => vi.fn())
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 vi.mock('@/lib/session-store', () => ({ revokeSubjectSessions: revoke }))
 vi.mock('@/lib/password', () => ({ verifyPassword, hashPassword: vi.fn() }))
 vi.mock('@/lib/rate-limit', async (original) => ({
@@ -48,10 +50,17 @@ const call = (
    userId = 'u-target'
 ) =>
    method === 'GET'
-      ? GET(new Request(`https://localhost/api/admin/users/${userId}/roles`, { headers: session }), {
+      ? GET(
+           new Request(`https://localhost/api/admin/users/${userId}/roles`, {
+              headers: session,
+           }),
+           {
+              params: Promise.resolve({ userId }),
+           }
+        )
+      : PATCH(json(body ?? {}, session), {
            params: Promise.resolve({ userId }),
         })
-      : PATCH(json(body ?? {}, session), { params: Promise.resolve({ userId }) })
 
 beforeEach(() => {
    silenceConsole()
@@ -73,32 +82,57 @@ beforeEach(() => {
    /* Answer from the requested ids: a fixed return makes every multi-role
       change look like it named a role that does not exist. */
    prismaMock.role.findMany.mockImplementation((args: unknown) => {
-      const ids = (args as { where?: { id?: { in?: string[] } } })?.where?.id?.in ?? []
-      const known = new Set(['owner', 'admin', 'sales', 'catalog', 'support'])
+      const ids =
+         (args as { where?: { id?: { in?: string[] } } })?.where?.id?.in ?? []
+      const known = new Set([
+         'owner',
+         'admin',
+         'seller',
+         'sales',
+         'catalog',
+         'warehouse',
+         'support',
+      ])
       return Promise.resolve(
          ids.filter((id) => known.has(id)).map((id) => ({ id }))
       )
    })
 
    prismaMock.user.findUnique.mockImplementation((args: unknown) => {
-      const select = (args as { select?: Record<string, unknown> } | undefined)?.select
+      const select = (args as { select?: Record<string, unknown> } | undefined)
+         ?.select
       if (select && 'isActive' in select)
-         return Promise.resolve({ id: 'owner-1', isActive: true, roles: [{ roleId: actorRoles[0] }] })
+         return Promise.resolve({
+            id: 'owner-1',
+            isActive: true,
+            roles: [{ roleId: actorRoles[0] }],
+         })
+      /* Re-auth reads the ACTOR's hash; the target read carries roles. */
       if (select && 'passwordHash' in select)
+         return Promise.resolve({ passwordHash: 'HASHED_B' })
+      if (
+         select &&
+         'roles' in select &&
+         !('isActive' in select) &&
+         !(select.roles as { select?: Record<string, unknown> })?.select?.role
+      )
          return Promise.resolve({
             id: 'u-target',
-            passwordHash: 'HASHED_B',
             roles: targetRoles.map((roleId) => ({ roleId })),
          })
       return Promise.resolve({
          id: 'u-target',
-         roles: [{ role: { id: 'support', labelKey: 'role_support', rank: 40 } }],
+         roles: [
+            { role: { id: 'support', labelKey: 'role_support', rank: 40 } },
+         ],
       })
    })
 
-   prismaMock.userRole.findMany.mockImplementation(() =>
-      Promise.resolve(actorRoles.map((roleId) => ({ roleId })))
-   )
+   prismaMock.userRole.findMany.mockImplementation((args: unknown) => {
+      const userId = (args as { where?: { userId?: string } })?.where?.userId
+      const roles = userId === 'u-target' ? targetRoles : actorRoles
+      return Promise.resolve(roles.map((roleId) => ({ roleId })))
+   })
 })
 
 describe('reading roles', () => {
@@ -117,7 +151,11 @@ describe('changing roles', () => {
       /* `sales` has no `users` grant, so the section gate answers before the
          ownership check — the stronger of the two refusals. */
       actorRoles = ['sales']
-      const response = await call('PATCH', { roleIds: ['admin'], password: 'x' }, ADMIN)
+      const response = await call(
+         'PATCH',
+         { roleIds: ['admin'], password: 'x' },
+         ADMIN
+      )
 
       expect(response.status).toBe(403)
       await expect(response.json()).resolves.toEqual(
@@ -145,10 +183,20 @@ describe('changing roles', () => {
          is what this asserts — a lower-ranked actor reaching up. */
       actorRoles = ['admin']
       prismaMock.user.findUnique.mockImplementation((args: unknown) => {
-         const select = (args as { select?: Record<string, unknown> } | undefined)?.select
+         const select = (
+            args as { select?: Record<string, unknown> } | undefined
+         )?.select
          if (select && 'isActive' in select)
-            return Promise.resolve({ id: 'owner-1', isActive: true, roles: [{ roleId: 'admin' }] })
-         return Promise.resolve({ id: 'u-target', passwordHash: 'h', roles: [] })
+            return Promise.resolve({
+               id: 'owner-1',
+               isActive: true,
+               roles: [{ roleId: 'admin' }],
+            })
+         return Promise.resolve({
+            id: 'u-target',
+            passwordHash: 'h',
+            roles: [],
+         })
       })
 
       const response = await call(
@@ -166,7 +214,10 @@ describe('changing roles', () => {
    it('refuses without the re-authentication password', async () => {
       verifyPassword.mockResolvedValue(false)
 
-      const response = await call('PATCH', { roleIds: ['admin'], password: 'wrong' })
+      const response = await call('PATCH', {
+         roleIds: ['admin'],
+         password: 'wrong',
+      })
 
       expect(response.status).toBe(403)
       await expect(response.json()).resolves.toEqual(
@@ -177,13 +228,26 @@ describe('changing roles', () => {
 
    it('asks an OTP-only account to set a password before re-authenticating', async () => {
       prismaMock.user.findUnique.mockImplementation((args: unknown) => {
-         const select = (args as { select?: Record<string, unknown> } | undefined)?.select
+         const select = (
+            args as { select?: Record<string, unknown> } | undefined
+         )?.select
          if (select && 'isActive' in select)
-            return Promise.resolve({ id: 'owner-1', isActive: true, roles: [{ roleId: 'owner' }] })
-         return Promise.resolve({ id: 'u-target', passwordHash: null, roles: [] })
+            return Promise.resolve({
+               id: 'owner-1',
+               isActive: true,
+               roles: [{ roleId: 'owner' }],
+            })
+         return Promise.resolve({
+            id: 'u-target',
+            passwordHash: null,
+            roles: [],
+         })
       })
 
-      const response = await call('PATCH', { roleIds: ['admin'], password: 'x' })
+      const response = await call('PATCH', {
+         roleIds: ['admin'],
+         password: 'x',
+      })
 
       expect(response.status).toBe(409)
       await expect(response.json()).resolves.toEqual(
@@ -272,7 +336,8 @@ describe('changing roles', () => {
    it.each([
       {
          name: 'refuses the primary owner, whatever the ranking says',
-         reason: 'an installation with no untouched owner has none to recover with',
+         reason:
+            'an installation with no untouched owner has none to recover with',
          arrange: () => {
             prismaMock.installationState.findUnique.mockResolvedValue({
                primaryOwnerId: 'u-target',
@@ -355,7 +420,9 @@ describe('changing roles', () => {
       tx.userRole.createMany.mockRejectedValue(new Error('deadlock'))
 
       expect(
-         await statusOf(call('PATCH', { roleIds: ['sales'], password: 'correct' }))
+         await statusOf(
+            call('PATCH', { roleIds: ['sales'], password: 'correct' })
+         )
       ).toBe(500)
    })
 
@@ -375,8 +442,9 @@ describe('changing roles', () => {
       /* The account row is the body of the response; without it the route has
          nothing to say but 404. */
       prismaMock.user.findUnique.mockImplementation((args: unknown) => {
-         const select = (args as { select?: Record<string, unknown> } | undefined)
-            ?.select
+         const select = (
+            args as { select?: Record<string, unknown> } | undefined
+         )?.select
          if (select && 'isActive' in select)
             return Promise.resolve({
                id: 'owner-1',
@@ -394,8 +462,9 @@ describe('changing roles', () => {
    it('answers 404 for a PATCH of a missing account', async () => {
       /* The gate passed and the rules allowed it; the row is gone. */
       prismaMock.user.findUnique.mockImplementation((args: unknown) => {
-         const select = (args as { select?: Record<string, unknown> } | undefined)
-            ?.select
+         const select = (
+            args as { select?: Record<string, unknown> } | undefined
+         )?.select
          if (select && 'isActive' in select)
             return Promise.resolve({
                id: 'owner-1',
@@ -428,5 +497,39 @@ describe('changing roles', () => {
       await expect(response.json()).resolves.toEqual(
          expect.objectContaining({ message: 'UNKNOWN_ROLE' })
       )
+   })
+})
+
+describe('seller scope', () => {
+   it('lets a seller grant a warehouse role to their own staff', async () => {
+      actorRoles = ['seller']
+      targetRoles = ['support']
+      const response = await call('PATCH', {
+         roleIds: ['warehouse'],
+         password: 'correct',
+      })
+      expect(response.status).toBe(200)
+   })
+
+   it('refuses a seller granting seller/admin/owner', async () => {
+      actorRoles = ['seller']
+      for (const roleId of ['seller', 'admin', 'owner']) {
+         const response = await call('PATCH', {
+            roleIds: [roleId],
+            password: 'correct',
+         })
+         expect(response.status).toBe(403)
+      }
+      expect(tx.userRole.deleteMany).not.toHaveBeenCalled()
+   })
+
+   it('refuses a seller re-roling a site-level account', async () => {
+      actorRoles = ['seller']
+      targetRoles = ['admin']
+      const response = await call('PATCH', {
+         roleIds: ['support'],
+         password: 'correct',
+      })
+      expect(response.status).toBe(403)
    })
 })

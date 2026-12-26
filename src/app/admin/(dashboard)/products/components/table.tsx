@@ -4,6 +4,7 @@ import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
+import { Input } from '@/components/admin/ui/input'
 import { StatusBadge } from '@/components/admin/ui/status-badge'
 import {
    DropdownMenu,
@@ -133,6 +134,8 @@ interface ProductsTableProps {
     * to, and a selection bar with dead buttons is worse than no bar.
     */
    onBulkAction?: (ids: string[], action: BulkAction) => Promise<void>
+   /** انباردار: inline stock editing via the inventory endpoint. */
+   canEditStock?: boolean
 }
 
 /** The 56px thumb, 48px of image plus the hairline. */
@@ -185,7 +188,57 @@ function stockWidth(stock: number): string {
    return formatMathMaxMathMinStockRETURNMATHMAXMATHMIN501Line177()
 }
 
-function StockCell({ stock }: Readonly<{ stock: number }>) {
+function StockCell({
+   stock,
+   productId,
+   canEdit = false,
+}: Readonly<{ stock: number; productId?: string; canEdit?: boolean }>) {
+   const [value, setValue] = React.useState(String(stock))
+   const [saving, setSaving] = React.useState(false)
+   if (canEdit && productId) {
+      const commit = async () => {
+         const next = Number(value.replaceAll(/\D/g, ''))
+         if (!Number.isFinite(next) || next === stock) {
+            setValue(String(stock))
+            return
+         }
+         setSaving(true)
+         try {
+            const response = await fetch(
+               `/api/admin/products/${encodeURIComponent(productId)}/stock`,
+               {
+                  method: 'PATCH',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ stock: next }),
+               }
+            )
+            if (!response.ok) setValue(String(stock))
+         } catch {
+            setValue(String(stock))
+         } finally {
+            setSaving(false)
+         }
+      }
+      return (
+         <Input
+            aria-label={productsT(STOCK_COUNT_LABEL, { count: stock })}
+            inputMode="numeric"
+            dir="ltr"
+            disabled={saving}
+            value={value}
+            onChange={(event) => {
+               setValue(event.target.value)
+            }}
+            onBlur={() => {
+               void commit()
+            }}
+            onKeyDown={(event) => {
+               if (event.key === 'Enter') event.currentTarget.blur()
+            }}
+            className="h-9 w-20 rounded-md bg-muted/60 px-2 text-center text-xs font-medium tabular-nums outline-none focus:bg-muted"
+         />
+      )
+   }
    const tone = stockTone(stock)
 
    if (stock === 0) {
@@ -451,6 +504,7 @@ export function ProductsTable({
    sort = null,
    params = {},
    onBulkAction,
+   canEditStock = false,
 }: Readonly<ProductsTableProps>) {
    const bulk = useBulkSelection()
    const selectable = Boolean(onBulkAction)
@@ -652,7 +706,11 @@ export function ProductsTable({
                               </span>
                            </td>
                            <td className="px-3 py-2">
-                              <StockCell stock={item.stock} />
+                              <StockCell
+                                 stock={item.stock}
+                                 productId={item.id}
+                                 canEdit={canEditStock}
+                              />
                            </td>
                            <td className="text-muted-foreground hidden px-3 py-2 text-xs tabular-nums sm:table-cell">
                               {formatter.number(item.sales)}

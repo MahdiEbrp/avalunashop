@@ -43,6 +43,9 @@ export const SECTIONS = [
       should not grant the other. */
    'tickets',
    'media',
+   /* Stock counts only. Separate from `products` so an انباردار can correct
+      inventory without touching prices, names or publication. */
+   'inventory',
 ] as const
 
 export type Section = (typeof SECTIONS)[number]
@@ -61,6 +64,12 @@ const LEVEL_ORDER: Record<Level, number> = { read: 0, write: 1, delete: 2 }
  * until it is written down. Deny-by-default is the only safe direction for a
  * table that is read as an allow-list.
  */
+export const SENSITIVE_SECTIONS: readonly Section[] = [
+   'settings',
+   'payment-providers',
+   'tax-rates',
+]
+
 export const ROLE_MATRIX: Readonly<
    Record<string, Readonly<Partial<Record<Section, Level>>>>
 > = {
@@ -71,11 +80,21 @@ export const ROLE_MATRIX: Readonly<
       plus write-level media access. Deleting media remains owner-only. */
    admin: adminGrants(),
 
+   /* فروشنده — runs the whole shop day to day, but the sensitive site-level
+      sections stay with the owner: deployment settings/secrets, payment
+      gateways and tax configuration. `users:write` here is deliberately
+      narrowed by the user-management routes to the seller's own staff
+      (non-sensitive roles only); it never reaches owner/admin/seller
+      accounts. See `canAssignRoles` / `canManageStaffTarget`. */
+   seller: sellerGrants(),
+
    /* Sales staff touch orders, refunds and discount codes and nothing else. */
    sales: {
       orders: 'write',
       payments: 'write',
       codes: 'write',
+      tickets: 'read',
+      inventory: 'read',
    },
 
    /* Catalogue staff own the product tree. They cannot see an order, because a
@@ -87,6 +106,16 @@ export const ROLE_MATRIX: Readonly<
       attributes: 'write',
       'attribute-groups': 'write',
       media: 'write',
+      inventory: 'write',
+   },
+
+   /* انباردار — stock counts and a read-only view of products/orders to
+      reconcile against. No prices, no publication, no customers. */
+   warehouse: {
+      products: 'read',
+      orders: 'read',
+      media: 'read',
+      inventory: 'write',
    },
 
    /* Support reads orders and users to answer a question. Deliberately read:
@@ -120,6 +149,82 @@ function adminGrants(): Record<Section, Level> {
    const grants = grantAll(WRITE)
    delete (grants as Partial<Record<Section, Level>>).settings
    return grants
+}
+
+/** Sections a seller never reaches: site settings/secrets, gateways, tax. */
+function sellerGrants(): Record<Section, Level> {
+   const grants = grantAll(WRITE) as Partial<Record<Section, Level>>
+   delete grants.settings
+   delete grants['payment-providers']
+   delete grants['tax-rates']
+   return grants as Record<Section, Level>
+}
+
+/**
+ * Site-level roles. Holding one makes an account part of running the site
+ * itself, so a seller may neither grant these nor manage an account that
+ * holds one — that is the line between «کاربران خودش» and site users.
+ */
+export const SENSITIVE_ROLE_IDS: readonly string[] = [
+   'owner',
+   'admin',
+   'seller',
+]
+
+/** Non-sensitive staff roles a seller (or admin) may hand to their own team. */
+export const STAFF_ROLE_IDS: readonly string[] = [
+   'sales',
+   'catalog',
+   'warehouse',
+   'support',
+]
+
+export function isSensitiveRole(roleId: string): boolean {
+   return SENSITIVE_ROLE_IDS.includes(roleId)
+}
+
+/**
+ * Whether `actorRoleIds` may grant exactly `requestedRoleIds`.
+ *
+ * Owner: anything. Admin/seller: only non-sensitive staff roles, each ranked
+ * strictly below the actor — so a seller can build a team (محصول‌گذار،
+ * انباردار، سفارش‌گیر، پشتیبانی) but can never mint a peer seller, an admin
+ * or an owner, which is the escalation this exists to refuse. Everyone else:
+ * nothing.
+ */
+export function canAssignRoles(
+   actorRoleIds: readonly string[],
+   requestedRoleIds: readonly string[]
+): boolean {
+   if (isPrimaryAdministrator(actorRoleIds)) return true
+   const actorRank = highestRank(actorRoleIds)
+   const isManager =
+      actorRoleIds.includes('admin') || actorRoleIds.includes('seller')
+   if (!isManager) return false
+   return requestedRoleIds.every(
+      (roleId) =>
+         STAFF_ROLE_IDS.includes(roleId) && (ROLE_RANK[roleId] ?? 0) < actorRank
+   )
+}
+
+/**
+ * Whether the actor may manage (edit, ban, re-role, revoke) a target holding
+ * `targetRoleIds`. Owner: anyone (primary-owner immutability is checked
+ * separately). Admin/seller: only customers and non-sensitive staff — never
+ * an owner/admin/seller account. Self is handled by the callers.
+ */
+export function canManageStaffTarget(
+   actorRoleIds: readonly string[],
+   targetRoleIds: readonly string[]
+): boolean {
+   if (isPrimaryAdministrator(actorRoleIds)) return true
+   if (actorRoleIds.includes('admin')) {
+      return targetRoleIds.every(
+         (roleId) => roleId !== 'owner' && roleId !== 'admin'
+      )
+   }
+   if (!actorRoleIds.includes('seller')) return false
+   return targetRoleIds.every((roleId) => !isSensitiveRole(roleId))
 }
 
 /** Every section at one level. */
@@ -212,13 +317,15 @@ export function visibleSections(roleIds: readonly string[]): Section[] {
 export const ROLE_RANK: Readonly<Record<string, number>> = {
    owner: 100,
    admin: 80,
+   seller: 70,
    sales: 60,
    catalog: 60,
+   warehouse: 50,
    support: 40,
 }
 
 /**
- * The five boot roles as rows, for the two places that must materialise them:
+ * The boot roles as rows, for the two places that must materialise them:
  * the destructive `Owner`→`User` migration, and the install wizard on a
  * database where nothing has been migrated (because nothing was there yet).
  *
