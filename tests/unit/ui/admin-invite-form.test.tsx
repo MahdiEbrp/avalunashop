@@ -43,7 +43,16 @@ const fillAndSubmit = async (
 ) => {
    fill('نام و نام خانوادگی *', 'مریم')
    fill('ایمیل', 'maryam@example.com')
-   if (role) fireEvent.change(screen.getByLabelText('نقش'), { target: { value: role } })
+   if (role) {
+      const roleLabels: Record<string, string> = {
+         owner: 'مالک',
+         sales: 'فروش',
+      }
+      await user.click(screen.getByRole('combobox', { name: 'نقش' }))
+      await user.click(
+         await screen.findByRole('option', { name: roleLabels[role] })
+      )
+   }
    await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
 }
 
@@ -57,17 +66,17 @@ describe('invite administrator form', () => {
       expect(screen.getByText(/ده کد بازیابی یک‌بارمصرف/)).toBeInTheDocument()
    })
 
-   it('offers every system role and defaults to «مدیر»', () => {
+   it('offers every system role and defaults to «مدیر»', async () => {
       render(<InviteAdminForm />)
 
-      /* `getByLabelText` returns the element; the select's own typing comes
-         from its tag, so no assertion is needed to read `.value`. */
-      expect(screen.getByLabelText('نقش')).toHaveValue('admin')
-      const options = [...screen.getByLabelText('نقش').querySelectorAll('option')].map(
-         (option) => option.value
-      )
+      const user = userEvent.setup()
+      const role = screen.getByRole('combobox', { name: 'نقش' })
+      expect(role).toHaveTextContent('مدیر')
+      await user.click(role)
+      const optionElements = await screen.findAllByRole('option')
+      const options = optionElements.map((option) => option.textContent)
       expect(options).toEqual(
-         expect.arrayContaining(['admin', 'owner', 'sales', 'catalog', 'support'])
+         expect.arrayContaining(['مدیر', 'مالک', 'فروش', 'کاتالوگ', 'پشتیبانی'])
       )
    })
 

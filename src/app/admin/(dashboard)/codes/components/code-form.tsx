@@ -4,7 +4,6 @@ import { JalaliRangeCalendar } from '@/components/admin/dashboard/jalali-range-c
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
-import { ButtonBase } from '@/components/ui/button-base'
 import {
    Popover,
    PopoverContent,
@@ -275,11 +274,12 @@ export function CodeForm() {
             <Field label={codesT(VALIDITY_LABEL)} className="md:col-span-2">
                <Popover open={rangeOpen} onOpenChange={setRangeOpen}>
                   <PopoverTrigger asChild>
-                     <ButtonBase
+                     <Button
+                        variant="outline"
                         type="button"
                         aria-label={codesT(VALIDITY_LABEL)}
                         aria-expanded={rangeOpen}
-                        className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-sm shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        className="flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-sm font-normal shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                      >
                         <span
                            className={cn(
@@ -302,7 +302,7 @@ export function CodeForm() {
                            )}
                            aria-hidden="true"
                         />
-                     </ButtonBase>
+                     </Button>
                   </PopoverTrigger>
                   <PopoverContent align="start" className="w-auto p-2">
                      <JalaliRangeCalendar

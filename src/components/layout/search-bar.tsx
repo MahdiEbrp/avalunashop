@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from '@/components/ui/button'
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
 import {
@@ -342,13 +343,15 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
          >
             {/* Mobile trigger */}
             <DialogTrigger asChild>
-               <ButtonBase
+               <Button
                   type="button"
+                  variant="ghost"
+                  size="tile"
                   aria-label={t('inputAria')}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition hover:bg-secondary md:hidden"
+                  className="cursor-pointer md:hidden"
                >
                   <SearchIcon className="h-6 w-6" aria-hidden="true" />
-               </ButtonBase>
+               </Button>
             </DialogTrigger>
             {/* Portal escapes the sticky header's backdrop-filter containing block.
              Radix owns focus trapping/restoration, Escape and body scroll lock. */}
@@ -376,14 +379,16 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
                               : undefined
                         )}
                      </div>
-                     <ButtonBase
+                     <Button
                         type="button"
+                        variant="ghost"
+                        size="tile"
                         aria-label={t('close')}
                         onClick={closeOverlay}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition hover:bg-secondary"
+                        className="cursor-pointer"
                      >
                         <XIcon className="h-6 w-6" aria-hidden="true" />
-                     </ButtonBase>
+                     </Button>
                   </div>
                   <div className="relative flex-1 overflow-y-auto p-3">
                      {listVisible ? (

@@ -40,6 +40,26 @@ function DateHarness({
    )
 }
 
+/* Radix Select: open the combobox, then pick the option by its label —
+   years and days are labelled in Persian numerals (the year carries its
+   thousands separator, «۱٬۴۰۵»), months by name. */
+const pickDatePart = async (
+   user: ReturnType<typeof userEvent.setup>,
+   label: string,
+   option: string
+) => {
+   await user.click(screen.getByRole('combobox', { name: label }))
+   await user.click(await screen.findByRole('option', { name: option }))
+}
+
+const dayOptions = async (user: ReturnType<typeof userEvent.setup>) => {
+   await user.click(screen.getByRole('combobox', { name: 'روز' }))
+   const optionElements = await screen.findAllByRole('option')
+   const options = optionElements.map((option) => option.textContent)
+   await user.keyboard('{Escape}')
+   return options
+}
+
 describe('JalaliDateField', () => {
    it('says so when no date is chosen', () => {
       render(<DateHarness />)
@@ -52,9 +72,9 @@ describe('JalaliDateField', () => {
       render(<DateHarness />)
 
       /* 13 Azar 1405 is 4 December 2026 — today, in the other calendar. */
-      await user.selectOptions(screen.getByLabelText('سال'), '1405')
-      await user.selectOptions(screen.getByLabelText('ماه'), '9')
-      await user.selectOptions(screen.getByLabelText('روز'), '13')
+      await pickDatePart(user, 'سال', '۱٬۴۰۵')
+      await pickDatePart(user, 'ماه', 'آذر')
+      await pickDatePart(user, 'روز', '۱۳')
 
       expect(screen.getByTestId('iso')).toHaveTextContent('2026-12-04')
    })
@@ -67,9 +87,9 @@ describe('JalaliDateField', () => {
       const user = userEvent.setup()
       render(<DateHarness />)
 
-      await user.selectOptions(screen.getByLabelText('سال'), '1405')
+      await pickDatePart(user, 'سال', '۱٬۴۰۵')
 
-      expect(screen.getByLabelText('سال')).toHaveValue('1405')
+      expect(screen.getByRole('combobox', { name: 'سال' })).toHaveTextContent('۱٬۴۰۵')
       expect(screen.getByTestId('iso')).toHaveTextContent('')
    })
 
@@ -84,35 +104,29 @@ describe('JalaliDateField', () => {
    it('opens on the year of the stored date', () => {
       render(<DateHarness initial="2026-12-04" />)
 
-      expect(screen.getByLabelText('سال')).toHaveValue('1405')
-      expect(screen.getByLabelText('ماه')).toHaveValue('9')
-      expect(screen.getByLabelText('روز')).toHaveValue('13')
+      expect(screen.getByRole('combobox', { name: 'سال' })).toHaveTextContent('۱٬۴۰۵')
+      expect(screen.getByRole('combobox', { name: 'ماه' })).toHaveTextContent('آذر')
+      expect(screen.getByRole('combobox', { name: 'روز' })).toHaveTextContent('۱۳')
    })
 
    it('offers 31 days in the first half of the year', async () => {
       const user = userEvent.setup()
       render(<DateHarness />)
 
-      await user.selectOptions(screen.getByLabelText('سال'), '1405')
-      await user.selectOptions(screen.getByLabelText('ماه'), '1')
+      await pickDatePart(user, 'سال', '۱٬۴۰۵')
+      await pickDatePart(user, 'ماه', 'فروردین')
 
-      const days = screen.getByLabelText('روز')
-      expect(
-         [...(days as HTMLSelectElement).options].map((o) => o.value)
-      ).toContain('31')
+      expect(await dayOptions(user)).toContain('۳۱')
    })
 
    it('offers 30 days in Mehr', async () => {
       const user = userEvent.setup()
       render(<DateHarness />)
 
-      await user.selectOptions(screen.getByLabelText('سال'), '1405')
-      await user.selectOptions(screen.getByLabelText('ماه'), '7')
+      await pickDatePart(user, 'سال', '۱٬۴۰۵')
+      await pickDatePart(user, 'ماه', 'مهر')
 
-      const days = screen.getByLabelText('روز')
-      expect(
-         [...(days as HTMLSelectElement).options].map((o) => o.value)
-      ).not.toContain('31')
+      expect(await dayOptions(user)).not.toContain('۳۱')
    })
 
    it('offers 30 days in Esfand of a leap year and 29 otherwise', async () => {
@@ -120,21 +134,17 @@ describe('JalaliDateField', () => {
       render(<DateHarness />)
 
       /* 1403 is leap. */
-      await user.selectOptions(screen.getByLabelText('سال'), '1403')
-      await user.selectOptions(screen.getByLabelText('ماه'), '12')
+      await pickDatePart(user, 'سال', '۱٬۴۰۳')
+      await pickDatePart(user, 'ماه', 'اسفند')
 
-      const leapDays = [...screen.getByLabelText<HTMLSelectElement>('روز').options].map((o) => o.value)
-
-      expect(leapDays).toContain('30')
+      expect(await dayOptions(user)).toContain('۳۰')
 
       /* 1402 is not. */
-      await user.selectOptions(screen.getByLabelText('سال'), '1402')
-      await user.selectOptions(screen.getByLabelText('ماه'), '12')
-      await user.selectOptions(screen.getByLabelText('روز'), '29')
+      await pickDatePart(user, 'سال', '۱٬۴۰۲')
+      await pickDatePart(user, 'ماه', 'اسفند')
+      await pickDatePart(user, 'روز', '۲۹')
 
-      const commonDays = [...screen.getByLabelText<HTMLSelectElement>('روز').options].map((o) => o.value)
-
-      expect(commonDays).not.toContain('30')
+      expect(await dayOptions(user)).not.toContain('۳۰')
    })
 
    it('clears the date', async () => {
@@ -152,23 +162,23 @@ describe('JalaliDateField', () => {
       /* 31 Ordibehesht, then switch to Mehr, which has 30 days. */
       render(<DateHarness initial="2026-05-21" />)
 
-      await user.selectOptions(screen.getByLabelText('ماه'), '7')
+      await pickDatePart(user, 'ماه', 'مهر')
 
       /* The day box must not still claim the 31st. */
-      expect(screen.getByLabelText('روز')).not.toHaveValue('31')
+      expect(screen.getByRole('combobox', { name: 'روز' })).not.toHaveTextContent('۳۱')
    })
 
    it('keeps a year picked on an empty field', async () => {
       const user = userEvent.setup()
       render(<DateHarness />)
 
-      await user.selectOptions(screen.getByLabelText('سال'), '1405')
+      await pickDatePart(user, 'سال', '۱٬۴۰۵')
 
       /* The field is controlled by the *committed* ISO value, which cannot
          exist until month and day are set. Without the partial-date state the
          year would snap back to empty and the date could not be entered at
          all. */
-      expect(screen.getByLabelText('سال')).toHaveValue('1405')
+      expect(screen.getByRole('combobox', { name: 'سال' })).toHaveTextContent('۱٬۴۰۵')
       expect(screen.getByTestId('iso')).toHaveTextContent('')
    })
 
@@ -178,9 +188,9 @@ describe('JalaliDateField', () => {
 
       /* The same partial-date path, entered from the month instead of the
          year — every one of the three boxes must hold its own pick. */
-      await user.selectOptions(screen.getByLabelText('ماه'), '9')
+      await pickDatePart(user, 'ماه', 'آذر')
 
-      expect(screen.getByLabelText('ماه')).toHaveValue('9')
+      expect(screen.getByRole('combobox', { name: 'ماه' })).toHaveTextContent('آذر')
       expect(screen.getByTestId('iso')).toHaveTextContent('')
    })
 

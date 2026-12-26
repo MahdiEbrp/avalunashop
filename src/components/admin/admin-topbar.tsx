@@ -1,6 +1,6 @@
 'use client'
 
-import { ButtonBase } from '@/components/ui/button-base'
+import { Button } from '@/components/admin/ui/button'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import { ChevronLeft, Search } from 'lucide-react'
@@ -116,14 +116,16 @@ export function AdminTopbar({
          </nav>
 
          <div className="ms-auto flex items-center gap-2">
-            <ButtonBase
+            <Button
+               variant="outline"
+               size="sm"
                type="button"
                onClick={onOpenSearch}
                /* The label is `hidden` below `sm`, which removes it from the
                   accessibility tree — so without this the search button was
                   announced as just "button" on a phone. */
                aria-label={t('searchEverywhere')}
-               className="text-muted-foreground hover:bg-secondary hover:text-foreground flex h-9 w-9 items-center justify-center gap-2 rounded-sm border border-input text-xs transition-colors sm:w-64 sm:justify-start sm:px-3"
+               className="text-muted-foreground hover:bg-secondary hover:text-foreground flex h-9 w-9 cursor-pointer items-center justify-center gap-2 rounded-sm border border-input bg-transparent px-0 text-xs font-normal transition-colors sm:w-64 sm:justify-start sm:px-3"
             >
                <Search className="size-4 shrink-0" aria-hidden />
                <span className="hidden truncate sm:inline">
@@ -134,7 +136,7 @@ export function AdminTopbar({
                <kbd className="text-muted-foreground bg-secondary ms-auto hidden rounded border border-border px-1.5 py-0.5 font-mono text-xs sm:inline">
                   {shortcut}
                </kbd>
-            </ButtonBase>
+            </Button>
          </div>
       </div>
    )

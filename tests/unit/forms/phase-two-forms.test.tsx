@@ -14,13 +14,20 @@ const policy = {
    authBlockedMessage: 'بسته',
 }
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
+/* Radix Select: open the combobox, then pick the option by its label. */
+const pickOption = async (label: string, option: string) => {
+   const actor = user()
+   await actor.click(screen.getByRole('combobox', { name: label }))
+   await actor.click(await screen.findByRole('option', { name: option }))
+}
+
 it('cascades province and city and resets city when province changes', async () => {
    const change = vi.fn()
    const view = render(<LocationPicker value="" onChange={change} />)
    expect(screen.getByLabelText('شهر')).toBeDisabled()
-   await user().selectOptions(screen.getByLabelText('استان'), 'amar-p-23')
+   await pickOption('استان', 'تهران')
    expect(change).toHaveBeenLastCalledWith('', '', 'amar-p-23')
-   await user().selectOptions(screen.getByLabelText('شهر'), 'amar-c-2301021576')
+   await pickOption('شهر', 'تهران')
    expect(change).toHaveBeenLastCalledWith(
       'تهران',
       'amar-c-2301021576',
@@ -120,7 +127,8 @@ it('requires a successful dry run before applying imported mappings', async () =
       expect.objectContaining({ method: 'POST' })
    )
    expect(apply).toBeDisabled()
-   await user().selectOptions(screen.getByLabelText('شرکت حمل'), 'Tipax')
+   await user().click(screen.getByRole('combobox', { name: 'شرکت حمل' }))
+   await user().click(await screen.findByRole('option', { name: 'Tipax' }))
    expect(screen.getByLabelText('محتوای نگاشت')).toHaveValue('')
 })
 it.each(['malformed', 'carrier', 'http', 'network'])(
@@ -228,7 +236,7 @@ it('handles non-Error mapping failures and resetting a selected city', async () 
       screen.getByRole('button', { name: 'اعتبارسنجی بدون ذخیره' })
    )
    expect(await screen.findByText('خطای ارتباط')).toBeInTheDocument()
-   await user().selectOptions(screen.getByLabelText('شهر'), '')
+   await pickOption('شهر', 'انتخاب شهر')
    expect(change).toHaveBeenCalledWith('', '', 'amar-p-23')
 })
 it('aborts the settings read when leaving the page', async () => {

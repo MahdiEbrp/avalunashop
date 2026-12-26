@@ -1,11 +1,10 @@
 'use client'
 
-import { ButtonBase } from '@/components/ui/button-base'
+import { Button } from '@/components/ui/button'
 import { ControlInput } from '@/components/ui/control-input'
 import type { NumericFacet } from '@/lib/product-filters'
 import { setNumericBound } from '@/lib/product-filters'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
-import { cn } from '@/lib/utils'
 import hardcodeMessages from '@/message/fa.json'
 import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -221,15 +220,13 @@ export function NumericFacets({
                            `${facet.bounds.max.toLocaleString(PERSIAN_REGION_LOCALE)}${unitSuffix}`}
                      </span>
                   </div>
-                  <ButtonBase
+                  <Button
                      type="submit"
-                     className={cn(
-                        'h-9 rounded-md border border-border bg-background px-3 text-sm',
-                        'transition-colors hover:bg-muted'
-                     )}
+                     variant="outline"
+                     className="cursor-pointer px-3"
                   >
                      {labels.apply}
-                  </ButtonBase>
+                  </Button>
                </form>
             )
          })}

@@ -11,7 +11,7 @@ import {
    type SettingRowView,
    SettingsTable,
 } from '@/app/admin/(dashboard)/settings/components/settings-table'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { fetchBody, withFetch } from '../support/http'
@@ -252,7 +252,9 @@ describe('settings table', () => {
 
       await user.click(screen.getByRole('button', { name: /افزودن/ }))
       const dialog = await screen.findByRole('dialog')
-      expect(dialog.querySelector('select')).not.toBeNull()
+      expect(
+         within(dialog).getByRole('combobox', { name: 'نوع' })
+      ).toBeInTheDocument()
    })
 
    it('sends a POST with the typed values when adding', async () => {
@@ -600,9 +602,14 @@ describe('settings table', () => {
       await user.click(screen.getByRole('button', { name: /افزودن/ }))
       const dialog = await screen.findByRole('dialog')
       await user.type(keyInput(dialog), 'new-secret')
-      const kind = dialog.querySelector('select')
-      if (!kind) throw new Error('dialog has no kind select')
-      await user.selectOptions(kind, 'secret')
+      await user.click(
+         within(dialog).getByRole('combobox', { name: 'نوع' })
+      )
+      await user.click(
+         await screen.findByRole('option', {
+            name: 'کلید/توکن (فقط نوشتنی)',
+         })
+      )
       /* The field turns into a password box once the kind says secret. */
       const secretInput = dialog.querySelector('input[type="password"]')
       if (!secretInput)

@@ -1,7 +1,13 @@
 'use client'
 
+import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+} from '@/components/admin/ui/select'
 import { ButtonBase } from '@/components/ui/button-base'
-import { SelectField } from '@/components/ui/select-field'
 import {
    formatJalaliDate,
    fromJalaliParts,
@@ -64,9 +70,10 @@ interface PartialDate {
  * conversion in one place (`@/lib/attribute-inputs`) and shows the long form
  * above three selects.
  *
- * Three native selects rather than a calendar popover: keyboard-navigable and
- * screen-reader-labelled for free, and a year grid is not worth a dependency
- * for one field.
+ * Three selects rather than a calendar popover: keyboard-navigable and
+ * screen-reader-labelled, and a year grid is not worth a dependency for one
+ * field. An unpicked part is the placeholder — Radix forbids the empty-string
+ * item the native disabled option used to be.
  */
 export function JalaliDateField({
    value,
@@ -133,7 +140,7 @@ export function JalaliDateField({
       shown.jd !== undefined && shown.jd > maxDay ? undefined : shown.jd
 
    const selectClass =
-      'h-8 rounded-md border border-border bg-card px-1.5 text-xs tabular-nums'
+      'w-auto min-h-10 border-transparent bg-muted/60 shadow-none focus:bg-muted focus:ring-0 focus:ring-offset-0 px-2.5 text-xs tabular-nums'
 
    const formatFormatJalaliDateValueValue = () => {
       const formatted = `${formatJalaliDate(value)} · ${value}` as const
@@ -154,72 +161,83 @@ export function JalaliDateField({
             role="group"
             aria-label={label}
          >
-            <SelectField
-               aria-label={t('dateYear')}
+            <Select
                disabled={disabled}
-               className={selectClass}
-               value={shown.jy ?? ''}
-               onChange={(event) => {
-                  pick({ jy: Number(event.target.value) })
+               value={shown.jy === undefined ? undefined : String(shown.jy)}
+               onValueChange={(value) => {
+                  pick({ jy: Number(value) })
                }}
             >
-               <option value="" disabled>
-                  {t('dateYear')}
-               </option>
-               {years.map((year) => (
-                  <option key={year} value={year}>
-                     {new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(year)}
-                  </option>
-               ))}
-            </SelectField>
-
-            <SelectField
-               aria-label={t('dateMonth')}
-               disabled={disabled}
-               className={selectClass}
-               value={shown.jm ?? ''}
-               onChange={(event) => {
-                  pick({ jm: Number(event.target.value) })
-               }}
-            >
-               <option value="" disabled>
-                  {t('dateMonth')}
-               </option>
-               {MONTH_KEYS.map((key, index) => {
-                  const formatDateMonthKey = () => {
-                     const formatted = `dateMonth_${key}` as const
-                     return formatted
-                  }
-                  return (
-                     <option key={key} value={index + 1}>
-                        {t(formatDateMonthKey())}
-                     </option>
-                  )
-               })}
-            </SelectField>
-
-            <SelectField
-               aria-label={t('dateDay')}
-               disabled={disabled}
-               className="h-8 rounded-md border border-border bg-card px-1.5 text-xs tabular-nums w-14"
-               value={day ?? ''}
-               onChange={(event) => {
-                  pick({ jd: Number(event.target.value) })
-               }}
-            >
-               <option value="" disabled>
-                  {t('dateDay')}
-               </option>
-               {Array.from({ length: maxDay }, (_, index) => index + 1).map(
-                  (value) => (
-                     <option key={value} value={value}>
+               <SelectTrigger
+                  aria-label={t('dateYear')}
+                  className={`${selectClass} min-w-24`}
+               >
+                  <SelectValue placeholder={t('dateYear')} />
+               </SelectTrigger>
+               <SelectContent>
+                  {years.map((year) => (
+                     <SelectItem key={year} value={String(year)}>
                         {new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
-                           value
+                           year
                         )}
-                     </option>
-                  )
-               )}
-            </SelectField>
+                     </SelectItem>
+                  ))}
+               </SelectContent>
+            </Select>
+
+            <Select
+               disabled={disabled}
+               value={shown.jm === undefined ? undefined : String(shown.jm)}
+               onValueChange={(value) => {
+                  pick({ jm: Number(value) })
+               }}
+            >
+               <SelectTrigger
+                  aria-label={t('dateMonth')}
+                  className={`${selectClass} min-w-28`}
+               >
+                  <SelectValue placeholder={t('dateMonth')} />
+               </SelectTrigger>
+               <SelectContent>
+                  {MONTH_KEYS.map((key, index) => {
+                     const formatDateMonthKey = () => {
+                        const formatted = `dateMonth_${key}` as const
+                        return formatted
+                     }
+                     return (
+                        <SelectItem key={key} value={String(index + 1)}>
+                           {t(formatDateMonthKey())}
+                        </SelectItem>
+                     )
+                  })}
+               </SelectContent>
+            </Select>
+
+            <Select
+               disabled={disabled}
+               value={day === undefined ? undefined : String(day)}
+               onValueChange={(value) => {
+                  pick({ jd: Number(value) })
+               }}
+            >
+               <SelectTrigger
+                  aria-label={t('dateDay')}
+                  className={`${selectClass} w-20`}
+               >
+                  <SelectValue placeholder={t('dateDay')} />
+               </SelectTrigger>
+               <SelectContent>
+                  {Array.from({ length: maxDay }, (_, index) => index + 1).map(
+                     (value) => (
+                        <SelectItem key={value} value={String(value)}>
+                           {new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE).format(
+                              value
+                           )}
+                        </SelectItem>
+                     )
+                  )}
+               </SelectContent>
+            </Select>
 
             {value === undefined ? null : (
                <ButtonBase

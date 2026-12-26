@@ -7,6 +7,7 @@ import {
    waitFor,
    within,
 } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { toast } from 'react-hot-toast'
 
 import { present } from '../support/assert'
@@ -14,6 +15,13 @@ import { jsonBody, rejectWith } from '../support/http'
 import { routerMock } from '../support/navigation'
 
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn() } }))
+
+/* Radix Select: open the combobox, then pick the option by its label. */
+async function chooseOption(comboboxName: string, optionName: string) {
+   const user = userEvent.setup()
+   await user.click(screen.getByRole('combobox', { name: comboboxName }))
+   await user.click(await screen.findByRole('option', { name: optionName }))
+}
 
 let currentSearchParams = new URLSearchParams()
 vi.mock('next/navigation', async () => {
@@ -219,16 +227,14 @@ describe('admin shipping page', () => {
       expect(fetchMock.mock.calls[0][1]?.method).toBe('POST')
    })
 
-   it('reveals the threshold field only for the free-above type', () => {
+   it('reveals the threshold field only for the free-above type', async () => {
       render(<ShippingForm />)
 
       expect(
          screen.queryByLabelText(/حداقل مبلغ سفارش/)
       ).not.toBeInTheDocument()
 
-      fireEvent.change(screen.getByLabelText('نوع روش ارسال'), {
-         target: { value: 'FreeAbove' },
-      })
+      await chooseOption('نوع روش ارسال', 'رایگان بالاتر از مبلغ مشخص')
 
       fireEvent.change(screen.getByLabelText(/حداقل مبلغ سفارش/), {
          target: { value: '500000' },
@@ -236,12 +242,10 @@ describe('admin shipping page', () => {
       expect(screen.getByLabelText('هزینه ارسال (تومان)')).not.toBeDisabled()
    })
 
-   it('disables the amount field for a free method', () => {
+   it('disables the amount field for a free method', async () => {
       render(<ShippingForm />)
 
-      fireEvent.change(screen.getByLabelText('نوع روش ارسال'), {
-         target: { value: 'Free' },
-      })
+      await chooseOption('نوع روش ارسال', 'ارسال رایگان')
 
       expect(screen.getByLabelText('هزینه ارسال (تومان)')).toBeDisabled()
    })
@@ -457,9 +461,7 @@ describe('admin shipping page — remaining branches', () => {
       fireEvent.change(screen.getByLabelText('عنوان نمایشی'), {
          target: { value: 'آستانه' },
       })
-      fireEvent.change(screen.getByLabelText('نوع روش ارسال'), {
-         target: { value: 'FreeAbove' },
-      })
+      await chooseOption('نوع روش ارسال', 'رایگان بالاتر از مبلغ مشخص')
       fireEvent.change(screen.getByLabelText(/حداقل مبلغ سفارش/), {
          target: { value: '500000' },
       })
@@ -593,15 +595,11 @@ describe('shipping filters and pagination', () => {
       expect(
          screen.getByRole('button', { name: 'فیلتر روش‌های ارسال' })
       ).toHaveAttribute('aria-expanded', 'true')
-      fireEvent.change(screen.getByLabelText('وضعیت'), {
-         target: { value: 'inactive' },
-      })
+      await chooseOption('وضعیت', 'غیرفعال')
       expect(routerMock.push).toHaveBeenCalledWith(
          '/admin/shipping?q=POST&status=inactive&type=FlatRate'
       )
-      fireEvent.change(screen.getByLabelText('نوع ارسال'), {
-         target: { value: 'Free' },
-      })
+      await chooseOption('نوع ارسال', 'ارسال رایگان')
       expect(routerMock.push).toHaveBeenCalledWith(
          '/admin/shipping?q=POST&status=active&type=Free'
       )

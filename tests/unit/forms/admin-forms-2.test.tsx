@@ -83,7 +83,10 @@ describe('admin OrderForm', () => {
 
       render(<AdminOrderForm initialData={{ ...orderData, isPaid: true }} />)
 
-      await user().selectOptions(screen.getByRole('combobox'), 'Shipped')
+      await user().click(screen.getByRole('combobox'))
+      await user().click(
+         await screen.findByRole('option', { name: 'ارسال شده' })
+      )
       await user().type(
          screen.getByPlaceholderText('کد رهگیری را وارد کنید'),
          'TRK-42'
@@ -124,7 +127,7 @@ describe('admin OrderForm', () => {
    it('starts from a pending-payment order without editable payment controls', () => {
       render(<AdminOrderForm initialData={null} />)
 
-      expect(screen.getByRole('combobox')).toHaveValue('PendingPayment')
+      expect(screen.getByRole('combobox')).toHaveTextContent('در انتظار پرداخت')
       expect(
          screen.getByPlaceholderText('کد رهگیری را وارد کنید')
       ).toBeInTheDocument()

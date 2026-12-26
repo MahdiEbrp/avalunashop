@@ -1,8 +1,14 @@
 'use client'
+import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+} from '@/components/admin/ui/select'
 import { Button } from '@/components/ui/button'
 import { ControlInput } from '@/components/ui/control-input'
 import { ControlTextarea } from '@/components/ui/control-textarea'
-import { SelectField } from '@/components/ui/select-field'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
@@ -70,19 +76,29 @@ export function CarrierMappings() {
          </p>
          <label>
             {t('carrierLabel')}{' '}
-            <SelectField
-               aria-label={t('carrierAria')}
+            <Select
+               dir="rtl"
                value={carrier}
-               onChange={(event) => {
-                  setCarrier(event.target.value)
+               onValueChange={(value) => {
+                  setCarrier(value)
                   setText('')
                   setValidated(false)
                }}
             >
-               {[POST_2, TIPAX, CHAPAR].map((entry) => (
-                  <option key={entry}>{entry}</option>
-               ))}
-            </SelectField>
+               <SelectTrigger
+                  aria-label={t('carrierAria')}
+                  className="h-10 w-auto min-w-40 border-0 bg-muted shadow-none focus:ring-0 focus:ring-offset-0 focus-visible:bg-accent data-[state=open]:bg-accent"
+               >
+                  <SelectValue />
+               </SelectTrigger>
+               <SelectContent>
+                  {[POST_2, TIPAX, CHAPAR].map((entry) => (
+                     <SelectItem key={entry} value={entry}>
+                        {entry}
+                     </SelectItem>
+                  ))}
+               </SelectContent>
+            </Select>
          </label>
          <Button
             disabled={busy}

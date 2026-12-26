@@ -356,9 +356,10 @@ describe('pagination bar', () => {
       )
 
       const select = screen.getByRole('combobox', { name: 'تعداد در صفحه' })
-      expect(within(select).getAllByRole('option')).toHaveLength(3)
+      await user.click(select)
+      expect(await screen.findAllByRole('option')).toHaveLength(3)
 
-      await user.selectOptions(select, '100')
+      await user.click(screen.getByRole('option', { name: '۱۰۰' }))
 
       expect(assign).toHaveBeenCalledWith('/admin/products?per=100')
       vi.unstubAllGlobals()

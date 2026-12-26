@@ -2,7 +2,13 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
-import { SelectField } from '@/components/ui/select-field'
+import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+} from '@/components/admin/ui/select'
 import { SYSTEM_ROLE_IDS } from '@/lib/permissions'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
@@ -311,19 +317,26 @@ export function InviteAdminForm() {
 
             <label className="space-y-1 text-sm">
                <span>{t('roleLabel')}</span>
-               <SelectField
-                  className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+               <Select
                   value={form.roleId}
-                  onChange={(event) => {
-                     set(ROLE_ID, event.target.value)
+                  onValueChange={(value) => {
+                     set(ROLE_ID, value)
                   }}
                >
-                  {SYSTEM_ROLE_IDS.map((roleId) => (
-                     <option key={roleId} value={roleId}>
-                        {t(roleLabelKey(roleId))}
-                     </option>
-                  ))}
-               </SelectField>
+                  <SelectTrigger
+                     aria-label={t('roleLabel')}
+                     className="w-full min-h-11 border-transparent bg-muted/60 shadow-none focus:bg-muted focus:ring-0 focus:ring-offset-0"
+                  >
+                     <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                     {SYSTEM_ROLE_IDS.map((roleId) => (
+                        <SelectItem key={roleId} value={roleId}>
+                           {t(roleLabelKey(roleId))}
+                        </SelectItem>
+                     ))}
+                  </SelectContent>
+               </Select>
             </label>
          </div>
 

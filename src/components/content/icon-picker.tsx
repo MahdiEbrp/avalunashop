@@ -1,6 +1,12 @@
 'use client'
 
-import { SelectField } from '@/components/ui/select-field'
+import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+} from '@/components/admin/ui/select'
 import { CONTENT_ICONS, type ContentIconName } from '@/lib/content-schema'
 import { useTranslations } from 'next-intl'
 
@@ -23,20 +29,26 @@ export function IconPicker({
       <label className="inline-flex items-center gap-2">
          <span className="sr-only">{accessibleLabel}</span>
          <ContentIcon name={value} />
-         <SelectField
-            aria-label={accessibleLabel}
-            className="rounded border bg-background p-2"
+         <Select
             value={value}
-            onChange={(e) => {
-               onChange(e.target.value as ContentIconName)
+            onValueChange={(next) => {
+               onChange(next as ContentIconName)
             }}
          >
-            {CONTENT_ICONS.map((icon) => (
-               <option key={icon} value={icon}>
-                  {t(icon)}
-               </option>
-            ))}
-         </SelectField>
+            <SelectTrigger
+               aria-label={accessibleLabel}
+               className="min-h-11 w-auto border-transparent bg-muted/60 shadow-none focus:ring-0"
+            >
+               <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+               {CONTENT_ICONS.map((icon) => (
+                  <SelectItem key={icon} value={icon}>
+                     {t(icon)}
+                  </SelectItem>
+               ))}
+            </SelectContent>
+         </Select>
       </label>
    )
 }

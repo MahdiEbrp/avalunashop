@@ -3,7 +3,6 @@
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { Label } from '@/components/admin/ui/label'
-import { ButtonBase } from '@/components/ui/button-base'
 import { toLatinDigits } from '@/lib/digits'
 import {
    FETCH_CACHE_NO_STORE,
@@ -193,9 +192,11 @@ export function UserAuthForm({
    )
 
    const methodToggle = (
-      <ButtonBase
+      <Button
          type="button"
-         className="text-sm text-muted-foreground underline underline-offset-4"
+         variant="link"
+         size="sm"
+         className="h-auto cursor-pointer px-0 text-sm font-normal whitespace-normal text-muted-foreground underline underline-offset-4 hover:text-muted-foreground"
          onClick={() => {
             setMethod((current) =>
                current === PASSWORD ? STRING_SET_STEP_OTP : PASSWORD
@@ -207,7 +208,7 @@ export function UserAuthForm({
          }}
       >
          {method === PASSWORD ? t('loginWithOtp') : t('loginWithPassword')}
-      </ButtonBase>
+      </Button>
    )
 
    // This is a public type discriminant, not a secret comparison.
@@ -332,13 +333,15 @@ export function UserAuthForm({
                   {isLoading && <Loader className="me-2 h-4 animate-spin" />}
                   {t('verifyAndLogin')}
                </Button>
-               <ButtonBase
+               <Button
                   type="button"
-                  className="text-sm text-muted-foreground underline underline-offset-4"
+                  variant="link"
+                  size="sm"
+                  className="h-auto cursor-pointer px-0 text-sm font-normal whitespace-normal text-muted-foreground underline underline-offset-4 hover:text-muted-foreground"
                   onClick={useAnotherEmail}
                >
                   {t('useAnotherEmail')}
-               </ButtonBase>
+               </Button>
             </form>
          )}
          {error && (

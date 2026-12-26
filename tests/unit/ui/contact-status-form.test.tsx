@@ -22,9 +22,11 @@ describe('contact inquiry status editor', () => {
       render(
          <InquiryStatusForm id="a/b" initialStatus="OPEN" labels={labels} />
       )
-      await userEvent
-         .setup()
-         .selectOptions(screen.getByRole('combobox'), 'CLOSED')
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('combobox'))
+      await user.click(
+         await screen.findByRole('option', { name: labels.closed })
+      )
       fireEvent.click(screen.getByRole('button', { name: labels.save }))
       await waitFor(() =>
          expect(screen.getByRole('status')).toHaveTextContent(labels.updated)
@@ -56,7 +58,9 @@ describe('contact inquiry status editor', () => {
          expect(screen.getByRole('status')).toHaveTextContent(labels.failed)
       )
       fireEvent.click(screen.getByRole('button', { name: labels.save }))
-      await waitFor(() => { expect(send).toHaveBeenCalledTimes(2); })
+      await waitFor(() => {
+         expect(send).toHaveBeenCalledTimes(2)
+      })
       expect(screen.getByRole('status')).toHaveTextContent(labels.failed)
    })
 })

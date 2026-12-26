@@ -369,18 +369,20 @@ function AccountMenu({
                </p>
                <ThemePicker />
                <div className="bg-border my-1 h-px" />
-               <ButtonBase
+               <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   role="menuitem"
                   onClick={() => {
                      setOpen(false)
                      setLogoutOpen(true)
                   }}
-                  className="text-destructive hover:bg-destructive/10 flex h-9 w-full items-center gap-2 rounded-sm px-2.5 text-xs"
+                  className="text-destructive hover:bg-destructive/10 flex h-9 w-full cursor-pointer items-center justify-start gap-2 rounded-sm px-2.5 text-xs font-normal"
                >
                   <LogOut className="size-4" aria-hidden />
                   {t('logout')}
-               </ButtonBase>
+               </Button>
             </div>
          ) : null}
 

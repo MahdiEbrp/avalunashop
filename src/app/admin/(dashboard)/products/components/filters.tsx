@@ -317,18 +317,20 @@ export function ProductsFilters({
                   className="h-10 ps-9 pe-9"
                />
                {query ? (
-                  <ButtonBase
+                  <Button
                      type="button"
+                     variant="ghost"
+                     size="icon-sm"
                      aria-label={productsT(FILTER_CLEAR)}
                      onClick={() => {
                         lastPushed.current = ''
                         setQuery('')
                         push({ q: undefined })
                      }}
-                     className="text-muted-foreground hover:text-foreground absolute end-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-sm transition-colors"
+                     className="text-muted-foreground hover:text-foreground absolute end-2 top-1/2 grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-sm transition-colors hover:bg-transparent"
                   >
                      <XIcon className="size-3.5" aria-hidden />
-                  </ButtonBase>
+                  </Button>
                ) : null}
             </div>
 
@@ -476,13 +478,15 @@ export function ProductsFilters({
                   )
                })}
                <li>
-                  <ButtonBase
+                  <Button
                      type="button"
+                     variant="ghost"
+                     size="sm"
                      onClick={clearAll}
-                     className="text-muted-foreground hover:text-foreground inline-flex h-7 items-center px-1.5 text-xs underline-offset-2 transition-colors hover:underline"
+                     className="text-muted-foreground hover:text-foreground inline-flex h-7 cursor-pointer items-center px-1.5 text-xs font-normal whitespace-normal underline-offset-2 transition-colors hover:bg-transparent hover:underline"
                   >
                      {productsT(CLEAR_FILTERS)}
-                  </ButtonBase>
+                  </Button>
                </li>
             </ul>
          ) : null}

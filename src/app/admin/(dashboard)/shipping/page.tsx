@@ -8,9 +8,15 @@ import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
+import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+} from '@/components/admin/ui/select'
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
-import { SelectField } from '@/components/ui/select-field'
 import { useSyncedState } from '@/hooks/use-synced-state'
 import {
    FETCH_CACHE_NO_STORE,
@@ -35,6 +41,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react'
 import { CarrierMappings } from './components/carrier-mappings'
 
 const PERSIAN_LOCALE = 'fa' as const
+const ALL = '__all__'
 const ADMIN_SHIPPING = 'adminShipping' as const
 const COMMON = 'common' as const
 const ERR_READ_FAILED = 'errReadFailed' as const
@@ -410,35 +417,65 @@ function ShippingContent() {
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('filterStatus')}</span>
-                  <SelectField
-                     className={inputClass}
-                     value={status}
-                     onChange={(event) => {
-                        updateUrl({ status: event.target.value, page: '' })
+                  <Select
+                     dir="rtl"
+                     value={status || ALL}
+                     onValueChange={(value) => {
+                        updateUrl({
+                           status: value === ALL ? '' : value,
+                           page: '',
+                        })
                      }}
                   >
-                     <option value="">{t('filterAll')}</option>
-                     <option value="active">{t('active')}</option>
-                     <option value="inactive">{t('inactive')}</option>
-                  </SelectField>
+                     <SelectTrigger
+                        aria-label={t('filterStatus')}
+                        className="h-10 w-full border-0 bg-muted shadow-none focus:ring-0 focus:ring-offset-0 focus-visible:bg-accent data-[state=open]:bg-accent"
+                     >
+                        <SelectValue />
+                     </SelectTrigger>
+                     <SelectContent>
+                        <SelectItem value={ALL}>{t('filterAll')}</SelectItem>
+                        <SelectItem value="active">{t('active')}</SelectItem>
+                        <SelectItem value="inactive">
+                           {t('inactive')}
+                        </SelectItem>
+                     </SelectContent>
+                  </Select>
                </label>
                <label className="space-y-1 text-sm">
                   <span>{t('filterType')}</span>
-                  <SelectField
-                     className={inputClass}
-                     value={type}
-                     onChange={(event) => {
-                        updateUrl({ type: event.target.value, page: '' })
+                  <Select
+                     dir="rtl"
+                     value={type || ALL}
+                     onValueChange={(value) => {
+                        updateUrl({
+                           type: value === ALL ? '' : value,
+                           page: '',
+                        })
                      }}
                   >
-                     <option value="">{t('filterAllTypes')}</option>
-                     <option value="FlatRate">{t('typeFlatRate')}</option>
-                     <option value="Free">{t('typeFree')}</option>
-                     <option value="FreeAbove">{t('typeFreeAbove')}</option>
-                     <option value="CarrierCalculated">
-                        {t('typeCarrier')}
-                     </option>
-                  </SelectField>
+                     <SelectTrigger
+                        aria-label={t('filterType')}
+                        className="h-10 w-full border-0 bg-muted shadow-none focus:ring-0 focus:ring-offset-0 focus-visible:bg-accent data-[state=open]:bg-accent"
+                     >
+                        <SelectValue />
+                     </SelectTrigger>
+                     <SelectContent>
+                        <SelectItem value={ALL}>
+                           {t('filterAllTypes')}
+                        </SelectItem>
+                        <SelectItem value="FlatRate">
+                           {t('typeFlatRate')}
+                        </SelectItem>
+                        <SelectItem value="Free">{t('typeFree')}</SelectItem>
+                        <SelectItem value="FreeAbove">
+                           {t('typeFreeAbove')}
+                        </SelectItem>
+                        <SelectItem value="CarrierCalculated">
+                           {t('typeCarrier')}
+                        </SelectItem>
+                     </SelectContent>
+                  </Select>
                </label>
                <div className="flex gap-2 sm:col-span-3">
                   <Button type="submit" size="sm">

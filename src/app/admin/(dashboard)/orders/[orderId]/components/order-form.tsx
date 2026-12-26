@@ -11,7 +11,13 @@ import {
    FormMessage,
 } from '@/components/admin/ui/form'
 import { Input } from '@/components/admin/ui/input'
-import { SelectField } from '@/components/ui/select-field'
+import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+} from '@/components/admin/ui/select'
 import {
    ORDER_STATUSES,
    ORDER_STATUS_LABELS,
@@ -121,23 +127,29 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
                render={({ field }) => (
                   <FormItem>
                      <FormLabel>{t('statusLabel')}</FormLabel>
-                     <FormControl>
-                        <SelectField
-                           className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                           disabled={loading || nextStatuses.length === 0}
-                           value={field.value}
-                           onChange={field.onChange}
-                        >
-                           <option value={currentStatus}>
+                     <Select
+                        dir="rtl"
+                        name={field.name}
+                        disabled={loading || nextStatuses.length === 0}
+                        value={field.value}
+                        onValueChange={field.onChange}
+                     >
+                        <FormControl>
+                           <SelectTrigger className="h-10 w-full border-0 bg-muted shadow-none focus:ring-0 focus:ring-offset-0 focus-visible:bg-accent data-[state=open]:bg-accent">
+                              <SelectValue />
+                           </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                           <SelectItem value={currentStatus}>
                               {ORDER_STATUS_LABELS[currentStatus]}
-                           </option>
+                           </SelectItem>
                            {nextStatuses.map((status) => (
-                              <option key={status} value={status}>
+                              <SelectItem key={status} value={status}>
                                  {ORDER_STATUS_LABELS[status]}
-                              </option>
+                              </SelectItem>
                            ))}
-                        </SelectField>
-                     </FormControl>
+                        </SelectContent>
+                     </Select>
                      <FormDescription>{t('statusHelp')}</FormDescription>
                      <FormMessage />
                   </FormItem>

@@ -1,6 +1,7 @@
 import { CategoryIconsForm } from '@/app/admin/(dashboard)/settings/category-menu/category-icons-form'
 import { type ContentDocument, defaultContent } from '@/lib/content-schema'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 const initial: ContentDocument = {
    revision: 'content-revision',
@@ -27,9 +28,9 @@ it('edits category icons from the consolidated category settings page and warns 
       />
    )
 
-   fireEvent.change(screen.getByLabelText('آیکن کیف'), {
-      target: { value: 'bag' },
-   })
+   const user = userEvent.setup()
+   await user.click(screen.getByRole('combobox', { name: 'آیکن کیف' }))
+   await user.click(await screen.findByRole('option', { name: 'سبد' }))
    expect(screen.getByText('تغییرات ذخیره‌نشده دارید')).toBeInTheDocument()
    const leaving = new Event('beforeunload', { cancelable: true })
    globalThis.dispatchEvent(leaving)

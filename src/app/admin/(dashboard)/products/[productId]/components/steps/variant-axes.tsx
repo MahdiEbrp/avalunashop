@@ -1,10 +1,9 @@
 'use client'
 
-import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
-import { ButtonBase } from '@/components/ui/button-base'
 import type { OptionAxisDraft } from '@/lib/product-wizard'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { Plus, Trash, XIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
@@ -96,11 +95,13 @@ export function VariantAxes({
                               )
                            }}
                         />
-                        <ButtonBase
+                        <Button
                            type="button"
+                           variant="ghost"
+                           size="icon-sm"
                            aria-label={t('removeAxisValue')}
                            disabled={disabled}
-                           className="rounded-full p-0.5 text-muted-foreground transition hover:text-destructive"
+                           className="h-auto w-auto cursor-pointer rounded-full p-0.5 text-muted-foreground transition hover:bg-transparent hover:text-destructive"
                            onClick={() => {
                               onChange(
                                  withoutAxisValue(axes, axisIndex, valueIndex)
@@ -108,7 +109,7 @@ export function VariantAxes({
                            }}
                         >
                            <XIcon className="h-3.5 w-3.5" />
-                        </ButtonBase>
+                        </Button>
                      </span>
                   ))}
                   <Button

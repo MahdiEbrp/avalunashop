@@ -1,6 +1,6 @@
 'use client'
 
-import { ButtonBase } from '@/components/ui/button-base'
+import { Button } from '@/components/ui/button'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { productPath } from '@/lib/product-url'
 import { FETCH_CACHE_NO_STORE } from '@/lib/runtime-contracts'
@@ -129,34 +129,40 @@ export function MobileProductTopBar({
             className
          )}
       >
-         <ButtonBase
+         <Button
             type="button"
+            variant="ghost"
+            size="tile"
             aria-label={backLabel}
             onClick={() => {
                router.back()
             }}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition-colors hover:bg-secondary"
+            className="cursor-pointer"
          >
             <ChevronRightIcon className="h-6 w-6" aria-hidden="true" />
-         </ButtonBase>
+         </Button>
          <span className="min-w-0 flex-1 truncate text-center text-xs font-medium text-foreground">
             {shareState === DONE ? runtimeT('messageLine120') : title}
          </span>
          <div className="flex items-center">
-            <ButtonBase
+            <Button
                type="button"
+               variant="ghost"
+               size="tile"
                aria-label={shareLabel}
                onClick={() => void share()}
-               className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition-colors hover:bg-secondary"
+               className="cursor-pointer"
             >
                <Share2Icon className="h-5 w-5" aria-hidden="true" />
-            </ButtonBase>
-            <ButtonBase
+            </Button>
+            <Button
                type="button"
+               variant="ghost"
+               size="tile"
                aria-pressed={wishlisted}
                aria-label={wishlisted ? removeWishlistLabel : wishlistLabel}
                onClick={() => void toggleWishlist()}
-               className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition-colors hover:bg-secondary"
+               className="cursor-pointer"
             >
                <HeartIcon
                   aria-hidden="true"
@@ -165,7 +171,7 @@ export function MobileProductTopBar({
                      wishlisted && 'fill-digikala text-digikala'
                   )}
                />
-            </ButtonBase>
+            </Button>
          </div>
       </div>
    )

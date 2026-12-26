@@ -1,6 +1,6 @@
 'use client'
 
-import { ButtonBase } from '@/components/ui/button-base'
+import { Button } from '@/components/ui/button'
 import { STOREFRONT_MESSAGE_NAMESPACE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
 import { useMobileMenu } from '@/state/MobileMenu'
@@ -40,16 +40,18 @@ export default function Header({
          >
             {/* Row 1: brand + actions */}
             <div className="mx-auto flex h-16 max-w-screen-2xl items-center gap-2 px-3 md:gap-6 md:px-6 lg:px-10 xl:px-16 2xl:px-24">
-               <ButtonBase
+               <Button
                   type="button"
+                  variant="ghost"
+                  size="tile"
                   onClick={toggle}
                   aria-label={t('openMenu')}
                   aria-haspopup="dialog"
                   aria-expanded={isOpen}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-foreground transition hover:bg-secondary lg:hidden"
+                  className="shrink-0 cursor-pointer lg:hidden"
                >
                   <MenuIcon className="h-6 w-6" aria-hidden="true" />
-               </ButtonBase>
+               </Button>
 
                <Logo className="shrink-0" compactOnMobile />
 
