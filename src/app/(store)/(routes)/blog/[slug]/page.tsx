@@ -3,20 +3,19 @@ import { Separator } from '@/components/native/separator'
 import prisma from '@/lib/prisma'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
-import { MDXRemote } from 'next-mdx-remote'
-import { serialize } from 'next-mdx-remote/serialize'
-import { unstable_cache } from 'next/cache'
+/* The default next-mdx-remote entry is a client component (it calls
+   useState for its lazy mode); rendering it from this server component
+   crashed production with a null React dispatcher. The /rsc entry
+   compiles and renders on the server. */
+import { compileMDX } from 'next-mdx-remote/rsc'
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-const BLOG_MDX_V1 = 'blog-mdx-v1' as const
-const BLOG_MDX = 'blog-mdx' as const
 const SORT_DESCENDING = 'desc' as const
 const SORT_ASCENDING = 'asc' as const
 
 type BlogWithAuthor = Awaited<ReturnType<typeof loadBlog>>
-type MdxDocument = Awaited<ReturnType<typeof serialize>>
 
 function loadBlog(slug: string) {
    const now = new Date()
@@ -29,15 +28,6 @@ function loadBlog(slug: string) {
       include: { author: { select: { name: true } } },
    })
 }
-
-// Cache by content rather than slug: an external edit is visible immediately
-// while unchanged MDX does not need to be compiled on each dynamic request.
-const compileMdx = unstable_cache(
-   (content: string) =>
-      serialize(content, { blockJS: true, blockDangerousJS: true }),
-   [BLOG_MDX_V1],
-   { revalidate: 3600, tags: [BLOG_MDX] }
-)
 
 export const dynamic = 'force-dynamic'
 
@@ -65,11 +55,15 @@ export default async function Blog({
       take: 3,
    })
 
-   const mdx = await compileMdx(blog.content ?? '')
+   const { content } = await compileMDX({
+      source: blog.content ?? '',
+      options: { blockJS: true, blockDangerousJS: true },
+      components: MDXComponents,
+   })
 
    return (
       <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-         <Content blog={blog} mdx={mdx} />
+         <Content blog={blog} content={content} />
          <Recomendations recommendations={recommendations} />
       </div>
    )
@@ -77,10 +71,10 @@ export default async function Blog({
 
 function Content({
    blog,
-   mdx,
+   content,
 }: Readonly<{
    blog: NonNullable<BlogWithAuthor>
-   mdx: MdxDocument
+   content: React.ReactNode
 }>) {
    const t = useTranslations(MESSAGE_NAMESPACE.blog)
    const { title } = blog
@@ -92,7 +86,7 @@ function Content({
             {t('magazineSubtitle')}
          </p>
          <Separator />
-         <MDXRemote lazy {...mdx} components={MDXComponents} />
+         {content}
       </div>
    )
 }

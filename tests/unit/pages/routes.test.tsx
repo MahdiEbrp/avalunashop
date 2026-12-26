@@ -25,10 +25,8 @@ import { resolveDashboardRange } from '@/lib/dashboard-range'
 import { signJWT } from '@/lib/jwt'
 import { revokeTokenJti } from '@/lib/session-store'
 import { render, screen } from '@testing-library/react'
-import { serialize } from 'next-mdx-remote/serialize'
 import type { ComponentProps, ReactElement } from 'react'
 
-import { resetCacheMock } from '../support/cache'
 import { prismaMock } from '../support/db'
 import { setCookies, setHeaders } from '../support/headers'
 import { NotFoundError, RedirectError, redirect } from '../support/navigation'
@@ -52,11 +50,21 @@ vi.mock('next/navigation', async (importOriginal) => {
    return { ...actual, ...navigation }
 })
 vi.mock('next/cache', () => import('../support/cache'))
-vi.mock('next-mdx-remote', () => ({
-   MDXRemote: ({ source }: { source: string }) => <article>{source}</article>,
-}))
-vi.mock('next-mdx-remote/serialize', () => ({
-   serialize: vi.fn((source: string) => Promise.resolve({ source })),
+/* The detail page must use the RSC entry: the default entry is a client
+   component whose useState crashed server rendering in production. */
+vi.mock('next-mdx-remote/rsc', () => ({
+   compileMDX: vi.fn(
+      ({
+         source,
+      }: {
+         source: string
+         options?: { blockJS?: boolean; blockDangerousJS?: boolean }
+      }) =>
+         Promise.resolve({
+            content: <article>{source}</article>,
+            frontmatter: {},
+         })
+   ),
 }))
 
 describe('root layout', () => {
@@ -257,35 +265,23 @@ describe('blog', () => {
       })
    })
 
-   it('caches compiled MDX by content while reading posts on each request', async () => {
-      resetCacheMock()
-      vi.mocked(serialize).mockClear()
+   it('compiles MDX on the server with JS expressions blocked', async () => {
+      const { compileMDX } = await import('next-mdx-remote/rsc')
+      vi.mocked(compileMDX).mockClear()
       prismaMock.blog.findMany.mockResolvedValue([])
       prismaMock.blog.findFirst.mockResolvedValue({
-         slug: 'cached',
-         title: 'Cached',
-         content: '# original',
+         slug: 'post',
+         title: 'Post',
+         content: '# body',
          author: null,
       })
-      await BlogPostPage({ params: Promise.resolve({ slug: 'cached' }) })
-      await BlogPostPage({ params: Promise.resolve({ slug: 'cached' }) })
-      expect(serialize).toHaveBeenCalledTimes(1)
-      expect(serialize).toHaveBeenCalledWith('# original', {
-         blockJS: true,
-         blockDangerousJS: true,
-      })
-      prismaMock.blog.findFirst.mockResolvedValue({
-         slug: 'cached',
-         title: 'Cached',
-         content: '# updated',
-         author: null,
-      })
-      await BlogPostPage({ params: Promise.resolve({ slug: 'cached' }) })
-      expect(serialize).toHaveBeenCalledTimes(2)
-      expect(serialize).toHaveBeenLastCalledWith('# updated', {
-         blockJS: true,
-         blockDangerousJS: true,
-      })
+      render(await BlogPostPage({ params: Promise.resolve({ slug: 'post' }) }))
+      expect(compileMDX).toHaveBeenCalledWith(
+         expect.objectContaining({
+            source: '# body',
+            options: { blockJS: true, blockDangerousJS: true },
+         })
+      )
    })
 
    it('renders empty content fallback and calls notFound when slug does not exist', async () => {
