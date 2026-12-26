@@ -120,6 +120,13 @@ async function verifyOrderWithProvider(input: {
  */
 const RECONCILE_LOCK_KEY = 'avalunashop:reconcile-pending-orders'
 
+/* The lock transaction stays open for the whole sweep (below), and a sweep
+   verifies provider tokens sequentially at up to the gateway timeout each,
+   so the interactive-transaction budget is sized for the batch, not for a
+   single query. */
+const RECONCILE_LOCK_MAX_WAIT_MS = 10_000
+const RECONCILE_LOCK_TIMEOUT_MS = 20 * 60_000
+
 export interface ReconcilePendingOrdersResult {
    cutoffIso: string
    scannedCount: number
@@ -158,35 +165,63 @@ export interface ReconcilePendingOrdersResult {
 export async function reconcilePendingOrders(
    options: ReconcilePendingOrdersOptions = {}
 ): Promise<ReconcilePendingOrdersResult> {
-   /* `pg_try_advisory_lock` is session-scoped, and a Prisma transaction pins one
-      connection, so the lock is taken for the (short) run and released with the
-      transaction. It is not an error to lose the race: the other run is doing
-      exactly this work. */
-   const lockAcquired = await prisma.$transaction(async (tx) => {
-      const reconcileLockSql = Prisma.sql`
-         SELECT pg_try_advisory_lock(hashtext(${RECONCILE_LOCK_KEY})) AS locked
-      `
-      const [row] = await tx.$queryRaw<{ locked: boolean }[]>(reconcileLockSql)
-      /* `pg_try_advisory_lock` answers a real boolean. */
-      return row?.locked === true
-   })
+   /* `pg_try_advisory_xact_lock`, held by a transaction that stays open for
+      the whole sweep and releases the lock when it commits or rolls back.
 
-   if (!lockAcquired) {
-      return {
-         cutoffIso: new Date(
-            (options.now ?? new Date()).getTime() -
-               DEFAULT_PENDING_ORDER_EXPIRY_MINUTES *
-                  DEFAULT_PENDING_ORDER_EXP_60000
-         ).toISOString(),
-         scannedCount: 0,
-         releasedOrderIds: [],
-         skippedPaidOrderIds: [],
-         completedOrderIds: [],
-         manualReconciliationOrderIds: [],
-         skippedForConcurrentRun: true,
+      The previous shape took the *session*-scoped `pg_try_advisory_lock`
+      inside a transaction that committed immediately, on the theory that
+      the lock was "released with the transaction". Session locks are not:
+      the pooled connection went back to the pool still holding it, no
+      `pg_advisory_unlock` existed anywhere, and every later sweep on a
+      different connection reported `skippedForConcurrentRun` and did
+      nothing — stock and coupons stopped being released for good.
+
+      The sweep's own work deliberately does not run on this transaction:
+      its queries and compare-and-set transitions use other pooled
+      connections, and provider verification is an HTTP call no transaction
+      should span. This transaction exists only to hold the lock, which is
+      also why it is safe under transaction-mode pooling, where a session
+      lock would not survive being returned to the pooler at all. If the
+      timeout below is ever hit, the lock releases early and the CAS
+      transitions still prevent a double release — degraded, never stuck. */
+   return prisma.$transaction(
+      async (tx) => {
+         const reconcileLockSql = Prisma.sql`
+            SELECT pg_try_advisory_xact_lock(hashtext(${RECONCILE_LOCK_KEY})) AS locked
+         `
+         const [row] =
+            await tx.$queryRaw<{ locked: boolean }[]>(reconcileLockSql)
+         /* `pg_try_advisory_xact_lock` answers a real boolean. Losing the
+            race is not an error: the other run is doing exactly this work. */
+         if (row?.locked !== true) {
+            return {
+               cutoffIso: new Date(
+                  (options.now ?? new Date()).getTime() -
+                     DEFAULT_PENDING_ORDER_EXPIRY_MINUTES *
+                        DEFAULT_PENDING_ORDER_EXP_60000
+               ).toISOString(),
+               scannedCount: 0,
+               releasedOrderIds: [],
+               skippedPaidOrderIds: [],
+               completedOrderIds: [],
+               manualReconciliationOrderIds: [],
+               skippedForConcurrentRun: true,
+            }
+         }
+
+         return runSweep(options)
+      },
+      {
+         maxWait: RECONCILE_LOCK_MAX_WAIT_MS,
+         timeout: RECONCILE_LOCK_TIMEOUT_MS,
       }
-   }
+   )
+}
 
+/** One sweep, under the advisory lock `reconcilePendingOrders` holds. */
+async function runSweep(
+   options: ReconcilePendingOrdersOptions
+): Promise<ReconcilePendingOrdersResult> {
    const expiryMinutes = clampInteger(
       options.expiryMinutes,
       DEFAULT_PENDING_ORDER_EXPIRY_MINUTES,
