@@ -119,6 +119,49 @@ describe('admin blog collection API', () => {
       )
    })
 
+   it('bootstraps the actor author so a fresh install can save posts', async () => {
+      /* The actor's own user record, read by the bootstrap; the gate read
+         is answered separately by mockUserReads. */
+      mockUserReads(prismaMock, {
+         email: 'owner@shop.ir',
+         name: 'مهدی ابراهیم‌پور',
+         phone: '09123456789',
+      })
+      prismaMock.blog.count.mockResolvedValue(0)
+      prismaMock.blog.findMany.mockResolvedValue([])
+      prismaMock.author.findUnique.mockResolvedValue(null)
+      const ensured = {
+         id: 'author-1',
+         name: 'مهدی ابراهیم‌پور',
+         email: 'owner@shop.ir',
+      }
+      prismaMock.author.create.mockResolvedValue(ensured)
+      prismaMock.author.findMany.mockResolvedValue([ensured])
+
+      const response = await blogsGET(
+         get(ADMIN, 'http://localhost/api/admin/blogs')
+      )
+
+      expect(response.status).toBe(200)
+      await expect(response.json()).resolves.toMatchObject({
+         authors: [ensured],
+      })
+      expect(prismaMock.author.create).toHaveBeenCalledWith(
+         expect.objectContaining({
+            data: {
+               email: 'owner@shop.ir',
+               name: 'مهدی ابراهیم‌پور',
+               phone: '09123456789',
+            },
+         })
+      )
+   })
+
+   it('never bootstraps an author for a caller without blogs permission', async () => {
+      await expectStatus(blogsGET(get()), 403)
+      expect(prismaMock.author.create).not.toHaveBeenCalled()
+   })
+
    it('creates a valid blog post and invalidates public pages', async () => {
       owner()
       prismaMock.blog.create.mockResolvedValue({ slug: validBlog.slug })

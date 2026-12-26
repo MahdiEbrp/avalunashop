@@ -1,4 +1,5 @@
 import { Prisma } from '@/generated/prisma/client'
+import { ensureBlogAuthor } from '@/lib/admin/blog-author'
 import { APP_VERSION } from '@/lib/app-version'
 import {
    INSTALLATION_STATE_ID,
@@ -462,6 +463,18 @@ export async function completeInstallation(
             roles: { create: { roleId: OWNER } },
          },
          select: { id: true },
+      })
+
+      /* The owner's blog author, in the same transaction. `Blog.authorId`
+         is required and nothing else ever created an `Author`, so a fresh
+         install's blog editor opened with an empty نویسنده dropdown and
+         could never save. The runtime bootstrap in `lib/admin/blog-author`
+         covers existing deployments and later staff; seeding here fixes
+         the root for new ones. */
+      await ensureBlogAuthor(tx, {
+         email: input.admin.email,
+         name: input.admin.name,
+         phone: input.admin.phone || null,
       })
 
       if (input.mail) {

@@ -1,3 +1,4 @@
+import { ensureBlogAuthorForActor } from '@/lib/admin/blog-author'
 import { blogInputSchema, toBlogWriteData } from '@/lib/admin/blog-schema'
 import { isUniqueConflict, revalidateBlogPaths } from '@/lib/admin/blog-utils'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
@@ -22,8 +23,12 @@ const CODE_BLOG_SAVE_FAILED = 'BLOG_SAVE_FAILED' as const
 const PAGE_SIZE = 25
 
 export async function GET(req: Request) {
-   if (!(await requirePermission(req, CONTRACT_BLOGS, READ_ACCESS)))
-      return forbidden()
+   const actor = await requirePermission(req, CONTRACT_BLOGS, READ_ACCESS)
+   if (!actor) return forbidden()
+   /* Authors bootstrap from the administrator: without this, a fresh
+      install returns an empty author list and the editor can never save.
+      Only an actor who passed the blogs check reaches it. */
+   await ensureBlogAuthorForActor(actor.id)
    const url = new URL(req.url)
    const rawPage = Number(url.searchParams.get(CURRENT_PAGE_ARIA) ?? 1)
    const page = Number.isSafeInteger(rawPage) && rawPage >= 1 ? rawPage : 1

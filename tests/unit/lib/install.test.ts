@@ -519,6 +519,19 @@ describe('completeInstallation', () => {
       expect(created.data).not.toHaveProperty('password')
       expect(created.data.passwordUpdatedAt).toBeInstanceOf(Date)
 
+      /* The owner's blog author is seeded in the same transaction:
+         `Blog.authorId` is required and nothing else created an `Author`,
+         so the blog editor dead-ended on every fresh install. */
+      expect(prismaMock.author.create).toHaveBeenCalledWith(
+         expect.objectContaining({
+            data: {
+               email: 'owner@shop.ir',
+               name: 'Sara Ahmadi',
+               phone: '09123456789',
+            },
+         })
+      )
+
       /* SMTP is stored sealed. */
       const mailWrite = prismaMock.mailSetting.upsert.mock.calls[0]?.[0] as {
          create: Record<string, string>
