@@ -1,3 +1,4 @@
+import { BANNER_PLACEMENTS } from '@/lib/banners'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { mediaUrlSchema } from '@/lib/media-url'
 import prisma from '@/lib/prisma'
@@ -29,15 +30,27 @@ const BANNERS_POST_2 = '[BANNERS_POST]' as const
  * Banners are the storefront hero strip. They are not part of the catalogue
  * cache, so a write invalidates the home page itself.
  */
-const bannerBody = z.object({
-   label: z.string().min(1).max(LIMIT_120),
-   image: mediaUrlSchema,
-   mobileImage: mediaUrlSchema.optional().nullable(),
-   linkUrl: z.string().trim().max(LIMIT_300).optional().nullable(),
-   isActive: z.boolean().optional(),
-   sortOrder: z.number().int().min(0).max(LIMIT_100000).optional(),
-   categoryIds: z.array(z.string().min(1)).max(LIMIT_50).optional(),
-})
+const bannerBody = z
+   .object({
+      label: z.string().trim().min(1).max(LIMIT_120),
+      subtitle: z.string().trim().max(200).optional().nullable(),
+      ctaLabel: z.string().trim().max(60).optional().nullable(),
+      altText: z.string().trim().max(200).optional().nullable(),
+      placement: z.enum(BANNER_PLACEMENTS).optional(),
+      startsAt: z.coerce.date().optional().nullable(),
+      endsAt: z.coerce.date().optional().nullable(),
+      image: mediaUrlSchema,
+      mobileImage: mediaUrlSchema.optional().nullable(),
+      linkUrl: z.string().trim().max(LIMIT_300).optional().nullable(),
+      isActive: z.boolean().optional(),
+      sortOrder: z.number().int().min(0).max(LIMIT_100000).optional(),
+      categoryIds: z.array(z.string().min(1)).max(LIMIT_50).optional(),
+   })
+   .refine(
+      (value) =>
+         !value.startsAt || !value.endsAt || value.endsAt > value.startsAt,
+      { message: 'INVALID_SCHEDULE', path: ['endsAt'] }
+   )
 
 export async function GET(req: Request) {
    if (!(await requirePermission(req, BANNERS, READ))) return forbidden()
@@ -89,6 +102,7 @@ async function POSTImpl(req: Request) {
       })
 
       revalidatePath(ROOT_PATH)
+      revalidatePath('/products')
 
       return NextResponse.json(banner)
    } catch (error) {

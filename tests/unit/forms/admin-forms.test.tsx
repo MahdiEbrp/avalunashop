@@ -199,6 +199,7 @@ describe('admin BannerForm', () => {
          screen.getByPlaceholderText('مثلاً حراج زمستانه'),
          'Sale'
       )
+      await user().click(screen.getByRole('button', { name: /بعدی: تصاویر/ }))
 
       /* The image field is driven by the (stubbed) upload widget. */
       await act(async () => {
@@ -211,7 +212,13 @@ describe('admin BannerForm', () => {
          })
       })
 
-      await user().click(screen.getByRole('button', { name: 'ایجاد بنر' }))
+      await user().click(
+         screen.getByRole('button', { name: /بعدی: نمایش و زمان‌بندی/ })
+      )
+      await user().click(
+         screen.getByRole('button', { name: /بعدی: پیش‌نمایش و انتشار/ })
+      )
+      await user().click(screen.getByRole('button', { name: 'انتشار بنر' }))
 
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalled()
@@ -231,6 +238,9 @@ describe('admin BannerForm', () => {
 
       expect(screen.getByText('ویرایش بنر')).toBeInTheDocument()
 
+      await user().click(
+         screen.getByRole('button', { name: /پیش‌نمایش و انتشار/ })
+      )
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {

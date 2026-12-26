@@ -11,6 +11,7 @@ export function BannerImage({
    image,
    mobileImage,
    label,
+   altText,
    sizes,
    className,
    eager = false,
@@ -18,14 +19,20 @@ export function BannerImage({
    image: string
    mobileImage?: string | null
    label: string
+   /** Screen-reader text; falls back to the banner label. */
+   altText?: string | null
    sizes: string
    className?: string
    eager?: boolean
 }>) {
    const mobile =
       mobileImage && mobileImage !== image
-         ? getImageProps({ src: mobileImage, alt: label, fill: true, sizes })
-              .props
+         ? getImageProps({
+              src: mobileImage,
+              alt: altText || label,
+              fill: true,
+              sizes,
+           }).props
          : null
 
    return (
@@ -39,7 +46,7 @@ export function BannerImage({
          ) : null}
          <Image
             src={image}
-            alt={label}
+            alt={altText || label}
             fill
             sizes={sizes}
             loading={eager ? IMAGE_LOADING_EAGER : IMAGE_LOADING_LAZY}

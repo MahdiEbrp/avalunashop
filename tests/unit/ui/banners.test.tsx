@@ -21,6 +21,18 @@ vi.mock('react-hot-toast', () => ({
 
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
 
+/* The wizard gates creation step by step; editing can jump anywhere. */
+const gotoStep = async (label: string) => {
+   const button = screen
+      .getAllByRole('button')
+      .find((candidate) => candidate.textContent?.includes(label))
+   if (!button) throw new Error(`step button not found: ${label}`)
+   await user().click(button)
+}
+const nextStep = async () => {
+   await user().click(screen.getByRole('button', { name: /بعدی:/ }))
+}
+
 const banner = (
    id: string,
    sortOrder: number,
@@ -109,6 +121,7 @@ describe('BannerForm preview and nullable fields', () => {
       })
 
       render(<BannerForm initialData={withMobile} categories={[]} />)
+      await gotoStep('پیش‌نمایش و انتشار')
 
       await user().click(screen.getByRole('tab', { name: 'پیش‌نمایش موبایل' }))
 
@@ -120,6 +133,7 @@ describe('BannerForm preview and nullable fields', () => {
 
    it('falls back to the desktop image in the mobile preview', async () => {
       render(<BannerForm initialData={nullable} categories={[]} />)
+      await gotoStep('پیش‌نمایش و انتشار')
 
       /* No mobile image stored: the preview must use the desktop one. */
       await user().click(screen.getByRole('tab', { name: 'پیش‌نمایش موبایل' }))
@@ -163,6 +177,7 @@ describe('BannerForm dialog mode', () => {
          />
       )
 
+      await gotoStep('پیش‌نمایش و انتشار')
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {
@@ -261,6 +276,7 @@ describe('BannerForm dialog mode', () => {
          />
       )
 
+      await gotoStep('پیش‌نمایش و انتشار')
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {
@@ -320,7 +336,10 @@ describe('BannerFormFields interactions', () => {
          screen.getByPlaceholderText('مثلاً حراج زمستانه'),
          'Sale'
       )
+      await nextStep()
       await uploadBoth()
+      await nextStep()
+      await nextStep()
 
       const desktopTab = screen.getByRole('tab', { name: 'پیش‌نمایش دسکتاپ' })
       const mobileTab = screen.getByRole('tab', { name: 'پیش‌نمایش موبایل' })
@@ -344,6 +363,7 @@ describe('BannerFormFields interactions', () => {
          screen.getByPlaceholderText('مثلاً حراج زمستانه'),
          'Sale'
       )
+      await nextStep()
       await uploadBoth()
 
       const destructive = screen
@@ -355,8 +375,10 @@ describe('BannerFormFields interactions', () => {
 
       if (!destructiveLast) throw new Error('expected a destructive button')
       await user().click(destructiveLast)
+      await nextStep()
+      await nextStep()
 
-      await user().click(screen.getByRole('button', { name: 'ایجاد بنر' }))
+      await user().click(screen.getByRole('button', { name: 'انتشار بنر' }))
 
       await waitFor(() => {
          expect(fetch).toHaveBeenCalled()
@@ -373,7 +395,9 @@ describe('BannerFormFields interactions', () => {
          screen.getByPlaceholderText('مثلاً حراج زمستانه'),
          'Sale'
       )
+      await nextStep()
       await uploadBoth()
+      await nextStep()
 
       const child = screen.getByRole('checkbox', { name: /کفش ورزشی/ })
 
@@ -381,8 +405,9 @@ describe('BannerFormFields interactions', () => {
 
       await user().click(child)
       await user().click(child)
+      await nextStep()
 
-      await user().click(screen.getByRole('button', { name: 'ایجاد بنر' }))
+      await user().click(screen.getByRole('button', { name: 'انتشار بنر' }))
 
       await waitFor(() => {
          expect(fetch).toHaveBeenCalled()
@@ -403,13 +428,75 @@ describe('BannerFormFields interactions', () => {
          screen.getByPlaceholderText('https://… یا /products'),
          ' '.repeat(3)
       )
+      await nextStep()
       await uploadBoth()
+      await nextStep()
+      await nextStep()
 
-      await user().click(screen.getByRole('button', { name: 'ایجاد بنر' }))
+      await user().click(screen.getByRole('button', { name: 'انتشار بنر' }))
 
       await waitFor(() => {
          expect(fetch).toHaveBeenCalled()
       })
       expect(bodyOf(interactionCalls(fetch)[0][1]).linkUrl).toBeNull()
+   })
+})
+
+describe('BannerForm wizard', () => {
+   it('gates the next step on a Persian required-title message', async () => {
+      fetchMock([])
+      render(<BannerForm initialData={null} categories={catalog} />)
+
+      await nextStep()
+
+      expect(
+         await screen.findByText('عنوان بنر را وارد کنید.')
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('button', { name: /بعدی: تصاویر/ })
+      ).toBeInTheDocument()
+   })
+
+   it('publishes subtitle, CTA and placement from the wizard', async () => {
+      const fetch = fetchMock([okResponse])
+      render(<BannerForm initialData={null} categories={catalog} />)
+
+      await user().type(
+         screen.getByPlaceholderText('مثلاً حراج زمستانه'),
+         'حراج زمستانه'
+      )
+      await user().type(
+         screen.getByPlaceholderText(/ارسال رایگان/),
+         'تا پایان هفته'
+      )
+      await user().type(
+         screen.getByPlaceholderText('مثلاً مشاهدهٔ محصولات'),
+         'مشاهدهٔ محصولات'
+      )
+      await nextStep()
+      await uploadBoth()
+      await nextStep()
+
+      await user().click(
+         screen.getByRole('radio', { name: /کاشی‌های تبلیغاتی/ })
+      )
+      await nextStep()
+      expect(
+         screen.getByText('کاشی‌های تبلیغاتی صفحهٔ اصلی')
+      ).toBeInTheDocument()
+
+      await user().click(screen.getByRole('button', { name: 'انتشار بنر' }))
+
+      await waitFor(() => {
+         expect(fetch).toHaveBeenCalled()
+      })
+      expect(bodyOf(interactionCalls(fetch)[0][1])).toMatchObject({
+         label: 'حراج زمستانه',
+         subtitle: 'تا پایان هفته',
+         ctaLabel: 'مشاهدهٔ محصولات',
+         placement: 'PROMO',
+         startsAt: null,
+         endsAt: null,
+      })
    })
 })

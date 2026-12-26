@@ -3,6 +3,8 @@
 import { AlertModal } from '@/components/admin/modals/alert-modal'
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Button } from '@/components/admin/ui/button'
+import { formatJalaliDate } from '@/lib/attribute-inputs'
+import { bannerScheduleState, isBannerPlacement } from '@/lib/banners'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -17,6 +19,7 @@ import {
    ChevronDownIcon,
    ChevronUpIcon,
    EditIcon,
+   GripVerticalIcon,
    ImageIcon,
    SearchXIcon,
    TrashIcon,
@@ -79,6 +82,57 @@ function StatusCell({ isActive }: Readonly<{ isActive: boolean }>) {
    )
 }
 
+function ScheduleCell({ banner }: Readonly<{ banner: BannerWithIncludes }>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.adminBanners)
+   const state = bannerScheduleState(banner)
+   const label = {
+      live: t('scheduleLive'),
+      scheduled: t('scheduleScheduled'),
+      ended: t('scheduleEnded'),
+      inactive: t('statusInactive'),
+   }[state]
+   const range = [
+      banner.startsAt
+         ? formatJalaliDate(
+              new Date(banner.startsAt).toISOString().slice(0, 10)
+           )
+         : null,
+      banner.endsAt
+         ? formatJalaliDate(new Date(banner.endsAt).toISOString().slice(0, 10))
+         : null,
+   ]
+      .filter(Boolean)
+      .join(' ← ')
+   return (
+      <span className="flex flex-col gap-0.5">
+         <span
+            className={cn(
+               'text-2xs font-semibold',
+               state === 'live' ? 'text-success' : 'text-muted-foreground'
+            )}
+         >
+            {label}
+         </span>
+         {range ? (
+            <span className="text-2xs text-muted-foreground">{range}</span>
+         ) : null}
+      </span>
+   )
+}
+
+function PlacementCell({ banner }: Readonly<{ banner: BannerWithIncludes }>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.adminBanners)
+   const placement = isBannerPlacement(banner.placement)
+      ? banner.placement
+      : 'HERO'
+   const label = {
+      HERO: t('placementHero'),
+      PROMO: t('placementPromo'),
+      CATEGORY: t('placementCategory'),
+   }[placement]
+   return <span className="text-muted-foreground">{label}</span>
+}
+
 export function BannersTable({
    banners,
    order,
@@ -92,6 +146,7 @@ export function BannersTable({
    const router = useRouter()
    const [busy, setBusy] = useState(false)
    const [target, setTarget] = useState<string | null>(null)
+   const [dragId, setDragId] = useState<string | null>(null)
    const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
    async function move(index: number, offset: number) {
@@ -123,6 +178,39 @@ export function BannersTable({
             body: JSON.stringify({ items: payload }),
          })
          if (!response.ok) throw new Error(REORDER_FAILED)
+         router.refresh()
+      } catch {
+         toast.error(t('reorderFailedToast'))
+      } finally {
+         setBusy(false)
+      }
+   }
+   /* Drag-to-reorder: the visible rows move within the global order, then
+      every position is renumbered so sortOrder stays a dense sequence.
+      Up/down buttons remain as the keyboard/touch fallback. */
+   async function dropOn(targetId: string) {
+      if (!dragId || dragId === targetId || busy) return
+      const items = [...order]
+      const from = items.findIndex((item) => item.id === dragId)
+      const to = items.findIndex((item) => item.id === targetId)
+      if (from === -1 || to === -1) return
+      const [moved] = items.splice(from, 1)
+      items.splice(to, 0, moved)
+      setDragId(null)
+      setBusy(true)
+      try {
+         const response = await fetch(API_ADMIN_BANNERS_REORDER, {
+            method: HTTP_PATCH_METHOD,
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
+            body: JSON.stringify({
+               items: items.map((item, position) => ({
+                  id: item.id,
+                  sortOrder: position,
+               })),
+            }),
+         })
+         if (!response.ok) throw new Error(REORDER_FAILED)
+         toast.success(t('reorderSavedToast'))
          router.refresh()
       } catch {
          toast.error(t('reorderFailedToast'))
@@ -181,6 +269,8 @@ export function BannersTable({
                      {[
                         t('colLabel'),
                         t('columnStatus'),
+                        t('columnPlacement'),
+                        t('columnSchedule'),
                         t('columnCategory'),
                         t('colCreatedAt'),
                         t('colSort'),
@@ -208,16 +298,37 @@ export function BannersTable({
                      return (
                         <tr
                            key={banner.id}
-                           className="group align-middle transition-colors hover:bg-muted/40"
+                           draggable={!busy}
+                           onDragStart={() => {
+                              setDragId(banner.id)
+                           }}
+                           onDragEnd={() => {
+                              setDragId(null)
+                           }}
+                           onDragOver={(event) => {
+                              event.preventDefault()
+                           }}
+                           onDrop={(event) => {
+                              event.preventDefault()
+                              void dropOn(banner.id)
+                           }}
+                           className={cn(
+                              'group align-middle transition-colors hover:bg-muted/40',
+                              dragId === banner.id && 'opacity-50'
+                           )}
                         >
                            <td className="px-3 py-2">
                               <div className="flex items-center gap-3">
+                                 <GripVerticalIcon
+                                    className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground"
+                                    aria-label={t('dragToReorder')}
+                                 />
                                  <Image
                                     src={banner.image}
-                                    alt=""
+                                    alt={banner.altText || ''}
                                     width={80}
                                     height={48}
-                                    className="h-12 w-20 rounded-md object-cover"
+                                    className="h-12 w-20 shrink-0 rounded-md object-cover"
                                  />
                                  <span className="font-semibold">
                                     {banner.label}
@@ -226,6 +337,12 @@ export function BannersTable({
                            </td>
                            <td className="px-3 py-2">
                               <StatusCell isActive={banner.isActive} />
+                           </td>
+                           <td className="px-3 py-2">
+                              <PlacementCell banner={banner} />
+                           </td>
+                           <td className="px-3 py-2">
+                              <ScheduleCell banner={banner} />
                            </td>
                            <td className="px-3 py-2 text-muted-foreground">
                               {banner.categories
@@ -265,14 +382,36 @@ export function BannersTable({
             {banners.map((banner) => {
                const index = order.findIndex((item) => item.id === banner.id)
                return (
+                  // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- drag is an enhancement; up/down buttons are the accessible reorder path
                   <li
                      key={banner.id}
-                     className="rounded-xl border border-border bg-card p-3"
+                     draggable={!busy}
+                     onDragStart={() => {
+                        setDragId(banner.id)
+                     }}
+                     onDragEnd={() => {
+                        setDragId(null)
+                     }}
+                     onDragOver={(event) => {
+                        event.preventDefault()
+                     }}
+                     onDrop={(event) => {
+                        event.preventDefault()
+                        void dropOn(banner.id)
+                     }}
+                     className={cn(
+                        'rounded-xl border border-border bg-card p-3',
+                        dragId === banner.id && 'opacity-50'
+                     )}
                   >
                      <div className="flex items-start gap-3">
+                        <GripVerticalIcon
+                           className="mt-1 h-4 w-4 shrink-0 cursor-grab text-muted-foreground"
+                           aria-label={t('dragToReorder')}
+                        />
                         <Image
                            src={banner.image}
-                           alt=""
+                           alt={banner.altText || ''}
                            width={80}
                            height={48}
                            className="h-12 w-20 shrink-0 rounded-md object-cover"
@@ -289,6 +428,11 @@ export function BannersTable({
                                  )}
                               </span>
                            </div>
+                           <p className="mt-1 text-2xs text-muted-foreground">
+                              <PlacementCell banner={banner} />
+                              {' · '}
+                              <ScheduleCell banner={banner} />
+                           </p>
                            <p className="mt-1 truncate text-2xs text-muted-foreground">
                               {banner.categories
                                  .map((category) => category.title)

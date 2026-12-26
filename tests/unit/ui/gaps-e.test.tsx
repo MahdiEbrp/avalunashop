@@ -172,6 +172,14 @@ describe('client-only guards before hydration', () => {
    })
 
    it('both render their children after hydration', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json({ blob: false, cloudinary: true })
+            )
+         )
+      )
       render(
          <>
             <ModalProvider />
@@ -191,7 +199,9 @@ describe('client-only guards before hydration', () => {
       )
 
       expect(await screen.findByRole('dialog')).toBeInTheDocument()
-      expect(screen.getByText(/بارگذاری تصویر/i)).toBeInTheDocument()
+      expect(
+         await screen.findByText(/بارگذاری تصویر/)
+      ).toBeInTheDocument()
    })
 })
 

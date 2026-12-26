@@ -1,8 +1,11 @@
+import { HeroSlider } from '@/components/home/hero-slider'
 import { Heading } from '@/components/native/heading'
 import { Breadcrumb } from '@/components/product/breadcrumb'
 import { ProductCard } from '@/components/product/product-card'
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
+import { bannerHref } from '@/lib/banner-link'
+import { bannerLiveWhere } from '@/lib/banners'
 import {
    parseBrandSelection,
    resolveBrandSelection,
@@ -293,7 +296,8 @@ function parseListingParams(params: ProductsSearchParams) {
       orderBy,
       isAvailable: toFilterValue(params.isAvailable),
       category: toFilterValue(params.category),
-      brand: parseBrandSelection(params.brand).join(COMMA_SEPARATOR) || undefined,
+      brand:
+         parseBrandSelection(params.brand).join(COMMA_SEPARATOR) || undefined,
       query: toSearchQuery(params.q),
       requestedPage: toPage(params.page),
    }
@@ -475,6 +479,57 @@ export async function generateMetadata({
    }
 }
 
+
+async function getCategoryBanners(
+   categoryId: string | undefined,
+   ancestorIds: string[],
+   subtreeIds: string[] | undefined
+) {
+   if (!categoryId) return []
+   const rows = await prisma.banner.findMany({
+      where: {
+         ...bannerLiveWhere(),
+         placement: 'CATEGORY',
+         OR: [
+            { categories: { none: {} } },
+            {
+               categories: {
+                  some: {
+                     id: { in: [categoryId, ...ancestorIds, ...(subtreeIds ?? [])] },
+                  },
+               },
+            },
+         ],
+      },
+      select: {
+         id: true,
+         label: true,
+         subtitle: true,
+         ctaLabel: true,
+         altText: true,
+         image: true,
+         mobileImage: true,
+         linkUrl: true,
+         categories: { select: { title: true } },
+      },
+      orderBy: [
+         { sortOrder: SORT_ASCENDING },
+         { createdAt: SORT_ASCENDING },
+      ],
+      take: 7,
+   })
+   return rows.map((banner) => ({
+      id: banner.id,
+      label: banner.label,
+      subtitle: banner.subtitle,
+      ctaLabel: banner.ctaLabel,
+      altText: banner.altText,
+      image: banner.image,
+      mobileImage: banner.mobileImage,
+      href: bannerHref(banner.linkUrl, banner.categories[0]?.title),
+   }))
+}
+
 export default async function Products({
    searchParams,
 }: Readonly<{
@@ -486,9 +541,7 @@ export default async function Products({
       parseListingParams(params)
    const activeAttributes = parseAttributeFilters(params)
    const expandedFacets = parseExpandedFacets(
-      typeof params[FACET_EXPANDED_PARAM] === 'string'
-         ? params[FACET_EXPANDED_PARAM]
-         : undefined
+      toFilterValue(params[FACET_EXPANDED_PARAM])
    )
    const activeRanges = parseNumericRanges(params)
    const [categories, brands] = await Promise.all([
@@ -507,6 +560,14 @@ export default async function Products({
       category
    )
    const heading = listingHeading(categories, categoryId, t('title'))
+   /* CATEGORY-placement banners for this listing: unlinked ones show on
+      every category, linked ones when the link is this category, an
+      ancestor, or inside its subtree. */
+   const categoryBanners = await getCategoryBanners(
+      categoryId,
+      heading.ancestors.map((ancestor) => ancestor.id),
+      subtreeIds
+   )
    const baseWhere = buildProductsWhere(
       isAvailable,
       subtreeIds,
@@ -636,6 +697,15 @@ export default async function Products({
                   : t('description'))
             }
          />
+         {categoryBanners.length > 0 ? (
+            <HeroSlider
+               className="mb-5"
+               ariaLabel={heading.title}
+               previousLabel={t('prevSlide')}
+               nextLabel={t('nextSlide')}
+               banners={categoryBanners}
+            />
+         ) : null}
          <form
             action="/products"
             method="get"
@@ -742,7 +812,9 @@ export default async function Products({
                      ...row,
                      productCount: discoveryBrandCounts[row.id] ?? 0,
                   }))}
-                  brand={selectedBrandIds?.filter(Boolean).join(COMMA_SEPARATOR)}
+                  brand={selectedBrandIds
+                     ?.filter(Boolean)
+                     .join(COMMA_SEPARATOR)}
                   isAvailable={isAvailable}
                   query={facetQuery}
                />

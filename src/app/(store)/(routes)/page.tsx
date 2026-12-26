@@ -9,6 +9,7 @@ import { SeoTextBlock } from '@/components/home/seo-text-block'
 import { ShortcutIcons } from '@/components/home/shortcut-icons'
 import { buildAmazingOffers } from '@/lib/amazing-offers'
 import { bannerHref } from '@/lib/banner-link'
+import { bannerLiveWhere } from '@/lib/banners'
 import type { HomeSectionId } from '@/lib/content-schema'
 import { selectHomeDiscounts } from '@/lib/home-discounts'
 import { getHomeShortcutSettings } from '@/lib/home-shortcut-settings'
@@ -41,7 +42,6 @@ import type { ReactNode } from 'react'
 const PUBLISHED_2 = 'PUBLISHED' as const
 const SORT_DESCENDING = 'desc' as const
 const SORT_ASCENDING = 'asc' as const
-const TRIPLE_COUNT = 3
 const LIMIT_7 = 7
 const LIMIT_12 = 12
 const HERO = 'hero' as const
@@ -95,10 +95,20 @@ export default async function Index() {
          }),
          getStorefrontCategories(),
          prisma.banner.findMany({
-            where: { isActive: true },
+            /* Placement is explicit now: HERO feeds the slider, PROMO the
+               tile grid, CATEGORY renders on category listings. The
+               schedule window is part of "live", not just the toggle. */
+            where: {
+               ...bannerLiveWhere(),
+               placement: { in: ['HERO', 'PROMO'] },
+            },
             select: {
                id: true,
                label: true,
+               subtitle: true,
+               ctaLabel: true,
+               altText: true,
+               placement: true,
                image: true,
                linkUrl: true,
                mobileImage: true,
@@ -106,9 +116,9 @@ export default async function Index() {
             },
             orderBy: [
                { sortOrder: SORT_ASCENDING },
-               { createdAt: SORT_DESCENDING },
+               { createdAt: SORT_ASCENDING },
             ],
-            take: 7,
+            take: 12,
          }),
          prisma.brand.findMany({
             where: {
@@ -169,25 +179,25 @@ export default async function Index() {
       soldPercent
    )
 
+   const toBanner = (banner: (typeof banners)[number]) => ({
+      id: banner.id,
+      label: banner.label,
+      subtitle: banner.subtitle,
+      ctaLabel: banner.ctaLabel,
+      altText: banner.altText,
+      image: banner.image,
+      mobileImage: banner.mobileImage,
+      href: bannerHref(banner.linkUrl, banner.categories[0]?.title),
+   })
    const heroBanners: HeroBanner[] = banners
-      .slice(0, TRIPLE_COUNT)
-      .map((banner) => ({
-         id: banner.id,
-         label: banner.label,
-         image: banner.image,
-         mobileImage: banner.mobileImage,
-         href: bannerHref(banner.linkUrl, banner.categories[0]?.title),
-      }))
+      .filter((banner) => banner.placement === 'HERO')
+      .slice(0, LIMIT_7)
+      .map((banner) => toBanner(banner))
 
    const promoBanners: PromoBanner[] = banners
-      .slice(TRIPLE_COUNT, LIMIT_7)
-      .map((banner) => ({
-         id: banner.id,
-         label: banner.label,
-         image: banner.image,
-         mobileImage: banner.mobileImage,
-         href: bannerHref(banner.linkUrl, banner.categories[0]?.title),
-      }))
+      .filter((banner) => banner.placement === 'PROMO')
+      .slice(0, LIMIT_12)
+      .map((banner) => toBanner(banner))
 
    // Homepage discovery shows roots, not a flat mix of every category level.
    // Counts/artwork come from the same request-scoped read as the header.

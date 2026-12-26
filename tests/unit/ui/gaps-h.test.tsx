@@ -72,6 +72,14 @@ describe('banner form image field', () => {
          />
       )
 
+      /* The image lives on the wizard's images step; editing can jump
+         straight there. */
+      const imagesStep = screen
+         .getAllByRole('button')
+         .find((button) => button.textContent?.includes('تصاویر'))
+      if (!imagesStep) throw new Error('images step button not found')
+      fireEvent.click(imagesStep)
+
       /* Two destructive controls: the header delete button and the image's
          trash button. The last one belongs to the upload field. */
       const destructive = screen

@@ -1,3 +1,4 @@
+import { BANNER_PLACEMENTS } from '@/lib/banners'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { mediaUrlSchema } from '@/lib/media-url'
 import prisma from '@/lib/prisma'
@@ -29,7 +30,13 @@ const BANNER_DELETE_2 = '[BANNER_DELETE]' as const
 
 const bannerPatch = z
    .object({
-      label: z.string().min(1).max(LIMIT_120),
+      label: z.string().trim().min(1).max(LIMIT_120),
+      subtitle: z.string().trim().max(200).nullable(),
+      ctaLabel: z.string().trim().max(60).nullable(),
+      altText: z.string().trim().max(200).nullable(),
+      placement: z.enum(BANNER_PLACEMENTS),
+      startsAt: z.coerce.date().nullable(),
+      endsAt: z.coerce.date().nullable(),
       image: mediaUrlSchema,
       mobileImage: mediaUrlSchema.nullable(),
       linkUrl: z.string().trim().max(LIMIT_300).nullable(),
@@ -78,11 +85,20 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
 
       const existing = await prisma.banner.findUnique({
          where: { id: bannerId },
-         select: { id: true },
+         select: { id: true, startsAt: true, endsAt: true },
       })
 
       if (!existing)
          return getErrorResponse(HTTP_NOT_FOUND_STATUS, BANNER_NOT_FOUND)
+
+      /* The window is judged on the merged row: patching only `endsAt` to
+         before the stored `startsAt` is the same invalid schedule. */
+      const startsAt =
+         data.startsAt === undefined ? existing.startsAt : data.startsAt
+      const endsAt = data.endsAt === undefined ? existing.endsAt : data.endsAt
+      if (startsAt && endsAt && endsAt <= startsAt) {
+         return getErrorResponse(HTTP_BAD_REQUEST_STATUS, 'INVALID_SCHEDULE')
+      }
 
       if (categoryIds && categoryIds.length > 0) {
          const found = await prisma.category.findMany({
@@ -109,6 +125,7 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
       })
 
       revalidatePath(ROOT_PATH)
+      revalidatePath('/products')
 
       return NextResponse.json(banner)
    } catch (error) {
@@ -148,6 +165,7 @@ async function DELETEImpl(req: Request, { params }: RouteContext) {
       const banner = await prisma.banner.delete({ where: { id: bannerId } })
 
       revalidatePath(ROOT_PATH)
+      revalidatePath('/products')
 
       return NextResponse.json(banner)
    } catch (error) {

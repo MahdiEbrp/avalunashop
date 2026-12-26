@@ -54,6 +54,7 @@ describe('storefront homepage discovery', () => {
             label: 'فروش ویژه',
             linkUrl: '/products?brand=Acme',
             mobileImage: '/mobile-banner.png',
+            placement: 'HERO',
             categories: [{ title: 'کیف' }],
          },
          {
@@ -61,6 +62,7 @@ describe('storefront homepage discovery', () => {
             image: '/banner-2.png',
             label: 'تخفیف فصلی',
             linkUrl: 'javascript:alert(1)',
+            placement: 'HERO',
             categories: [],
          },
       ])
@@ -158,9 +160,12 @@ describe('storefront homepage discovery', () => {
       )
       expect(prismaMock.banner.findMany).toHaveBeenCalledWith(
          expect.objectContaining({
-            where: { isActive: true },
-            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
-            take: 7,
+            where: expect.objectContaining({
+               isActive: true,
+               placement: { in: ['HERO', 'PROMO'] },
+            }),
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+            take: 12,
          })
       )
       expect(prismaMock.product.findMany).toHaveBeenCalledWith(
@@ -342,7 +347,7 @@ it('discovers variant-only discounts and excludes overrides without a resolved d
    )
 })
 
-it('allocates ordered admin banners once: three hero slides and four promo tiles', async () => {
+it('allocates banners by explicit placement: hero slides and promo tiles', async () => {
    prismaMock.product.findMany.mockResolvedValue([])
    prismaMock.$queryRaw.mockResolvedValue([])
    prismaMock.brand.findMany.mockResolvedValue([])
@@ -354,6 +359,7 @@ it('allocates ordered admin banners once: three hero slides and four promo tiles
          id: `banner-${i}`,
          label: `Campaign ${i}`,
          image: `/banner-${i}.png`,
+         placement: i < 3 ? 'HERO' : 'PROMO',
          categories: [],
       }))
    )

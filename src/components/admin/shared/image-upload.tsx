@@ -28,7 +28,13 @@ import {
    useTranslations,
 } from 'next-intl'
 import Image from 'next/image'
-import { type Ref, useEffect, useRef, useState } from 'react'
+import {
+   type CSSProperties,
+   type Ref,
+   useEffect,
+   useRef,
+   useState,
+} from 'react'
 
 const COMMA_SEPARATOR = ',' as const
 const CLOUDINARY = 'cloudinary' as const
@@ -94,29 +100,11 @@ function availableSources(
    ]
 }
 
-const ImageUpload: React.FC<ImageUploadProps> = ({
-   disabled,
-   onChange,
-   onRemove,
-   value,
-   showGallery = true,
-   source: restrictedSource,
-   multiple = false,
-   triggerRef,
-}) => {
-   const t = useTranslations(MESSAGE_NAMESPACE.common)
-   const isMounted = useIsClient()
-   const fileInput = useRef<HTMLInputElement>(null)
-   const [uploading, setUploading] = useState(false)
-   /* Blob first: it is the deployment's own storage, so an operator who has
-      added it should not have to switch per upload. */
-   const [uploadSource, setUploadSource] = useState<Source>(BLOB)
-   const [uploadError, setUploadError] = useState<string | null>(null)
-   /* Which destinations exist is a server fact: `BLOB_READ_WRITE_TOKEN` is a
-      secret and Next strips it from this bundle, so reading `process.env` here
-      answered "no Blob" for every deployment that had one. Asked once, on
-      mount; `null` means "not answered yet" and renders nothing, exactly like
-      the hydration guard below. */
+/* Which destinations exist is a server fact: `BLOB_READ_WRITE_TOKEN` is a
+   secret and Next strips it from this bundle, so reading `process.env` here
+   answered "no Blob" for every deployment that had one. Asked once, on
+   mount; `null` means "not answered yet". */
+function useConfiguredSources() {
    const [configured, setConfigured] = useState<{
       blob: boolean
       cloudinary: boolean
@@ -128,7 +116,10 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
       void (async () => {
          try {
             const response = await fetch(API_ADMIN_UPLOADS_SOURCES)
-            if (!response.ok) return
+            if (!response.ok) {
+               if (active) setConfigured({ blob: false, cloudinary: false })
+               return
+            }
             const sources = (await response.json()) as {
                blob?: boolean
                cloudinary?: boolean
@@ -139,9 +130,9 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                cloudinary: Boolean(sources.cloudinary),
             })
          } catch {
-            /* A failed probe is not an upload failure: the buttons simply stay
-               as unconfigured as they were, and the first attempt reports the
-               real problem. */
+            /* A failed probe settles as unconfigured rather than leaving the
+               neutral checking state up forever. */
+            if (active) setConfigured({ blob: false, cloudinary: false })
          }
       })()
 
@@ -150,119 +141,97 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
       }
    }, [])
 
-   /* The browser only sends the provider-signed identity. The server verifies
-      Cloudinary's signature and re-reads the resource before registering it. */
-   const onCloudinaryUpload = (result: unknown): void => {
-      void registerCloudinaryUpload(result)
-   }
+   return configured
+}
 
-   const registerCloudinaryUpload = async (result: unknown) => {
-      const info = (
-         result as
-            | {
-                 info?: {
-                    public_id?: string
-                    version?: number
-                    signature?: string
-                 }
-              }
-            | undefined
-      )?.info
-      if (!info?.public_id || !info.version || !info.signature) {
-         setUploadError(uploadErrorMessage(UPLOAD_FAILED_2))
-         return
-      }
-
-      try {
-         const response = await fetch(API_ADMIN_MEDIA_REGISTER, {
-            method: HTTP_POST_METHOD,
-            headers: { 'content-type': JSON_CONTENT_TYPE },
-            body: JSON.stringify({
-               public_id: info.public_id,
-               version: info.version,
-               signature: info.signature,
-            }),
-         })
-         if (!response.ok) throw new Error(UPLOAD_FAILED_2)
-         const asset = (await response.json()) as { url?: unknown }
-         if (typeof asset.url !== 'string' || !isSafeMediaUrl(asset.url)) {
-            throw new Error(UPLOAD_FAILED_2)
-         }
-         setUploadError(null)
-         onChange(asset.url)
-      } catch {
-         setUploadError(uploadErrorMessage(UPLOAD_FAILED_2))
-      }
-   }
-
-   /* Which destination the button uses. Blob is the default when the server
-      has its token — it is the deployment's own storage — and Cloudinary stays
-      for installations that already have a cloud configured. */
-   const blobReady = configured?.blob ?? isBlobUploadConfigured()
-   const cloudinaryReady =
-      configured?.cloudinary ?? isCloudinaryUploadConfigured()
-   const sources = availableSources(
-      blobReady,
-      cloudinaryReady,
-      restrictedSource
+function UploadProgress({ percent }: Readonly<{ percent: number }>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.common)
+   return (
+      <div className="w-full min-w-40">
+         <div
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+            aria-label={t('uploadProgress', { percent })}
+            className="h-2 overflow-hidden rounded-full bg-muted"
+         >
+            <div
+               className="h-full w-(--upload-progress) rounded-full bg-primary transition-all"
+               style={
+                  { '--upload-progress': `${percent}%` } as CSSProperties
+               }
+            />
+         </div>
+         <p className="mt-1 text-xs text-muted-foreground">
+            {t('uploadProgress', { percent })}
+         </p>
+      </div>
    )
-   /* A stored preference for a source that is no longer configured would
-      render the picker over nothing. */
-   const activeSource: Source =
-      restrictedSource ??
-      (sources.includes(uploadSource) || sources.length === 0
-         ? uploadSource
-         : sources[0])
+}
 
-   /* The server has no storage to inspect, so the first paint is nothing at
-      all and hydration decides; `useIsClient`'s contract is covered by
-      `tests/unit/hooks/hooks.test.tsx`. Rendering a disabled button here would
-      flash "unavailable" on every page that has an uploader. */
-   /* v8 ignore next 3 */
-   if (!isMounted) {
-      return null
-   }
+function UploadGallery({
+   value,
+   onRemove,
+}: Readonly<{
+   value: string[]
+   onRemove?: (url: string) => void
+}>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.common)
+   return (
+      <div className="mb-4 flex flex-wrap items-center gap-4">
+         {value.map((url) => (
+            <div
+               key={url}
+               className="relative h-40 w-40 max-w-full overflow-hidden rounded-md sm:h-50 sm:w-50"
+            >
+               <div className="absolute end-2 top-2 z-10">
+                  <Button
+                     type="button"
+                     onClick={() => {
+                        onRemove?.(url)
+                     }}
+                     variant="destructive"
+                     size="sm"
+                  >
+                     <Trash className="h-4" />
+                  </Button>
+               </div>
+               <Image
+                  fill
+                  sizes="(min-width: 1000px) 30vw, 50vw"
+                  className="object-cover"
+                  alt={t('uploadedImageAlt')}
+                  src={url}
+               />
+            </div>
+         ))}
+      </div>
+   )
+}
 
-   const onFilesPicked = async (
-      files: FileList | null,
-      input: HTMLInputElement
-   ) => {
-      const file = files?.[0]
-      /* Cancelling the picker fires `change` with an empty list. */
-      if (!file) return
-
-      setUploadError(null)
-      setUploading(true)
-
-      try {
-         const result = await uploadImageToBlob(file)
-         if (result.ok) {
-            if (isSafeMediaUrl(result.url)) onChange(result.url)
-            else setUploadError(uploadErrorMessage(UPLOAD_FAILED_2))
-         } else {
-            setUploadError(uploadErrorMessage(result.message))
-         }
-      } finally {
-         setUploading(false)
-         /* Reset so picking the same file twice still fires `change`. */
-         input.value = ''
-      }
-   }
-
-   const renderSourcePicker = () => (
-      /* Both destinations are real, so the operator chooses rather than the
-         code guessing. A single configured source renders no picker at all. */
+function SourcePicker({
+   sources,
+   activeSource,
+   onSelect,
+}: Readonly<{
+   sources: Source[]
+   activeSource: Source
+   onSelect: (source: Source) => void
+}>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.common)
+   return (
       <label className="flex items-center gap-2 text-xs text-muted-foreground">
          <span>{t('uploadChooseSource')}</span>
          <Select
             value={activeSource}
             onValueChange={(value) => {
-               setUploadSource(value as Source)
+               onSelect(value as Source)
             }}
          >
             <SelectTrigger
                aria-label={t('uploadChooseSource')}
-               className="w-auto min-h-10 border-transparent bg-muted/60 shadow-none focus:bg-muted focus:ring-0 focus:ring-offset-0 px-2.5 text-xs"
+               className="min-h-10 w-auto border-transparent bg-muted/60 px-2.5 text-xs shadow-none focus:bg-muted focus:ring-0 focus:ring-offset-0"
             >
                <SelectValue />
             </SelectTrigger>
@@ -278,54 +247,222 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
          </Select>
       </label>
    )
+}
+
+/* The browser only sends the provider-signed identity. The server verifies
+   Cloudinary's signature and re-reads the resource before registering it. */
+async function registerCloudinaryUpload(
+   result: unknown,
+   onChange: (url: string) => void,
+   onError: (message: string | null) => void
+) {
+   const info = (
+      result as
+         | {
+              info?: {
+                 public_id?: string
+                 version?: number
+                 signature?: string
+              }
+           }
+         | undefined
+   )?.info
+   if (!info?.public_id || !info.version || !info.signature) {
+      onError(uploadErrorMessage(UPLOAD_FAILED_2))
+      return
+   }
+
+   try {
+      const response = await fetch(API_ADMIN_MEDIA_REGISTER, {
+         method: HTTP_POST_METHOD,
+         headers: { 'content-type': JSON_CONTENT_TYPE },
+         body: JSON.stringify({
+            public_id: info.public_id,
+            version: info.version,
+            signature: info.signature,
+         }),
+      })
+      if (!response.ok) throw new Error(UPLOAD_FAILED_2)
+      const asset = (await response.json()) as { url?: unknown }
+      if (typeof asset.url !== 'string' || !isSafeMediaUrl(asset.url)) {
+         throw new Error(UPLOAD_FAILED_2)
+      }
+      onError(null)
+      onChange(asset.url)
+   } catch {
+      onError(uploadErrorMessage(UPLOAD_FAILED_2))
+   }
+}
+
+async function uploadPickedFile(
+   files: FileList | null,
+   input: HTMLInputElement,
+   callbacks: {
+      onChange: (url: string) => void
+      setUploadError: (message: string | null) => void
+      setUploading: (value: boolean) => void
+      setUploadPercent: (value: number | null) => void
+   }
+) {
+   const file = files?.[0]
+   /* Cancelling the picker fires `change` with an empty list. */
+   if (!file) return
+
+   callbacks.setUploadError(null)
+   callbacks.setUploading(true)
+   callbacks.setUploadPercent(0)
+
+   try {
+      const result = await uploadImageToBlob(file, undefined, (percent) => {
+         callbacks.setUploadPercent(Math.round(percent))
+      })
+      if (result.ok) {
+         if (isSafeMediaUrl(result.url)) callbacks.onChange(result.url)
+         else callbacks.setUploadError(uploadErrorMessage(UPLOAD_FAILED_2))
+      } else {
+         callbacks.setUploadError(uploadErrorMessage(result.message))
+      }
+   } finally {
+      callbacks.setUploading(false)
+      callbacks.setUploadPercent(null)
+      /* Reset so picking the same file twice still fires `change`. */
+      input.value = ''
+   }
+}
+
+function SourceState({
+   checking,
+   unavailable,
+}: Readonly<{ checking: boolean; unavailable: boolean }>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.common)
+   if (checking) {
+      return (
+         <Button
+            type="button"
+            disabled
+            variant="outline"
+            className="flex gap-2"
+            aria-busy="true"
+         >
+            <ImagePlus className="h-4" />
+            <p>{t('uploadChecking')}</p>
+         </Button>
+      )
+   }
+   if (unavailable) {
+      return (
+         <Button
+            type="button"
+            disabled
+            variant="outline"
+            className="flex gap-2"
+            title={runtimeT('titleLine280')}
+         >
+            <ImagePlus className="h-4" />
+            <p>{t('uploadUnavailable')}</p>
+         </Button>
+      )
+   }
+   return null
+}
+
+function resolveActiveSource(
+   restricted: Source | undefined,
+   sources: Source[],
+   preferred: Source
+): Source {
+   if (restricted) return restricted
+   return sources.includes(preferred) || sources.length === 0
+      ? preferred
+      : sources[0]
+}
+
+const ImageUpload: React.FC<ImageUploadProps> = ({
+   disabled,
+   onChange,
+   onRemove,
+   value,
+   showGallery = true,
+   source: restrictedSource,
+   multiple = false,
+   triggerRef,
+}) => {
+   const t = useTranslations(MESSAGE_NAMESPACE.common)
+   const isMounted = useIsClient()
+   const fileInput = useRef<HTMLInputElement>(null)
+   const [uploading, setUploading] = useState(false)
+   const [uploadPercent, setUploadPercent] = useState<number | null>(null)
+   /* Blob first: it is the deployment's own storage, so an operator who has
+      added it should not have to switch per upload. */
+   const [uploadSource, setUploadSource] = useState<Source>(BLOB)
+   const [uploadError, setUploadError] = useState<string | null>(null)
+   const configured = useConfiguredSources()
+
+   const onCloudinaryUpload = (result: unknown): void => {
+      void registerCloudinaryUpload(result, onChange, setUploadError)
+   }
+
+   /* Which destination the button uses. Blob is the default when the server
+      has its token — it is the deployment's own storage — and Cloudinary stays
+      for installations that already have a cloud configured. */
+   const blobReady = configured?.blob ?? isBlobUploadConfigured()
+   const cloudinaryReady =
+      configured?.cloudinary ?? isCloudinaryUploadConfigured()
+   const sources = availableSources(
+      blobReady,
+      cloudinaryReady,
+      restrictedSource
+   )
+   /* A stored preference for a source that is no longer configured would
+      render the picker over nothing. */
+   const activeSource = resolveActiveSource(
+      restrictedSource,
+      sources,
+      uploadSource
+   )
+
+   /* The server has no storage to inspect, so the first paint is nothing at
+      all and hydration decides; `useIsClient`'s contract is covered by
+      `tests/unit/hooks/hooks.test.tsx`. Rendering a disabled button here would
+      flash "unavailable" on every page that has an uploader. */
+   /* v8 ignore next 3 */
+   if (!isMounted) {
+      return null
+   }
+
+   const onFilesPicked = (files: FileList | null, input: HTMLInputElement) =>
+      uploadPickedFile(files, input, {
+         onChange,
+         setUploadError,
+         setUploading,
+         setUploadPercent,
+      })
+
+
+   /* Storage status is a server fact still in flight: a neutral checking
+      state, never the "upload disabled" alarm that used to flash on every
+      form load before the probe answered. */
+   const checkingSources = configured === null && sources.length === 0
 
    return (
       <div>
-         {showGallery ? (
-            <div className="mb-4 flex flex-wrap items-center gap-4">
-               {value.map((url) => (
-                  <div
-                     key={url}
-                     className="relative w-50 h-50 rounded-md overflow-hidden"
-                  >
-                     <div className="absolute end-2 top-2 z-10">
-                        <Button
-                           type="button"
-                           onClick={() => {
-                              onRemove?.(url)
-                           }}
-                           variant="destructive"
-                           size="sm"
-                        >
-                           <Trash className="h-4" />
-                        </Button>
-                     </div>
-                     <Image
-                        fill
-                        sizes="(min-width: 1000px) 30vw, 50vw"
-                        className="object-cover"
-                        alt={t('uploadedImageAlt')}
-                        src={url}
-                     />
-                  </div>
-               ))}
-            </div>
-         ) : null}
+         {showGallery && (
+            <UploadGallery value={value} onRemove={onRemove} />
+         )}
 
-         {sources.length === 0 ? (
-            <Button
-               type="button"
-               disabled
-               variant="outline"
-               className="flex gap-2"
-               title={runtimeT('titleLine280')}
-            >
-               <ImagePlus className="h-4" />
-               <p>{t('uploadUnavailable')}</p>
-            </Button>
-         ) : (
+         <SourceState
+            checking={checkingSources}
+            unavailable={!checkingSources && sources.length === 0}
+         />
+         {sources.length > 0 ? (
             <div className="flex flex-wrap items-center gap-3">
-               {sources.length > 1 ? renderSourcePicker() : null}
+               {sources.length > 1 ? (
+                  <SourcePicker
+                     sources={sources}
+                     activeSource={activeSource}
+                     onSelect={setUploadSource}
+                  />
+               ) : null}
 
                {activeSource === BLOB ? (
                   <>
@@ -390,8 +527,11 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                      {uploadError}
                   </span>
                ) : null}
+               {uploading && uploadPercent !== null ? (
+                  <UploadProgress percent={uploadPercent} />
+               ) : null}
             </div>
-         )}
+         ) : null}
       </div>
    )
 }
