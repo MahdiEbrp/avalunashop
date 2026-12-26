@@ -218,14 +218,21 @@ describe('admin forms request failures', () => {
       const { toast } = await import('react-hot-toast')
 
       render(<BannerForm initialData={null} />)
-      await act(async () => {
-         await widgetStateSuccess()
-      })
       await user().type(
          screen.getByPlaceholderText('مثلاً حراج زمستانه'),
          'Sale'
       )
-      await user().click(screen.getByRole('button', { name: 'ایجاد بنر' }))
+      await user().click(screen.getByRole('button', { name: /بعدی: تصاویر/ }))
+      await act(async () => {
+         await widgetStateSuccess()
+      })
+      await user().click(
+         screen.getByRole('button', { name: /بعدی: نمایش و زمان‌بندی/ })
+      )
+      await user().click(
+         screen.getByRole('button', { name: /بعدی: پیش‌نمایش و انتشار/ })
+      )
+      await user().click(screen.getByRole('button', { name: 'انتشار بنر' }))
 
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalled()

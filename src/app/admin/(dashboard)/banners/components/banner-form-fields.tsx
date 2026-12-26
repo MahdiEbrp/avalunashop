@@ -1,5 +1,6 @@
 'use client'
 
+import { JalaliDateField } from '@/components/admin/shared/jalali-date-field'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
@@ -12,8 +13,16 @@ import {
    FormMessage,
 } from '@/components/admin/ui/form'
 import { Input } from '@/components/admin/ui/input'
+import { formatJalaliDate } from '@/lib/attribute-inputs'
+import {
+   BANNER_ARTWORK,
+   BANNER_PLACEMENTS,
+   type BannerPlacement,
+   bannerRatioOff,
+} from '@/lib/banners'
 import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
+import { TriangleAlertIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import Image from 'next/image'
 import { useState } from 'react'
@@ -21,24 +30,10 @@ import type { UseFormReturn } from 'react-hook-form'
 
 import type { BannerFormValues } from './banner-form-schema'
 
-const PERSIAN_LOCALE = 'fa' as const
-const ADMIN_BANNERS = 'adminBanners' as const
-const DESKTOP = 'desktop' as const
-const IMAGE = 'image' as const
-const MOBILE_IMAGE = 'mobileImage' as const
-const MOBILE = 'mobile' as const
-const MIDDLE_DOT_SEPARATOR = '· ' as const
-const PREVIEW_MOBILE = 'previewMobile' as const
-const PREVIEW_DESKTOP = 'previewDesktop' as const
-const WIDE = 'wide' as const
-const PREVIEW_WIDE = 'previewWide' as const
-const DEFAULT = 'default' as const
-const GHOST = 'ghost' as const
-
 const t = createTranslator({
-   locale: PERSIAN_LOCALE,
+   locale: 'fa',
    messages,
-   namespace: ADMIN_BANNERS,
+   namespace: 'adminBanners',
 })
 
 export interface BannerCategoryOption {
@@ -47,192 +42,487 @@ export interface BannerCategoryOption {
    parentId: string | null
 }
 
-type PreviewMode = 'mobile' | 'desktop' | 'wide'
-
-interface BannerFormFieldsProps {
+interface StepProps {
    form: UseFormReturn<BannerFormValues>
    categories: BannerCategoryOption[]
    disabled: boolean
 }
 
-export function BannerFormFields({
+/* Mahdi's taste, same as the select triggers: no border, no focus ring —
+   a distinct token background carries the focused state. */
+const inputClass =
+   'min-w-0 border-transparent bg-muted shadow-none focus-visible:bg-accent focus-visible:ring-0 focus-visible:ring-offset-0'
+
+function RequiredMark() {
+   return (
+      <span aria-hidden="true" className="text-destructive">
+         {' *'}
+      </span>
+   )
+}
+
+function TextField({
+   form,
+   name,
+   label,
+   placeholder,
+   description,
+   required,
+   dir,
+   disabled,
+}: Readonly<{
+   form: UseFormReturn<BannerFormValues>
+   name: 'label' | 'subtitle' | 'ctaLabel' | 'altText' | 'linkUrl'
+   label: string
+   placeholder: string
+   description?: string
+   required?: boolean
+   dir?: 'ltr'
+   disabled: boolean
+}>) {
+   return (
+      <FormField
+         control={form.control}
+         name={name}
+         render={({ field }) => (
+            <FormItem className="min-w-0">
+               <span className="flex items-center">
+                  <FormLabel>{label}</FormLabel>
+                  {required ? <RequiredMark /> : null}
+               </span>
+               <FormControl>
+                  <Input
+                     disabled={disabled}
+                     dir={dir}
+                     aria-required={required || undefined}
+                     placeholder={placeholder}
+                     className={inputClass}
+                     {...field}
+                     value={field.value ?? ''}
+                  />
+               </FormControl>
+               {description ? (
+                  <FormDescription>{description}</FormDescription>
+               ) : null}
+               <FormMessage />
+            </FormItem>
+         )}
+      />
+   )
+}
+
+export function BannerStepContent({
+   form,
+   disabled,
+}: Readonly<Omit<StepProps, 'categories'>>) {
+   return (
+      <div className="grid min-w-0 gap-5">
+         <TextField
+            form={form}
+            name="label"
+            label={t('labelLabel')}
+            placeholder={t('labelPlaceholder')}
+            required
+            disabled={disabled}
+         />
+         <TextField
+            form={form}
+            name="subtitle"
+            label={t('subtitleLabel')}
+            placeholder={t('subtitlePlaceholder')}
+            description={t('subtitleDesc')}
+            disabled={disabled}
+         />
+         <div className="grid min-w-0 gap-5 sm:grid-cols-2">
+            <TextField
+               form={form}
+               name="ctaLabel"
+               label={t('ctaLabelLabel')}
+               placeholder={t('ctaLabelPlaceholder')}
+               description={t('ctaLabelDesc')}
+               disabled={disabled}
+            />
+            <TextField
+               form={form}
+               name="linkUrl"
+               label={t('linkUrlLabel')}
+               placeholder={t('linkUrlPlaceholder')}
+               description={t('linkUrlDesc')}
+               dir="ltr"
+               disabled={disabled}
+            />
+         </div>
+         <TextField
+            form={form}
+            name="altText"
+            label={t('altTextLabel')}
+            placeholder={t('altTextPlaceholder')}
+            description={t('altTextDesc')}
+            disabled={disabled}
+         />
+      </div>
+   )
+}
+
+function ratioText(width: number, height: number): string {
+   const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
+   const divisor = gcd(width, height)
+   return `${width / divisor}:${height / divisor}`
+}
+
+function ArtworkField({
+   form,
+   name,
+   label,
+   guidance,
+   required,
+   disabled,
+   spec,
+}: Readonly<{
+   form: UseFormReturn<BannerFormValues>
+   name: 'image' | 'mobileImage'
+   label: string
+   guidance: string
+   required?: boolean
+   disabled: boolean
+   spec: { width: number; height: number; ratio: number }
+}>) {
+   const [natural, setNatural] = useState<{
+      src: string
+      width: number
+      height: number
+   } | null>(null)
+   return (
+      <FormField
+         control={form.control}
+         name={name}
+         render={({ field }) => {
+            const off =
+               field.value && natural?.src === field.value
+                  ? bannerRatioOff(natural.width, natural.height, spec)
+                  : false
+            return (
+               <FormItem className="min-w-0">
+                  <span className="flex items-center">
+                     <FormLabel>{label}</FormLabel>
+                     {required ? <RequiredMark /> : null}
+                  </span>
+                  <FormDescription>{guidance}</FormDescription>
+                  <FormControl>
+                     <MediaField
+                        value={field.value ? [field.value] : []}
+                        disabled={disabled}
+                        onChange={(url) => {
+                           field.onChange(url)
+                        }}
+                        onRemove={() => {
+                           field.onChange('')
+                        }}
+                     />
+                  </FormControl>
+                  {field.value ? (
+                     /* Dimension probe only: the gallery already shows the
+                        artwork; this reads its natural size for the ratio
+                        warning without a second visible copy. */
+                     // eslint-disable-next-line @next/next/no-img-element -- probe, not presentation
+                     <img
+                        src={field.value}
+                        alt=""
+                        aria-hidden="true"
+                        className="hidden"
+                        onLoad={(event) => {
+                           setNatural({
+                              src: String(field.value),
+                              width: event.currentTarget.naturalWidth,
+                              height: event.currentTarget.naturalHeight,
+                           })
+                        }}
+                     />
+                  ) : null}
+                  {off && natural ? (
+                     <p
+                        role="alert"
+                        className="flex items-start gap-1.5 text-xs leading-6 text-destructive"
+                     >
+                        <TriangleAlertIcon
+                           className="mt-1 h-3.5 w-3.5 shrink-0"
+                           aria-hidden="true"
+                        />
+                        {t('imageRatioWarning', {
+                           actual: ratioText(natural.width, natural.height),
+                           ratio: ratioText(spec.width, spec.height),
+                        })}
+                     </p>
+                  ) : null}
+                  <FormMessage />
+               </FormItem>
+            )
+         }}
+      />
+   )
+}
+
+export function BannerStepImages({
+   form,
+   disabled,
+}: Readonly<Omit<StepProps, 'categories'>>) {
+   const placement = form.watch('placement')
+   const artwork = BANNER_ARTWORK[placement]
+   const guidance = (
+      key: 'desktopImageGuidance' | 'mobileImageGuidance',
+      spec: { width: number; height: number }
+   ) =>
+      t(key, {
+         width: spec.width,
+         height: spec.height,
+         ratio: ratioText(spec.width, spec.height),
+      })
+   return (
+      <div className="grid min-w-0 gap-6">
+         <ArtworkField
+            form={form}
+            name="image"
+            label={t('desktopImageLabel')}
+            guidance={guidance('desktopImageGuidance', artwork.desktop)}
+            required
+            disabled={disabled}
+            spec={artwork.desktop}
+         />
+         <ArtworkField
+            form={form}
+            name="mobileImage"
+            label={t('mobileImageLabel')}
+            guidance={guidance('mobileImageGuidance', artwork.mobile)}
+            disabled={disabled}
+            spec={artwork.mobile}
+         />
+      </div>
+   )
+}
+
+const PLACEMENT_KEYS: Record<BannerPlacement, { label: string; desc: string }> =
+   {
+      HERO: { label: 'placementHero', desc: 'placementHeroDesc' },
+      PROMO: { label: 'placementPromo', desc: 'placementPromoDesc' },
+      CATEGORY: { label: 'placementCategory', desc: 'placementCategoryDesc' },
+   }
+
+export function placementLabel(placement: BannerPlacement): string {
+   return t(PLACEMENT_KEYS[placement].label as never)
+}
+
+function ScheduleField({
+   form,
+   name,
+   label,
+   disabled,
+}: Readonly<{
+   form: UseFormReturn<BannerFormValues>
+   name: 'startsAt' | 'endsAt'
+   label: string
+   disabled: boolean
+}>) {
+   return (
+      <FormField
+         control={form.control}
+         name={name}
+         render={({ field }) => (
+            <FormItem className="min-w-0">
+               <FormLabel>{label}</FormLabel>
+               <FormControl>
+                  <div className="flex flex-wrap items-center gap-2">
+                     <JalaliDateField
+                        value={field.value ?? undefined}
+                        disabled={disabled}
+                        label={label}
+                        onChange={(iso) => {
+                           field.onChange(iso ?? null)
+                        }}
+                     />
+                     {field.value ? (
+                        <Button
+                           type="button"
+                           size="sm"
+                           variant="ghost"
+                           disabled={disabled}
+                           onClick={() => {
+                              field.onChange(null)
+                           }}
+                        >
+                           {t('scheduleClear')}
+                        </Button>
+                     ) : null}
+                  </div>
+               </FormControl>
+               <FormMessage />
+            </FormItem>
+         )}
+      />
+   )
+}
+
+export function BannerStepDisplay({
    form,
    categories,
    disabled,
-}: Readonly<BannerFormFieldsProps>) {
-   const [previewMode, setPreviewMode] = useState<PreviewMode>(DESKTOP)
-   const [image, mobileImage] = [form.watch(IMAGE), form.watch(MOBILE_IMAGE)]
-   /* An empty mobile image falls back to the desktop one (as the field's
-      description promises), so this follows truthiness, not nullishness. */
-   const previewSrc = previewMode === MOBILE ? mobileImage || image : image
-
+}: Readonly<StepProps>) {
+   const placement = form.watch('placement')
    return (
-      <div className="grid gap-6 lg:grid-cols-5">
-         <div className="space-y-6 lg:col-span-3">
+      <div className="grid min-w-0 gap-6">
+         <FormField
+            control={form.control}
+            name="placement"
+            render={({ field }) => (
+               <FormItem className="min-w-0">
+                  <span className="flex items-center">
+                     <FormLabel>{t('placementLabel')}</FormLabel>
+                     <RequiredMark />
+                  </span>
+                  <FormDescription>{t('placementDesc')}</FormDescription>
+                  <FormControl>
+                     <div
+                        role="radiogroup"
+                        aria-label={t('placementLabel')}
+                        className="grid min-w-0 gap-2 sm:grid-cols-3"
+                     >
+                        {BANNER_PLACEMENTS.map((value) => {
+                           const selected = field.value === value
+                           return (
+                              <Button
+                                 key={value}
+                                 type="button"
+                                 variant="ghost"
+                                 role="radio"
+                                 aria-checked={selected}
+                                 disabled={disabled}
+                                 onClick={() => {
+                                    field.onChange(value)
+                                 }}
+                                 className={cn(
+                                    'h-auto min-w-0 flex-col items-start gap-1 whitespace-normal rounded-xl px-3 py-3 text-start',
+                                    selected
+                                       ? 'bg-accent text-accent-foreground'
+                                       : 'bg-muted/60'
+                                 )}
+                              >
+                                 <span className="text-sm font-semibold">
+                                    {t(PLACEMENT_KEYS[value].label as never)}
+                                 </span>
+                                 <span className="text-xs leading-6 text-muted-foreground">
+                                    {t(PLACEMENT_KEYS[value].desc as never)}
+                                 </span>
+                              </Button>
+                           )
+                        })}
+                     </div>
+                  </FormControl>
+                  <FormMessage />
+               </FormItem>
+            )}
+         />
+
+         <FormField
+            control={form.control}
+            name="categoryIds"
+            render={({ field }) => (
+               <FormItem className="min-w-0">
+                  <FormLabel>{t('categoriesLabel')}</FormLabel>
+                  <FormDescription>
+                     {placement === 'CATEGORY'
+                        ? t('categoriesDescCategory')
+                        : t('categoriesDescOther')}
+                  </FormDescription>
+                  <FormControl>
+                     <fieldset
+                        disabled={disabled}
+                        className="grid max-h-56 min-w-0 grid-cols-1 gap-1.5 overflow-y-auto rounded-xl bg-muted/40 p-3 sm:grid-cols-2"
+                     >
+                        {categories.map((category) => {
+                           const checked = field.value.includes(category.id)
+                           return (
+                              <label
+                                 key={category.id}
+                                 className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 transition hover:bg-secondary"
+                              >
+                                 <Checkbox
+                                    checked={checked}
+                                    onCheckedChange={(next) => {
+                                       field.onChange(
+                                          next === true
+                                             ? [...field.value, category.id]
+                                             : field.value.filter(
+                                                  (id) => id !== category.id
+                                               )
+                                       )
+                                    }}
+                                 />
+                                 <span className="min-w-0 truncate text-xs">
+                                    {category.parentId ? '· ' : ''}
+                                    {category.title}
+                                 </span>
+                              </label>
+                           )
+                        })}
+                     </fieldset>
+                  </FormControl>
+                  <FormMessage />
+               </FormItem>
+            )}
+         />
+
+         <fieldset className="grid min-w-0 gap-4">
+            <legend className="text-sm font-semibold">
+               {t('scheduleLabel')}
+            </legend>
+            <p className="text-xs text-muted-foreground">{t('scheduleDesc')}</p>
+            <div className="grid min-w-0 gap-5 sm:grid-cols-2">
+               <ScheduleField
+                  form={form}
+                  name="startsAt"
+                  label={t('startsAtLabel')}
+                  disabled={disabled}
+               />
+               <ScheduleField
+                  form={form}
+                  name="endsAt"
+                  label={t('endsAtLabel')}
+                  disabled={disabled}
+               />
+            </div>
+         </fieldset>
+
+         <div className="grid min-w-0 gap-5 sm:grid-cols-2">
             <FormField
                control={form.control}
-               name="label"
+               name="sortOrder"
                render={({ field }) => (
-                  <FormItem>
-                     <FormLabel>{t('labelLabel')}</FormLabel>
+                  <FormItem className="min-w-0">
+                     <FormLabel>{t('sortOrderLabel')}</FormLabel>
                      <FormControl>
                         <Input
+                           type="number"
                            disabled={disabled}
-                           placeholder={t('labelPlaceholder')}
+                           className={inputClass}
                            {...field}
                         />
                      </FormControl>
+                     <FormDescription>{t('sortOrderDesc')}</FormDescription>
                      <FormMessage />
                   </FormItem>
                )}
             />
-
-            <FormField
-               control={form.control}
-               name="image"
-               render={({ field }) => (
-                  <FormItem>
-                     <FormLabel>{t('desktopImageLabel')}</FormLabel>
-                     <FormControl>
-                        <MediaField
-                           value={field.value ? [field.value] : []}
-                           disabled={disabled}
-                           onChange={(url) => {
-                              field.onChange(url)
-                           }}
-                           onRemove={() => {
-                              field.onChange('')
-                           }}
-                        />
-                     </FormControl>
-                     <FormMessage />
-                  </FormItem>
-               )}
-            />
-
-            <FormField
-               control={form.control}
-               name="mobileImage"
-               render={({ field }) => (
-                  <FormItem>
-                     <FormLabel>{t('mobileImageLabel')}</FormLabel>
-                     <FormControl>
-                        <MediaField
-                           value={field.value ? [field.value] : []}
-                           disabled={disabled}
-                           onChange={(url) => {
-                              field.onChange(url)
-                           }}
-                           onRemove={() => {
-                              field.onChange('')
-                           }}
-                        />
-                     </FormControl>
-                     <FormDescription>{t('mobileImageDesc')}</FormDescription>
-                     <FormMessage />
-                  </FormItem>
-               )}
-            />
-
-            <div className="grid gap-6 md:grid-cols-2">
-               <FormField
-                  control={form.control}
-                  name="linkUrl"
-                  render={({ field }) => (
-                     <FormItem>
-                        <FormLabel>{t('linkUrlLabel')}</FormLabel>
-                        <FormControl>
-                           <Input
-                              disabled={disabled}
-                              dir="ltr"
-                              inputMode="url"
-                              placeholder={t('linkUrlPlaceholder')}
-                              {...field}
-                              value={field.value ?? ''}
-                           />
-                        </FormControl>
-                        <FormDescription>{t('linkUrlDesc')}</FormDescription>
-                        <FormMessage />
-                     </FormItem>
-                  )}
-               />
-               <FormField
-                  control={form.control}
-                  name="sortOrder"
-                  render={({ field }) => (
-                     <FormItem>
-                        <FormLabel>{t('sortOrderLabel')}</FormLabel>
-                        <FormControl>
-                           <Input
-                              type="number"
-                              disabled={disabled}
-                              {...field}
-                           />
-                        </FormControl>
-                        <FormDescription>{t('sortOrderDesc')}</FormDescription>
-                        <FormMessage />
-                     </FormItem>
-                  )}
-               />
-            </div>
-
-            <FormField
-               control={form.control}
-               name="categoryIds"
-               render={({ field }) => (
-                  <FormItem>
-                     <FormLabel>{t('categoriesLabel')}</FormLabel>
-                     <FormDescription>{t('categoriesDesc')}</FormDescription>
-                     <FormControl>
-                        <fieldset
-                           disabled={disabled}
-                           className="grid max-h-56 grid-cols-1 gap-1.5 overflow-y-auto rounded-xl border border-border p-3 sm:grid-cols-2"
-                        >
-                           {categories.map((category) => {
-                              const checked = field.value.includes(category.id)
-                              return (
-                                 <label
-                                    key={category.id}
-                                    className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 transition hover:bg-secondary"
-                                 >
-                                    <Checkbox
-                                       checked={checked}
-                                       onCheckedChange={(next) => {
-                                          field.onChange(
-                                             next === true
-                                                ? [...field.value, category.id]
-                                                : field.value.filter(
-                                                     (id) => id !== category.id
-                                                  )
-                                          )
-                                       }}
-                                    />
-                                    <span className="text-xs">
-                                       {category.parentId ? MIDDLE_DOT_SEPARATOR : ''}
-                                       {category.title}
-                                    </span>
-                                 </label>
-                              )
-                           })}
-                        </fieldset>
-                     </FormControl>
-                     <FormMessage />
-                  </FormItem>
-               )}
-            />
-
             <FormField
                control={form.control}
                name="isActive"
                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start gap-3 rounded-md border p-4">
+                  <FormItem className="flex flex-row items-start gap-3 rounded-xl bg-muted/40 p-4">
                      <FormControl>
                         <Checkbox
                            checked={field.value}
                            onCheckedChange={field.onChange}
                         />
                      </FormControl>
-                     <div className="space-y-1 leading-none">
+                     <div className="min-w-0 space-y-1 leading-none">
                         <FormLabel>{t('isActiveLabel')}</FormLabel>
                         <FormDescription>{t('isActiveDesc')}</FormDescription>
                      </div>
@@ -240,64 +530,149 @@ export function BannerFormFields({
                )}
             />
          </div>
+      </div>
+   )
+}
 
-         <div className="space-y-3 lg:col-span-2">
-            <div
-               role="tablist"
-               aria-label={t('previewLabel')}
-               className="flex items-center gap-1 rounded-lg border border-border p-1"
-            >
-               {(
-                  [
-                     [MOBILE, PREVIEW_MOBILE],
-                     [DESKTOP, PREVIEW_DESKTOP],
-                     [WIDE, PREVIEW_WIDE],
-                  ] as const
-               ).map(([mode, key]) => (
-                  <Button
-                     key={mode}
-                     type="button"
-                     size="sm"
-                     role="tab"
-                     aria-selected={previewMode === mode}
-                     variant={previewMode === mode ? DEFAULT : GHOST}
-                     className="flex-1"
-                     onClick={() => {
-                        setPreviewMode(mode)
-                     }}
-                  >
-                     {t(key)}
-                  </Button>
-               ))}
-            </div>
-            <div
-               className={cn(
-                  'mx-auto overflow-hidden rounded-xl border border-border bg-secondary',
-                  previewMode === 'mobile' && 'max-w-80',
-                  previewMode === 'desktop' && 'max-w-160',
-                  previewMode === 'wide' && 'max-w-225'
+type PreviewMode = 'mobile' | 'desktop' | 'wide'
+
+export function BannerPreview({
+   form,
+}: Readonly<{ form: UseFormReturn<BannerFormValues> }>) {
+   const [previewMode, setPreviewMode] = useState<PreviewMode>('desktop')
+   const [label, subtitle, ctaLabel, image, mobileImage] = [
+      form.watch('label'),
+      form.watch('subtitle'),
+      form.watch('ctaLabel'),
+      form.watch('image'),
+      form.watch('mobileImage'),
+   ]
+   const previewSrc = previewMode === 'mobile' ? mobileImage || image : image
+   return (
+      <div className="min-w-0 space-y-3">
+         <div
+            role="tablist"
+            aria-label={t('previewLabel')}
+            className="flex flex-wrap items-center gap-1 rounded-lg bg-muted/40 p-1"
+         >
+            {(
+               [
+                  ['mobile', 'previewMobile'],
+                  ['desktop', 'previewDesktop'],
+                  ['wide', 'previewWide'],
+               ] as const
+            ).map(([mode, key]) => (
+               <Button
+                  key={mode}
+                  type="button"
+                  size="sm"
+                  role="tab"
+                  aria-selected={previewMode === mode}
+                  variant={previewMode === mode ? 'default' : 'ghost'}
+                  className="min-w-0 flex-1"
+                  onClick={() => {
+                     setPreviewMode(mode)
+                  }}
+               >
+                  {t(key)}
+               </Button>
+            ))}
+         </div>
+         <div
+            className={cn(
+               'mx-auto w-full min-w-0 overflow-hidden rounded-xl bg-secondary',
+               previewMode === 'mobile' && 'max-w-80',
+               previewMode === 'desktop' && 'max-w-160',
+               previewMode === 'wide' && 'max-w-full'
+            )}
+         >
+            <div className="relative aspect-video w-full sm:aspect-ultrawide">
+               {previewSrc ? (
+                  <Image
+                     src={previewSrc}
+                     alt=""
+                     fill
+                     sizes="(max-width: 640px) 320px, 640px"
+                     className="object-cover"
+                  />
+               ) : (
+                  <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
+                     {t('previewEmpty')}
+                  </div>
                )}
-            >
-               <div className="relative h-32 w-full">
-                  {previewSrc ? (
-                     <Image
-                        src={previewSrc}
-                        alt=""
-                        fill
-                        sizes="(max-width: 640px) 320px, 640px"
-                        className="object-cover"
-                     />
-                  ) : (
-                     <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-                        {t('previewEmpty')}
-                     </div>
-                  )}
+               <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent"
+               />
+               <div className="absolute inset-x-4 bottom-3 flex flex-col items-start gap-1.5 text-white drop-shadow">
+                  {label ? (
+                     <span className="text-sm font-bold md:text-xl">
+                        {label}
+                     </span>
+                  ) : null}
+                  {subtitle ? (
+                     <span className="text-xs leading-6 text-white/90">
+                        {subtitle}
+                     </span>
+                  ) : null}
+                  {ctaLabel ? (
+                     <span className="inline-flex min-h-9 items-center rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground">
+                        {ctaLabel}
+                     </span>
+                  ) : null}
                </div>
             </div>
-            <p className="text-center text-2xs text-muted-foreground">
-               {t('previewHint')}
-            </p>
          </div>
+         <p className="text-center text-2xs text-muted-foreground">
+            {t('previewHint')}
+         </p>
+      </div>
+   )
+}
+
+export function BannerStepReview({
+   form,
+}: Readonly<{ form: UseFormReturn<BannerFormValues> }>) {
+   const values = form.watch()
+   const schedule =
+      !values.startsAt && !values.endsAt
+         ? t('reviewAlways')
+         : [
+              values.startsAt
+                 ? t('reviewFrom', { date: formatJalaliDate(values.startsAt) })
+                 : null,
+              values.endsAt
+                 ? t('reviewUntil', { date: formatJalaliDate(values.endsAt) })
+                 : null,
+           ]
+              .filter(Boolean)
+              .join(' · ')
+   const rows: [string, string][] = [
+      [t('labelLabel'), values.label || '—'],
+      [t('reviewPlacement'), placementLabel(values.placement)],
+      [t('reviewSchedule'), schedule],
+      [t('reviewLink'), values.linkUrl?.trim() || t('reviewNoLink')],
+      [
+         t('reviewStatus'),
+         values.isActive ? t('statusActive') : t('statusInactive'),
+      ],
+   ]
+   return (
+      <div className="grid min-w-0 gap-6">
+         <BannerPreview form={form} />
+         <dl className="grid min-w-0 gap-2 rounded-xl bg-muted/40 p-4">
+            {rows.map(([term, value]) => (
+               <div
+                  key={term}
+                  className="flex min-w-0 flex-wrap items-baseline justify-between gap-2"
+               >
+                  <dt className="text-xs text-muted-foreground">{term}</dt>
+                  <dd className="min-w-0 break-words text-sm font-semibold">
+                     {value}
+                  </dd>
+               </div>
+            ))}
+         </dl>
       </div>
    )
 }

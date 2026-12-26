@@ -1,5 +1,6 @@
 'use client'
 
+import { JalaliDateField } from '@/components/admin/shared/jalali-date-field'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import {
@@ -15,7 +16,6 @@ import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
 import { useId, useState } from 'react'
 
-import { JalaliDateField } from './jalali-date-field'
 import { OptionChips } from './option-chips'
 
 const CONTRACT_TEXT = 'TEXT' as const

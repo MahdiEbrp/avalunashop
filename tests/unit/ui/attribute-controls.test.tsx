@@ -1,4 +1,4 @@
-import { JalaliDateField } from '@/app/admin/(dashboard)/products/[productId]/components/steps/jalali-date-field'
+import { JalaliDateField } from '@/components/admin/shared/jalali-date-field'
 import type { AdminAttributeDefinition } from '@/lib/product-wizard'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'

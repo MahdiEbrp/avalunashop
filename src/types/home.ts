@@ -11,6 +11,9 @@ export interface HeroBanner {
    image: string
    /** Optional admin-provided artwork for viewports below 640px. */
    mobileImage?: string | null
+   subtitle?: string | null
+   ctaLabel?: string | null
+   altText?: string | null
    /** Destination when the slide is activated. */
    href: string
 }
@@ -78,6 +81,9 @@ export interface PromoBanner {
    label: string
    image: string
    mobileImage?: string | null
+   subtitle?: string | null
+   ctaLabel?: string | null
+   altText?: string | null
    href: string
 }
 

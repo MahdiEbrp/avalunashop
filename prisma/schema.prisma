@@ -1091,9 +1091,16 @@ model Banner {
   id String @id @default(cuid())
 
   label       String
+  subtitle    String?
+  ctaLabel    String?
+  altText     String?
   image       String
   mobileImage String?
   linkUrl     String?
+  /// HERO (home slider) | PROMO (home promo grid) | CATEGORY (category listing)
+  placement   String  @default("HERO")
+  startsAt    DateTime?
+  endsAt      DateTime?
   isActive    Boolean @default(true)
   sortOrder   Int     @default(0)
 

@@ -173,6 +173,7 @@ export function HeroSlider({
                         image={banner.image}
                         mobileImage={banner.mobileImage}
                         label={banner.label}
+                        altText={banner.altText}
                         eager={index === 0}
                         sizes="(min-width: 1536px) 1400px, 100vw"
                         className="object-cover"
@@ -181,8 +182,20 @@ export function HeroSlider({
                         aria-hidden="true"
                         className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent"
                      />
-                     <span className="absolute inset-x-4 bottom-3 text-sm font-bold text-white drop-shadow md:inset-x-8 md:bottom-6 md:text-2xl">
-                        {banner.label}
+                     <span className="absolute inset-x-4 bottom-3 flex flex-col items-start gap-1.5 text-white drop-shadow md:inset-x-8 md:bottom-6">
+                        <span className="text-sm font-bold md:text-2xl">
+                           {banner.label}
+                        </span>
+                        {banner.subtitle ? (
+                           <span className="max-w-xl text-xs leading-6 text-white/90 md:text-base">
+                              {banner.subtitle}
+                           </span>
+                        ) : null}
+                        {banner.ctaLabel ? (
+                           <span className="mt-1 inline-flex min-h-10 items-center rounded-xl bg-primary px-4 text-xs font-bold text-primary-foreground md:text-sm">
+                              {banner.ctaLabel}
+                           </span>
+                        ) : null}
                      </span>
                   </Link>
                ))}

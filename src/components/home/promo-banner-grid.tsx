@@ -38,6 +38,7 @@ export function PromoBannerGrid({
                   image={banner.image}
                   mobileImage={banner.mobileImage}
                   label={banner.label}
+                  altText={banner.altText}
                   sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
                   className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
                />
@@ -45,8 +46,20 @@ export function PromoBannerGrid({
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent"
                />
-               <span className="absolute inset-x-3 bottom-2 text-xs font-bold text-white drop-shadow md:text-sm">
-                  {banner.label}
+               <span className="absolute inset-x-3 bottom-2 flex flex-col items-start gap-1 text-white drop-shadow">
+                  <span className="text-xs font-bold md:text-sm">
+                     {banner.label}
+                  </span>
+                  {banner.subtitle ? (
+                     <span className="line-clamp-2 text-2xs leading-5 text-white/90">
+                        {banner.subtitle}
+                     </span>
+                  ) : null}
+                  {banner.ctaLabel ? (
+                     <span className="inline-flex min-h-8 items-center rounded-lg bg-primary px-3 text-2xs font-bold text-primary-foreground">
+                        {banner.ctaLabel}
+                     </span>
+                  ) : null}
                </span>
             </Link>
          ))}
