@@ -509,6 +509,7 @@ export function MediaLibrary({
    const [loading, setLoading] = useState(true)
    const [message, setMessage] = useState('')
    const [uploadStatus, setUploadStatus] = useState('')
+   const [lastAutoSyncAt, setLastAutoSyncAt] = useState<string | null>(null)
    const [selected, setSelected] = useState<string[]>([])
    const [active, setActive] = useState<MediaAsset | null>(null)
    const [usage, setUsage] = useState<MediaUsage[]>([])
@@ -570,6 +571,10 @@ export function MediaLibrary({
             nextCursor: string | null
             sources?: Source[]
             total?: number
+            autoSync?: {
+               status: 'synced' | 'skipped' | 'failed' | 'unconfigured'
+               lastSyncedAt: string | null
+            } | null
          }
          if (request !== latestLoad.current) return
          setAssets((current) => {
@@ -580,6 +585,10 @@ export function MediaLibrary({
             return [...byId.values()]
          })
          setNextCursor(result.nextCursor)
+         if (result.autoSync?.lastSyncedAt)
+            setLastAutoSyncAt(result.autoSync.lastSyncedAt)
+         if (result.autoSync?.status === 'failed')
+            setMessage(runtimeT('autoSyncFailed'))
          if (result.sources) setSources(result.sources)
          if (!cursor && typeof result.total === 'number') setTotal(result.total)
       } catch (error) {
@@ -1284,6 +1293,17 @@ export function MediaLibrary({
                   {runtimeT('totalCount', {
                      value0: total.toLocaleString(PERSIAN_REGION_LOCALE),
                   })}
+                  {lastAutoSyncAt && (
+                     <>
+                        {' · '}
+                        {runtimeT('autoSyncLast', {
+                           value0: new Intl.DateTimeFormat(
+                              PERSIAN_REGION_LOCALE,
+                              { hour: '2-digit', minute: '2-digit' }
+                           ).format(new Date(lastAutoSyncAt)),
+                        })}
+                     </>
+                  )}
                </p>
             )}
             {!loading && assets.length > 0 && (
