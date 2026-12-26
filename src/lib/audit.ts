@@ -66,6 +66,7 @@ export type AuditAction =
    | 'MEDIA_UPDATE'
    | 'MEDIA_REPLACE'
    | 'MEDIA_DELETE'
+   | 'MEDIA_HARD_DELETE'
    | 'MEDIA_PURGE'
    | 'EXPORT'
 

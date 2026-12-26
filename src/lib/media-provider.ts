@@ -5,6 +5,7 @@ import {
    isSafeMediaUrl,
 } from '@/lib/media-url'
 import { FETCH_CACHE_NO_STORE } from '@/lib/runtime-contracts'
+import { isSafeVideoUrl } from '@/lib/video-media'
 import { del, list as listBlobs } from '@vercel/blob'
 import { createHash } from 'node:crypto'
 
@@ -60,7 +61,11 @@ const FORMAT_TO_MIME: Record<string, string> = {
    png: 'image/png',
    webp: 'image/webp',
    avif: 'image/avif',
+   mp4: 'video/mp4',
+   webm: 'video/webm',
 }
+
+const VIDEO_FORMATS = ['mp4', 'webm'] as const
 
 export async function configuredMediaProviders(): Promise<MediaProviderId[]> {
    const blobToken = await readBlobToken()
@@ -86,30 +91,40 @@ export async function listProviderMedia(
 function isSafeProviderPathSegment(segment: string): boolean {
    if (segment.length === 0 || segment.includes(PARENT_SEGMENT)) return false
    for (const character of segment) {
-      if (character !== DOT_SEPARATOR && !/[a-z0-9_-]/i.test(character)) return false
+      if (character !== DOT_SEPARATOR && !/[a-z0-9_-]/i.test(character))
+         return false
    }
    return true
 }
 
+export type ProviderDeleteResult = 'deleted' | 'already-gone'
+
+/**
+ * Remove the bytes from the owning store. `already-gone` means the provider
+ * confirmed the object no longer exists, so callers may still clean their
+ * own record; a thrown error means the outcome is unknown and the record
+ * must be kept for a retry.
+ */
 export async function deleteProviderMedia(
    provider: MediaProviderId,
    pathname: string,
-   url: string
-): Promise<void> {
+   url: string,
+   mime?: string
+): Promise<ProviderDeleteResult> {
    const formatUploadFolder = `${UPLOAD_FOLDER}/` as const
    const safePathname =
       pathname.startsWith(formatUploadFolder) &&
       pathname
          .split(ROOT_PATH)
          .every((segment) => isSafeProviderPathSegment(segment))
-   if (!safePathname || !isSafeMediaUrl(url)) {
+   if (!safePathname || !(isSafeMediaUrl(url) || isSafeVideoUrl(url))) {
       throw new Error(UNSAFE_MEDIA_REFERENCE_2)
    }
    if (provider === BLOB) {
       const token = await readBlobToken()
       if (!token) throw new Error(MEDIA_SOURCE_NOT_CONFIGURED_2)
       await del(url, { token })
-      return
+      return 'deleted'
    }
 
    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME?.trim()
@@ -150,7 +165,8 @@ export async function deleteProviderMedia(
       return formatted
    }
    const basicAuth = Buffer.from(formatApiKeyApiSecret()).toString(BASE64)
-   const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/destroy`
+   const resourceType = mime?.startsWith('video/') ? 'video' : 'image'
+   const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${resourceType}/destroy`
    const formatBasicBasicAuth = () => {
       const formatted = `Basic ${basicAuth}` as const
       return formatted
@@ -167,9 +183,11 @@ export async function deleteProviderMedia(
    })
    if (!response.ok) throw new Error(MEDIA_PROVIDER_DELETE_FAILED_2)
    const result = (await response.json()) as { result?: string }
-   if (result.result !== OK_IF_RESULT_RESULT_O && result.result !== NOT_FOUND) {
+   if (result.result === NOT_FOUND) return 'already-gone'
+   if (result.result !== OK_IF_RESULT_RESULT_O) {
       throw new Error(MEDIA_PROVIDER_DELETE_FAILED_2)
    }
+   return 'deleted'
 }
 
 async function readBlobToken(): Promise<string | null> {
@@ -196,13 +214,17 @@ async function listBlobMedia(cursor?: string): Promise<ProviderMediaPage> {
          blob.pathname.split(DOT_SEPARATOR).at(-1)?.toLowerCase() ?? ''
       const mime = FORMAT_TO_MIME[extension] ?? ''
       const formatUploadFolder = `${UPLOAD_FOLDER}/` as const
+      const isImage = ALLOWED_IMAGE_FORMATS.includes(
+         extension as (typeof ALLOWED_IMAGE_FORMATS)[number]
+      )
+      const isVideo = VIDEO_FORMATS.includes(
+         extension as (typeof VIDEO_FORMATS)[number]
+      )
       if (
          !blob.pathname.startsWith(formatUploadFolder) ||
-         !isSafeMediaUrl(blob.url) ||
+         !(isSafeMediaUrl(blob.url) || isSafeVideoUrl(blob.url)) ||
          !Object.values(FORMAT_TO_MIME).includes(mime) ||
-         !ALLOWED_IMAGE_FORMATS.includes(
-            extension as (typeof ALLOWED_IMAGE_FORMATS)[number]
-         )
+         !(isImage || isVideo)
       ) {
          return []
       }

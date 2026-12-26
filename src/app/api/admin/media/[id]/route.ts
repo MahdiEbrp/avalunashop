@@ -1,5 +1,6 @@
 import { diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
+import { deleteProviderMedia } from '@/lib/media-provider'
 import { findMediaUsage } from '@/lib/media-usage'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -71,9 +72,9 @@ export async function GET(request: Request, context: RouteContext) {
    const { id } = await context.params
 
    try {
-      const asset = await prisma.mediaAsset.findFirst({
-         where: { id, deletedAt: null },
-      })
+      /* Soft-deleted rows stay readable so the explorer's trash view can
+         show where a file was used before it is hard-deleted. */
+      const asset = await prisma.mediaAsset.findFirst({ where: { id } })
       if (!asset)
          return getErrorResponse(HTTP_NOT_FOUND_STATUS, MEDIA_NOT_FOUND_2)
       const usage = await findMediaUsage(asset)
@@ -90,22 +91,98 @@ export async function GET(request: Request, context: RouteContext) {
    }
 }
 
+/**
+ * Hard delete: remove the bytes from Blob/Cloudinary, then the DB record.
+ * An in-use file needs `confirmInUse=1` on top of `mode=hard` — the UI only
+ * sends it after the operator ticks «با وجود استفاده حذف شود» next to the
+ * named usages. When the provider confirms the object is already gone, or
+ * the provider is no longer configured at all, the record is still cleaned
+ * and the outcome is reported (`providerStatus`) instead of trapping the
+ * operator with an undeletable row; any other provider failure aborts and
+ * keeps the record so the delete can be retried.
+ */
+async function hardDelete(actorId: string, id: string, confirmInUse: boolean) {
+   const asset = await prisma.mediaAsset.findFirst({ where: { id } })
+   if (!asset) return getErrorResponse(HTTP_NOT_FOUND_STATUS, MEDIA_NOT_FOUND_2)
+   const usage = await findMediaUsage(asset)
+   if (usage.length > 0 && !confirmInUse) {
+      return NextResponse.json(
+         { message: MEDIA_IN_USE_2, usage },
+         { status: 409 }
+      )
+   }
+
+   let providerStatus: 'deleted' | 'already-gone' | 'not-configured'
+   try {
+      providerStatus = await deleteProviderMedia(
+         asset.provider,
+         asset.pathname,
+         asset.url,
+         asset.mime
+      )
+   } catch (error) {
+      if (
+         error instanceof Error &&
+         error.message === 'MEDIA_SOURCE_NOT_CONFIGURED'
+      ) {
+         providerStatus = 'not-configured'
+      } else {
+         console.error('[ADMIN_MEDIA_HARD_DELETE_PROVIDER]', { id, error })
+         return NextResponse.json(
+            { message: 'MEDIA_PROVIDER_DELETE_FAILED', usage },
+            { status: 502 }
+         )
+      }
+   }
+
+   await prisma.$transaction(async (tx) => {
+      await tx.mediaAsset.delete({ where: { id } })
+      await recordAudit(tx, {
+         actorId,
+         actorRole: ADMIN,
+         action: 'MEDIA_HARD_DELETE',
+         entityType: MEDIA_ASSET,
+         entityId: id,
+         changes: {
+            providerObject: { from: 'present', to: providerStatus },
+         },
+         metadata: {
+            provider: asset.provider,
+            pathname: asset.pathname,
+            name: asset.name,
+            forcedInUse: usage.length > 0,
+            usage: usage.map(({ kind, id: usageId, label }) => ({
+               kind,
+               id: usageId,
+               label,
+            })),
+         },
+      })
+   })
+   return NextResponse.json({ id, hardDeleted: true, providerStatus, usage })
+}
+
 async function DELETEImpl(request: Request, context: RouteContext) {
    const actor = await requirePermission(request, MEDIA, DELETE_2)
    if (!actor) return forbidden()
    const { id } = await context.params
+   const params = new URL(request.url).searchParams
 
    try {
+      if (params.get('mode') === 'hard') {
+         return await hardDelete(
+            actor.id,
+            id,
+            params.get('confirmInUse') === '1'
+         )
+      }
       const asset = await prisma.mediaAsset.findFirst({
          where: { id, deletedAt: null },
       })
       if (!asset)
          return getErrorResponse(HTTP_NOT_FOUND_STATUS, MEDIA_NOT_FOUND_2)
       const usage = await findMediaUsage(asset)
-      if (
-         usage.length > 0 &&
-         new URL(request.url).searchParams.get(FORCE) !== TRUE
-      ) {
+      if (usage.length > 0 && params.get(FORCE) !== TRUE) {
          return NextResponse.json(
             { message: MEDIA_IN_USE_2, usage },
             { status: 409 }

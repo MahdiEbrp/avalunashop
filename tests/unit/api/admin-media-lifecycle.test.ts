@@ -2,6 +2,7 @@ import { DELETE } from '@/app/api/admin/media/[id]/route'
 import { POST as bulkPost } from '@/app/api/admin/media/bulk/route'
 import { GET as exportGet } from '@/app/api/admin/media/export/route'
 import { POST as purgePost } from '@/app/api/admin/media/purge/route'
+import { deleteProviderMedia } from '@/lib/media-provider'
 
 import {
    ADMIN,
@@ -20,7 +21,9 @@ vi.mock('@/lib/media-provider', async (importOriginal) => {
    const actual = await importOriginal<typeof import('@/lib/media-provider')>()
    return {
       ...actual,
-      deleteProviderMedia: vi.fn().mockImplementation(() => Promise.resolve()),
+      deleteProviderMedia: vi
+         .fn()
+         .mockImplementation(() => Promise.resolve('deleted')),
    }
 })
 
@@ -44,6 +47,8 @@ const asset = {
 
 beforeEach(() => {
    silenceConsole()
+   vi.mocked(deleteProviderMedia).mockReset()
+   vi.mocked(deleteProviderMedia).mockResolvedValue('deleted')
    mockUserReads(prismaMock, null)
    prismaMock.mediaAsset.findFirst.mockResolvedValue(asset)
    prismaMock.mediaAsset.findMany.mockResolvedValue([asset])
@@ -134,6 +139,98 @@ describe('media lifecycle and export APIs', () => {
          failed: 0,
          nextCursor: null,
       })
+      expect(prismaMock.mediaAsset.delete).not.toHaveBeenCalled()
+   })
+})
+
+const hardUrl = (extra = '') =>
+   `http://localhost/api/admin/media/${asset.id}?mode=hard${extra}`
+
+describe('media hard delete', () => {
+   it('refuses an in-use file without the explicit confirmation', async () => {
+      prismaMock.blog.findMany.mockResolvedValueOnce([
+         { slug: 'post-1', title: 'نوشته', image: asset.url, content: null },
+      ])
+      const response = await DELETE(
+         get(ADMIN, hardUrl()),
+         call({ id: asset.id })
+      )
+      expect(response.status).toBe(409)
+      await expect(response.json()).resolves.toMatchObject({
+         message: 'MEDIA_IN_USE',
+         usage: [{ kind: 'blog', label: 'نوشته' }],
+      })
+      expect(deleteProviderMedia).not.toHaveBeenCalled()
+      expect(prismaMock.mediaAsset.delete).not.toHaveBeenCalled()
+   })
+
+   it('deletes from the provider then the DB and audits named usages when confirmed', async () => {
+      prismaMock.blog.findMany.mockResolvedValueOnce([
+         { slug: 'post-1', title: 'نوشته', image: asset.url, content: null },
+      ])
+      const response = await DELETE(
+         get(ADMIN, hardUrl('&confirmInUse=1')),
+         call({ id: asset.id })
+      )
+      expect(response.status).toBe(200)
+      await expect(response.json()).resolves.toMatchObject({
+         hardDeleted: true,
+         providerStatus: 'deleted',
+      })
+      expect(deleteProviderMedia).toHaveBeenCalledWith(
+         'Blob',
+         asset.pathname,
+         asset.url,
+         asset.mime
+      )
+      expect(prismaMock.mediaAsset.delete).toHaveBeenCalledWith({
+         where: { id: asset.id },
+      })
+      expect(prismaMock.auditLog.create).toHaveBeenCalledWith(
+         expect.objectContaining({
+            data: expect.objectContaining({
+               action: 'MEDIA_HARD_DELETE',
+               entityId: asset.id,
+               metadata: expect.objectContaining({
+                  forcedInUse: true,
+                  usage: [{ kind: 'blog', id: 'post-1', label: 'نوشته' }],
+               }),
+            }),
+         })
+      )
+   })
+
+   it('still cleans the DB record when the object is already gone or unconfigured', async () => {
+      vi.mocked(deleteProviderMedia).mockResolvedValueOnce('already-gone')
+      const gone = await DELETE(get(ADMIN, hardUrl()), call({ id: asset.id }))
+      expect(gone.status).toBe(200)
+      await expect(gone.json()).resolves.toMatchObject({
+         providerStatus: 'already-gone',
+      })
+
+      vi.mocked(deleteProviderMedia).mockRejectedValueOnce(
+         new Error('MEDIA_SOURCE_NOT_CONFIGURED')
+      )
+      const unconfigured = await DELETE(
+         get(ADMIN, hardUrl()),
+         call({ id: asset.id })
+      )
+      expect(unconfigured.status).toBe(200)
+      await expect(unconfigured.json()).resolves.toMatchObject({
+         providerStatus: 'not-configured',
+      })
+      expect(prismaMock.mediaAsset.delete).toHaveBeenCalledTimes(2)
+   })
+
+   it('keeps the DB record when the provider delete fails', async () => {
+      vi.mocked(deleteProviderMedia).mockRejectedValueOnce(
+         new Error('MEDIA_PROVIDER_DELETE_FAILED')
+      )
+      const response = await DELETE(
+         get(ADMIN, hardUrl()),
+         call({ id: asset.id })
+      )
+      expect(response.status).toBe(502)
       expect(prismaMock.mediaAsset.delete).not.toHaveBeenCalled()
    })
 })

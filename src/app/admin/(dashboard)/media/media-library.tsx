@@ -40,14 +40,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 const BYTES_PER_KIBIBYTE = 1024
 const VIDEO = 'video/' as const
 const SOURCE = 'source' as const
-const INCLUDE_VIDEOS = 'includeVideos' as const
 const VALUE_1 = '1' as const
 const STRING_IF_QUERY_VALUE_SET_Q = 'q' as const
 const FOLDER = 'folder' as const
-const UNUSED = 'unused' as const
 const MIN_BYTES = 'minBytes' as const
 const CURSOR = 'cursor' as const
-const API_ADMIN_MEDIA = '/api/admin/media' as const
 const BLOB = 'blob' as const
 const HTTP_PATCH_METHOD = 'PATCH' as const
 const JSON_CONTENT_TYPE = 'application/json' as const
@@ -59,7 +56,6 @@ const API_ADMIN_MEDIA_BULK = '/api/admin/media/bulk' as const
 const HTTP_POST_METHOD = 'POST' as const
 const MEDIA_IN_USE_2 = 'MEDIA_IN_USE' as const
 const API_ADMIN_MEDIA_PURGE = '/api/admin/media/purge' as const
-const FOR_LET_PAGE_PAGE_PAGE_20 = 20
 const API_ADMIN_MEDIA_SYNC = '/api/admin/media/sync' as const
 const BLOB_2 = 'Blob' as const
 const CLOUDINARY = 'Cloudinary' as const
@@ -100,6 +96,8 @@ interface MediaAsset {
    uploadedAt: string
    size: number
    usageCount: number
+   usage: MediaUsage[]
+   deletedAt: string | null
 }
 
 interface MediaUsage {
@@ -109,6 +107,7 @@ interface MediaUsage {
    href: string
 }
 type Source = 'blob' | 'cloudinary'
+type SourceFilter = Source | 'all'
 const FOLDERS = [
    'product',
    'brand',
@@ -135,6 +134,8 @@ interface ApiMediaAsset {
    size?: number
    bytes?: number
    usageCount?: number
+   usage?: MediaUsage[]
+   deletedAt?: string | null
 }
 
 function fromApiAsset(asset: ApiMediaAsset): MediaAsset {
@@ -151,7 +152,9 @@ function fromApiAsset(asset: ApiMediaAsset): MediaAsset {
       height: asset.height,
       uploadedAt: String(asset.uploadedAt ?? asset.createdAt),
       size: asset.size ?? asset.bytes ?? 0,
-      usageCount: asset.usageCount ?? 0,
+      usageCount: asset.usageCount ?? asset.usage?.length ?? 0,
+      usage: asset.usage ?? [],
+      deletedAt: asset.deletedAt ?? null,
    }
 }
 const FOLDER_LABELS: Record<string, string> = {
@@ -162,6 +165,23 @@ const FOLDER_LABELS: Record<string, string> = {
    blog: runtimeT('blogLine105'),
    content: runtimeT('contentLine106'),
    other: runtimeT('otherLine107'),
+}
+
+const USAGE_KIND_LABELS: Record<string, string> = {
+   product: runtimeT('usageKindProduct'),
+   variant: runtimeT('usageKindVariant'),
+   category: runtimeT('usageKindCategory'),
+   brand: runtimeT('usageKindBrand'),
+   banner: runtimeT('usageKindBanner'),
+   blog: runtimeT('usageKindBlog'),
+   author: runtimeT('usageKindAuthor'),
+   owner: runtimeT('usageKindOwner'),
+   file: runtimeT('usageKindFile'),
+   content: runtimeT('usageKindContent'),
+}
+
+function usageKindLabel(kind: string) {
+   return USAGE_KIND_LABELS[kind] ?? kind
 }
 
 function formatBytes(bytes: number) {
@@ -261,20 +281,230 @@ function MediaLibraryEmptyState({
    )
 }
 
+/** Import every page of one provider; null when a page request fails. */
+async function syncProviderPages(target: Source): Promise<number | null> {
+   let providerCursor: string | null = null
+   let imported = 0
+   for (let page = 0; page < 100; page += 1) {
+      const response = await fetch(API_ADMIN_MEDIA_SYNC, {
+         method: HTTP_POST_METHOD,
+         headers: { 'content-type': JSON_CONTENT_TYPE },
+         body: JSON.stringify({
+            provider: target === BLOB ? BLOB_2 : CLOUDINARY,
+            ...(providerCursor ? { cursor: providerCursor } : {}),
+         }),
+      })
+      if (!response.ok) return null
+      const result = (await response.json()) as {
+         imported: number
+         nextCursor: string | null
+      }
+      imported += result.imported
+      providerCursor = result.nextCursor
+      if (!providerCursor) break
+   }
+   return imported
+}
+
+function MediaUsageChips({
+   asset,
+}: Readonly<{ asset: Pick<MediaAsset, 'usage' | 'deletedAt'> }>) {
+   return (
+      <div className="flex flex-wrap gap-1">
+         {asset.deletedAt && (
+            <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs text-destructive">
+               {runtimeT('deletedBadge')}
+            </span>
+         )}
+         {asset.usage.length === 0 ? (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+               {runtimeT('usageUnused')}
+            </span>
+         ) : (
+            <>
+               {asset.usage.slice(0, 3).map((item) => (
+                  <a
+                     key={`${item.kind}:${item.id}`}
+                     href={item.href}
+                     className="max-w-full truncate rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary"
+                  >
+                     {usageKindLabel(item.kind)}: {item.label}
+                  </a>
+               ))}
+               {asset.usage.length > 3 && (
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                     +
+                     {(asset.usage.length - 3).toLocaleString(
+                        PERSIAN_REGION_LOCALE
+                     )}
+                  </span>
+               )}
+            </>
+         )}
+      </div>
+   )
+}
+
+function HardDeleteDialog({
+   asset,
+   usage,
+   open,
+   confirmInUse,
+   deleting,
+   cancelLabel,
+   onConfirmInUseChange,
+   onClose,
+   onConfirm,
+}: Readonly<{
+   asset: MediaAsset
+   usage: MediaUsage[]
+   open: boolean
+   confirmInUse: boolean
+   deleting: boolean
+   cancelLabel: string
+   onConfirmInUseChange: (value: boolean) => void
+   onClose: () => void
+   onConfirm: () => void
+}>) {
+   return (
+      <DialogPrimitive.Root
+         open={open}
+         onOpenChange={(next) => {
+            if (!next && !deleting) onClose()
+         }}
+      >
+         <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40" />
+            <DialogPrimitive.Content
+               aria-describedby={undefined}
+               className="fixed start-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-xl bg-background p-5 shadow-xl"
+            >
+               <DialogPrimitive.Title className="text-lg font-semibold">
+                  {runtimeT('hardDeleteTitle', { value0: asset.name })}
+               </DialogPrimitive.Title>
+               <p className="text-sm text-muted-foreground">
+                  {runtimeT('hardDeleteDescription', {
+                     value0: asset.provider === BLOB ? VERCEL_BLOB : CLOUDINARY,
+                  })}
+               </p>
+               {usage.length > 0 && (
+                  <div className="space-y-3 rounded-lg bg-destructive/10 p-3 text-sm">
+                     <p className="font-medium text-destructive">
+                        {runtimeT('hardDeleteInUseWarning')}
+                     </p>
+                     <ul className="space-y-1">
+                        {usage.map((item) => (
+                           <li key={`${item.kind}:${item.id}`}>
+                              <a
+                                 className="text-primary underline"
+                                 href={item.href}
+                              >
+                                 {usageKindLabel(item.kind)}: {item.label}
+                              </a>
+                           </li>
+                        ))}
+                     </ul>
+                     <label className="flex items-center gap-2 font-medium">
+                        <ControlInput
+                           type="checkbox"
+                           checked={confirmInUse}
+                           onChange={(event) => {
+                              onConfirmInUseChange(event.target.checked)
+                           }}
+                        />
+                        {runtimeT('hardDeleteConfirmInUse')}
+                     </label>
+                  </div>
+               )}
+               <div className="flex justify-end gap-2">
+                  <Button
+                     type="button"
+                     variant="outline"
+                     disabled={deleting}
+                     onClick={onClose}
+                  >
+                     {cancelLabel}
+                  </Button>
+                  <Button
+                     type="button"
+                     variant="destructive"
+                     disabled={deleting || (usage.length > 0 && !confirmInUse)}
+                     onClick={onConfirm}
+                  >
+                     {deleting && (
+                        <LoaderCircle className="me-2 h-4 w-4 animate-spin" />
+                     )}
+                     {runtimeT('hardDeleteConfirm')}
+                  </Button>
+               </div>
+            </DialogPrimitive.Content>
+         </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+   )
+}
+
+function confirmationFor(
+   action: 'bulk-delete' | 'purge' | 'remove' | null,
+   selectedCount: number
+) {
+   switch (action) {
+      case PURGE: {
+         return {
+            title: runtimeT('titleLine610'),
+            description: runtimeT('descriptionLine612'),
+            label: runtimeT('titleLine610'),
+         }
+      }
+      case BULK_DELETE: {
+         return {
+            title: runtimeT('titleLine618'),
+            description: runtimeT('descriptionLine619', {
+               value0: selectedCount,
+            }),
+            label: runtimeT('labelLine620'),
+         }
+      }
+      default: {
+         return {
+            title: runtimeT('titleLine618'),
+            description: runtimeT('descriptionLine626'),
+            label: runtimeT('labelLine620'),
+         }
+      }
+   }
+}
+
+
+function resolveUploadSource(
+   source: SourceFilter,
+   sources: Source[]
+): Source | '' {
+   if (source !== 'all') return source
+   if (sources.includes(BLOB)) return BLOB
+   return sources[0] ?? ''
+}
+
 export function MediaLibrary({
    canWrite,
    canDelete,
 }: Readonly<{ canWrite: boolean; canDelete: boolean }>) {
    const t = useTranslations(MESSAGE_NAMESPACE.common)
    const [sources, setSources] = useState<Source[]>([])
-   const [source, setSource] = useState<Source | ''>('')
+   /* The explorer opens on every indexed file, whichever store holds it;
+      a single source is a filter, not a prerequisite for seeing files. */
+   const [source, setSource] = useState<SourceFilter>('all')
+   const [total, setTotal] = useState<number | null>(null)
    const [assets, setAssets] = useState<MediaAsset[]>([])
    const [cursor, setCursor] = useState<string | null>(null)
    const [nextCursor, setNextCursor] = useState<string | null>(null)
    const [query, setQuery] = useState('')
    const [searchValue, setSearchValue] = useState('')
    const [folder, setFolder] = useState('')
-   const [unused, setUnused] = useState(false)
+   const [usageFilter, setUsageFilter] = useState<'' | 'used' | 'unused'>('')
+   const [typeFilter, setTypeFilter] = useState<
+      '' | 'image' | 'video' | 'other'
+   >('')
+   const [showDeleted, setShowDeleted] = useState(false)
    const [large, setLarge] = useState(false)
    const [loading, setLoading] = useState(true)
    const [message, setMessage] = useState('')
@@ -288,6 +518,9 @@ export function MediaLibrary({
       'bulk-delete' | 'purge' | 'remove' | null
    >(null)
    const [replacing, setReplacing] = useState(false)
+   const [hardDeleteOpen, setHardDeleteOpen] = useState(false)
+   const [confirmInUse, setConfirmInUse] = useState(false)
+   const [hardDeleting, setHardDeleting] = useState(false)
    const [draggingFiles, setDraggingFiles] = useState(false)
    const fileInput = useRef<HTMLInputElement>(null)
    const cloudUploadTrigger = useRef<HTMLButtonElement>(null)
@@ -298,34 +531,32 @@ export function MediaLibrary({
 
    const params = useMemo(() => {
       const value = new URLSearchParams()
-      if (source) value.set(SOURCE, source)
-      value.set(INCLUDE_VIDEOS, VALUE_1)
+      value.set(SOURCE, source)
+      value.set('type', typeFilter || 'all')
       if (query) value.set(STRING_IF_QUERY_VALUE_SET_Q, query)
       if (folder) value.set(FOLDER, folder)
-      if (unused) value.set(UNUSED, VALUE_1)
+      if (usageFilter) value.set('usage', usageFilter)
+      if (showDeleted) value.set('deleted', 'include')
       if (large)
          value.set(MIN_BYTES, String(BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE))
       if (cursor) value.set(CURSOR, cursor)
       return value.toString()
-   }, [source, query, folder, unused, large, cursor])
+   }, [
+      source,
+      typeFilter,
+      query,
+      folder,
+      usageFilter,
+      showDeleted,
+      large,
+      cursor,
+   ])
 
    const load = useCallback(async () => {
       const request = ++latestLoad.current
       setLoading(true)
       setMessage('')
       try {
-         if (!source) {
-            const response = await fetch(API_ADMIN_MEDIA, {
-               cache: FETCH_CACHE_NO_STORE,
-            })
-            if (!response.ok) throw new Error(runtimeT('messageLine257'))
-            const result = (await response.json()) as { sources: Source[] }
-            if (request !== latestLoad.current) return
-            setSources(result.sources)
-            setSource(result.sources[0] ?? '')
-            if (result.sources.length === 0) setAssets([])
-            return
-         }
          const formatApiAdminMediaLine309 = () => {
             const formatted = `/api/admin/media?${params}` as const
             return formatted
@@ -337,17 +568,20 @@ export function MediaLibrary({
          const result = (await response.json()) as {
             assets: MediaAsset[]
             nextCursor: string | null
+            sources?: Source[]
+            total?: number
          }
          if (request !== latestLoad.current) return
          setAssets((current) => {
-            const page = result.assets
+            const page = result.assets.map((asset) => fromApiAsset(asset))
             if (!cursor) return page
             const byId = new Map(current.map((asset) => [asset.id, asset]))
             for (const asset of page) byId.set(asset.id, asset)
             return [...byId.values()]
          })
          setNextCursor(result.nextCursor)
-         setSources((current) => (current.length > 0 ? current : [source]))
+         if (result.sources) setSources(result.sources)
+         if (!cursor && typeof result.total === 'number') setTotal(result.total)
       } catch (error) {
          if (request !== latestLoad.current) return
          setMessage(
@@ -356,7 +590,7 @@ export function MediaLibrary({
       } finally {
          if (request === latestLoad.current) setLoading(false)
       }
-   }, [source, params, cursor])
+   }, [params, cursor])
 
    useEffect(() => {
       const timeout = globalThis.setTimeout(() => {
@@ -380,7 +614,8 @@ export function MediaLibrary({
             ? document.activeElement
             : null
       setActive(asset)
-      setUsage([])
+      setUsage(asset.usage)
+      setConfirmInUse(false)
       try {
          const formatApiAdminMediaLine363 = () => {
             const formatted =
@@ -406,9 +641,13 @@ export function MediaLibrary({
       }
    }
 
+   /* Uploads still need one destination: the filtered source, or Blob
+      when the explorer is showing every source. */
+   const uploadSource = resolveUploadSource(source, sources)
+
    const uploadFiles = async (files: FileList | null) => {
       if (!files?.length) return
-      if (source !== BLOB) {
+      if (uploadSource !== BLOB) {
          setMessage(runtimeT('setMessageLine342'))
          return
       }
@@ -629,30 +868,19 @@ export function MediaLibrary({
       }
    }
 
+   /* Sync every configured store, not just the filtered one, so files that
+      exist only in the other provider still reach the explorer. */
    const syncCurrentProvider = async () => {
-      if (!source) return
-      let providerCursor: string | null = null
+      const targets = source === 'all' ? sources : [source]
+      if (targets.length === 0) {
+         setMessage(runtimeT('setMessageLine551'))
+         return
+      }
       let imported = 0
-      for (let page = 0; page < FOR_LET_PAGE_PAGE_PAGE_20; page += 1) {
-         const response = await fetch(API_ADMIN_MEDIA_SYNC, {
-            method: HTTP_POST_METHOD,
-            headers: { 'content-type': JSON_CONTENT_TYPE },
-            body: JSON.stringify({
-               provider: source === BLOB ? BLOB_2 : CLOUDINARY,
-               ...(providerCursor ? { cursor: providerCursor } : {}),
-            }),
-         })
-         if (!response.ok) {
-            setMessage(runtimeT('setMessageLine551'))
-            break
-         }
-         const result = (await response.json()) as {
-            imported: number
-            nextCursor: string | null
-         }
-         imported += result.imported
-         providerCursor = result.nextCursor
-         if (!providerCursor) break
+      for (const target of targets) {
+         const result = await syncProviderPages(target)
+         if (result === null) setMessage(runtimeT('setMessageLine551'))
+         else imported += result
       }
       setUploadStatus(runtimeT('setUploadStatusLine562', { value0: imported }))
       setCursor(null)
@@ -686,48 +914,71 @@ export function MediaLibrary({
       }
    }
 
+   const hardDeleteActive = async () => {
+      if (!active) return
+      setHardDeleting(true)
+      try {
+         const confirm =
+            usage.length > 0 && confirmInUse ? '&confirmInUse=1' : ''
+         const response = await fetch(
+            `/api/admin/media/${encodeURIComponent(active.id)}?mode=hard${confirm}`,
+            { method: HTTP_DELETE_METHOD }
+         )
+         const result = (await response.json()) as {
+            message?: string
+            usage?: MediaUsage[]
+            providerStatus?: 'deleted' | 'already-gone' | 'not-configured'
+         }
+         if (response.status === HTTP_CONFLICT_STATUS) {
+            /* Usage appeared since the sheet opened: show it and require
+               the explicit checkbox before any retry. */
+            setUsage(result.usage ?? [])
+            setConfirmInUse(false)
+            setMessage(runtimeT('setMessageLine580'))
+            return
+         }
+         if (!response.ok) throw new Error(runtimeT('hardDeleteFailed'))
+         setHardDeleteOpen(false)
+         setConfirmInUse(false)
+         setAssets((items) => items.filter((item) => item.id !== active.id))
+         setSelected((items) => items.filter((id) => id !== active.id))
+         setTotal((current) =>
+            current === null ? current : Math.max(0, current - 1)
+         )
+         closeDetails()
+         let doneMessage = runtimeT('hardDeleteDone')
+         if (result.providerStatus === 'already-gone')
+            doneMessage = runtimeT('hardDeleteAlreadyGone')
+         if (result.providerStatus === 'not-configured')
+            doneMessage = runtimeT('hardDeleteNotConfigured')
+         setMessage(doneMessage)
+      } catch (error) {
+         setMessage(
+            error instanceof Error
+               ? error.message
+               : runtimeT('hardDeleteFailed')
+         )
+      } finally {
+         setHardDeleting(false)
+      }
+   }
+
    const resetFilterPage = () => {
       setCursor(null)
       setSelected([])
    }
 
    const exportParams = {
-      source: source || undefined,
+      source: source === 'all' ? undefined : source,
       q: query || undefined,
       folder: folder || undefined,
-      unused: unused ? VALUE_1 : undefined,
+      unused: usageFilter === 'unused' ? VALUE_1 : undefined,
       minBytes: large
          ? String(BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE)
          : undefined,
    }
 
-   const confirmation = (() => {
-      switch (confirmAction) {
-         case PURGE: {
-            return {
-               title: runtimeT('titleLine610'),
-               description: runtimeT('descriptionLine612'),
-               label: runtimeT('titleLine610'),
-            }
-         }
-         case BULK_DELETE: {
-            return {
-               title: runtimeT('titleLine618'),
-               description: runtimeT('descriptionLine619', {
-                  value0: selected.length,
-               }),
-               label: runtimeT('labelLine620'),
-            }
-         }
-         default: {
-            return {
-               title: runtimeT('titleLine618'),
-               description: runtimeT('descriptionLine626'),
-               label: runtimeT('labelLine620'),
-            }
-         }
-      }
-   })()
+   const confirmation = confirmationFor(confirmAction, selected.length)
 
    return (
       <main className="space-y-5 py-5 sm:py-6">
@@ -770,7 +1021,7 @@ export function MediaLibrary({
                      <RefreshCw className="me-2 h-4 w-4" />
                      {runtimeT('textLine671')}
                   </Button>
-                  {source === CLOUDINARY_2 ? (
+                  {uploadSource === CLOUDINARY_2 ? (
                      <ImageUpload
                         source="cloudinary"
                         triggerRef={cloudUploadTrigger}
@@ -820,7 +1071,7 @@ export function MediaLibrary({
                                  void uploadFiles(event.dataTransfer.files)
                               }
                            }}
-                           disabled={!canWrite || source !== BLOB}
+                           disabled={!canWrite || uploadSource !== BLOB}
                         >
                            <ImagePlus className="me-2 h-4 w-4" />
                            {draggingFiles
@@ -843,7 +1094,7 @@ export function MediaLibrary({
             }
          />
          <section className="space-y-4 rounded-xl border bg-card p-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                <form
                   className="flex gap-2"
                   onSubmit={(event) => {
@@ -873,15 +1124,13 @@ export function MediaLibrary({
                   className="h-10 rounded-md border bg-background px-3"
                   value={source}
                   onChange={(event) => {
-                     setSource(event.target.value as Source)
+                     setSource(event.target.value as SourceFilter)
                      resetFilterPage()
                   }}
                >
-                  {sources.map((item) => (
-                     <option key={item} value={item}>
-                        {item === BLOB ? VERCEL_BLOB : CLOUDINARY}
-                     </option>
-                  ))}
+                  <option value="all">{runtimeT('allSources')}</option>
+                  <option value={BLOB}>{VERCEL_BLOB}</option>
+                  <option value={CLOUDINARY_2}>{CLOUDINARY}</option>
                </SelectField>
                <SelectField
                   aria-label={runtimeT('aria_labelLine784')}
@@ -899,16 +1148,47 @@ export function MediaLibrary({
                      </option>
                   ))}
                </SelectField>
+               <SelectField
+                  aria-label={runtimeT('typeLabel')}
+                  className="h-10 rounded-md border bg-background px-3"
+                  value={typeFilter}
+                  onChange={(event) => {
+                     setTypeFilter(
+                        event.target.value as '' | 'image' | 'video' | 'other'
+                     )
+                     resetFilterPage()
+                  }}
+               >
+                  <option value="">{runtimeT('allTypes')}</option>
+                  <option value="image">{runtimeT('typeImage')}</option>
+                  <option value="video">{runtimeT('typeVideo')}</option>
+                  <option value="other">{runtimeT('typeOther')}</option>
+               </SelectField>
+               <SelectField
+                  aria-label={runtimeT('usageLabel')}
+                  className="h-10 rounded-md border bg-background px-3"
+                  value={usageFilter}
+                  onChange={(event) => {
+                     setUsageFilter(
+                        event.target.value as '' | 'used' | 'unused'
+                     )
+                     resetFilterPage()
+                  }}
+               >
+                  <option value="">{runtimeT('usageAll')}</option>
+                  <option value="used">{runtimeT('usageUsed')}</option>
+                  <option value="unused">{runtimeT('usageUnused')}</option>
+               </SelectField>
                <label className="flex items-center gap-2 text-sm">
                   <ControlInput
                      type="checkbox"
-                     checked={unused}
+                     checked={showDeleted}
                      onChange={(event) => {
-                        setUnused(event.target.checked)
+                        setShowDeleted(event.target.checked)
                         resetFilterPage()
                      }}
                   />
-                  {runtimeT('textLine807')}
+                  {runtimeT('showDeleted')}
                </label>
                <label className="flex items-center gap-2 text-sm">
                   <ControlInput
@@ -972,22 +1252,39 @@ export function MediaLibrary({
             )}
             {!loading && assets.length === 0 && (
                <MediaLibraryEmptyState
-                  filtered={Boolean(query || folder || unused || large)}
-                  canUpload={canWrite && Boolean(source)}
+                  filtered={Boolean(
+                     query ||
+                     folder ||
+                     usageFilter ||
+                     typeFilter ||
+                     showDeleted ||
+                     large
+                  )}
+                  canUpload={canWrite && sources.length > 0}
                   onClear={() => {
                      setQuery('')
                      setSearchValue('')
                      setFolder('')
-                     setUnused(false)
+                     setUsageFilter('')
+                     setTypeFilter('')
+                     setShowDeleted(false)
+                     setSource('all')
                      setLarge(false)
                      resetFilterPage()
                   }}
                   onUpload={() => {
-                     if (source === CLOUDINARY_2)
+                     if (uploadSource === CLOUDINARY_2)
                         cloudUploadTrigger.current?.click()
                      else fileInput.current?.click()
                   }}
                />
+            )}
+            {total !== null && !loading && (
+               <p className="text-sm text-muted-foreground">
+                  {runtimeT('totalCount', {
+                     value0: total.toLocaleString(PERSIAN_REGION_LOCALE),
+                  })}
+               </p>
             )}
             {!loading && assets.length > 0 && (
                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
@@ -1030,20 +1327,29 @@ export function MediaLibrary({
                               onClick={() => void openDetails(asset)}
                            />
                         </div>
-                        <ButtonBase
-                           type="button"
-                           className="block w-full p-3 text-start"
-                           onClick={() => void openDetails(asset)}
-                        >
-                           <span className="block truncate text-sm font-medium">
-                              {asset.name}
-                           </span>
-                           <span className="mt-1 block text-xs text-muted-foreground">
-                              {formatBytes(asset.size)}
-                              {runtimeT('textLine934')}
-                              {asset.usageCount} {runtimeT('textLine934_2')}
-                           </span>
-                        </ButtonBase>
+                        <div className="space-y-2 p-3">
+                           <ButtonBase
+                              type="button"
+                              className="block w-full text-start"
+                              onClick={() => void openDetails(asset)}
+                           >
+                              <span className="block truncate text-sm font-medium">
+                                 {asset.name}
+                              </span>
+                              <span className="mt-1 block text-xs text-muted-foreground">
+                                 {formatBytes(asset.size)}
+                                 {runtimeT('textLine934')}
+                                 {asset.provider === BLOB
+                                    ? VERCEL_BLOB
+                                    : CLOUDINARY}
+                                 {runtimeT('textLine934')}
+                                 {new Date(asset.uploadedAt).toLocaleDateString(
+                                    PERSIAN_REGION_LOCALE
+                                 )}
+                              </span>
+                           </ButtonBase>
+                           <MediaUsageChips asset={asset} />
+                        </div>
                      </article>
                   ))}
                </div>
@@ -1240,9 +1546,8 @@ export function MediaLibrary({
                                              className="text-sm text-primary underline"
                                              href={item.href}
                                           >
+                                             {usageKindLabel(item.kind)}:{' '}
                                              {item.label}
-                                             {runtimeT('textLine1119')}
-                                             {item.kind}
                                           </a>
                                        </li>
                                     )
@@ -1251,20 +1556,49 @@ export function MediaLibrary({
                            )}
                         </section>
                         {canDelete && (
-                           <Button
-                              variant="destructive"
-                              onClick={() => {
-                                 setConfirmAction(REMOVE)
-                              }}
-                           >
-                              {runtimeT('textLine1132')}
-                           </Button>
+                           <div className="flex flex-wrap gap-2">
+                              {!active.deletedAt && (
+                                 <Button
+                                    variant="outline"
+                                    onClick={() => {
+                                       setConfirmAction(REMOVE)
+                                    }}
+                                 >
+                                    {runtimeT('textLine1132')}
+                                 </Button>
+                              )}
+                              <Button
+                                 variant="destructive"
+                                 onClick={() => {
+                                    setConfirmInUse(false)
+                                    setHardDeleteOpen(true)
+                                 }}
+                              >
+                                 <Trash2 className="me-2 h-4 w-4" />
+                                 {runtimeT('hardDelete')}
+                              </Button>
+                           </div>
                         )}
                      </div>
                   </DialogPrimitive.Content>
                </DialogPrimitive.Portal>
             )}
          </DialogPrimitive.Root>
+         {active && (
+            <HardDeleteDialog
+               asset={active}
+               usage={usage}
+               open={hardDeleteOpen}
+               confirmInUse={confirmInUse}
+               deleting={hardDeleting}
+               cancelLabel={t('cancel')}
+               onConfirmInUseChange={setConfirmInUse}
+               onClose={() => {
+                  setHardDeleteOpen(false)
+               }}
+               onConfirm={() => void hardDeleteActive()}
+            />
+         )}
          <ConfirmDialog
             open={confirmAction !== null}
             onOpenChange={(open) => {

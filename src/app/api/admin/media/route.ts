@@ -2,7 +2,7 @@ import {
    type MediaProviderId,
    configuredMediaProviders,
 } from '@/lib/media-provider'
-import { findMediaUsageForAssets } from '@/lib/media-usage'
+import { type MediaUsage, findMediaUsageForAssets } from '@/lib/media-usage'
 import prisma from '@/lib/prisma'
 import {
    ADMIN_WRITE_POLICY,
@@ -16,90 +16,67 @@ import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
-const BLOB = 'blob' as const
-const CLOUDINARY = 'cloudinary' as const
-const HTTP_OK_STATUS = 200
-const PRODUCT = 'product' as const
-const BRAND = 'brand' as const
-const CATEGORY = 'category' as const
-const BANNER = 'banner' as const
-const BLOG = 'blog' as const
-const CONTENT = 'content' as const
-const OTHER = 'other' as const
-const ZERO = '0' as const
-const ENABLED_QUERY_VALUE = '1' as const
-const LIMIT_100000000 = 100_000_000
-const NEWEST = 'newest' as const
-const OLDEST = 'oldest' as const
-const LARGEST = 'largest' as const
-const SMALLEST = 'smallest' as const
-const NAME = 'name' as const
-const LIMIT_128 = 128
-const BLOB_2 = 'Blob' as const
-const CLOUDINARY_2 = 'Cloudinary' as const
-const SORT_ASCENDING = 'asc' as const
-const SORT_DESCENDING = 'desc' as const
-const SOURCE = 'source' as const
-const PROVIDER = 'provider' as const
-const Q_Q_PARAMS_GET_Q_UN = 'q' as const
-const FOLDER = 'folder' as const
-const UNUSED = 'unused' as const
-const FROM = 'from' as const
-const TO_TO_PARAMS_GET_TO = 'to' as const
-const MIN_BYTES = 'minBytes' as const
-const INCLUDE_VIDEOS = 'includeVideos' as const
-const SORT = 'sort' as const
-const CURSOR = 'cursor' as const
-const IMAGE = 'image/' as const
-const INSENSITIVE = 'insensitive' as const
-const MEDIA = 'media' as const
-const READ = 'read' as const
-const ADMIN_MEDIA_LIBRARY = 'admin-media-library' as const
-const INVALID_MEDIA_QUERY_2 = 'INVALID_MEDIA_QUERY' as const
-const ADMIN_MEDIA_GET_2 = '[ADMIN_MEDIA_GET]' as const
-const MEDIA_LIBRARY_UNAVAILABLE_2 = 'MEDIA_LIBRARY_UNAVAILABLE' as const
-
 const PAGE_SIZE = 48
+/* Usage is resolved from referencing rows, not a column, so a used/unused
+   filter has to scan past the page boundary instead of filtering the page
+   it already fetched (which returned short or empty pages while matching
+   files sat on later pages). The scan is bounded per request; the cursor
+   resumes where it stopped. */
+const USAGE_SCAN_BATCH = 200
+const USAGE_SCAN_LIMIT = 2000
+
 const querySchema = z.object({
-   source: z.enum([BLOB, CLOUDINARY]).optional(),
-   q: z.string().trim().max(HTTP_OK_STATUS).optional(),
+   /* `all` is the explorer default: every indexed file, whichever store
+      holds it. A single source remains for the picker and for filtering. */
+   source: z.enum(['all', 'blob', 'cloudinary']).optional(),
+   q: z.string().trim().max(200).optional(),
    folder: z
-      .enum([PRODUCT, BRAND, CATEGORY, BANNER, BLOG, CONTENT, OTHER])
+      .enum([
+         'product',
+         'brand',
+         'category',
+         'banner',
+         'blog',
+         'content',
+         'other',
+      ])
       .optional(),
-   unused: z.enum([ZERO, ENABLED_QUERY_VALUE]).optional(),
+   type: z.enum(['all', 'image', 'video', 'other']).optional(),
+   usage: z.enum(['all', 'used', 'unused']).optional(),
+   unused: z.enum(['0', '1']).optional(),
+   deleted: z.enum(['exclude', 'include', 'only']).optional(),
    from: z.iso.datetime().optional(),
    to: z.iso.datetime().optional(),
-   minBytes: z.coerce.number().int().min(0).max(LIMIT_100000000).optional(),
-   includeVideos: z.enum([ZERO, ENABLED_QUERY_VALUE]).optional(),
-   sort: z.enum([NEWEST, OLDEST, LARGEST, SMALLEST, NAME]).default(NEWEST),
-   cursor: z.string().min(1).max(LIMIT_128).optional(),
+   minBytes: z.coerce.number().int().min(0).max(100_000_000).optional(),
+   includeVideos: z.enum(['0', '1']).optional(),
+   sort: z
+      .enum(['newest', 'oldest', 'largest', 'smallest', 'name'])
+      .default('newest'),
+   cursor: z.string().min(1).max(128).optional(),
 })
 
 type MediaFilters = z.infer<typeof querySchema>
-type SelectedMediaFilters = Omit<MediaFilters, 'source'> & {
-   source: NonNullable<MediaFilters['source']>
-}
 
-function providerId(source: SelectedMediaFilters['source']): MediaProviderId {
-   return source === BLOB ? BLOB_2 : CLOUDINARY_2
+function providerId(source: 'blob' | 'cloudinary'): MediaProviderId {
+   return source === 'blob' ? 'Blob' : 'Cloudinary'
 }
 
 function orderBy(sort: MediaFilters['sort']) {
    switch (sort) {
-      case OLDEST: {
-         return [{ createdAt: SORT_ASCENDING }, { id: SORT_ASCENDING }]
+      case 'oldest': {
+         return [{ createdAt: 'asc' as const }, { id: 'asc' as const }]
       }
-      case LARGEST: {
-         return [{ bytes: SORT_DESCENDING }, { id: SORT_ASCENDING }]
+      case 'largest': {
+         return [{ bytes: 'desc' as const }, { id: 'asc' as const }]
       }
-      case SMALLEST: {
-         return [{ bytes: SORT_ASCENDING }, { id: SORT_ASCENDING }]
+      case 'smallest': {
+         return [{ bytes: 'asc' as const }, { id: 'asc' as const }]
       }
-      case NAME: {
-         return [{ name: SORT_ASCENDING }, { id: SORT_ASCENDING }]
+      case 'name': {
+         return [{ name: 'asc' as const }, { id: 'asc' as const }]
       }
       default: {
-         return [{ createdAt: SORT_DESCENDING }, { id: SORT_DESCENDING }]
+         return [{ createdAt: 'desc' as const }, { id: 'desc' as const }]
       }
    }
 }
@@ -107,35 +84,66 @@ function orderBy(sort: MediaFilters['sort']) {
 function parseFilters(request: Request) {
    const params = new URL(request.url).searchParams
    return querySchema.safeParse({
-      source: params.get(SOURCE) ?? params.get(PROVIDER) ?? undefined,
-      q: params.get(Q_Q_PARAMS_GET_Q_UN) ?? undefined,
-      folder: params.get(FOLDER) ?? undefined,
-      unused: params.get(UNUSED) ?? undefined,
-      from: params.get(FROM) ?? undefined,
-      to: params.get(TO_TO_PARAMS_GET_TO) ?? undefined,
-      minBytes: params.get(MIN_BYTES) ?? undefined,
-      includeVideos: params.get(INCLUDE_VIDEOS) ?? undefined,
-      sort: params.get(SORT) ?? undefined,
-      cursor: params.get(CURSOR) ?? undefined,
+      source: params.get('source') ?? params.get('provider') ?? undefined,
+      q: params.get('q') ?? undefined,
+      folder: params.get('folder') ?? undefined,
+      type: params.get('type') ?? undefined,
+      usage: params.get('usage') ?? undefined,
+      unused: params.get('unused') ?? undefined,
+      deleted: params.get('deleted') ?? undefined,
+      from: params.get('from') ?? undefined,
+      to: params.get('to') ?? undefined,
+      minBytes: params.get('minBytes') ?? undefined,
+      includeVideos: params.get('includeVideos') ?? undefined,
+      sort: params.get('sort') ?? undefined,
+      cursor: params.get('cursor') ?? undefined,
    })
 }
 
-function whereFor(filters: SelectedMediaFilters) {
+function mimeFilter(filters: MediaFilters) {
+   if (filters.type === 'image') return { mime: { startsWith: 'image/' } }
+   if (filters.type === 'video') return { mime: { startsWith: 'video/' } }
+   if (filters.type === 'other') {
+      return {
+         NOT: [
+            { mime: { startsWith: 'image/' } },
+            { mime: { startsWith: 'video/' } },
+         ],
+      }
+   }
+   if (filters.type === 'all' || filters.includeVideos === '1') return {}
+   /* Legacy picker behaviour: a bare single-source list is images only. */
+   return { mime: { startsWith: 'image/' } }
+}
+
+function deletedFilter(filters: MediaFilters) {
+   if (filters.deleted === 'only') return { deletedAt: { not: null } }
+   if (filters.deleted === 'include') return {}
+   return { deletedAt: null }
+}
+
+function whereFor(filters: MediaFilters) {
    return {
-      deletedAt: null,
-      provider: providerId(filters.source),
-      ...(filters.includeVideos === ENABLED_QUERY_VALUE
-         ? {}
-         : { mime: { startsWith: IMAGE } }),
+      ...deletedFilter(filters),
+      ...(filters.source && filters.source !== 'all'
+         ? { provider: providerId(filters.source) }
+         : {}),
+      ...mimeFilter(filters),
       ...(filters.folder ? { folder: filters.folder } : {}),
       ...(filters.q
          ? {
               OR: [
                  {
-                    name: { contains: filters.q, mode: INSENSITIVE },
+                    name: { contains: filters.q, mode: 'insensitive' as const },
                  },
-                 { alt: { contains: filters.q, mode: INSENSITIVE } },
-                 { url: { contains: filters.q, mode: INSENSITIVE } },
+                 { alt: { contains: filters.q, mode: 'insensitive' as const } },
+                 { url: { contains: filters.q, mode: 'insensitive' as const } },
+                 {
+                    pathname: {
+                       contains: filters.q,
+                       mode: 'insensitive' as const,
+                    },
+                 },
               ],
            }
          : {}),
@@ -153,24 +161,86 @@ function whereFor(filters: SelectedMediaFilters) {
    }
 }
 
-async function listAssets(filters: SelectedMediaFilters) {
-   const rows = await prisma.mediaAsset.findMany({
-      where: whereFor(filters),
-      orderBy: orderBy(filters.sort),
-      take: PAGE_SIZE + 1,
-      ...(filters.cursor ? { cursor: { id: filters.cursor }, skip: 1 } : {}),
-   })
-   const hasMore = rows.length > PAGE_SIZE
-   const page = rows.slice(0, PAGE_SIZE)
-   const usageById = await findMediaUsageForAssets(page)
-   const visible =
-      filters.unused === ENABLED_QUERY_VALUE
-         ? page.filter((asset) => (usageById.get(asset.id)?.length ?? 0) === 0)
-         : page
+type UsageWanted = 'used' | 'unused' | null
+
+function usageFilter(filters: MediaFilters): UsageWanted {
+   if (filters.usage === 'used' || filters.usage === 'unused')
+      return filters.usage
+   if (filters.unused === '1') return 'unused'
+   return null
+}
+
+type MediaRow = Awaited<ReturnType<typeof prisma.mediaAsset.findMany>>[number]
+
+function matchesUsage(
+   asset: MediaRow,
+   usageById: Map<string, MediaUsage[]>,
+   wanted: UsageWanted
+) {
+   if (!wanted) return true
+   const used = (usageById.get(asset.id)?.length ?? 0) > 0
+   return wanted === 'used' ? used : !used
+}
+
+async function collectPage(
+   filters: MediaFilters,
+   where: ReturnType<typeof whereFor>,
+   wanted: UsageWanted
+) {
+   const collected: MediaRow[] = []
+   const usageById = new Map<string, MediaUsage[]>()
+   let cursor = filters.cursor
+   let scanned = 0
+   let hasMore = false
+
+   for (;;) {
+      const take = wanted ? USAGE_SCAN_BATCH : PAGE_SIZE + 1
+      const rows = await prisma.mediaAsset.findMany({
+         where,
+         orderBy: orderBy(filters.sort),
+         take,
+         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      })
+      scanned += rows.length
+      const batchUsage = await findMediaUsageForAssets(rows)
+      for (const [id, usage] of batchUsage) usageById.set(id, usage)
+      collected.push(
+         ...rows.filter((asset) => matchesUsage(asset, batchUsage, wanted))
+      )
+
+      if (collected.length > PAGE_SIZE || scanned >= USAGE_SCAN_LIMIT) {
+         hasMore = collected.length > PAGE_SIZE || rows.length === take
+         break
+      }
+      if (rows.length < take || !wanted) break
+      cursor = rows.at(-1)?.id
+      if (!cursor) break
+   }
+
+   const page = collected.slice(0, PAGE_SIZE)
+   /* When the page filled from a scan batch, resume after the last row
+      actually shown so no matching file is skipped or repeated. */
+   const nextCursor = hasMore ? (page.at(-1)?.id ?? cursor ?? null) : null
+   /* Exact matching total only when the scan reached the end; a full page
+      found early cannot know how many more match beyond it. */
+   const matchingTotal = hasMore ? null : collected.length
+   return { page, usageById, nextCursor, matchingTotal }
+}
+
+async function listAssets(filters: MediaFilters) {
+   const where = whereFor(filters)
+   const wanted = usageFilter(filters)
+   const [dbTotal, sources, { page, usageById, nextCursor, matchingTotal }] = await Promise.all([
+      prisma.mediaAsset.count({ where }),
+      configuredMediaProviders(),
+      collectPage(filters, where, wanted),
+   ])
 
    return {
-      source: filters.source,
-      assets: visible.map((asset) => ({
+      source: filters.source ?? 'all',
+      sources: sources.map((provider) => provider.toLowerCase()),
+      total: wanted ? matchingTotal : dbTotal,
+      assets: page.map((asset) => ({
          id: asset.id,
          provider: asset.provider.toLowerCase(),
          url: asset.url,
@@ -183,19 +253,21 @@ async function listAssets(filters: SelectedMediaFilters) {
          height: asset.height,
          uploadedAt: asset.createdAt.toISOString(),
          size: asset.bytes,
+         deletedAt: asset.deletedAt?.toISOString() ?? null,
+         usage: usageById.get(asset.id) ?? [],
          usageCount: usageById.get(asset.id)?.length ?? 0,
       })),
-      nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null,
+      nextCursor,
    }
 }
 
 /** Browse the indexed media library; provider credentials never reach callers. */
 export async function GET(request: Request) {
-   const actor = await requirePermission(request, MEDIA, READ)
+   const actor = await requirePermission(request, 'media', 'read')
    if (!actor) return forbidden()
 
    const verdict = await consume(
-      limitKey(ADMIN_MEDIA_LIBRARY, clientIp(request), actor.id),
+      limitKey('admin-media-library', clientIp(request), actor.id),
       ADMIN_WRITE_POLICY
    )
    if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
@@ -203,34 +275,29 @@ export async function GET(request: Request) {
    const parsed = parseFilters(request)
    if (!parsed.success) {
       return NextResponse.json(
-         { message: INVALID_MEDIA_QUERY_2 },
+         { message: 'INVALID_MEDIA_QUERY' },
          { status: 400 }
       )
    }
 
    try {
-      if (parsed.data.source === undefined) {
+      /* A bare request is the picker's source probe. The explorer always
+         sends explicit filters (`source=all`), so indexed files stay
+         visible even when no provider is currently configured. */
+      if (new URL(request.url).search === '') {
          const providers = await configuredMediaProviders()
          return NextResponse.json(
             { sources: providers.map((provider) => provider.toLowerCase()) },
             { headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
          )
       }
-
-      const source = parsed.data.source
-      if (!source) {
-         return NextResponse.json(
-            { message: INVALID_MEDIA_QUERY_2 },
-            { status: 400 }
-         )
-      }
-      return NextResponse.json(await listAssets({ ...parsed.data, source }), {
+      return NextResponse.json(await listAssets(parsed.data), {
          headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
       })
    } catch (error) {
-      console.error(ADMIN_MEDIA_GET_2, error)
+      console.error('[ADMIN_MEDIA_GET]', error)
       return NextResponse.json(
-         { message: MEDIA_LIBRARY_UNAVAILABLE_2 },
+         { message: 'MEDIA_LIBRARY_UNAVAILABLE' },
          { status: 500 }
       )
    }
