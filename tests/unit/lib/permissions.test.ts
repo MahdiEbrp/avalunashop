@@ -4,6 +4,8 @@ import {
    ROLE_RANK,
    SECTIONS,
    SYSTEM_ROLE_IDS,
+   canAssignRoles,
+   canManageStaffTarget,
    effectiveLevel,
    hasPermission,
    highestRank,
@@ -55,6 +57,7 @@ describe('section list', () => {
          /* The support desk, matching `src/app/api/admin/tickets/`. */
          'tickets',
          'media',
+         'inventory',
       ])
    })
 
@@ -176,6 +179,7 @@ describe('visibleSections', () => {
          'attributes',
          'attribute-groups',
          'media',
+         'inventory',
       ])
    })
 
@@ -241,7 +245,7 @@ describe('matrix completeness', () => {
       }
    })
 
-   it('lists exactly the five boot roles the migration seeds', () => {
+   it('lists exactly the boot roles the migration seeds', () => {
       /* The seed in prisma/sql (merge migration) inserts these five ids. A
          mismatch means a role is grantable in code but absent from the panel,
          or shown in the panel while granting nothing. */
@@ -250,7 +254,50 @@ describe('matrix completeness', () => {
          'catalog',
          'owner',
          'sales',
+         'seller',
          'support',
+         'warehouse',
       ])
+   })
+})
+
+describe('seller / warehouse RBAC', () => {
+   it('gives the seller the whole shop but no sensitive site sections', () => {
+      for (const section of SECTIONS) {
+         const sensitive = ['settings', 'payment-providers', 'tax-rates']
+         expect(hasPermission(['seller'], section, 'read')).toBe(
+            !sensitive.includes(section)
+         )
+      }
+      expect(hasPermission(['seller'], 'users', 'write')).toBe(true)
+      expect(hasPermission(['seller'], 'media', 'delete')).toBe(false)
+   })
+
+   it('lets a seller assign only non-sensitive staff roles', () => {
+      expect(canAssignRoles(['seller'], ['catalog', 'warehouse'])).toBe(true)
+      expect(canAssignRoles(['seller'], ['sales', 'support'])).toBe(true)
+      expect(canAssignRoles(['seller'], ['seller'])).toBe(false)
+      expect(canAssignRoles(['seller'], ['admin'])).toBe(false)
+      expect(canAssignRoles(['seller'], ['owner'])).toBe(false)
+      expect(canAssignRoles(['catalog'], ['support'])).toBe(false)
+      expect(canAssignRoles(['owner'], ['seller'])).toBe(true)
+   })
+
+   it('keeps site-level accounts out of a seller’s reach', () => {
+      expect(canManageStaffTarget(['seller'], [])).toBe(true)
+      expect(canManageStaffTarget(['seller'], ['warehouse'])).toBe(true)
+      expect(canManageStaffTarget(['seller'], ['seller'])).toBe(false)
+      expect(canManageStaffTarget(['seller'], ['admin'])).toBe(false)
+      expect(canManageStaffTarget(['seller'], ['owner'])).toBe(false)
+      expect(canManageStaffTarget(['admin'], ['seller'])).toBe(true)
+      expect(canManageStaffTarget(['admin'], ['owner'])).toBe(false)
+   })
+
+   it('limits the warehouse keeper to stock', () => {
+      expect(hasPermission(['warehouse'], 'inventory', 'write')).toBe(true)
+      expect(hasPermission(['warehouse'], 'products', 'read')).toBe(true)
+      expect(hasPermission(['warehouse'], 'products', 'write')).toBe(false)
+      expect(hasPermission(['warehouse'], 'users', 'read')).toBe(false)
+      expect(hasPermission(['warehouse'], 'settings', 'read')).toBe(false)
    })
 })

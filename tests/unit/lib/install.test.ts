@@ -502,7 +502,15 @@ describe('completeInstallation', () => {
       expect(seeded.skipDuplicates).toBe(true)
       expect(
          seeded.data.map((row) => row.id).toSorted((a, b) => a.localeCompare(b))
-      ).toEqual(['admin', 'catalog', 'owner', 'sales', 'support'])
+      ).toEqual([
+         'admin',
+         'catalog',
+         'owner',
+         'sales',
+         'seller',
+         'support',
+         'warehouse',
+      ])
       /* Written before the administrator that references them. */
       expect(
          prismaMock.role.createMany.mock.invocationCallOrder[0]

@@ -17,7 +17,9 @@ import {
    parseProductPageSize,
    parseProductSort,
 } from '@/lib/admin/product-filters'
+import { hasPermission } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -56,6 +58,7 @@ export default async function ProductsPage({
 }: Readonly<{
    searchParams?: Promise<SearchParams>
 }>) {
+   const actor = await requireAdminPagePermission('products')
    const params = (await searchParams) ?? {}
    const page = parseProductPage(params.page)
    const pageSize = parseProductPageSize(params.per)
@@ -199,7 +202,9 @@ export default async function ProductsPage({
                   id: DISCOUNTED,
                   label: t('tabDiscounted'),
                   count: nf.format(totalDiscounted),
-                  href: buildProductTabHref(params, { discount: DISCOUNT_ENABLED_QUERY_VALUE }),
+                  href: buildProductTabHref(params, {
+                     discount: DISCOUNT_ENABLED_QUERY_VALUE,
+                  }),
                },
             ]}
          />
@@ -211,6 +216,7 @@ export default async function ProductsPage({
             hasActiveFilters={filtersActive}
             sort={parseProductSort(params)}
             params={{ ...params }}
+            canEditStock={hasPermission(actor.roles, 'inventory', 'write')}
          />
 
          <PaginationBar

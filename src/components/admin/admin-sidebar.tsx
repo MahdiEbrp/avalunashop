@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import {
    ChevronLeft,
    ExternalLink,
+   KeyRound,
    LogOut,
    PanelLeftClose,
    PanelLeftOpen,
@@ -50,6 +51,7 @@ interface AdminSidebarProps {
    /** Pending order count, rendered as a small pill on the orders item. */
    pendingOrders?: number
    user?: { name: string | null; email: string | null }
+   visibleSections?: string[]
 }
 
 function readStoredCollapsed(): boolean {
@@ -93,11 +95,16 @@ function useStoredCollapsed(): [boolean, (next: boolean) => void] {
 export function AdminSidebar({
    pendingOrders = 0,
    user,
+   visibleSections,
 }: Readonly<AdminSidebarProps>) {
    const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
    const pathname = usePathname()
    const [collapsed, setCollapsed] = useStoredCollapsed()
-   const groups = buildAdminNavGroups((key) => t(key as never), pathname)
+   const groups = buildAdminNavGroups(
+      (key) => t(key as never),
+      pathname,
+      visibleSections
+   )
 
    return (
       <aside
@@ -362,6 +369,17 @@ function AccountMenu({
                >
                   <ExternalLink className="size-4" aria-hidden />
                   {t('viewStore')}
+               </Link>
+               <Link
+                  href="/admin/account"
+                  role="menuitem"
+                  className="hover:bg-secondary flex h-9 items-center gap-2 rounded-sm px-2.5 text-xs"
+                  onClick={() => {
+                     setOpen(false)
+                  }}
+               >
+                  <KeyRound className="size-4" aria-hidden />
+                  {t('myAccount')} · {t('changePassword')}
                </Link>
                <div className="bg-border my-1 h-px" />
                <p className="text-muted-foreground px-2.5 py-1 text-xs">

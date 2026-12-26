@@ -318,6 +318,28 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
                      }}
                   />
                </label>
+               {form.newPassword ? (
+                  <div className="space-y-1" aria-live="polite">
+                     <div className="flex gap-1">
+                        {[0, 1, 2].map((bar) => (
+                           <span
+                              key={bar}
+                              className={
+                                 bar < passwordStrength(form.newPassword)
+                                    ? 'h-1.5 flex-1 rounded-full bg-primary'
+                                    : 'h-1.5 flex-1 rounded-full bg-muted'
+                              }
+                           />
+                        ))}
+                     </div>
+                     <p className="text-xs text-muted-foreground">
+                        {t('passwordStrengthLabel')}:{' '}
+                        {t(
+                           strengthLabelKey(passwordStrength(form.newPassword))
+                        )}
+                     </p>
+                  </div>
+               ) : null}
                <label className="block space-y-1 text-sm">
                   <span>{t('confirmPassword')}</span>
                   <Input
@@ -371,4 +393,20 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
          </section>
       </div>
    )
+}
+
+/** 1 weak / 2 fair / 3 strong — length first, then character variety. */
+function passwordStrength(password: string): number {
+   let score = 0
+   if (password.length >= PASSWORD_MIN_LENGTH) score += 1
+   if (password.length >= PASSWORD_MIN_LENGTH + 4) score += 1
+   if (/[a-zA-Z]/.test(password) && /\d/.test(password)) score += 1
+   if (/[^a-zA-Z0-9]/.test(password)) score += 1
+   return Math.min(3, Math.max(1, score))
+}
+
+function strengthLabelKey(score: number) {
+   if (score >= 3) return 'passwordStrengthStrong' as const
+   if (score === 2) return 'passwordStrengthFair' as const
+   return 'passwordStrengthWeak' as const
 }

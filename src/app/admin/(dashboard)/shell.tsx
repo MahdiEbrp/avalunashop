@@ -13,6 +13,7 @@ interface AdminShellProps {
    children: React.ReactNode
    sidebar: React.ReactNode
    user: { name: string | null; email: string | null }
+   visibleSections?: string[]
 }
 
 /**
@@ -29,6 +30,7 @@ export function AdminShell({
    children,
    sidebar,
    user,
+   visibleSections,
 }: Readonly<AdminShellProps>) {
    const { open, setOpen } = useCommandPalette()
 
@@ -46,6 +48,7 @@ export function AdminShell({
          <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
             <AdminTopbar
                user={user}
+               visibleSections={visibleSections}
                onOpenSearch={() => {
                   setOpen(true)
                }}

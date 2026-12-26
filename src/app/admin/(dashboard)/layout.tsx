@@ -1,7 +1,7 @@
 import { AdminSidebar } from '@/components/admin/admin-sidebar'
 import { getSessionUserForLayout } from '@/components/admin/session-user'
 import { verifyJWT } from '@/lib/jwt'
-import { hasPermission, highestRank } from '@/lib/permissions'
+import { hasPermission, highestRank, visibleSections } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { adminActorById } from '@/lib/require-permission'
 import { ADMIN_TOKEN_COOKIE, USER_TOKEN_COOKIE } from '@/lib/session'
@@ -103,7 +103,14 @@ export default async function DashboardLayout({
    return (
       <AdminShell
          user={user}
-         sidebar={<AdminSidebar user={user} pendingOrders={pendingOrders} />}
+         visibleSections={visibleSections(actor.roles)}
+         sidebar={
+            <AdminSidebar
+               user={user}
+               pendingOrders={pendingOrders}
+               visibleSections={visibleSections(actor.roles)}
+            />
+         }
       >
          {children}
       </AdminShell>

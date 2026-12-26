@@ -1,7 +1,7 @@
 import { type AccessChange, accessRefusal } from '@/lib/admin/access-rules'
 import { recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
-import { highestRank } from '@/lib/permissions'
+import { canManageStaffTarget, highestRank } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revokeSubjectSessions } from '@/lib/session-store'
@@ -106,10 +106,43 @@ const userSelect = {
 
 type RouteContext = Readonly<{ params: Promise<{ userId: string }> }>
 
+/**
+ * Seller scope: a seller (and, for peers, an admin) manages customers and
+ * non-sensitive staff only. An owner/admin/seller account is a site user,
+ * not «کاربر خودش», so it is refused here whatever the section grant says.
+ * Self always passes — your own file is yours.
+ */
+async function staffScopeRefusal(
+   actor: { id: string; roles: string[] },
+   userId: string
+): Promise<Response | null> {
+   if (actor.id === userId) return null
+   const targetRoles = await prisma.userRole.findMany({
+      where: { userId },
+      select: { roleId: true },
+   })
+   if (
+      canManageStaffTarget(
+         actor.roles,
+         targetRoles.map((entry) => entry.roleId)
+      )
+   ) {
+      return null
+   }
+   /* Support (read-only) reading a customer passes above only for managers;
+      a plain reader with no sensitive target still needs the file, so fall
+      through when the target holds no role at all. */
+   if (targetRoles.length === 0) return null
+   return forbidden()
+}
+
 export async function GET(req: Request, { params }: RouteContext) {
-   if (!(await requirePermission(req, USERS, READ))) return forbidden()
+   const actor = await requirePermission(req, USERS, READ)
+   if (!actor) return forbidden()
 
    const { userId } = await params
+   const scopeRefusal = await staffScopeRefusal(actor, userId)
+   if (scopeRefusal) return scopeRefusal
 
    try {
       const user = await prisma.user.findUnique({
@@ -145,6 +178,9 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
 
       if (!existing)
          return getErrorResponse(HTTP_NOT_FOUND_STATUS, USER_NOT_FOUND)
+
+      const scopeRefusal = await staffScopeRefusal(actor, userId)
+      if (scopeRefusal) return scopeRefusal
 
       /* Banning an owner is the same lock-out as demoting them, so it passes
          through the same rules. */
@@ -460,6 +496,9 @@ async function DELETEImpl(req: Request, { params }: RouteContext) {
 
       if (!existing)
          return getErrorResponse(HTTP_NOT_FOUND_STATUS, USER_NOT_FOUND)
+
+      const scopeRefusal = await staffScopeRefusal(actor, userId)
+      if (scopeRefusal) return scopeRefusal
 
       /* Deleting the account that owns the shop, or the last one that can reach
          settings, is the same lock-out a bad role change would cause. */

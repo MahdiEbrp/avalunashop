@@ -14,7 +14,9 @@ import { ADMIN, json, prismaMock, silenceConsole, statusOf } from './helpers'
 const consumeAll = vi.hoisted(() => vi.fn())
 const delivery = vi.hoisted(() => vi.fn())
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 vi.mock('@/lib/mail', () => ({ sendMail: delivery }))
 vi.mock('@/lib/rate-limit', async (original) => ({
    ...(await original<typeof import('@/lib/rate-limit')>()),
@@ -78,8 +80,9 @@ describe('POST /api/admin/owners', () => {
          another administrator is how a role escalates its own reach, so the
          gate is `isPrimaryAdministrator`. */
       prismaMock.user.findUnique.mockImplementation((args: unknown) => {
-         const select = (args as { select?: Record<string, unknown> } | undefined)
-            ?.select
+         const select = (
+            args as { select?: Record<string, unknown> } | undefined
+         )?.select
          if (select && 'isActive' in select)
             return Promise.resolve({
                id: 'owner-1',
@@ -107,7 +110,9 @@ describe('POST /api/admin/owners', () => {
       expect(data.passwordHash).toBeNull()
       expect(data.recoveryCodeHashes).toEqual([])
       expect(data.isCustomer).toBe(false)
-      expect(data.roles).toEqual({ create: { roleId: 'admin' } })
+      expect(data.roles).toEqual({
+         create: { roleId: 'admin', assignedById: 'owner-1' },
+      })
       /* A digest, not the token; and an expiry 30 minutes out. */
       expect(data.passwordResetHash).toMatch(/^[0-9a-f]{64}$/)
       const expires = data.passwordResetExpiresAt as Date
@@ -141,8 +146,9 @@ describe('POST /api/admin/owners', () => {
 
    it('refuses to invite an address that already has a role', async () => {
       prismaMock.user.findUnique.mockImplementation((args: unknown) => {
-         const select = (args as { select?: Record<string, unknown> } | undefined)
-            ?.select
+         const select = (
+            args as { select?: Record<string, unknown> } | undefined
+         )?.select
          if (select && 'isActive' in select)
             return Promise.resolve({
                id: 'owner-1',
@@ -167,9 +173,7 @@ describe('POST /api/admin/owners', () => {
    it('rejects a role id the matrix does not know', async () => {
       /* A typo here would create an account that can do nothing, which looks
          like a working invitation until the person signs in. */
-      const response = await POST(
-         json(body({ roleId: 'superuser' }), ADMIN)
-      )
+      const response = await POST(json(body({ roleId: 'superuser' }), ADMIN))
 
       expect(response.status).toBe(400)
       expect(tx.user.create).not.toHaveBeenCalled()
@@ -215,8 +219,9 @@ describe('POST /api/admin/owners', () => {
       /* A customer row has no roles, so `EMAIL_TAKEN` is the honest reason: the
          invite cannot quietly promote them. */
       prismaMock.user.findUnique.mockImplementation((args: unknown) => {
-         const select = (args as { select?: Record<string, unknown> } | undefined)
-            ?.select
+         const select = (
+            args as { select?: Record<string, unknown> } | undefined
+         )?.select
          if (select && 'isActive' in select)
             return Promise.resolve({
                id: 'owner-1',
@@ -242,7 +247,12 @@ describe('POST /api/admin/owners', () => {
 
       expect(
          await statusOf(
-            POST(json({ name: 'Ada', email: 'ada@shop.ir', roleId: 'admin' }, ADMIN))
+            POST(
+               json(
+                  { name: 'Ada', email: 'ada@shop.ir', roleId: 'admin' },
+                  ADMIN
+               )
+            )
          )
       ).toBe(500)
    })
@@ -291,7 +301,15 @@ describe('POST /api/admin/owners', () => {
 
    it('accepts a phone number instead of an email', async () => {
       const response = await POST(
-         json({ name: 'مریم', phone: '09121234567', roleId: 'admin', password: 'a-long-enough-pass' }, ADMIN)
+         json(
+            {
+               name: 'مریم',
+               phone: '09121234567',
+               roleId: 'admin',
+               password: 'a-long-enough-pass',
+            },
+            ADMIN
+         )
       )
 
       expect(response.status).toBe(201)
@@ -303,7 +321,9 @@ describe('POST /api/admin/owners', () => {
    })
 
    it('refuses a contact-less administrator', async () => {
-      const response = await POST(json({ name: 'مریم', roleId: 'admin' }, ADMIN))
+      const response = await POST(
+         json({ name: 'مریم', roleId: 'admin' }, ADMIN)
+      )
 
       expect(response.status).toBe(400)
       expect(tx.user.create).not.toHaveBeenCalled()
@@ -319,7 +339,7 @@ describe('POST /api/admin/owners', () => {
       expect(tx.user.create).not.toHaveBeenCalled()
    })
 
-   it('refuses a role at or above the caller\'s own rank', async () => {
+   it("refuses a role at or above the caller's own rank", async () => {
       /* The primary gate already restricts the route; this is the second rule
          the roles screen enforces, and it must hold here too. */
       const response = await POST(json(body({ roleId: 'owner' }), ADMIN))

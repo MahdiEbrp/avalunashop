@@ -12,8 +12,13 @@ import {
    usersListArgs,
    usersPageUrl,
 } from '@/lib/admin/users'
-import { hasPermission, isPrimaryAdministrator } from '@/lib/permissions'
+import {
+   SENSITIVE_ROLE_IDS,
+   hasPermission,
+   isPrimaryAdministrator,
+} from '@/lib/permissions'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -50,18 +55,45 @@ const CONTRACT_ALL = 'all' as const
 const PREVIOUS_TRANSLATION_KEY = 'previous' as const
 const NEXT_TRANSLATION_KEY = 'next' as const
 
+const USERS_SECTION = 'users' as const
+const SELLER_ROLE = 'seller' as const
+
 export const dynamic = 'force-dynamic'
 export default async function UsersPage({
    searchParams,
 }: Readonly<{ searchParams?: Promise<UsersSearchParams> }>) {
+   /* In-page guard, not just the layout: layout+page render in parallel and
+      page data can stream behind a layout denial. */
+   const actor = await requireAdminPagePermission(USERS_SECTION)
    const params = (await searchParams) ?? {}
    const query = parseUsersQuery(params)
    /* One query for the list and one for its count. The old version ran two
       searches (customers, administrators), merged the rows in JavaScript, sorted
       the merge, and sliced the page out of it — which held the whole table in
       memory and made `take` a lie: it limited each half, not the page. */
-   const where = buildUsersWhere(query)
-   const listArgs = usersListArgs(query)
+   const baseWhere = buildUsersWhere(query)
+   /* A seller sees customers and their own staff, never site-level accounts
+      (owner/admin/seller) — except themselves. */
+   const sellerScoped =
+      actor.roles.includes(SELLER_ROLE) && !isPrimaryAdministrator(actor.roles)
+   const where = sellerScoped
+      ? {
+           AND: [
+              baseWhere,
+              {
+                 OR: [
+                    { id: actor.id },
+                    {
+                       roles: {
+                          none: { roleId: { in: [...SENSITIVE_ROLE_IDS] } },
+                       },
+                    },
+                 ],
+              },
+           ],
+        }
+      : baseWhere
+   const listArgs = { ...usersListArgs(query), where }
    const [
       t,
       commonT,

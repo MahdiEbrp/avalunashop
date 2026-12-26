@@ -2,17 +2,17 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
+import { ButtonBase } from '@/components/ui/button-base'
 import {
-   Select,
-   SelectContent,
-   SelectItem,
-   SelectTrigger,
-   SelectValue,
-} from '@/components/admin/ui/select'
-import { SYSTEM_ROLE_IDS } from '@/lib/permissions'
+   SYSTEM_ROLE_IDS,
+   canAssignRoles,
+   isSensitiveRole,
+} from '@/lib/permissions'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import { cn } from '@/lib/utils'
 import hardcodeMessages from '@/message/fa.json'
+import { LockIcon } from 'lucide-react'
 import {
    createTranslator as createRuntimeTranslator,
    useTranslations,
@@ -67,8 +67,10 @@ const runtimeT = createRuntimeTranslator({
 const ROLE_LABELS = {
    owner: 'role_owner',
    admin: 'role_admin',
+   seller: 'role_seller',
    sales: 'role_sales',
    catalog: 'role_catalog',
+   warehouse: 'role_warehouse',
    support: 'role_support',
 } as const
 
@@ -91,11 +93,13 @@ const EMPTY: FormState = {
    name: '',
    email: '',
    phone: '',
-   roleId: 'admin',
+   roleId: 'catalog',
    password: '',
 }
 
-export function InviteAdminForm() {
+export function InviteAdminForm({
+   actorRoleIds = [],
+}: Readonly<{ actorRoleIds?: string[] }>) {
    const t = useTranslations(MESSAGE_NAMESPACE.adminUsers)
    const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const router = useRouter()
@@ -315,29 +319,48 @@ export function InviteAdminForm() {
                ) : null}
             </div>
 
-            <label className="space-y-1 text-sm">
-               <span>{t('roleLabel')}</span>
-               <Select
-                  value={form.roleId}
-                  onValueChange={(value) => {
-                     set(ROLE_ID, value)
-                  }}
-               >
-                  <SelectTrigger
-                     aria-label={t('roleLabel')}
-                     className="w-full min-h-11 border-transparent bg-muted/60 shadow-none focus:bg-muted focus:ring-0 focus:ring-offset-0"
-                  >
-                     <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                     {SYSTEM_ROLE_IDS.map((roleId) => (
-                        <SelectItem key={roleId} value={roleId}>
-                           {t(roleLabelKey(roleId))}
-                        </SelectItem>
-                     ))}
-                  </SelectContent>
-               </Select>
-            </label>
+            <fieldset className="space-y-2 sm:col-span-2">
+               <legend className="text-sm">{t('roleLabel')}</legend>
+               {actorRoleIds.includes('seller') ? (
+                  <p className="rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground">
+                     {t('accessSellerHint')}
+                  </p>
+               ) : null}
+               <div className="grid gap-2 sm:grid-cols-2">
+                  {SYSTEM_ROLE_IDS.map((roleId) => {
+                     const locked = !canAssignRoles(actorRoleIds, [roleId])
+                     const selected = form.roleId === roleId
+                     return (
+                        <ButtonBase
+                           key={roleId}
+                           type="button"
+                           disabled={locked}
+                           aria-pressed={selected}
+                           onClick={() => {
+                              set(ROLE_ID, roleId)
+                           }}
+                           className={cn(
+                              'rounded-xl bg-muted/50 p-3 text-start transition-colors',
+                              selected && 'bg-accent',
+                              locked && 'cursor-not-allowed opacity-60'
+                           )}
+                        >
+                           <span className="flex items-center gap-1.5 text-sm font-medium">
+                              {t(roleLabelKey(roleId))}
+                              {locked && isSensitiveRole(roleId) ? (
+                                 <LockIcon className="size-3.5" aria-hidden />
+                              ) : null}
+                           </span>
+                           {locked && isSensitiveRole(roleId) ? (
+                              <span className="mt-0.5 block text-xs text-muted-foreground">
+                                 {t('accessSensitiveLocked')}
+                              </span>
+                           ) : null}
+                        </ButtonBase>
+                     )
+                  })}
+               </div>
+            </fieldset>
          </div>
 
          <p className="rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground">
