@@ -58,9 +58,25 @@ async function resumeResult(pathname: string, response: Response) {
    try {
       const data: unknown = await response.clone().json()
       if (!data || typeof data !== 'object') return null
-      const payload = data as { id?: unknown; paymentUrl?: unknown }
+      const payload = data as {
+         id?: unknown
+         number?: unknown
+         paymentMethodName?: unknown
+         paymentUrl?: unknown
+      }
       if (pathname === ORDER_ROUTE && typeof payload.id === 'string')
-         return { orderId: payload.id }
+         /* paymentMethodName/number ride along so a duplicate پرداخت در محل
+            submission can show its confirmation instead of being sent to a
+            gateway that will refuse the already-confirmed order. */
+         return {
+            orderId: payload.id,
+            ...(typeof payload.number === 'number'
+               ? { orderNumber: payload.number }
+               : {}),
+            ...(typeof payload.paymentMethodName === 'string'
+               ? { paymentMethodName: payload.paymentMethodName }
+               : {}),
+         }
       if (pathname === PAYMENT_ROUTE && typeof payload.paymentUrl === 'string')
          return { paymentUrl: payload.paymentUrl }
    } catch {

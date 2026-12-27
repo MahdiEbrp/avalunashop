@@ -49,6 +49,7 @@ const COL_ACTIONS = 'colActions' as const
 export interface OrderColumn {
    id: string
    isPaid: boolean
+   paymentMethodName?: string | null
    /** The `OrderStatusEnum` value — what the order is actually doing. */
    status: string
    payable: string
@@ -72,7 +73,14 @@ interface OrderTableProps {
    hasActiveFilters?: boolean
 }
 
-function PaymentCell({ isPaid }: Readonly<{ isPaid: boolean }>) {
+function PaymentCell({
+   isPaid,
+   paymentMethodName,
+}: Readonly<{ isPaid: boolean; paymentMethodName?: string | null }>) {
+   /* پرداخت در محل names itself; gateway orders read paid/pending. */
+   let label = ordersT(STATUS_PENDING)
+   if (paymentMethodName) label = paymentMethodName
+   else if (isPaid) label = ordersT(STATUS_PAID)
    return (
       <span
          className={cn(
@@ -82,17 +90,13 @@ function PaymentCell({ isPaid }: Readonly<{ isPaid: boolean }>) {
                : 'bg-warning-soft text-warning-foreground'
          )}
       >
-         {isPaid ? (
-            <>
-               <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
-               <span className="text-2xs">{ordersT(STATUS_PAID)}</span>
-            </>
-         ) : (
-            <>
-               <XIcon className="h-3.5 w-3.5" aria-hidden="true" />
-               <span className="text-2xs">{ordersT(STATUS_PENDING)}</span>
-            </>
-         )}
+         {isPaid && !paymentMethodName ? (
+            <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
+         ) : null}
+         {!isPaid && !paymentMethodName ? (
+            <XIcon className="h-3.5 w-3.5" aria-hidden="true" />
+         ) : null}
+         <span className="text-2xs">{label}</span>
       </span>
    )
 }
@@ -247,7 +251,10 @@ export function OrderTable({
                            {item.payable}
                         </td>
                         <td className="px-3 py-2">
-                           <PaymentCell isPaid={item.isPaid} />
+                           <PaymentCell
+                              isPaid={item.isPaid}
+                              paymentMethodName={item.paymentMethodName}
+                           />
                         </td>
                         <td className="px-3 py-2">
                            <StatusCell status={item.status} />
@@ -282,7 +289,10 @@ export function OrderTable({
                            {item.payable}
                         </span>
                         <div className="flex flex-wrap items-center gap-1.5">
-                           <PaymentCell isPaid={item.isPaid} />
+                           <PaymentCell
+                              isPaid={item.isPaid}
+                              paymentMethodName={item.paymentMethodName}
+                           />
                            <StatusCell status={item.status} />
                         </div>
                      </div>

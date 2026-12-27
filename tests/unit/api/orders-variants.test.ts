@@ -73,6 +73,9 @@ const stubHappyPath = (cart: unknown) => {
       taxEnabled: false,
       taxRate: 0,
    })
+   prismaMock.paymentProvider.findMany.mockResolvedValue([
+      { code: 'tabapay', mode: 'Live' },
+   ])
    prismaMock.order.create.mockResolvedValue({ id: 'o1', number: 42 })
 }
 

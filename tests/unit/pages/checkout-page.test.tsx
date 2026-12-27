@@ -353,8 +353,9 @@ describe('checkout — address selection', () => {
             })
          )
       })
-      /* The saved address is appended and becomes the selection. */
-      await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
+      /* The saved address is appended and becomes the selection (the first
+         radio; the payment-method radio follows it). */
+      await waitFor(() => expect(screen.getAllByRole('radio')[0]).toBeChecked())
       await waitFor(() =>
          expect(
             screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
@@ -577,6 +578,127 @@ describe('checkout — submitting the order', () => {
       })
       expect(screen.queryByText('پرداخت تأیید شد')).not.toBeInTheDocument()
       expect(dispatchCart).not.toHaveBeenCalled()
+   })
+
+   it('offers پرداخت در محل selected when no gateway is active and places the order without a gateway redirect', async () => {
+      const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
+         if (url === '/api/orders')
+            return Promise.resolve(
+               jsonResponse(
+                  {
+                     id: 'o1',
+                     number: 42,
+                     status: 'Processing',
+                     paymentMethodName: 'پرداخت در محل',
+                  },
+                  201
+               )
+            )
+         if (url === '/api/store-settings')
+            return Promise.resolve(
+               jsonResponse({
+                  taxEnabled: false,
+                  taxRate: 0,
+                  taxLabel: 'مالیات',
+                  paymentMethod: {
+                     kind: 'cod',
+                     id: 'default-cod',
+                     title: 'پرداخت در محل',
+                     description: 'مبلغ سفارش هنگام تحویل پرداخت می‌شود.',
+                  },
+               })
+            )
+         if (url.startsWith('/api/shipping-methods'))
+            return Promise.resolve(jsonResponse([shippingMethod]))
+         return Promise.resolve(jsonResponse([address]))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+
+      render(<CheckoutPage />)
+
+      expect(
+         await screen.findByRole('radio', { name: /پرداخت در محل/ })
+      ).toBeChecked()
+      expect(
+         screen.getByText('مبلغ سفارش هنگام تحویل پرداخت می‌شود.')
+      ).toBeInTheDocument()
+      const submit = screen.getByRole('button', { name: 'ثبت سفارش' })
+      await waitFor(() => expect(submit).toBeEnabled())
+      await user().click(submit)
+
+      expect(await screen.findByText('سفارش شما ثبت شد')).toBeInTheDocument()
+      expect(screen.getByText(/با پرداخت در محل ثبت شد/)).toBeInTheDocument()
+      expect(fetchMock).toHaveBeenCalledWith(
+         '/api/orders',
+         expect.objectContaining({
+            body: expect.stringContaining('"paymentMethodId":"default-cod"'),
+         })
+      )
+      expect(
+         fetchMock.mock.calls.some(([url]) => url === '/api/payments/tabapay')
+      ).toBe(false)
+      expect(redirectToPayment).not.toHaveBeenCalled()
+      expect(dispatchCart).toHaveBeenCalledWith({ items: [] })
+   })
+
+   it('shows no payment method and blocks ordering when COD is off and no gateway is active', async () => {
+      stubFetch((url) => {
+         if (url === '/api/store-settings')
+            return Promise.resolve(
+               jsonResponse({
+                  taxEnabled: false,
+                  taxRate: 0,
+                  taxLabel: 'مالیات',
+                  paymentMethod: {
+                     kind: 'none',
+                     id: null,
+                     title: null,
+                     description: null,
+                  },
+               })
+            )
+         if (url.startsWith('/api/shipping-methods'))
+            return Promise.resolve(jsonResponse([shippingMethod]))
+         return Promise.resolve(jsonResponse([address]))
+      })
+
+      render(<CheckoutPage />)
+
+      expect(
+         await screen.findByText(/روش پرداختی فعال نیست/)
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      ).toBeDisabled()
+   })
+
+   it('shows the online gateway as the payment method while one is active', async () => {
+      stubFetch((url) => {
+         if (url === '/api/store-settings')
+            return Promise.resolve(
+               jsonResponse({
+                  taxEnabled: false,
+                  taxRate: 0,
+                  taxLabel: 'مالیات',
+                  paymentMethod: {
+                     kind: 'gateway',
+                     id: null,
+                     title: null,
+                     description: null,
+                  },
+               })
+            )
+         if (url.startsWith('/api/shipping-methods'))
+            return Promise.resolve(jsonResponse([shippingMethod]))
+         return Promise.resolve(jsonResponse([address]))
+      })
+
+      render(<CheckoutPage />)
+
+      expect(
+         await screen.findByRole('radio', { name: /پرداخت آنلاین/ })
+      ).toBeChecked()
+      expect(screen.queryByText('پرداخت در محل')).not.toBeInTheDocument()
    })
 
    it('explains a stock conflict in plain Persian', async () => {
@@ -2165,8 +2287,9 @@ describe('checkout — shipping edge cases', () => {
       expect(
          screen.queryAllByRole('radio', { name: /ناقص|no-flag/ })
       ).toHaveLength(0)
-      /* One address plus one shipping method: the junk entries are gone. */
-      expect(screen.getAllByRole('radio')).toHaveLength(2)
+      /* One address, one shipping method and the payment method: the junk
+         entries are gone. */
+      expect(screen.getAllByRole('radio')).toHaveLength(3)
    })
 
    it('keeps the chosen method when the address changes but the quote is still valid', async () => {

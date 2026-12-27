@@ -604,6 +604,11 @@ describe('POST /api/orders', () => {
       })
       prismaMock.cart.findUnique.mockResolvedValue(cart)
       prismaMock.product.updateMany.mockResolvedValue({ count: 1 })
+      /* An active gateway: these fixtures are gateway checkouts, so the
+         پرداخت در محل default stays suppressed and orders pend payment. */
+      prismaMock.paymentProvider.findMany.mockResolvedValue([
+         { code: 'tabapay', mode: 'Live' },
+      ])
       prismaMock.order.create.mockResolvedValue({ id: 'o1', number: 42 })
    }
 

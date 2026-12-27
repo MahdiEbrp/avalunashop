@@ -24,6 +24,7 @@ import {
    type OrderStatus,
    getNextOrderStatuses,
 } from '@/lib/order-status'
+import { isCodOrder } from '@/lib/payment-methods'
 import {
    FETCH_CACHE_NO_STORE,
    MESSAGE_NAMESPACE,
@@ -66,9 +67,12 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
    const [loading, setLoading] = useState(false)
 
    const currentStatus: OrderStatus = initialData?.status ?? PENDING_PAYMENT
-   const nextStatuses = initialData?.isPaid
-      ? getNextOrderStatuses(currentStatus)
-      : []
+   /* پرداخت در محل orders are confirmed unpaid; fulfilment still advances
+      and delivery is when the cash (and isPaid) lands. */
+   const nextStatuses =
+      initialData?.isPaid || isCodOrder(initialData ?? {})
+         ? getNextOrderStatuses(currentStatus)
+         : []
 
    const form = useForm<OrderFormValues>({
       resolver: zodResolver(formSchema),
@@ -121,6 +125,19 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
             }}
             className="block w-full space-y-2"
          >
+            {initialData?.paymentMethodName && (
+               <div className="space-y-1 text-sm">
+                  <p>
+                     <span className="font-semibold">
+                        {t('paymentMethodLabel')}:{' '}
+                     </span>
+                     {initialData.paymentMethodName}
+                  </p>
+                  <p className="text-muted-foreground">
+                     {t('paymentMethodCodNote')}
+                  </p>
+               </div>
+            )}
             <FormField
                control={form.control}
                name="status"

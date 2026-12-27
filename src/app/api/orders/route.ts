@@ -2,6 +2,11 @@ import type { Prisma } from '@/generated/prisma/client'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { carrierCityCode } from '@/lib/carrier-city-code'
 import { resolveLocation } from '@/lib/geography'
+import {
+   DEFAULT_COD_PAYMENT_ID,
+   DEFAULT_COD_PAYMENT_TITLE,
+} from '@/lib/payment-methods'
+import { readDefaultCodState } from '@/lib/payments/default-cod'
 import prisma from '@/lib/prisma'
 import { resolveShippingCarrierProvider } from '@/lib/providers/shipping-carrier'
 import {
@@ -39,6 +44,9 @@ const SHIPPING_METHOD_REQUIRED_2 = 'SHIPPING_METHOD_REQUIRED' as const
 const SHIPPING_METHOD_UNAVAILABLE_2 = 'SHIPPING_METHOD_UNAVAILABLE' as const
 const SHIPPING_NOT_AVAILABLE_FOR_CITY_2 =
    'SHIPPING_NOT_AVAILABLE_FOR_CITY' as const
+const PAYMENT_METHOD_UNAVAILABLE_2 = 'PAYMENT_METHOD_UNAVAILABLE' as const
+const NO_PAYMENT_METHOD_AVAILABLE_2 = 'NO_PAYMENT_METHOD_AVAILABLE' as const
+const PROCESSING = 'Processing' as const
 const X_USER_ID = 'X-USER-ID' as const
 const UNAUTHORIZED = 'Unauthorized' as const
 const SORT_DESCENDING = 'desc' as const
@@ -73,6 +81,7 @@ interface OrderBody {
    addressId?: unknown
    discountCode?: unknown
    shippingMethodId?: unknown
+   paymentMethodId?: unknown
    idempotencyKey?: unknown
 }
 
@@ -208,6 +217,22 @@ const orderErrorResponses = new Map<string, () => NextResponse>([
       () =>
          NextResponse.json(
             { message: SHIPPING_NOT_AVAILABLE_FOR_CITY_2 },
+            { status: 409 }
+         ),
+   ],
+   [
+      'PAYMENT_METHOD_UNAVAILABLE',
+      () =>
+         NextResponse.json(
+            { message: PAYMENT_METHOD_UNAVAILABLE_2 },
+            { status: 409 }
+         ),
+   ],
+   [
+      'NO_PAYMENT_METHOD_AVAILABLE',
+      () =>
+         NextResponse.json(
+            { message: NO_PAYMENT_METHOD_AVAILABLE_2 },
             { status: 409 }
          ),
    ],
@@ -570,6 +595,63 @@ async function resolveShipping(
    return { shippingMethod, shippingAmount: quote.amount }
 }
 
+interface ResolvedPayment {
+   /** True for پرداخت در محل: confirmed now, paid on delivery. */
+   cod: boolean
+}
+
+/**
+ * Which payment method this order uses, decided inside the transaction so a
+ * gateway activated (or the COD default disabled) mid-checkout cannot be
+ * raced. Mirrors the پس‌کرایه shipping default: پرداخت در محل is offered
+ * only while no usable gateway is active and the admin has not disabled
+ * it; an explicit COD choice is rejected the moment a gateway exists, and
+ * with neither available the order is rejected instead of sitting in
+ * «در انتظار پرداخت» with nowhere to pay.
+ */
+async function resolvePayment(
+   tx: Tx,
+   paymentMethodId: string | null
+): Promise<ResolvedPayment> {
+   if (paymentMethodId !== null && paymentMethodId !== DEFAULT_COD_PAYMENT_ID)
+      throw new Error(PAYMENT_METHOD_UNAVAILABLE_2)
+   const cod = await readDefaultCodState(tx)
+   if (paymentMethodId === DEFAULT_COD_PAYMENT_ID) {
+      if (cod.offer.kind !== 'cod')
+         throw new Error(PAYMENT_METHOD_UNAVAILABLE_2)
+      return { cod: true }
+   }
+   if (cod.offer.kind === 'gateway') return { cod: false }
+   if (cod.offer.kind === 'cod') return { cod: true }
+   throw new Error(NO_PAYMENT_METHOD_AVAILABLE_2)
+}
+
+/**
+ * A COD order is final the moment it is placed, so the bought lines leave
+ * the cart in the same transaction — unlike a gateway order, whose cart is
+ * kept until payment is verified. Decrement rather than delete, exactly as
+ * `completePendingOrder` does, so units added after checkout started stay.
+ */
+async function clearBoughtCartLines(tx: Tx, userId: string, items: CartLine[]) {
+   for (const item of items) {
+      const cartLine = await tx.cartItem.findFirst({
+         where: {
+            cartId: userId,
+            productId: item.productId,
+            variantId: item.variantId ?? null,
+         },
+         select: { id: true, count: true },
+      })
+      if (!cartLine) continue
+      await (cartLine.count > item.count
+         ? tx.cartItem.update({
+              where: { id: cartLine.id },
+              data: { count: { decrement: item.count } },
+           })
+         : tx.cartItem.delete({ where: { id: cartLine.id } }))
+   }
+}
+
 interface OrderInput {
    userId: string
    idempotencyKey: string
@@ -578,6 +660,7 @@ interface OrderInput {
    city: string
    discountCode: string
    shippingMethodId: string | null
+   paymentMethodId: string | null
    items: CartLine[]
    now: Date
 }
@@ -630,6 +713,8 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
          coupon,
       })
 
+   const payment = await resolvePayment(tx, input.paymentMethodId)
+
    const store = await tx.storeSetting.findUnique({
       where: { id: DEFAULT },
       select: { taxEnabled: true, taxRate: true },
@@ -644,12 +729,16 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
       shippingAmount
    )
 
-   return tx.order.create({
+   const order = await tx.order.create({
       data: {
          userId: input.userId,
          idempotencyKey: input.idempotencyKey,
          requestHash: input.requestHash,
-         status: PENDING_PAYMENT,
+         /* COD is confirmed at placement and paid on delivery: Processing
+            (never PendingPayment, so the reconciliation sweep cannot
+            release it) with isPaid left false until delivery. */
+         status: payment.cod ? PROCESSING : PENDING_PAYMENT,
+         paymentMethodName: payment.cod ? DEFAULT_COD_PAYMENT_TITLE : null,
          total: costs.total,
          tax: costs.tax,
          taxRateSnapshot: costs.taxRateSnapshot,
@@ -677,6 +766,8 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
          },
       },
    })
+   if (payment.cod) await clearBoughtCartLines(tx, input.userId, input.items)
+   return order
 }
 
 interface CheckoutRequest {
@@ -684,6 +775,7 @@ interface CheckoutRequest {
    city: string
    discountCode: string
    shippingMethodId: string | null
+   paymentMethodId: string | null
    items: CartLine[]
 }
 
@@ -768,6 +860,8 @@ async function loadCheckoutRequest(
          typeof body.shippingMethodId === 'string'
             ? body.shippingMethodId
             : null,
+      paymentMethodId:
+         typeof body.paymentMethodId === 'string' ? body.paymentMethodId : null,
       items,
    }
 }
@@ -805,11 +899,15 @@ function parseIdempotencyKey(body: OrderBody): string | null {
  */
 function checkoutRequestHash(body: OrderBody): string | null {
    if (typeof body.addressId !== 'string' || !body.addressId) return null
-   const canonical = [
+   const canonical: unknown[] = [
       body.addressId,
       typeof body.discountCode === 'string' ? body.discountCode.trim() : '',
       typeof body.shippingMethodId === 'string' ? body.shippingMethodId : null,
    ]
+   /* Appended only when sent, so a retry of a pre-COD checkout keeps the
+      fingerprint its order was stored with. */
+   if (typeof body.paymentMethodId === 'string')
+      canonical.push(body.paymentMethodId)
    return createHash(SHA256).update(JSON.stringify(canonical)).digest(HEX)
 }
 
@@ -881,7 +979,8 @@ async function POSTImpl(req: Request) {
          })
       )
 
-      // Keep the cart until payment is verified by Tabapay.
+      /* Gateway orders keep the cart until payment is verified; a COD
+         order already cleared its bought lines in the transaction. */
       return NextResponse.json(order, { status: 201 })
    } catch (error) {
       // A concurrent request may win the unique-key race after both requests

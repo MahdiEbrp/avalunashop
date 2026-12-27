@@ -1,3 +1,4 @@
+import { readDefaultCodState } from '@/lib/payments/default-cod'
 import prisma from '@/lib/prisma'
 import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import messages from '@/message/fa.json'
@@ -21,15 +22,21 @@ const apiT = createTranslator({
 
 export async function GET() {
    try {
-      const settings = await prisma.storeSetting.findUnique({
-         where: { id: DEFAULT_VARIANT },
-         select: {
-            taxEnabled: true,
-            taxRate: true,
-            taxLabel: true,
-            currency: true,
-         },
-      })
+      const [settings, cod] = await Promise.all([
+         prisma.storeSetting.findUnique({
+            where: { id: DEFAULT_VARIANT },
+            select: {
+               taxEnabled: true,
+               taxRate: true,
+               taxLabel: true,
+               currency: true,
+            },
+         }),
+         /* Which payment method checkout may offer: پرداخت در محل while no
+            gateway is active (unless the admin disabled it), the gateway
+            flow once one is, or nothing at all. */
+         readDefaultCodState(prisma),
+      ])
 
       return NextResponse.json(
          {
@@ -37,6 +44,7 @@ export async function GET() {
             taxRate: settings?.taxRate ?? DEFAULT_TAX_RATE,
             taxLabel: settings?.taxLabel ?? apiT(CONTRACT_DEFAULTTAXLABEL),
             currency: settings?.currency ?? CONTRACT_IRT,
+            paymentMethod: cod.offer,
          },
          {
             headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
