@@ -32,6 +32,7 @@ import {
    absoluteUrl,
    resolveSiteUrl,
    safeNextPath,
+   safeStorefrontNextPath,
 } from '@/lib/site-url'
 
 import { noop } from '../support/noop'
@@ -163,6 +164,25 @@ describe('safeNextPath', () => {
          separator, which leaves the site. */
       expect(safeNextPath(String.raw`\/evil.example`)).toBe('/')
       expect(safeNextPath(String.raw`/\evil.example`)).toBe('/')
+   })
+})
+
+describe('safeStorefrontNextPath', () => {
+   it('keeps checkout and other storefront return paths', () => {
+      expect(safeStorefrontNextPath('/checkout')).toBe('/checkout')
+      expect(safeStorefrontNextPath('/profile/orders?page=2')).toBe(
+         '/profile/orders?page=2'
+      )
+   })
+
+   it.each([
+      '/login',
+      '/login?next=/checkout',
+      '/admin',
+      '/admin/login',
+      '/admin/orders',
+   ])('rejects the non-customer destination %s', (input) => {
+      expect(safeStorefrontNextPath(input, '/profile')).toBe('/profile')
    })
 })
 

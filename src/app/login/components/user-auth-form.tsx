@@ -10,7 +10,7 @@ import {
    FETCH_CACHE_NO_STORE,
    MESSAGE_NAMESPACE,
 } from '@/lib/runtime-contracts'
-import { safeNextPath } from '@/lib/site-url'
+import { safeStorefrontNextPath } from '@/lib/site-url'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn, isVariableValid } from '@/lib/utils'
 import { isEmailValid, isIranianPhoneNumberValid } from '@/lib/validators'
@@ -107,7 +107,7 @@ export function UserAuthForm({
       }
       // Allowlist navigation state; never copy contact details or OTP params.
       const query = new URLSearchParams({ method: nextMethod })
-      const safeNext = safeNextPath(next, EMPTY_NEXT_PATH)
+      const safeNext = safeStorefrontNextPath(next, EMPTY_NEXT_PATH)
       if (safeNext) query.set(NEXT, safeNext)
       const formatPathnameQueryToStringLine106 = () => {
          const formatted = `${pathname}?${query.toString()}` as const
@@ -459,7 +459,7 @@ function VerifyComponents({
             writeLocalCart({ items: [] })
             /* Return the shopper to where they were sent from (the cart sends
                them here with `next=/checkout`), never to an off-site URL. */
-            const next = safeNextPath(nextParam)
+            const next = safeStorefrontNextPath(nextParam)
             const target = new URL(next, globalThis.location.origin).toString()
             // Assigning an identical URL with a fragment is only a same-document
             // navigation; reload so the authenticated profile/cart actually load.

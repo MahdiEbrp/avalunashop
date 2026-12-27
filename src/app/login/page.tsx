@@ -3,7 +3,7 @@ import { ThemePicker } from '@/components/ui/theme-picker'
 import config from '@/config/site'
 import { getUnifiedSessionIdentity } from '@/lib/auth-identity'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
-import { safeNextPath } from '@/lib/site-url'
+import { safeStorefrontNextPath } from '@/lib/site-url'
 import messages from '@/message/fa.json'
 import { Metadata } from 'next'
 import { createTranslator } from 'next-intl'
@@ -20,6 +20,7 @@ const CONTRACT_METATITLE = 'metaTitle' as const
 const CONTRACT_METADESCRIPTION = 'metaDescription' as const
 const PROFILE_PATH = '/profile'
 const ADMIN_PATH = '/admin'
+const INVALID_NEXT_PATH = ''
 
 const authMetaT = createTranslator({
    locale: PERSIAN_LANGUAGE,
@@ -39,19 +40,26 @@ export default async function AuthenticationPage({
 }>) {
    const t = await getTranslations(MESSAGE_NAMESPACE.auth)
 
-   /* Already signed in on either door: this form is not for you. A
-      customer goes to their safe return path (or profile); an admin-only
-      session goes to the panel instead of being asked to log in again. */
+   /* Already signed in on either door: this form is usually not for you.
+      A customer goes to their safe return path (or profile). An admin-only
+      session also goes to the panel — unless the visit carries an explicit
+      safe storefront return path, as checkout's «ورود» does
+      (`/login?next=/checkout`): that shopper still needs customer
+      credentials, so the form stays, with a panel note/link, and the OTP
+      flow returns to `next` afterwards. Unsafe, absent, login-loop and
+      panel return paths keep the old panel redirect. */
    const identity = await getUnifiedSessionIdentity(await cookies()).catch(
       () => null
    )
    const params = searchParams ? await searchParams : {}
-   const nextPath = safeNextPath(
+   const explicitNextPath = safeStorefrontNextPath(
       Array.isArray(params.next) ? params.next[0] : params.next,
-      PROFILE_PATH
+      INVALID_NEXT_PATH
    )
+   const allowAdminCustomerSignIn = explicitNextPath !== INVALID_NEXT_PATH
+   const nextPath = explicitNextPath || PROFILE_PATH
    if (identity?.customer) redirect(nextPath)
-   if (identity?.admin) redirect(ADMIN_PATH)
+   if (identity?.admin && !allowAdminCustomerSignIn) redirect(ADMIN_PATH)
 
    return (
       <div className="container relative h-screen flex-col items-center justify-center md:grid lg:max-w-none lg:grid-cols-2 lg:px-0">
@@ -89,7 +97,12 @@ export default async function AuthenticationPage({
                      {t('subheading')}
                   </p>
                </div>
-               <AlreadySignedInRedirect mode="storefront" nextPath={nextPath} />
+               <AlreadySignedInRedirect
+                  mode="storefront"
+                  nextPath={nextPath}
+                  allowAdminCustomerSignIn={allowAdminCustomerSignIn}
+                  adminSignedIn={Boolean(identity?.admin)}
+               />
                <UserAuthForm />
                <ThemePicker className="mx-auto max-w-64 px-0 pb-0" />
                <p className="px-8 text-center text-sm text-muted-foreground">
