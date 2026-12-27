@@ -142,3 +142,80 @@ describe('brand image step and review', () => {
       ).toBeInTheDocument()
    })
 })
+
+describe('wizard never auto-saves', () => {
+   const renderWizard = () => {
+      const onSubmit = vi.fn((event: React.SyntheticEvent) => {
+         event.preventDefault()
+      })
+      render(
+         <form onSubmit={onSubmit}>
+            <AdminWizard
+               submitLabel="ذخیره نهایی"
+               steps={[
+                  {
+                     id: 'a',
+                     label: 'تصویر',
+                     content: <input aria-label="فیلد" />,
+                  },
+                  {
+                     id: 'b',
+                     label: 'بازبینی و ذخیره',
+                     content: <input aria-label="فیلد بازبینی" />,
+                  },
+               ]}
+            />
+         </form>
+      )
+      return onSubmit
+   }
+
+   it('continue to review does not submit; only save button does', async () => {
+      const onSubmit = renderWizard()
+      const continueButton = screen.getByRole('button', { name: /ادامه/ })
+      expect(continueButton).toHaveAttribute('type', 'button')
+      await user().click(continueButton)
+      const save = await screen.findByRole('button', {
+         name: 'ذخیره نهایی',
+      })
+      expect(save).toHaveAttribute('type', 'submit')
+      /* The morphing-node bug: submit must be a different DOM node. */
+      expect(save).not.toBe(continueButton)
+      expect(onSubmit).not.toHaveBeenCalled()
+      await user().click(save)
+      expect(onSubmit).toHaveBeenCalledTimes(1)
+   })
+
+   it('Enter on the review step does not submit', async () => {
+      const onSubmit = renderWizard()
+      await user().click(screen.getByRole('button', { name: /ادامه/ }))
+      await user().type(
+         await screen.findByLabelText('فیلد بازبینی'),
+         'متن{enter}'
+      )
+      expect(onSubmit).not.toHaveBeenCalled()
+   })
+})
+
+describe('wizard fits small screens', () => {
+   it('shell and stepper carry overflow guards', () => {
+      const { container } = render(
+         <AdminWizard
+            submitLabel="ذخیره"
+            steps={[
+               { id: 'a', label: 'گام یک', content: <p>الف</p> },
+               { id: 'b', label: 'بازبینی', content: <p>ب</p> },
+            ]}
+         />
+      )
+      const shell = container.firstElementChild
+      expect(shell?.className).toContain('max-w-full')
+      expect(shell?.className).toContain('overflow-x-clip')
+      expect(shell?.className).toContain('min-w-0')
+      const nav = container.querySelector('nav')
+      expect(nav?.className).toContain('max-w-')
+      expect(container.querySelector('ol')?.className).toContain(
+         'overflow-x-auto'
+      )
+   })
+})

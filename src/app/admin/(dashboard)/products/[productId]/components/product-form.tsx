@@ -1,5 +1,9 @@
 'use client'
 
+/* Enter-to-advance is a keyboard shortcut on the fields inside the
+   wizard form, not an interactive element of its own. */
+/* eslint-disable jsx-a11y/no-noninteractive-element-interactions -- Enter shortcut for inner fields */
+
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { ProductPreviewCard } from '@/components/admin/shared/product-preview-card'
@@ -704,6 +708,20 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                         void handleNext()
                      }
                   }}
+                  onKeyDown={(event) => {
+                     /* Enter advances early steps, never submits: only
+                        the final save/publish button does. */
+                     const target = event.target as HTMLElement
+                     if (
+                        event.key === 'Enter' &&
+                        target.tagName === 'INPUT' &&
+                        (target as HTMLInputElement).type !== 'checkbox' &&
+                        (target as HTMLInputElement).type !== 'radio'
+                     ) {
+                        event.preventDefault()
+                        if (!isLastStep) void handleNext()
+                     }
+                  }}
                   className="mt-4 grid grid-cols-1 items-start gap-6 px-4 sm:px-6 lg:grid-cols-(--grid-wizard) lg:px-8"
                >
                   <div className="flex min-w-0 flex-col gap-5">
@@ -785,6 +803,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                                  {t('saveDraft')}
                               </Button>
                               <Button
+                                 key="wizard-submit"
                                  type="submit"
                                  loading={loading}
                                  loadingLabel={commonT(SAVING)}
@@ -800,9 +819,14 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                               accessible name, which a screen reader would
                               then see twice. */
                            <Button
-                              type="submit"
+                              key="wizard-continue"
+                              type="button"
                               loading={loading}
                               loadingLabel={commonT(SAVING)}
+                              onClick={(event) => {
+                                 event.preventDefault()
+                                 void handleNext()
+                              }}
                            >
                               {t('wizardNextTo', {
                                  label: t(
@@ -826,3 +850,4 @@ export const ProductForm: React.FC<ProductFormProps> = ({
       </>
    )
 }
+/* eslint-enable jsx-a11y/no-noninteractive-element-interactions -- Enter shortcut for inner fields */

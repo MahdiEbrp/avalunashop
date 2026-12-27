@@ -94,7 +94,7 @@ export function WizardStepper({
       >
          <ol
             ref={listRef}
-            className="scrollbar-none flex items-center gap-1 overflow-x-auto"
+            className="scrollbar-none flex max-w-full items-center gap-1 overflow-x-auto"
          >
             {steps.map((step, index) => {
                const state = stateOf(index, current, errors[step.id] === true)

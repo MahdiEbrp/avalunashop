@@ -102,15 +102,11 @@ export function AdminWizard({
          not an interactive element of its own. */
       // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- keyboard shortcut for inner fields, not an interactive element
       <div
-         className={cn('grid min-w-0 gap-5', className)}
+         className={cn('grid w-full max-w-full min-w-0 gap-5 overflow-x-clip', className)}
          onKeyDown={(event) => {
             /* Enter inside a field would submit the whole form from an
                early step, skipping the review; treat it as «ادامه». */
-            if (
-               event.key !== 'Enter' ||
-               current >= last ||
-               event.defaultPrevented
-            ) {
+            if (event.key !== 'Enter' || event.defaultPrevented) {
                return
             }
             const target = event.target as HTMLElement
@@ -119,8 +115,10 @@ export function AdminWizard({
                (target as HTMLInputElement).type !== 'checkbox' &&
                (target as HTMLInputElement).type !== 'radio'
             ) {
+               /* Only the final save button submits: Enter advances on
+                  early steps and does nothing on the review step. */
                event.preventDefault()
-               void advance()
+               if (current < last) void advance()
             }
          }}
       >
@@ -150,17 +148,19 @@ export function AdminWizard({
          ) : null}
          <section
             aria-label={steps[current].label}
-            className="min-w-0 rounded-2xl bg-card p-4 shadow-sm sm:p-6"
+            className="w-full max-w-full min-w-0 overflow-x-clip rounded-2xl bg-card p-4 shadow-sm sm:p-6 [&_dl]:min-w-0 [&_table]:max-w-full"
          >
             {steps[current].content}
          </section>
-         <div className="flex flex-wrap items-center gap-3">
+         <div className="flex max-w-full flex-wrap items-center gap-3">
             {current > 0 ? (
                <Button
+                  key="wizard-back"
                   type="button"
                   variant="outline"
                   disabled={loading}
-                  onClick={() => {
+                  onClick={(event) => {
+                     event.preventDefault()
                      goto(current - 1)
                   }}
                >
@@ -168,13 +168,19 @@ export function AdminWizard({
                   {t('back')}
                </Button>
             ) : null}
-            <div className="ms-auto flex flex-wrap items-center gap-3">
+            <div className="ms-auto flex max-w-full flex-wrap items-center gap-3">
                {current === last ? footerExtra : null}
                {current < last ? (
+                  /* Distinct key from the submit button: without it React
+                     reuses this DOM node, flips type to submit during the
+                     click, and the browser submits the form (auto-save
+                     past the review step). */
                   <Button
+                     key="wizard-continue"
                      type="button"
                      disabled={loading}
-                     onClick={() => {
+                     onClick={(event) => {
+                        event.preventDefault()
                         void advance()
                      }}
                   >
@@ -182,7 +188,11 @@ export function AdminWizard({
                      <ArrowLeft className="size-4" aria-hidden />
                   </Button>
                ) : (
-                  <Button type="submit" disabled={loading || submitDisabled}>
+                  <Button
+                     key="wizard-submit"
+                     type="submit"
+                     disabled={loading || submitDisabled}
+                  >
                      {submitLabel}
                   </Button>
                )}

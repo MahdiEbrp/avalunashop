@@ -221,7 +221,7 @@ export function InviteAdminForm({
                   {t('recoveryCodesHint')}
                </p>
             </div>
-            <ul className="grid grid-cols-2 gap-2 font-mono text-sm" dir="ltr">
+            <ul className="grid grid-cols-1 gap-2 font-mono text-sm break-all min-[420px]:grid-cols-2" dir="ltr">
                {recoveryCodes.map((code) => (
                   <li
                      key={code}
