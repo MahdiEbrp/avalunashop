@@ -186,11 +186,13 @@ export function ProductCard({
    product,
    className,
    eager = false,
+   onWishlistChange,
 }: Readonly<{
    product: ProductSummary
    className?: string
    /** Above-the-fold images skip lazy loading. */
    eager?: boolean
+   onWishlistChange?: (active: boolean) => void
 }>) {
    const breakdown = getPriceBreakdown(product.price, product.discount)
    const image = product.images[0] ?? null
@@ -260,6 +262,7 @@ export function ProductCard({
             <WishlistHeart
                productId={product.id}
                productTitle={product.title}
+               onWishlistChange={onWishlistChange}
             />
          </div>
 

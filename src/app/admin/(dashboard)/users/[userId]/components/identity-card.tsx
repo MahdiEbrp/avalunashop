@@ -32,6 +32,10 @@ export function IdentityCard({
 }>) {
    const rows: { label: string; value: React.ReactNode }[] = [
       {
+         label: t('identityUsername'),
+         value: <span dir="ltr">{user.username || EMPTY_VALUE_MARKER}</span>,
+      },
+      {
          label: t('identityEmail'),
          value: (
             <div className="flex flex-wrap items-center gap-2">

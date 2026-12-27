@@ -127,6 +127,7 @@ export default async function UsersPage({
       name: user.name,
       email: user.email,
       phone: user.phone,
+      username: user.username,
       createdAt: user.createdAt,
       /* `roles` decides whether the account is an administrator, not
          `isCustomer`: an administrator may carry both labels (D4), and the

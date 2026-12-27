@@ -12,13 +12,14 @@
  * the reader.
  */
 import UserPage from '@/app/admin/(dashboard)/users/[userId]/page'
-
 import { render as rtlRender, screen } from '@testing-library/react'
 
 import { prismaMock, resetPrismaMock } from '../support/db'
 import { setHeaders } from '../support/headers'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 vi.mock('next/cache', () => import('../support/cache'))
 vi.mock('next/headers', () => import('../support/headers'))
 vi.mock('next/navigation', async (importOriginal) => {
@@ -63,15 +64,33 @@ const renderPage = async (query: Record<string, string> = {}) =>
       })
    )
 
+/* The in-page guard reads the actor through the same findUnique; answer
+   that lookup as the owner and every other as the target user. */
+function mockTargetUser(value: unknown) {
+   prismaMock.user.findUnique.mockImplementation(
+      (args: { where: { id: string } }) =>
+         Promise.resolve(
+            args.where.id === 'owner-1'
+               ? {
+                    id: 'owner-1',
+                    isActive: true,
+                    isBanned: false,
+                    roles: [{ roleId: 'owner' }],
+                 }
+               : value
+         )
+   )
+}
+
 beforeEach(() => {
    resetPrismaMock()
-   setHeaders({ 'x-user-id': 'owner-1' })
+   setHeaders({ 'x-user-id': 'owner-1', 'x-user-role': 'admin' })
    prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'owner' }])
 })
 
 describe('the access tab', () => {
    it('lists the account’s roles in the header', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(
+      mockTargetUser(
          user({ roles: [role('admin', 'adminUsers.role_admin', 80)] })
       )
 
@@ -86,9 +105,7 @@ describe('the access tab', () => {
    it('gives the panel the account’s roles and the viewer’s', async () => {
       /* The ceiling comes from the viewer; handing it the *target's* roles would
          let an admin edit themselves. */
-      prismaMock.user.findUnique.mockResolvedValue(
-         user({ roles: [role('support', 'role_support', 40)] })
-      )
+      mockTargetUser(user({ roles: [role('support', 'role_support', 40)] }))
 
       await renderPage({ tab: 'access' })
 
@@ -96,32 +113,31 @@ describe('the access tab', () => {
          `getAllByRole` because the label wraps the checkbox and its preview,
          which makes the accessible name the full sentence. */
       const boxes = screen.getAllByRole('checkbox')
-      console.log('BOXES', boxes.map((b) => `${(b as HTMLInputElement).disabled}:${b.closest('label')?.textContent?.slice(0, 20)}`))
+      console.log(
+         'BOXES',
+         boxes.map(
+            (b) =>
+               `${(b as HTMLInputElement).disabled}:${b.closest('label')?.textContent?.slice(0, 20)}`
+         )
+      )
       expect(prismaMock.userRole.findMany).toHaveBeenCalledWith(
          expect.objectContaining({ where: { userId: 'owner-1' } })
       )
    })
 
-   it('falls back to no roles when the header is missing', async () => {
-      /* No `x-user-id` means no rank information; the panel must render with
-         every role disabled rather than fail open. */
+   it('denies the page when the identity header is missing', async () => {
+      /* The in-page guard fails closed: no proxy identity, no user file. */
       setHeaders({})
-      prismaMock.user.findUnique.mockResolvedValue(
-         user({ roles: [role('support', 'role_support', 40)] })
-      )
+      mockTargetUser(user({ roles: [role('support', 'role_support', 40)] }))
 
-      await renderPage({ tab: 'access' })
-
+      await expect(renderPage({ tab: 'access' })).rejects.toThrow()
       expect(prismaMock.userRole.findMany).not.toHaveBeenCalled()
-      for (const box of screen.getAllByRole('checkbox')) {
-         expect(box).toBeDisabled()
-      }
    })
 })
 
 describe('the read-only tabs', () => {
    it('loads only addresses on the addresses tab', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(user())
+      mockTargetUser(user())
 
       await renderPage({ tab: 'addresses' })
 
@@ -131,7 +147,7 @@ describe('the read-only tabs', () => {
    })
 
    it('loads only payments on the payments tab', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(user())
+      mockTargetUser(user())
 
       await renderPage({ tab: 'payments' })
 
@@ -140,7 +156,7 @@ describe('the read-only tabs', () => {
    })
 
    it('loads only reviews on the reviews tab', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(user())
+      mockTargetUser(user())
 
       await renderPage({ tab: 'reviews' })
 
@@ -151,7 +167,7 @@ describe('the read-only tabs', () => {
 
 describe('the history tab', () => {
    it('reads the trail and its count in one transaction', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(user())
+      mockTargetUser(user())
       prismaMock.auditLog.findMany.mockResolvedValue([])
       prismaMock.auditLog.count.mockResolvedValue(0)
 
@@ -166,24 +182,28 @@ describe('the history tab', () => {
    })
 
    it('clamps a page number the URL could not have meant', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(user())
+      mockTargetUser(user())
       prismaMock.auditLog.findMany.mockResolvedValue([])
       prismaMock.auditLog.count.mockResolvedValue(0)
 
       await renderPage({ tab: 'activity', page: 'abc' })
 
-      const [args] = prismaMock.auditLog.findMany.mock.calls[0] as [{ skip: number }]
+      const [args] = prismaMock.auditLog.findMany.mock.calls[0] as [
+         { skip: number },
+      ]
       expect(args.skip).toBe(0)
    })
 
    it('skips whole pages for a real page number', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(user())
+      mockTargetUser(user())
       prismaMock.auditLog.findMany.mockResolvedValue([])
       prismaMock.auditLog.count.mockResolvedValue(0)
 
       await renderPage({ tab: 'activity', page: '3' })
 
-      const [args] = prismaMock.auditLog.findMany.mock.calls[0] as [{ skip: number }]
+      const [args] = prismaMock.auditLog.findMany.mock.calls[0] as [
+         { skip: number },
+      ]
       expect(args.skip).toBe(40)
    })
 })
@@ -192,11 +212,9 @@ describe('the page without a tab in the URL', () => {
    it('falls back to the overview when searchParams is absent', async () => {
       /* `<Link>` without a query yields `undefined`, not `{}`; the page defaults
          it so a bare `/admin/users/u1` still renders. */
-      prismaMock.user.findUnique.mockResolvedValue(user())
+      mockTargetUser(user())
 
-      rtlRender(
-         await UserPage({ params: Promise.resolve({ userId: 'u1' }) })
-      )
+      rtlRender(await UserPage({ params: Promise.resolve({ userId: 'u1' }) }))
 
       expect(screen.getByText('Ada')).toBeInTheDocument()
    })
@@ -204,7 +222,7 @@ describe('the page without a tab in the URL', () => {
    it('answers a missing user with notFound, not a crash', async () => {
       /* A stale link or a hand-typed id. The page used to reach `user.orders`
          and throw a 500 that looked like an outage. */
-      prismaMock.user.findUnique.mockResolvedValue(null)
+      mockTargetUser(null)
 
       await expect(
          UserPage({ params: Promise.resolve({ userId: 'gone' }) })
@@ -214,17 +232,17 @@ describe('the page without a tab in the URL', () => {
 
 describe('the name in the header', () => {
    it('falls back to the email when the name is empty', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(user({ name: '' }))
+      mockTargetUser(user({ name: '' }))
 
       await renderPage()
 
-      expect(screen.getByRole('heading', { name: 'a@b.co' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('heading', { name: 'a@b.co' })
+      ).toBeInTheDocument()
    })
 
    it('falls back to the phone when both name and email are empty', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(
-         user({ name: '', email: '' })
-      )
+      mockTargetUser(user({ name: '', email: '' }))
 
       await renderPage()
 
@@ -234,9 +252,7 @@ describe('the name in the header', () => {
    })
 
    it('says «unnamed» when there is nothing to show', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(
-         user({ name: '', email: '', phone: '' })
-      )
+      mockTargetUser(user({ name: '', email: '', phone: '' }))
 
       await renderPage()
 
@@ -248,7 +264,7 @@ describe('the name in the header', () => {
 
 describe('the orders tab', () => {
    it('says so when the customer has never ordered', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(user())
+      mockTargetUser(user())
 
       await renderPage({ tab: 'orders' })
 
@@ -260,9 +276,14 @@ describe('the orders tab', () => {
    it('states how many older orders the five-row list leaves out', async () => {
       /* The count is the customer's whole history; the list is bounded. Silently
          showing five of forty reads as «this customer has five orders». */
-      prismaMock.user.findUnique.mockResolvedValue(
+      mockTargetUser(
          user({
-            _count: { orders: 40, addresses: 0, payments: 0, productReviews: 0 },
+            _count: {
+               orders: 40,
+               addresses: 0,
+               payments: 0,
+               productReviews: 0,
+            },
             orders: [
                {
                   id: 'ord1',
@@ -287,7 +308,7 @@ describe('the security tab', () => {
       /* The panel can change a password and close every session; it is the
          account holder's own tool. The self-check is what keeps an admin from
          resetting a customer's password from here. */
-      prismaMock.user.findUnique.mockResolvedValue(user({ id: 'someone-else' }))
+      mockTargetUser(user({ id: 'someone-else' }))
 
       await renderPage({ tab: 'security' })
 
@@ -299,7 +320,7 @@ describe('the security tab', () => {
    it('shows the security panel when the file is your own', async () => {
       /* The other half of the branch above. The self check compares the path id
          with the session id from the proxy's header. */
-      prismaMock.user.findUnique.mockResolvedValue(user({ id: 'owner-1' }))
+      mockTargetUser(user({ id: 'owner-1' }))
       /* The panel asks the server which form applies before it renders one:
          «تغییر» for an account that has a password. */
       vi.stubGlobal(
@@ -312,5 +333,25 @@ describe('the security tab', () => {
       expect(
          await screen.findByRole('button', { name: 'تغییر رمز عبور' })
       ).toBeInTheDocument()
+   })
+})
+
+describe('username-only customer', () => {
+   it('renders with null email/phone and shows the username', async () => {
+      mockTargetUser(
+         user({
+            name: null,
+            email: null,
+            phone: null,
+            username: 'test.shop',
+            isEmailVerified: false,
+            isPhoneVerified: false,
+         })
+      )
+
+      await renderPage()
+
+      expect(screen.getAllByText('test.shop').length).toBeGreaterThan(0)
+      expect(screen.queryByText('کاربر بی‌نام')).not.toBeInTheDocument()
    })
 })

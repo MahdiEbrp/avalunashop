@@ -2,6 +2,8 @@ import { AlreadySignedInRedirect } from '@/components/layout/already-signed-in-r
 import { ThemePicker } from '@/components/ui/theme-picker'
 import config from '@/config/site'
 import { getUnifiedSessionIdentity } from '@/lib/auth-identity'
+import { readAuthPolicy } from '@/lib/auth-policy'
+import { usernameSubtitle } from '@/lib/login-subtitle'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { safeStorefrontNextPath } from '@/lib/site-url'
 import messages from '@/message/fa.json'
@@ -36,7 +38,7 @@ export const metadata: Metadata = {
 export default async function AuthenticationPage({
    searchParams,
 }: Readonly<{
-   searchParams?: Promise<{ next?: string | string[] }>
+   searchParams?: Promise<{ next?: string | string[]; method?: string }>
 }>) {
    const t = await getTranslations(MESSAGE_NAMESPACE.auth)
 
@@ -51,6 +53,7 @@ export default async function AuthenticationPage({
    const identity = await getUnifiedSessionIdentity(await cookies()).catch(
       () => null
    )
+   const policy = await readAuthPolicy().catch(() => null)
    const params = searchParams ? await searchParams : {}
    const explicitNextPath = safeStorefrontNextPath(
       Array.isArray(params.next) ? params.next[0] : params.next,
@@ -94,7 +97,9 @@ export default async function AuthenticationPage({
                      {t('heading')}
                   </h1>
                   <p className="text-sm text-muted-foreground">
-                     {t('subheading')}
+                     {usernameSubtitle(params.method, policy)
+                        ? t('subheadingUsername')
+                        : t('subheading')}
                   </p>
                </div>
                <AlreadySignedInRedirect

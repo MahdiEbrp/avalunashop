@@ -48,6 +48,7 @@ export interface UserColumn {
    name: string | null
    email: string | null
    phone: string | null
+   username?: string | null
    type: 'owner' | 'customer'
    orders: number | null
    /** Derived on the server so the table does not need the three flags. */
@@ -153,6 +154,7 @@ export function UsersTable({
                         t('colStatus'),
                         t('colEmail'),
                         t('colPhone'),
+                        t('colUsername'),
                         t('colJoined'),
                         t('colOrders'),
                         t('colActions'),
@@ -197,7 +199,11 @@ export function UsersTable({
                                  <ControlInput
                                     type="checkbox"
                                     aria-label={t('bulkSelectRow', {
-                                       name: item.name || item.email || item.id,
+                                       name:
+                                          item.name ||
+                                          item.username ||
+                                          item.email ||
+                                          item.id,
                                     })}
                                     checked={selected.includes(item.id)}
                                     onChange={() => {
@@ -211,7 +217,9 @@ export function UsersTable({
                                  className="block truncate"
                                  title={item.name || undefined}
                               >
-                                 {item.name || EMPTY_VALUE_MARKER}
+                                 {item.name ||
+                                    item.username ||
+                                    EMPTY_VALUE_MARKER}
                               </span>
                            </td>
                            <td className="px-3 py-3">
@@ -234,6 +242,12 @@ export function UsersTable({
                            </td>
                            <td className="px-3 py-3 whitespace-nowrap tabular-nums">
                               {item.phone || EMPTY_VALUE_MARKER}
+                           </td>
+                           <td
+                              className="px-3 py-3 whitespace-nowrap"
+                              dir="ltr"
+                           >
+                              {item.username || EMPTY_VALUE_MARKER}
                            </td>
                            <td className="px-3 py-3 whitespace-nowrap tabular-nums text-muted-foreground">
                               {dateFormatter.format(item.createdAt)}
@@ -268,13 +282,17 @@ export function UsersTable({
                   >
                      <div className="flex items-center justify-between gap-2">
                         <h3 className="min-w-0 flex-1 truncate font-semibold">
-                           {item.name || EMPTY_VALUE_MARKER}
+                           {item.name || item.username || EMPTY_VALUE_MARKER}
                         </h3>
                         {canBeChanged(item.actions) ? (
                            <ControlInput
                               type="checkbox"
                               aria-label={t('bulkSelectRow', {
-                                 name: item.name || item.email || item.id,
+                                 name:
+                                    item.name ||
+                                    item.username ||
+                                    item.email ||
+                                    item.id,
                               })}
                               checked={selected.includes(item.id)}
                               onChange={() => {
@@ -287,7 +305,7 @@ export function UsersTable({
                         </Badge>
                      </div>
                      <p className="text-sm break-all text-muted-foreground">
-                        {item.email || EMPTY_VALUE_MARKER}
+                        {item.username || item.email || EMPTY_VALUE_MARKER}
                         {runtimeT('textLine234')}
                         {item.phone || EMPTY_VALUE_MARKER}
                      </p>

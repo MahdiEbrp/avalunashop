@@ -46,6 +46,7 @@ export function userSearchWhere(q?: string): Prisma.UserWhereInput {
               { name: { contains: q, mode: INSENSITIVE } },
               { email: { contains: q, mode: INSENSITIVE } },
               { phone: { contains: q, mode: INSENSITIVE } },
+              { username: { contains: q, mode: INSENSITIVE } },
            ],
         }
       : {}
@@ -96,6 +97,7 @@ export const USERS_LIST_SELECT = {
    name: true,
    email: true,
    phone: true,
+   username: true,
    createdAt: true,
    isBanned: true,
    isEmailVerified: true,

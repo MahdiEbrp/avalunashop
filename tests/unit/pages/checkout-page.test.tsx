@@ -1877,6 +1877,51 @@ describe('checkout — shipping methods', () => {
       expect(requests[1].shippingMethodId).toBe('sm2')
    })
 
+   it('shows loading, not no-method, while shipping is unknown', async () => {
+      const pending = Promise.withResolvers<Response>()
+      stubShipping([flat], { orders: () => pending.promise })
+      /* Hold only the shipping quote open; addresses resolve normally. */
+      const fetchMock = vi.mocked(globalThis.fetch)
+      fetchMock.mockImplementation((url: string) => {
+         if (url.startsWith('/api/shipping-methods')) return pending.promise
+         if (url === '/api/store-settings')
+            return Promise.resolve(jsonResponse(settings))
+         return Promise.resolve(jsonResponse([address]))
+      })
+
+      render(<CheckoutPage />)
+
+      expect(
+         await screen.findByText('در حال بررسی روش‌های ارسال...')
+      ).toBeInTheDocument()
+      expect(
+         screen.queryByText(/روش ارسالی برای ثبت سفارش فعال نیست/)
+      ).not.toBeInTheDocument()
+      pending.resolve(jsonResponse([flat]))
+   })
+
+   it('shows the پس‌کرایه description once', async () => {
+      stubShipping([
+         {
+            ...flat,
+            id: 'default-postpaid',
+            title: 'پس‌کرایه',
+            description: 'هزینه ارسال هنگام تحویل پرداخت می‌شود.',
+            type: 'Postpaid',
+            amount: 0,
+         },
+      ])
+
+      render(<CheckoutPage />)
+
+      expect(
+         await screen.findByRole('radio', { name: /پس‌کرایه/ })
+      ).toBeChecked()
+      expect(
+         screen.getAllByText('هزینه ارسال هنگام تحویل پرداخت می‌شود.')
+      ).toHaveLength(1)
+   })
+
    it('shows no-method copy when پس‌کرایه default is disabled', async () => {
       stubShipping([])
 

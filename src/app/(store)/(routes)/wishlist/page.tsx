@@ -44,6 +44,14 @@ export default function WishlistPage() {
       if (authenticated) void getWishlist()
    }, [authenticated])
 
+   function handleWishlistChange(productId: string, active: boolean) {
+      /* Removal leaves the grid at once, not on reload. */
+      if (!active)
+         setProducts((current) =>
+            current.filter((entry) => entry.id !== productId)
+         )
+   }
+
    function renderWishlistBody() {
       if (!authenticated) {
          return (
@@ -71,7 +79,13 @@ export default function WishlistPage() {
          return (
             <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4">
                {summaries.map((summary) => (
-                  <ProductCard key={summary.id} product={summary} />
+                  <ProductCard
+                     key={summary.id}
+                     product={summary}
+                     onWishlistChange={(active) => {
+                        handleWishlistChange(summary.id, active)
+                     }}
+                  />
                ))}
             </div>
          )

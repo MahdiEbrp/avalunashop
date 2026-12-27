@@ -288,7 +288,8 @@
       "passwordMismatch": "رمز عبور و تکرار آن یکسان نیستند.",
       "usernameHint": "فقط حروف لاتین کوچک، عدد، نقطه، خط تیره و زیرخط؛ ۳ تا ۳۲ نویسه.",
       "passwordHint": "دست‌کم ۱۲ نویسه.",
-      "passwordTooLong": "رمز عبور بیش از حد طولانی است."
+      "passwordTooLong": "رمز عبور بیش از حد طولانی است.",
+      "subheadingUsername": "نام کاربری و رمز عبور خود را برای ورود وارد کنید؛ حساب ندارید؟ همان‌جا ثبت‌نام کنید."
    },
    "adminAuth": {
       "metaTitle": "ورود مدیران",
@@ -744,7 +745,11 @@
       "usernamePasswordFailed": "ذخیره انجام نشد. دوباره تلاش کنید.",
       "usernameHint": "فقط حروف لاتین کوچک، عدد، نقطه، خط تیره و زیرخط؛ ۳ تا ۳۲ نویسه.",
       "passwordHint": "دست‌کم ۱۲ نویسه. خالی بگذارید تا رمز فعلی تغییر نکند.",
-      "noCustomerPasswordHint": "هنوز رمز عبوری برای ورود با نام کاربری تعیین نکرده‌اید."
+      "noCustomerPasswordHint": "هنوز رمز عبوری برای ورود با نام کاربری تعیین نکرده‌اید.",
+      "switcherWishlist": "علاقه‌مندی‌ها",
+      "switcherWishlistDesc": "مشاهده محصولات موردعلاقه.",
+      "logout": "خروج از حساب",
+      "deleteAddress": "حذف نشانی"
    },
    "aboutPage": {
       "title": "درباره آوالونا شاپ",
@@ -2234,7 +2239,9 @@
       "customerUsernameTaken": "این نام کاربری قبلاً استفاده شده است.",
       "customerCredentialInvalid": "نام کاربری یا رمز عبور مشتری معتبر نیست.",
       "customerCredentialContactRequired": "دست‌کم یکی از ایمیل یا شمارهٔ موبایل، یا نام کاربری همراه رمز عبور مشتری لازم است.",
-      "customerPasswordNeedsUsername": "رمز عبور مشتری بدون نام کاربری مشتری معنا ندارد؛ نام کاربری را هم وارد کنید."
+      "customerPasswordNeedsUsername": "رمز عبور مشتری بدون نام کاربری مشتری معنا ندارد؛ نام کاربری را هم وارد کنید.",
+      "colUsername": "نام کاربری",
+      "identityUsername": "نام کاربری"
    },
    "adminCodes": {
       "pageTitle": "کدهای تخفیف ({count})",

@@ -14,7 +14,7 @@ import {
 import { safeStorefrontNextPath } from '@/lib/site-url'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { isValidUsername, normalizeUsername } from '@/lib/username'
-import { cn, isVariableValid } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { isEmailValid, isIranianPhoneNumberValid } from '@/lib/validators'
 import hardcodeMessages from '@/message/fa.json'
 import { Loader, MailIcon, SmartphoneIcon, UserIcon } from 'lucide-react'
@@ -344,6 +344,7 @@ function TryComponents({
    setPhone,
 }: TryComponentsProps) {
    const t = useTranslations(MESSAGE_NAMESPACE.auth)
+   const [phoneTouched, setPhoneTouched] = React.useState(false)
 
    async function onSubmitEmail() {
       const signal = requestScope.current?.signal
@@ -427,13 +428,18 @@ function TryComponents({
                   onChange={(event) => {
                      setPhone(toLatinDigits(event.target.value).trim())
                   }}
+                  onBlur={() => {
+                     setPhoneTouched(true)
+                  }}
                   required
                />
-               {isVariableValid(phone) && !isIranianPhoneNumberValid(phone) && (
-                  <p className="mt-2 text-sm text-destructive">
-                     {t('invalidPhone')}
-                  </p>
-               )}
+               {phoneTouched &&
+                  phone.length > 0 &&
+                  !isIranianPhoneNumberValid(phone) && (
+                     <p className="mt-2 text-sm text-destructive">
+                        {t('invalidPhone')}
+                     </p>
+                  )}
             </div>
             <Button
                onClick={() => {
@@ -619,6 +625,9 @@ function UsernameComponents({
    const [password, setPassword] = React.useState('')
    const [confirmPassword, setConfirmPassword] = React.useState('')
    const [name, setName] = React.useState('')
+   const [usernameTouched, setUsernameTouched] = React.useState(false)
+   const [passwordTouched, setPasswordTouched] = React.useState(false)
+   const [confirmTouched, setConfirmTouched] = React.useState(false)
 
    const registering = mode === REGISTER
    const usernameValid = isValidUsername(username)
@@ -695,12 +704,15 @@ function UsernameComponents({
                onChange={(event) => {
                   setUsername(event.target.value.trim())
                }}
+               onBlur={() => {
+                  setUsernameTouched(true)
+               }}
                required
             />
             <p className="mt-1 text-xs text-muted-foreground">
                {t('usernameHint')}
             </p>
-            {isVariableValid(username) && !usernameValid && (
+            {usernameTouched && username.length > 0 && !usernameValid && (
                <p className="mt-1 text-sm text-destructive">
                   {t('invalidUsername')}
                </p>
@@ -738,6 +750,9 @@ function UsernameComponents({
                onChange={(event) => {
                   setPassword(event.target.value)
                }}
+               onBlur={() => {
+                  setPasswordTouched(true)
+               }}
                required
             />
             {registering && (
@@ -762,14 +777,20 @@ function UsernameComponents({
                   onChange={(event) => {
                      setConfirmPassword(event.target.value)
                   }}
+                  onBlur={() => {
+                     setConfirmTouched(true)
+                  }}
                   required
                />
-               {passwordProblem === 'too_short' && password.length > 0 && (
-                  <p className="mt-1 text-sm text-destructive">
-                     {t('passwordTooShort')}
-                  </p>
-               )}
+               {passwordProblem === 'too_short' &&
+                  passwordTouched &&
+                  password.length > 0 && (
+                     <p className="mt-1 text-sm text-destructive">
+                        {t('passwordTooShort')}
+                     </p>
+                  )}
                {passwordProblem === 'mismatch' &&
+                  confirmTouched &&
                   confirmPassword.length > 0 && (
                      <p className="mt-1 text-sm text-destructive">
                         {t('passwordMismatch')}

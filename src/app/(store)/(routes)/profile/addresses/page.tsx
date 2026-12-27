@@ -23,7 +23,7 @@ const ADDRESSES_API_PATH = '/api/addresses'
 export default function AddressesPage() {
    const t = useTranslations(MESSAGE_NAMESPACE.profile)
    const { authenticated } = useAuthenticated()
-   const [addresses, setAddresses] = useState(null)
+   const [addresses, setAddresses] = useState<AddressRow[] | null>(null)
    const pathname = usePathname()
 
    useEffect(() => {
@@ -55,7 +55,16 @@ export default function AddressesPage() {
                </Button>
             </div>
             {addresses ? (
-               <AddressSection addresses={addresses} />
+               <AddressSection
+                  addresses={addresses}
+                  onDeleted={(id) => {
+                     setAddresses(
+                        (current: AddressRow[] | null) =>
+                           current?.filter((entry) => entry.id !== id) ??
+                           current
+                     )
+                  }}
+               />
             ) : (
                <Card className="my-2">
                   <CardContent>
@@ -80,7 +89,10 @@ interface AddressRow {
    postalCode: string
 }
 
-function AddressSection({ addresses }: Readonly<{ addresses: AddressRow[] }>) {
+function AddressSection({
+   addresses,
+   onDeleted,
+}: Readonly<{ addresses: AddressRow[]; onDeleted?: (id: string) => void }>) {
    const formattedAddresses: AddressColumn[] = addresses.map(
       (address: AddressRow) => ({
          id: address.id,
@@ -91,5 +103,5 @@ function AddressSection({ addresses }: Readonly<{ addresses: AddressRow[] }>) {
       })
    )
 
-   return <AddressTable data={formattedAddresses} />
+   return <AddressTable data={formattedAddresses} onDeleted={onDeleted} />
 }

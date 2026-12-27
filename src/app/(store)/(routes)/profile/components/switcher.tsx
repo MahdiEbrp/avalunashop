@@ -39,6 +39,11 @@ export function UserCombobox({
          value: '/profile/orders',
       },
       {
+         title: t('switcherWishlist'),
+         description: t('switcherWishlistDesc'),
+         value: '/wishlist',
+      },
+      {
          title: t('switcherTickets'),
          description: t('switcherTicketsDesc'),
          value: '/profile/tickets',
