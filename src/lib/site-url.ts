@@ -6,6 +6,8 @@ const MAX_REDIRECT_PATH_LENGTH = 512
 const DOUBLE_SLASH_PREFIX = '//' as const
 const SLASH_BACKSLASH_PREFIX = '/\\' as const
 const NULL_CHARACTER = '\u0000' as const
+const LOGIN_PATH = '/login' as const
+const ADMIN_PATH = '/admin' as const
 /**
  * Canonical site URL.
  *
@@ -100,4 +102,31 @@ export function safeNextPath(
    } catch {
       return fallback
    }
+}
+
+/**
+ * A return path for the *customer* sign-in door.
+ *
+ * On top of {@link safeNextPath}, the login pages themselves and the whole
+ * panel are not customer destinations: `/login?next=/login` would bounce a
+ * freshly signed-in customer straight back to the form, and a panel path
+ * would hand a customer-only session to the admin door. Checkout's
+ * `/checkout` (and every other storefront path) passes through untouched.
+ */
+export function safeStorefrontNextPath(
+   raw: unknown,
+   fallback: string = ROOT_PATH
+): string {
+   const nextPath = safeNextPath(raw, '')
+   if (!nextPath) return fallback
+
+   const pathname = nextPath.split(/[?#]/, 1)[0]
+   if (
+      pathname === LOGIN_PATH ||
+      pathname === ADMIN_PATH ||
+      pathname.startsWith(`${ADMIN_PATH}/`)
+   ) {
+      return fallback
+   }
+   return nextPath
 }
