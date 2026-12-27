@@ -22,15 +22,14 @@ import { notFound } from 'next/navigation'
 
 import type { OrderColumn } from '../../orders/components/table'
 import { OrderTable } from '../../orders/components/table'
-import { AccessPanel } from './components/access-panel'
 import { ActivityList } from './components/activity-list'
+import { AccessSecurityTabs } from './components/customer-access-panel'
 import { IdentityCard } from './components/identity-card'
 import {
    AddressList,
    PaymentList,
    ReviewList,
 } from './components/relation-lists'
-import { SecurityPanel } from './components/security-panel'
 import { UserTabs } from './components/tabs'
 import { UserForm } from './components/user-form'
 import { type UserTab, isUserTab } from './components/user-tabs'
@@ -43,7 +42,6 @@ const TOMAN = 'toman' as const
 const MIDDLE_DOT_SEPARATOR = ' · ' as const
 const ORDERS = 'orders' as const
 const ACCESS = 'access' as const
-const SECURITY = 'security' as const
 const ACTIVITY = 'activity' as const
 const ADDRESSES = 'addresses' as const
 const PAYMENTS = 'payments' as const
@@ -92,6 +90,11 @@ const UserPage = async ({
    const isAdministrator = user.roles.length > 0
 
    const actorRoles = await viewerRoles(viewerId)
+
+   const hasPassword =
+      tab === ACCESS && !isAdministrator
+         ? await customerHasPassword(user.id)
+         : false
 
    /* Seller scope in-page: a site-level account's file does not exist for a
       seller (the API refuses it too; the page must not stream it either). */
@@ -197,22 +200,23 @@ const UserPage = async ({
             <RelationTab tab={tab} userId={user.id} />
          ) : null}
 
-         {tab === ACCESS && isAdministrator ? (
-            <Card className="p-4">
-               <CardContent>
-                  <AccessPanel
-                     userId={user.id}
-                     initialRoleIds={user.roles.map((entry) => entry.role.id)}
-                     actorRoleIds={actorRoles}
-                     isSelf={isSelf}
-                  />
-               </CardContent>
-            </Card>
-         ) : null}
-
-         {tab === SECURITY && isSelf ? (
-            <SecurityPanel userId={user.id} />
-         ) : null}
+         <AccessSecurityTabs
+            tab={tab}
+            isAdministrator={isAdministrator}
+            initialRoleIds={user.roles.map((entry) => entry.role.id)}
+            userId={user.id}
+            isCustomer={user.isCustomer}
+            isActive={user.isActive}
+            isBanned={user.isBanned}
+            username={user.username}
+            hasPassword={hasPassword}
+            email={user.email}
+            isEmailVerified={user.isEmailVerified}
+            phone={user.phone}
+            isPhoneVerified={user.isPhoneVerified}
+            actorRoleIds={actorRoles}
+            isSelf={isSelf}
+         />
 
          {tab === ACTIVITY ? (
             <ActivityTab userId={user.id} rawPage={query.page} />
@@ -377,4 +381,17 @@ function userTitle(
    /* Username-only customers have neither email nor phone; their sign-in
       name is the title, not «کاربر بی‌نام». */
    return user.name || user.username || user.email || user.phone || fallback
+}
+
+/**
+ * Whether the customer can sign in with username + password. Presence only,
+ * read on the one tab that shows it: the hash itself must not ride along in
+ * the shared detail select.
+ */
+async function customerHasPassword(userId: string): Promise<boolean> {
+   const row = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { customerPasswordHash: true },
+   })
+   return Boolean(row?.customerPasswordHash)
 }
