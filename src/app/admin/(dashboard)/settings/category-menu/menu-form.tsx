@@ -127,7 +127,7 @@ export function CategoryMenuForm({
                            entry.sortOrder <= MAX_SORT_ORDER
                      ),
                   content: (
-                     <div className="grid gap-4">
+                     <div className="grid grid-cols-1 gap-4">
                         {categories.map((category, index) => {
                            const entry =
                               entries.find(
@@ -180,11 +180,11 @@ export function CategoryMenuForm({
                   id: STEP_REVIEW,
                   label: wizardT(STEP_REVIEW),
                   content: (
-                     <div className="grid gap-4">
+                     <div className="grid grid-cols-1 gap-4">
                         <p className="text-sm text-muted-foreground">
                            {wizardT(CONTRACT_CHECK_BEFORE_SAVE)}
                         </p>
-                        <ul className="grid gap-2 text-sm">
+                        <ul className="grid grid-cols-1 gap-2 text-sm">
                            {reviewEntries.map((entry) => (
                               <li
                                  key={entry.categoryId}

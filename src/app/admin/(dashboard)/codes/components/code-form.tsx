@@ -277,7 +277,7 @@ export function CodeForm() {
                      validate: () => attempt('pricing', pricingValid),
                      hasError: attempted.has('pricing') && !pricingValid,
                      content: (
-                        <div className="grid gap-4 md:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                            <Field
                               label={codesT(CODE_LABEL)}
                               required
@@ -371,7 +371,7 @@ export function CodeForm() {
                      validate: () => attempt('validity', validityValid),
                      hasError: attempted.has('validity') && !validityValid,
                      content: (
-                        <div className="grid gap-4 md:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                            <Field
                               label={codesT(STOCK_LABEL)}
                               required
@@ -450,11 +450,11 @@ export function CodeForm() {
                      id: 'review',
                      label: wizardT('review'),
                      content: (
-                        <div className="grid gap-4">
+                        <div className="grid grid-cols-1 gap-4">
                            <p className="text-sm text-muted-foreground">
                               {wizardT('checkBeforeSave')}
                            </p>
-                           <dl className="grid gap-4 rounded-2xl bg-muted/50 p-4 sm:grid-cols-2">
+                           <dl className="grid grid-cols-1 gap-4 rounded-2xl bg-muted/50 p-4 sm:grid-cols-2">
                               <ReviewRow
                                  label={codesT(CODE_LABEL)}
                                  value={form.code}

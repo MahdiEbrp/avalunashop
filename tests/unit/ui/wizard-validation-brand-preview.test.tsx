@@ -203,8 +203,9 @@ describe('wizard fits small screens', () => {
          <AdminWizard
             submitLabel="ذخیره"
             steps={[
-               { id: 'a', label: 'گام یک', content: <p>الف</p> },
-               { id: 'b', label: 'بازبینی', content: <p>ب</p> },
+               { id: 'a', label: 'قیمت و شرایط', content: <p>الف</p> },
+               { id: 'b', label: 'اعتبار و محدودیت', content: <p>ب</p> },
+               { id: 'c', label: 'بازبینی و ذخیره', content: <p>ج</p> },
             ]}
          />
       )
@@ -212,10 +213,28 @@ describe('wizard fits small screens', () => {
       expect(shell?.className).toContain('max-w-full')
       expect(shell?.className).toContain('overflow-x-clip')
       expect(shell?.className).toContain('min-w-0')
+      /* The actual clipping root cause at 360–540px: a bare `grid`
+         implicit `auto` column sizes to the stepper pills' min-content
+         and outgrows the container, shearing the left edge in RTL.
+         `grid-cols-1` (minmax(0,1fr)) caps the track at the wizard. */
+      expect(shell?.className).toContain('grid-cols-1')
       const nav = container.querySelector('nav')
-      expect(nav?.className).toContain('max-w-')
-      expect(container.querySelector('ol')?.className).toContain(
-         'overflow-x-auto'
+      expect(nav?.className).toContain('min-w-0')
+      const list = container.querySelector('ol')
+      expect(list?.className).toContain('overflow-x-auto')
+      expect(list?.className).toContain('min-w-0')
+      expect(container.querySelector('section')?.className).toContain('min-w-0')
+      expect(screen.getByRole('button', { name: /ادامه/ }).className).toContain(
+         'max-w-full'
       )
+   })
+
+   it('discount code step grids cap their column too', () => {
+      const { container } = render(<CodeForm />)
+      const grids = [...container.querySelectorAll('div.grid, dl.grid')]
+      expect(grids.length).toBeGreaterThan(0)
+      for (const grid of grids) {
+         expect(grid.className).toContain('grid-cols-1')
+      }
    })
 })

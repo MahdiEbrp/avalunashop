@@ -104,8 +104,8 @@ export function CategoryIconsForm({
                      id: 'display',
                      label: wizardT('display'),
                      content: (
-                        <div className="grid gap-3">
-                           <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-3">
+                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                               {categories.map((category) => (
                                  <label
                                     key={category.id}
@@ -142,7 +142,7 @@ export function CategoryIconsForm({
                      id: 'review',
                      label: wizardT('review'),
                      content: (
-                        <div className="grid gap-4">
+                        <div className="grid grid-cols-1 gap-4">
                            <p className="text-sm text-muted-foreground">
                               {wizardT('checkBeforeSave')}
                            </p>
@@ -151,7 +151,7 @@ export function CategoryIconsForm({
                                  {t('categoryIconsEmpty')}
                               </p>
                            ) : (
-                              <ul className="grid gap-2 text-sm sm:grid-cols-2">
+                              <ul className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
                                  {categories.map((category) => {
                                     const icon =
                                        document.content.categoryIcons[

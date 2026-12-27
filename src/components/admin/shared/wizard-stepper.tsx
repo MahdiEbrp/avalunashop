@@ -88,13 +88,17 @@ export function WizardStepper({
                scroll container, so its top edge already sits below the 56px
                topbar. The negative inline margins still bleed the bar to the
                full width of that container, canceling the gutter `main` adds. */
-            'bg-background/85 sticky top-0 z-20 -mx-4 border-b border-border px-4 py-2.5 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8',
+            /* `min-w-0`: as a grid/flex item the nav's automatic minimum
+               is the pills' min-content, which would force its parent
+               track wider than a phone screen instead of letting the
+               list below scroll. */
+            'bg-background/85 sticky top-0 z-20 -mx-4 min-w-0 border-b border-border px-4 py-2.5 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8',
             className
          )}
       >
          <ol
             ref={listRef}
-            className="scrollbar-none flex max-w-full items-center gap-1 overflow-x-auto"
+            className="scrollbar-none flex w-full max-w-full min-w-0 items-center gap-1 overflow-x-auto"
          >
             {steps.map((step, index) => {
                const state = stateOf(index, current, errors[step.id] === true)

@@ -337,7 +337,7 @@ export function NewCustomerWizard() {
          </ol>
 
          {step === IDENTITY ? (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                {field(NAME, t('fullNameLabel'), {
                   required: true,
                   placeholder: t('fullNamePlaceholder'),
@@ -350,7 +350,7 @@ export function NewCustomerWizard() {
          ) : null}
 
          {step === ADDRESS ? (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                <div className="sm:col-span-2">
                   {field(ADDRESS, t('addressLine'))}
                </div>

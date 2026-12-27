@@ -143,7 +143,7 @@ export function OwnerForm({
                      validate: validateIdentity,
                      hasError: emailError,
                      content: (
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                            <label className="space-y-1 text-sm">
                               <span>{t('fullNameLabel')}</span>
                               <Input
@@ -185,11 +185,11 @@ export function OwnerForm({
                      id: 'review',
                      label: wizardT('review'),
                      content: (
-                        <div className="grid gap-4">
+                        <div className="grid grid-cols-1 gap-4">
                            <p className="text-sm text-muted-foreground">
                               {wizardT('checkBeforeSave')}
                            </p>
-                           <dl className="grid gap-3 rounded-2xl bg-muted/50 p-4 text-sm sm:grid-cols-2">
+                           <dl className="grid grid-cols-1 gap-3 rounded-2xl bg-muted/50 p-4 text-sm sm:grid-cols-2">
                               <div>
                                  <dt className="text-muted-foreground">
                                     {t('fullNameLabel')}

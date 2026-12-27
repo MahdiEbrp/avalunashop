@@ -49,7 +49,7 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
 
    return (
       <div className="space-y-6">
-         <div className="grid gap-6 md:grid-cols-3">
+         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
             <FormField
                control={form.control}
                name="price"
@@ -129,7 +129,7 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
 
          <dl
             aria-live="polite"
-            className="grid gap-3 rounded-xl border border-border bg-secondary/50 p-4 sm:grid-cols-3"
+            className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-secondary/50 p-4 sm:grid-cols-3"
          >
             <div>
                <dt className="text-2xs text-muted-foreground">
@@ -161,7 +161,7 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
             </div>
          </dl>
 
-         <div className="grid gap-4 md:grid-cols-3">
+         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <FormField
                control={form.control}
                name="isFeatured"

@@ -102,7 +102,17 @@ export function AdminWizard({
          not an interactive element of its own. */
       // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- keyboard shortcut for inner fields, not an interactive element
       <div
-         className={cn('grid w-full max-w-full min-w-0 gap-5 overflow-x-clip', className)}
+         /* `grid-cols-1` is load-bearing, not decoration: a bare `grid`
+            gets an implicit `auto` column, which sizes to the widest
+            item's min-content — the stepper's nowrap pills. On a phone
+            that column outgrows the container, `overflow-x-clip` then
+            shears the excess off the left edge in RTL, and the inputs
+            and «ادامه» button clip with it. `grid-cols-1` is
+            `minmax(0, 1fr)`, so the track can never exceed the wizard. */
+         className={cn(
+            'grid w-full max-w-full min-w-0 grid-cols-1 gap-5 overflow-x-clip',
+            className
+         )}
          onKeyDown={(event) => {
             /* Enter inside a field would submit the whole form from an
                early step, skipping the review; treat it as «ادامه». */
@@ -132,7 +142,7 @@ export function AdminWizard({
             reachable={(index) => editMode || index <= furthest}
             label={t('wizardLabel')}
          />
-         <p className="text-muted-foreground text-xs">
+         <p className="text-muted-foreground min-w-0 text-xs">
             {t('stepOf', {
                current: nf.format(current + 1),
                total: nf.format(steps.length),
@@ -141,7 +151,7 @@ export function AdminWizard({
          {refusedStep === steps[current].id ? (
             <p
                role="alert"
-               className="rounded-xl bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive"
+               className="min-w-0 rounded-xl bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive"
             >
                {steps[current].validationMessage ?? t('stepIncomplete')}
             </p>
@@ -152,12 +162,13 @@ export function AdminWizard({
          >
             {steps[current].content}
          </section>
-         <div className="flex max-w-full flex-wrap items-center gap-3">
+         <div className="flex w-full max-w-full min-w-0 flex-wrap items-center gap-3">
             {current > 0 ? (
                <Button
                   key="wizard-back"
                   type="button"
                   variant="outline"
+                  className="max-w-full"
                   disabled={loading}
                   onClick={(event) => {
                      event.preventDefault()
@@ -168,7 +179,7 @@ export function AdminWizard({
                   {t('back')}
                </Button>
             ) : null}
-            <div className="ms-auto flex max-w-full flex-wrap items-center gap-3">
+            <div className="ms-auto flex max-w-full min-w-0 flex-wrap items-center gap-3">
                {current === last ? footerExtra : null}
                {current < last ? (
                   /* Distinct key from the submit button: without it React
@@ -178,6 +189,7 @@ export function AdminWizard({
                   <Button
                      key="wizard-continue"
                      type="button"
+                     className="max-w-full"
                      disabled={loading}
                      onClick={(event) => {
                         event.preventDefault()
@@ -191,6 +203,7 @@ export function AdminWizard({
                   <Button
                      key="wizard-submit"
                      type="submit"
+                     className="max-w-full"
                      disabled={loading || submitDisabled}
                   >
                      {submitLabel}

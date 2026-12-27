@@ -33,8 +33,8 @@ import { toast } from 'react-hot-toast'
 
 import type { ProductFormValues } from '../wizard-schema'
 import { ProductFulfillmentFields } from './product-fulfillment-fields'
-import { RequiredLabel } from './required-mark'
 import { ProductSeoFields } from './product-seo-fields'
+import { RequiredLabel } from './required-mark'
 
 const API_ADMIN_BRANDS_QUICK_CREATE = '/api/admin/brands/quick-create' as const
 const HTTP_POST_METHOD = 'POST' as const
@@ -125,7 +125,7 @@ export function StepBasic({
    }
 
    return (
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
          <FormField
             control={form.control}
             name="title"

@@ -221,7 +221,10 @@ export function InviteAdminForm({
                   {t('recoveryCodesHint')}
                </p>
             </div>
-            <ul className="grid grid-cols-1 gap-2 font-mono text-sm break-all min-[420px]:grid-cols-2" dir="ltr">
+            <ul
+               className="grid grid-cols-1 gap-2 font-mono text-sm break-all min-[420px]:grid-cols-2"
+               dir="ltr"
+            >
                {recoveryCodes.map((code) => (
                   <li
                      key={code}
@@ -246,7 +249,7 @@ export function InviteAdminForm({
    }
 
    const identityFields = (
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
          <div className="space-y-1 text-sm">
             <label className="block space-y-1">
                <span>
@@ -310,7 +313,7 @@ export function InviteAdminForm({
    )
 
    const accessFields = (
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
          <fieldset className="space-y-2">
             <legend className="text-sm">{t('roleLabel')}</legend>
             {actorRoleIds.includes('seller') ? (
@@ -318,7 +321,7 @@ export function InviteAdminForm({
                   {t('accessSellerHint')}
                </p>
             ) : null}
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                {SYSTEM_ROLE_IDS.map((roleId) => {
                   const locked = !canAssignRoles(actorRoleIds, [roleId])
                   let lockReason: string | undefined
@@ -371,11 +374,11 @@ export function InviteAdminForm({
    )
 
    const review = (
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
          <p className="text-sm text-muted-foreground">
             {wizardT('checkBeforeSave')}
          </p>
-         <dl className="grid gap-3 rounded-2xl bg-muted/50 p-4 text-sm sm:grid-cols-2">
+         <dl className="grid grid-cols-1 gap-3 rounded-2xl bg-muted/50 p-4 text-sm sm:grid-cols-2">
             <div>
                <dt className="text-muted-foreground">{t('fullNameLabel')}</dt>
                <dd className="font-medium">{form.name}</dd>
