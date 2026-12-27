@@ -70,6 +70,7 @@ export interface OrderTrackingView {
    shippingTrackingNumber: string | null
    shippingCarrierName: string | null
    shippingMethodName: string | null
+   paymentMethodName?: string | null
    shippingAddressSnapshot?: unknown
    refund?: {
       id: string
@@ -339,6 +340,13 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
                               order.shippingMethodName ?? EMPTY_VALUE_MARKER,
                         })}
                      </div>
+                     {order.paymentMethodName && (
+                        <div>
+                           {t('paymentMethodLine', {
+                              method: order.paymentMethodName,
+                           })}
+                        </div>
+                     )}
                      <div>
                         {t('shippingCarrierLine', {
                            carrier:

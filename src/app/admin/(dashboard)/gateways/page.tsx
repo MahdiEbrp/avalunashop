@@ -137,6 +137,10 @@ function GatewaysContent() {
       Number(Boolean(urlQuery)) +
       Number(status === ACTIVE || status === INACTIVE)
    const [providers, setProviders] = useState<Provider[]>([])
+   const [defaultCod, setDefaultCod] = useState<{
+      enabled: boolean
+      inEffect: boolean
+   } | null>(null)
    const [loading, setLoading] = useState(true)
    const [message, setMessage] = useState('')
    const [error, setError] = useState(false)
@@ -206,7 +210,27 @@ function GatewaysContent() {
    useEffect(() => {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data fetch; load() owns its own loading flag
       void load()
+      fetch('/api/admin/payment-providers/default', {
+         cache: FETCH_CACHE_NO_STORE,
+      })
+         .then(async (response) => {
+            if (response.ok) {
+               const data = await response.json()
+               if (typeof data?.enabled === 'boolean') setDefaultCod(data)
+            }
+         })
+         .catch(() => null)
    }, [load])
+
+   async function toggleDefaultCod() {
+      if (!defaultCod) return
+      const response = await fetch('/api/admin/payment-providers/default', {
+         method: HTTP_PATCH_METHOD,
+         headers: { 'content-type': JSON_CONTENT_TYPE },
+         body: JSON.stringify({ enabled: !defaultCod.enabled }),
+      })
+      if (response.ok) setDefaultCod(await response.json())
+   }
 
    async function toggle(provider: Provider) {
       try {
@@ -266,6 +290,11 @@ function GatewaysContent() {
       }
    }
 
+   let defaultCodText = ''
+   if (defaultCod?.enabled && defaultCod.inEffect)
+      defaultCodText = t('defaultCodInEffect')
+   else if (defaultCod?.enabled) defaultCodText = t('defaultCodSuppressed')
+   else if (defaultCod) defaultCodText = t('defaultCodDisabled')
    const formatPendingDisableTitleTConfirmDisable = () => {
       const formatted =
          `${pendingDisable?.title} — ${t('confirmDisable')}` as const
@@ -328,6 +357,25 @@ function GatewaysContent() {
          />
 
          <AdminNote>{t('tabapayOnlyNotice')}</AdminNote>
+
+         {defaultCod && (
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+               <div className="min-w-0 space-y-1">
+                  <h2 className="font-bold">{t('defaultCodTitle')}</h2>
+                  <p className="text-sm text-muted-foreground">
+                     {defaultCodText}
+                  </p>
+               </div>
+               <Button
+                  type="button"
+                  variant={defaultCod.enabled ? 'default' : 'outline'}
+                  aria-pressed={defaultCod.enabled}
+                  onClick={() => void toggleDefaultCod()}
+               >
+                  {t('defaultCodToggle')}
+               </Button>
+            </section>
+         )}
 
          {message && (
             <p

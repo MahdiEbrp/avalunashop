@@ -237,6 +237,13 @@ describe('GET /api/store-settings', () => {
          taxRate: 0.12,
          taxLabel: 'مالیات',
          currency: 'IRT',
+         /* No active gateway in the fixture: پرداخت در محل is the offer. */
+         paymentMethod: {
+            kind: 'cod',
+            id: 'default-cod',
+            title: 'پرداخت در محل',
+            description: 'مبلغ سفارش هنگام تحویل پرداخت می‌شود.',
+         },
       })
    })
 

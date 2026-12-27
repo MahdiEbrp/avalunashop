@@ -34,9 +34,7 @@ async function openFilters(user: ReturnType<typeof userEvent.setup>) {
 
 afterEach(() => {
    vi.unstubAllGlobals()
-   vi.mocked(useSearchParams).mockReturnValue(
-      new URLSearchParams()
-   )
+   vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams())
    routerMock.push.mockClear()
 })
 
@@ -44,9 +42,12 @@ describe('admin gateways page', () => {
    it('shows the loading state first', () => {
       vi.stubGlobal(
          'fetch',
-         vi.fn(() => new Promise<never>(() => {
-            /* never settles: keeps the in-flight state observable */
-         }))
+         vi.fn(
+            () =>
+               new Promise<never>(() => {
+                  /* never settles: keeps the in-flight state observable */
+               })
+         )
       )
 
       render(<GatewaysPage />)
@@ -71,11 +72,19 @@ describe('admin gateways page', () => {
          expect(screen.getByText('درگاه‌های ثبت‌شده (3)')).toBeInTheDocument()
       })
 
-      expect(screen.getByText('کل درگاه‌ها').parentElement).toHaveTextContent('۳')
-      expect(screen.getByText('درگاه‌های فعال').parentElement).toHaveTextContent('۱')
-      expect(screen.getByText('درگاه‌های غیرفعال').parentElement).toHaveTextContent('۲')
+      expect(screen.getByText('کل درگاه‌ها').parentElement).toHaveTextContent(
+         '۳'
+      )
+      expect(
+         screen.getByText('درگاه‌های فعال').parentElement
+      ).toHaveTextContent('۱')
+      expect(
+         screen.getByText('درگاه‌های غیرفعال').parentElement
+      ).toHaveTextContent('۲')
       /* Ready = active *and* holding a readable key. */
-      expect(screen.getByText('آماده‌ی پرداخت').parentElement).toHaveTextContent('۱')
+      expect(
+         screen.getByText('آماده‌ی پرداخت').parentElement
+      ).toHaveTextContent('۱')
    })
 
    it('renders a live, keyed provider', async () => {
@@ -119,14 +128,14 @@ describe('admin gateways page', () => {
       render(<GatewaysPage />)
 
       await waitFor(() => {
-         expect(screen.getByText('هنوز درگاهی ثبت نشده است.')).toBeInTheDocument()
+         expect(
+            screen.getByText('هنوز درگاهی ثبت نشده است.')
+         ).toBeInTheDocument()
       })
    })
 
    it('distinguishes an empty filter result from an empty store', async () => {
-      vi.mocked(useSearchParams).mockReturnValue(
-         new URLSearchParams('q=zzz')
-      )
+      vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams('q=zzz'))
       withFetch([{ json: [provider()] }])
 
       render(<GatewaysPage />)
@@ -168,6 +177,7 @@ describe('admin gateways page', () => {
       const user = userEvent.setup()
       const fetchMock = withFetch([
          { json: [provider()] },
+         { json: { enabled: true, activeGatewayCount: 1, inEffect: false } },
          { json: provider({ isActive: false }) },
          { json: [provider({ isActive: false })] },
       ])
@@ -181,17 +191,20 @@ describe('admin gateways page', () => {
       await user.click(screen.getByRole('button', { name: 'غیرفعال‌کردن' }))
 
       await waitFor(() => {
-         expect(fetchMock).toHaveBeenCalledTimes(3)
+         expect(fetchMock).toHaveBeenCalledTimes(4)
       })
-      expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/admin/payment-providers/gw-1')
-      expect((fetchMock.mock.calls[1]?.[1] as RequestInit).method).toBe('PATCH')
-      expect(fetchBody(fetchMock, 1)).toEqual({ isActive: false })
+      expect(fetchMock.mock.calls[2]?.[0]).toBe(
+         '/api/admin/payment-providers/gw-1'
+      )
+      expect((fetchMock.mock.calls[2]?.[1] as RequestInit).method).toBe('PATCH')
+      expect(fetchBody(fetchMock, 2)).toEqual({ isActive: false })
    })
 
    it('activates an inactive provider', async () => {
       const user = userEvent.setup()
       withFetch([
          { json: [provider({ isActive: false })] },
+         { json: { enabled: true, activeGatewayCount: 1, inEffect: false } },
          { json: provider() },
          { json: [provider()] },
       ])
@@ -205,7 +218,9 @@ describe('admin gateways page', () => {
       await user.click(screen.getByRole('button', { name: 'فعال‌کردن' }))
 
       await waitFor(() => {
-         expect(screen.getByRole('button', { name: 'غیرفعال‌کردن' })).toBeEnabled()
+         expect(
+            screen.getByRole('button', { name: 'غیرفعال‌کردن' })
+         ).toBeEnabled()
       })
    })
 
@@ -213,6 +228,7 @@ describe('admin gateways page', () => {
       const user = userEvent.setup()
       withFetch([
          { json: [provider()] },
+         { json: { enabled: true, activeGatewayCount: 1, inEffect: false } },
          { json: { message: 'GATEWAY_HAS_PENDING_TRANSACTIONS' }, status: 409 },
       ])
 
@@ -235,6 +251,7 @@ describe('admin gateways page', () => {
       const user = userEvent.setup()
       withFetch([
          { json: [provider()] },
+         { json: { enabled: true, activeGatewayCount: 1, inEffect: false } },
          { json: { message: 'SOMETHING_NEW' }, status: 500 },
       ])
 
@@ -269,6 +286,7 @@ describe('admin gateways page', () => {
       const user = userEvent.setup()
       const fetchMock = withFetch([
          { json: [provider()] },
+         { json: { enabled: true, activeGatewayCount: 1, inEffect: false } },
          { json: { deleted: true } },
          { json: [provider({ isActive: false })] },
       ])
@@ -287,12 +305,16 @@ describe('admin gateways page', () => {
          'این درگاه غیرفعال شود؟ تراکنش‌های قبلی بدون تغییر می‌مانند.'
       )
 
-      await user.click(within(dialog).getByRole('button', { name: 'حذف / توقف' }))
+      await user.click(
+         within(dialog).getByRole('button', { name: 'حذف / توقف' })
+      )
 
       await waitFor(() => {
-         expect(fetchMock).toHaveBeenCalledTimes(3)
+         expect(fetchMock).toHaveBeenCalledTimes(4)
       })
-      expect((fetchMock.mock.calls[1]?.[1] as RequestInit).method).toBe('DELETE')
+      expect((fetchMock.mock.calls[2]?.[1] as RequestInit).method).toBe(
+         'DELETE'
+      )
       expect(screen.getByRole('status')).toHaveTextContent(
          'درگاه پرداخت غیرفعال شد.'
       )
@@ -302,6 +324,7 @@ describe('admin gateways page', () => {
       const user = userEvent.setup()
       withFetch([
          { json: [provider()] },
+         { json: { enabled: true, activeGatewayCount: 1, inEffect: false } },
          { json: {}, status: 500 },
       ])
 
@@ -313,7 +336,9 @@ describe('admin gateways page', () => {
 
       await user.click(screen.getByRole('button', { name: 'حذف / توقف' }))
       const dialog = await screen.findByRole('dialog')
-      await user.click(within(dialog).getByRole('button', { name: 'حذف / توقف' }))
+      await user.click(
+         within(dialog).getByRole('button', { name: 'حذف / توقف' })
+      )
 
       await waitFor(() => {
          expect(screen.getByRole('alert')).toHaveTextContent(
@@ -327,7 +352,9 @@ describe('admin gateways page', () => {
 
    it('filters by title through the URL', async () => {
       const user = userEvent.setup()
-      withFetch([{ json: [provider(), provider({ id: 'b', title: 'زرین‌پال' })] }])
+      withFetch([
+         { json: [provider(), provider({ id: 'b', title: 'زرین‌پال' })] },
+      ])
 
       render(<GatewaysPage />)
 
@@ -398,7 +425,14 @@ describe('admin gateways page', () => {
       vi.mocked(useSearchParams).mockReturnValue(
          new URLSearchParams('q=tabapay')
       )
-      withFetch([{ json: [provider(), provider({ id: 'b', code: null, title: 'زرین‌پال' })] }])
+      withFetch([
+         {
+            json: [
+               provider(),
+               provider({ id: 'b', code: null, title: 'زرین‌پال' }),
+            ],
+         },
+      ])
 
       render(<GatewaysPage />)
 
@@ -499,7 +533,11 @@ describe('admin gateways page', () => {
 
    it('falls back to the generic toggle failure when the body is empty', async () => {
       const user = userEvent.setup()
-      withFetch([{ json: [provider()] }, { json: {}, status: 500 }])
+      withFetch([
+         { json: [provider()] },
+         { json: { enabled: true, activeGatewayCount: 1, inEffect: false } },
+         { json: {}, status: 500 },
+      ])
 
       render(<GatewaysPage />)
 
@@ -520,7 +558,11 @@ describe('admin gateways page', () => {
 
    it('falls back when the toggle rejection is not an Error', async () => {
       const user = userEvent.setup()
-      withFetch([{ json: [provider()] }, { reject: 'boom' }])
+      withFetch([
+         { json: [provider()] },
+         { json: { enabled: true, activeGatewayCount: 1, inEffect: false } },
+         { reject: 'boom' },
+      ])
 
       render(<GatewaysPage />)
 
@@ -598,9 +640,7 @@ describe('admin gateways page', () => {
 
    it('steps back to the previous page through the URL', async () => {
       const user = userEvent.setup()
-      vi.mocked(useSearchParams).mockReturnValue(
-         new URLSearchParams('page=2')
-      )
+      vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams('page=2'))
       const many = Array.from({ length: 13 }, (_, index) =>
          provider({ id: `p-${index}`, title: `درگاه ${index}` })
       )
@@ -618,9 +658,7 @@ describe('admin gateways page', () => {
    })
 
    it('drops the page param when the last page is reached', async () => {
-      vi.mocked(useSearchParams).mockReturnValue(
-         new URLSearchParams('page=3')
-      )
+      vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams('page=3'))
       const many = Array.from({ length: 13 }, (_, index) =>
          provider({ id: `p-${index}`, title: `درگاه ${index}` })
       )
@@ -635,7 +673,53 @@ describe('admin gateways page', () => {
       /* Clamped page 3 of 2 still renders the empty tail; the next button is
          disabled there, so only the back path is meaningful. */
       expect(screen.getByRole('button', { name: 'بعدی' })).toBeDisabled()
-    })
+   })
+
+   it('shows the پرداخت در محل default card and toggles it off', async () => {
+      const user = userEvent.setup()
+      const fetchMock = withFetch([
+         { json: [] },
+         { json: { enabled: true, activeGatewayCount: 0, inEffect: true } },
+         { json: { enabled: false, activeGatewayCount: 0, inEffect: false } },
+      ])
+
+      render(<GatewaysPage />)
+
+      expect(
+         await screen.findByText('پرداخت پیش‌فرض: پرداخت در محل')
+      ).toBeInTheDocument()
+      expect(screen.getByText(/مشتری در تسویه/)).toBeInTheDocument()
+      const toggle = screen.getByRole('button', {
+         name: 'فعال بودن پرداخت در محل پیش‌فرض',
+      })
+      expect(toggle).toHaveAttribute('aria-pressed', 'true')
+
+      await user.click(toggle)
+
+      await waitFor(() => {
+         expect(screen.getByText(/پیش‌فرض خاموش است/)).toBeInTheDocument()
+      })
+      expect(fetchMock).toHaveBeenCalledWith(
+         '/api/admin/payment-providers/default',
+         expect.objectContaining({
+            method: 'PATCH',
+            body: JSON.stringify({ enabled: false }),
+         })
+      )
+   })
+
+   it('reports پرداخت در محل suppressed while a gateway is active', async () => {
+      withFetch([
+         { json: [provider()] },
+         { json: { enabled: true, activeGatewayCount: 1, inEffect: false } },
+      ])
+
+      render(<GatewaysPage />)
+
+      expect(
+         await screen.findByText(/درگاه پرداخت فعال دارید/)
+      ).toBeInTheDocument()
+   })
 
    it('shows the Tabapay-only note', async () => {
       withFetch([{ json: [] }])

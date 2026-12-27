@@ -2,6 +2,7 @@ import { recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { notifyOrderShipped } from '@/lib/notifications'
 import { ORDER_STATUSES, canTransitionOrderStatus } from '@/lib/order-status'
+import { isCodOrder } from '@/lib/payment-methods'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { getErrorResponse } from '@/lib/utils'
@@ -88,6 +89,7 @@ type OrderFulfilmentPatch = z.infer<typeof orderPatch>
 interface ExistingOrderState {
    status: string
    isPaid: boolean
+   paymentMethodName: string | null
    shippingTrackingNumber: string | null
 }
 
@@ -103,8 +105,10 @@ function validateOrderFulfilmentPatch(
          )
       }
 
-      /* Payment state is written only by the verified gateway lifecycle. */
-      if (!existing.isPaid) {
+      /* Payment state is written only by the verified gateway lifecycle —
+         except پرداخت در محل, which is confirmed unpaid by design and is
+         settled in cash when the parcel is delivered. */
+      if (!existing.isPaid && !isCodOrder(existing)) {
          return getErrorResponse(HTTP_CONFLICT_STATUS, ORDER_NOT_PAID)
       }
    }
@@ -169,6 +173,7 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
             id: true,
             status: true,
             isPaid: true,
+            paymentMethodName: true,
             shippingTrackingNumber: true,
          },
       })
@@ -189,12 +194,19 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
                where: {
                   id: orderId,
                   status: existing.status,
-                  isPaid: true,
+                  isPaid: existing.isPaid,
                   shippingTrackingNumber: existing.shippingTrackingNumber,
                },
                data: {
                   ...data,
-                  ...(data.status === DELIVERED ? { isCompleted: true } : {}),
+                  ...(data.status === DELIVERED
+                     ? {
+                          isCompleted: true,
+                          /* COD cash changes hands at the door: recording
+                             delivery is what marks the order paid. */
+                          ...(isCodOrder(existing) ? { isPaid: true } : {}),
+                       }
+                     : {}),
                },
             })
 

@@ -84,6 +84,7 @@ export default async function OrdersPage({
             payable: true,
             isPaid: true,
             status: true,
+            paymentMethodName: true,
          },
          skip: (query.page - 1) * ORDERS_PAGE_SIZE,
          take: ORDERS_PAGE_SIZE,
@@ -105,6 +106,7 @@ export default async function OrdersPage({
             amount: nf.format(Math.round(order.payable)),
          }),
          isPaid: order.isPaid,
+         paymentMethodName: order.paymentMethodName,
          status: order.status,
          createdAt: formattedDate,
       }

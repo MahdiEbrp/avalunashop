@@ -752,6 +752,9 @@ model Order {
   shippingCarrierId String?
 
   shippingMethodName     String?
+  /// Snapshot of the payment method chosen at checkout («پرداخت در محل» for
+  /// the default COD; null for gateway orders, whose Payment row names it).
+  paymentMethodName      String?
   shippingCarrierName    String?
   shippingTrackingNumber String?
   /// Fractional tax rate (0.09 = 9%) applied when the order was placed.
@@ -972,6 +975,9 @@ model StoreSetting {
   /// When no active shipping method is defined, checkout offers پس‌کرایه
   /// (freight collect: shipping paid on delivery, 0 at checkout).
   defaultPostpaidShippingEnabled Boolean @default(true)
+  /// When no payment gateway is active, checkout offers پرداخت در محل
+  /// (cash on delivery: the order total is paid when it is delivered).
+  defaultCodPaymentEnabled Boolean @default(true)
   updatedAt  DateTime @updatedAt
 }
 

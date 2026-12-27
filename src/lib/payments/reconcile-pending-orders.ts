@@ -1,5 +1,6 @@
 import { Prisma } from '@/generated/prisma/client'
 import { isTomanAmount, tomanToRial } from '@/lib/money'
+import { isCodOrder } from '@/lib/payment-methods'
 import {
    completePendingOrder,
    releasePendingOrder,
@@ -218,6 +219,33 @@ export async function reconcilePendingOrders(
    )
 }
 
+interface SweepOrder {
+   isPaid: boolean
+   paymentMethodName?: string | null
+   payments: { status: string; isSuccessful: boolean; refId: string }[]
+}
+
+/**
+ * What pass 1 may do with one order. پرداخت در محل is confirmed at
+ * placement (Processing), so it should never be selected here; if one ever
+ * lands in PendingPayment by hand, its stock stays reserved — delivery,
+ * not a timer, settles it. A real token in flight belongs to pass 2.
+ */
+function abandonedVerdict(order: SweepOrder): 'paid' | 'release' | 'skip' {
+   if (isCodOrder(order)) return 'skip'
+   const hasPaidEvidence =
+      order.isPaid ||
+      order.payments.some(
+         (payment) => payment.isSuccessful || payment.status === PAID_2
+      )
+   if (hasPaidEvidence) return 'paid'
+   const tokenInFlight = order.payments.some(
+      (payment) =>
+         payment.status === PROCESSING && !payment.refId.startsWith(PENDING)
+   )
+   return tokenInFlight ? 'skip' : 'release'
+}
+
 /** One sweep, under the advisory lock `reconcilePendingOrders` holds. */
 async function runSweep(
    options: ReconcilePendingOrdersOptions
@@ -250,6 +278,7 @@ async function runSweep(
    const pendingOrderSelect = {
       id: true,
       isPaid: true,
+      paymentMethodName: true,
       payable: true,
       updatedAt: true,
       payments: {
@@ -265,6 +294,7 @@ async function runSweep(
    interface PendingOrder {
       id: string
       isPaid: boolean
+      paymentMethodName?: string | null
       payable: number
       updatedAt: Date
       payments: {
@@ -329,31 +359,13 @@ async function runSweep(
    }
 
    for (const order of abandonedOrders) {
-      const hasPaidEvidence =
-         order.isPaid ||
-         order.payments.some(
-            (payment) => payment.isSuccessful || payment.status === PAID_2
-         )
-      if (hasPaidEvidence) {
-         skippedPaidOrderIds.push(order.id)
-         continue
-      }
-
-      /* A real token in flight belongs to pass 2, not here. */
-      if (
-         order.payments.some(
-            (payment) =>
-               payment.status === PROCESSING &&
-               !payment.refId.startsWith(PENDING)
-         )
-      ) {
-         continue
-      }
-
-      await release(order)
+      const verdict = abandonedVerdict(order)
+      if (verdict === 'paid') skippedPaidOrderIds.push(order.id)
+      else if (verdict === 'release') await release(order)
    }
 
    for (const order of tokenOrders) {
+      if (isCodOrder(order)) continue
       const payment = order.payments.find(
          (candidate) =>
             candidate.status === PROCESSING &&

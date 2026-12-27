@@ -14,6 +14,7 @@ import {
 } from '@/lib/address'
 import { lineUnitSale } from '@/lib/mini-cart'
 import { roundToman } from '@/lib/money'
+import { DEFAULT_COD_PAYMENT_TITLE } from '@/lib/payment-methods'
 import { redirectToPayment } from '@/lib/payments/redirect'
 import {
    FETCH_CACHE_NO_STORE,
@@ -50,6 +51,13 @@ const ERR_ORDER_KEY_CONFLICT = 'errOrderKeyConflict' as const
 const IDEMPOTENCY_KEY_CONFLICT = 'IDEMPOTENCY_KEY_CONFLICT' as const
 const REQUEST_ALREADY_SENT = 'REQUEST_ALREADY_SENT' as const
 const ERR_INSUFFICIENT_STOCK = 'errInsufficientStock' as const
+const ERR_PAYMENT_METHOD_UNAVAILABLE = 'errPaymentMethodUnavailable' as const
+const ERR_NO_PAYMENT_METHOD = 'errNoPaymentMethod' as const
+const PAYMENT_METHOD_UNAVAILABLE = 'PAYMENT_METHOD_UNAVAILABLE' as const
+const NO_PAYMENT_METHOD_AVAILABLE = 'NO_PAYMENT_METHOD_AVAILABLE' as const
+const COD = 'cod' as const
+const GATEWAY = 'gateway' as const
+const NONE_KIND = 'none' as const
 const HTTP_CONFLICT_STATUS = 409
 const ERR_ORDER_SUBMIT_FAILED = 'errOrderSubmitFailed' as const
 const TOMAN = 'toman' as const
@@ -135,10 +143,18 @@ interface CartLine {
    product: { price: number; discount: number; title: string }
 }
 
+interface PaymentMethodOffer {
+   kind: 'cod' | 'gateway' | 'none'
+   id: string | null
+   title: string | null
+   description: string | null
+}
+
 interface StoreSettings {
    taxEnabled: boolean
    taxRate: number
    taxLabel: string
+   paymentMethod?: PaymentMethodOffer
 }
 
 /* React 19 deprecates FormEvent; only preventDefault is used here. */
@@ -171,6 +187,8 @@ const ORDER_MESSAGES: Record<string, string> = {
    INVALID_ORDER_REQUEST: checkoutT(ERR_INVALID_ORDER),
    [IDEMPOTENCY_KEY_CONFLICT]: checkoutT(ERR_ORDER_KEY_CONFLICT),
    INSUFFICIENT_STOCK: checkoutT(ERR_INSUFFICIENT_STOCK),
+   [PAYMENT_METHOD_UNAVAILABLE]: checkoutT(ERR_PAYMENT_METHOD_UNAVAILABLE),
+   [NO_PAYMENT_METHOD_AVAILABLE]: checkoutT(ERR_NO_PAYMENT_METHOD),
 }
 
 async function orderErrorMessage(response: Response) {
@@ -304,10 +322,21 @@ function paymentNoticeFor(search: string): { error: string; pending: boolean } {
    return { error: '', pending: false }
 }
 
-function submitLabel(submitting: boolean, paymentPending: boolean) {
+function submitLabel(
+   submitting: boolean,
+   paymentPending: boolean,
+   cod: boolean
+) {
    if (paymentPending) return checkoutT(SUBMIT_PENDING)
-   if (submitting) return checkoutT(SUBMIT_REDIRECTING)
-   return checkoutT(SUBMIT_PAY)
+   if (submitting)
+      return checkoutT(cod ? 'submitCodSubmitting' : SUBMIT_REDIRECTING)
+   return checkoutT(cod ? 'submitCod' : SUBMIT_PAY)
+}
+
+function isPaymentMethodOffer(value: unknown): value is PaymentMethodOffer {
+   if (typeof value !== 'object' || value === null) return false
+   const kind = (value as Partial<PaymentMethodOffer>).kind
+   return [COD, GATEWAY, NONE_KIND].includes(kind as never)
 }
 
 function isPaymentResponseUsable(response: Response, body: { code?: string }) {
@@ -323,6 +352,173 @@ function paymentErrorMessage(code: unknown) {
    return checkoutT(ERR_GATEWAY_CONNECT_FAILED)
 }
 
+interface PlacedOrder {
+   id: string
+   number?: number
+   paymentMethodName?: string | null
+   /** Set when this submission replayed an earlier gateway order. */
+   duplicateMessage?: string
+}
+
+/** The order a submission produced, fresh or replayed by the receipt. */
+async function placedOrderFrom(response: Response): Promise<PlacedOrder> {
+   if (response.ok) return response.json()
+   const duplicate = (await response
+      .clone()
+      .json()
+      .catch(() => ({}))) as {
+      code?: string
+      message?: string
+      result?: {
+         orderId?: string
+         orderNumber?: number
+         paymentMethodName?: string
+      }
+   }
+   if (duplicate.code !== REQUEST_ALREADY_SENT || !duplicate.result?.orderId)
+      throw new Error(await orderErrorMessage(response))
+   return {
+      id: duplicate.result.orderId,
+      number: duplicate.result.orderNumber,
+      paymentMethodName: duplicate.result.paymentMethodName,
+      duplicateMessage: duplicate.message ?? '',
+   }
+}
+
+function PaymentMethodSection({
+   paymentMethod,
+}: Readonly<{ paymentMethod: PaymentMethodOffer | null }>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.checkout)
+   const cod = paymentMethod?.kind === COD
+   return (
+      <Card>
+         <CardHeader>
+            <h2 className="font-bold">{t('paymentMethodTitle')}</h2>
+         </CardHeader>
+         <CardContent className="space-y-3">
+            {paymentMethod === null && (
+               <p className="text-sm text-muted-foreground">
+                  {t('checkingPayment')}
+               </p>
+            )}
+            {paymentMethod?.kind === NONE_KIND && (
+               <p role="alert" className="text-sm text-destructive">
+                  {t('noPaymentMethod')}
+               </p>
+            )}
+            {(cod || paymentMethod?.kind === GATEWAY) && (
+               <label
+                  aria-label={cod ? t('codTitle') : t('gatewayTitle')}
+                  className="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
+               >
+                  <ControlInput
+                     type="radio"
+                     name="payment-method"
+                     value={paymentMethod?.id ?? GATEWAY}
+                     checked
+                     readOnly
+                     className="mt-1"
+                  />
+                  <span className="min-w-0 flex-1 space-y-1 text-sm">
+                     <span className="block font-semibold">
+                        {cod ? t('codTitle') : t('gatewayTitle')}
+                     </span>
+                     <span className="block text-muted-foreground">
+                        {cod ? t('codNote') : t('gatewayNote')}
+                     </span>
+                  </span>
+               </label>
+            )}
+         </CardContent>
+      </Card>
+   )
+}
+
+/** Loading / signed-out / confirmed / empty-cart screens, or null to render
+ * the checkout form itself. */
+function CheckoutGate({
+   loading,
+   signedOut,
+   success,
+   codSuccess,
+   emptyCart,
+}: Readonly<{
+   loading: boolean
+   signedOut: boolean
+   success: string
+   codSuccess: boolean
+   emptyCart: boolean
+}>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.checkout)
+   if (loading) {
+      return (
+         <div
+            className="container mx-auto p-6 text-center"
+            dir="rtl"
+            role="status"
+            aria-busy="true"
+         >
+            {t('loadingCheckout')}
+         </div>
+      )
+   }
+   if (signedOut) {
+      return (
+         <div className="container mx-auto max-w-2xl p-6" dir="rtl">
+            <Card>
+               <CardContent className="space-y-4 p-6 text-center">
+                  <h1 className="text-xl font-bold">{t('loginPrompt')}</h1>
+                  <Button className="w-full" asChild>
+                     <Link href="/login?next=%2Fcheckout">
+                        {t('loginButton')}
+                     </Link>
+                  </Button>
+               </CardContent>
+            </Card>
+         </div>
+      )
+   }
+   if (success) {
+      return (
+         <div className="container mx-auto max-w-2xl p-6" dir="rtl">
+            <Card>
+               <CardContent className="space-y-4 p-6 text-center">
+                  <h1 className="text-2xl font-bold text-primary">
+                     {codSuccess
+                        ? t('codSuccessHeading')
+                        : t('paymentConfirmedHeading')}
+                  </h1>
+                  <p>{success}</p>
+                  <p className="text-sm text-muted-foreground">
+                     {codSuccess
+                        ? t('codSuccessDesc')
+                        : t('paymentConfirmedDesc')}
+                  </p>
+                  <Button className="w-full" asChild>
+                     <Link href="/">{t('backToShop')}</Link>
+                  </Button>
+               </CardContent>
+            </Card>
+         </div>
+      )
+   }
+   if (emptyCart) {
+      return (
+         <div className="container mx-auto max-w-2xl p-6" dir="rtl">
+            <Card>
+               <CardContent className="space-y-4 p-6 text-center">
+                  <h1 className="text-xl font-bold">{t('emptyCartHeading')}</h1>
+                  <Button asChild>
+                     <Link href="/products">{t('browseProducts')}</Link>
+                  </Button>
+               </CardContent>
+            </Card>
+         </div>
+      )
+   }
+   return null
+}
+
 export default function CheckoutPage() {
    return (
       <UserContextProvider>
@@ -336,11 +532,14 @@ export default function CheckoutPage() {
 function CheckoutContent() {
    const t = useTranslations(MESSAGE_NAMESPACE.checkout)
    const { user, loading: userLoading } = useUserContext()
-   const { cart, loading: cartLoading } = useCartContext()
+   const { cart, loading: cartLoading, dispatchCart } = useCartContext()
    const [addresses, setAddresses] = useState<Address[]>([])
    const [selectedAddress, setSelectedAddress] = useState('')
    const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([])
    const [selectedShippingMethod, setSelectedShippingMethod] = useState('')
+   const [paymentMethod, setPaymentMethod] =
+      useState<PaymentMethodOffer | null>(null)
+   const [codSuccess, setCodSuccess] = useState(false)
    const [shippingLoading, setShippingLoading] = useState(true)
    const [shippingLoadFailed, setShippingLoadFailed] = useState(false)
    const [storeSettings, setStoreSettings] = useState<StoreSettings>({
@@ -510,6 +709,13 @@ function CheckoutContent() {
                   ? current
                   : (methods.find((method) => method.available)?.id ?? '')
             )
+            /* Older settings payloads carry no offer; the gateway flow is
+               what they meant. */
+            setPaymentMethod(
+               isPaymentMethodOffer(settings.paymentMethod)
+                  ? settings.paymentMethod
+                  : { kind: GATEWAY, id: null, title: null, description: null }
+            )
             setStoreSettings({
                taxEnabled:
                   typeof settings.taxEnabled === 'boolean'
@@ -665,6 +871,7 @@ function CheckoutContent() {
             selectedAddress,
             selectedShippingMethod || null,
             discountCode.trim(),
+            paymentMethod?.id ?? null,
          ])
          if (
             !orderRequestKey.current ||
@@ -680,28 +887,29 @@ function CheckoutContent() {
                addressId: selectedAddress,
                idempotencyKey: orderRequestKey.current,
                shippingMethodId: selectedShippingMethod || undefined,
+               paymentMethodId: paymentMethod?.id ?? undefined,
                discountCode: discountCode.trim() || undefined,
             }),
          })
-         let order: { id: string }
-         if (response.ok) {
-            order = await response.json()
-         } else {
-            const duplicate = (await response
-               .clone()
-               .json()
-               .catch(() => ({}))) as {
-               code?: string
-               message?: string
-               result?: { orderId?: string }
-            }
-            if (
-               duplicate.code !== REQUEST_ALREADY_SENT ||
-               !duplicate.result?.orderId
+         const order = await placedOrderFrom(response)
+         /* A duplicate gateway order still needs its payment step; a
+            duplicate COD order is already confirmed, so no error. */
+         if (
+            order.duplicateMessage !== undefined &&
+            order.paymentMethodName !== DEFAULT_COD_PAYMENT_TITLE
+         )
+            setError(order.duplicateMessage || t('errOrderKeyConflict'))
+         /* پرداخت در محل: the order is confirmed and the cart cleared on
+            the server — there is no gateway to redirect to. */
+         if (order.paymentMethodName === DEFAULT_COD_PAYMENT_TITLE) {
+            dispatchCart({ items: [] })
+            setCodSuccess(true)
+            setSuccess(
+               t('codSuccess', {
+                  number: money.format(order.number ?? 0),
+               })
             )
-               throw new Error(await orderErrorMessage(response))
-            setError(duplicate.message ?? t('errOrderKeyConflict'))
-            order = { id: duplicate.result.orderId }
+            return
          }
          const paymentResponse = await fetch(API_PAYMENTS_TABAPAY, {
             method: HTTP_POST_METHOD,
@@ -738,73 +946,26 @@ function CheckoutContent() {
       }
    }
 
-   const addressesLoading = user ? loadingAddresses : false
-
-   if (userLoading || cartLoading || addressesLoading) {
-      return (
-         <div
-            className="container mx-auto p-6 text-center"
-            dir="rtl"
-            role="status"
-            aria-busy="true"
-         >
-            {t('loadingCheckout')}
-         </div>
-      )
-   }
-
-   if (!user) {
-      return (
-         <div className="container mx-auto max-w-2xl p-6" dir="rtl">
-            <Card>
-               <CardContent className="space-y-4 p-6 text-center">
-                  <h1 className="text-xl font-bold">{t('loginPrompt')}</h1>
-                  <Button className="w-full" asChild>
-                     <Link href="/login?next=%2Fcheckout">
-                        {t('loginButton')}
-                     </Link>
-                  </Button>
-               </CardContent>
-            </Card>
-         </div>
-      )
-   }
-
-   if (success) {
-      return (
-         <div className="container mx-auto max-w-2xl p-6" dir="rtl">
-            <Card>
-               <CardContent className="space-y-4 p-6 text-center">
-                  <h1 className="text-2xl font-bold text-primary">
-                     {t('paymentConfirmedHeading')}
-                  </h1>
-                  <p>{success}</p>
-                  <p className="text-sm text-muted-foreground">
-                     {t('paymentConfirmedDesc')}
-                  </p>
-                  <Button className="w-full" asChild>
-                     <Link href="/">{t('backToShop')}</Link>
-                  </Button>
-               </CardContent>
-            </Card>
-         </div>
-      )
-   }
-
-   if (!cart?.items?.length) {
-      return (
-         <div className="container mx-auto max-w-2xl p-6" dir="rtl">
-            <Card>
-               <CardContent className="space-y-4 p-6 text-center">
-                  <h1 className="text-xl font-bold">{t('emptyCartHeading')}</h1>
-                  <Button asChild>
-                     <Link href="/products">{t('browseProducts')}</Link>
-                  </Button>
-               </CardContent>
-            </Card>
-         </div>
-      )
-   }
+   const gate = (
+      <CheckoutGate
+         loading={
+            userLoading || cartLoading || (user ? loadingAddresses : false)
+         }
+         signedOut={!user}
+         success={success}
+         codSuccess={codSuccess}
+         emptyCart={!cart?.items?.length}
+      />
+   )
+   if (
+      userLoading ||
+      cartLoading ||
+      (user && loadingAddresses) ||
+      !user ||
+      success ||
+      !cart?.items?.length
+   )
+      return gate
 
    return (
       <div className="container mx-auto max-w-5xl space-y-5 p-4 py-8" dir="rtl">
@@ -1065,6 +1226,8 @@ function CheckoutContent() {
                      )}
                   </CardContent>
                </Card>
+
+               <PaymentMethodSection paymentMethod={paymentMethod} />
             </div>
 
             <Card className="md:col-span-1">
@@ -1159,13 +1322,21 @@ function CheckoutContent() {
                         !selectedAddress ||
                         shippingLoading ||
                         shippingLoadFailed ||
+                        paymentMethod === null ||
+                        paymentMethod.kind === NONE_KIND ||
                         (shippingMethods.length > 0 && !selectedShippingMethod)
                      }
                   >
-                     {submitLabel(submitting, paymentPending)}
+                     {submitLabel(
+                        submitting,
+                        paymentPending,
+                        paymentMethod?.kind === COD
+                     )}
                   </Button>
                   <p className="text-xs text-muted-foreground">
-                     {t('postPaymentHint')}
+                     {paymentMethod?.kind === COD
+                        ? t('codHint')
+                        : t('postPaymentHint')}
                   </p>
                   {/* The customer must be able to read the delivery and return
                       terms before paying, not only after an email arrives. */}
