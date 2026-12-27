@@ -107,7 +107,9 @@ function stubFetch(...responses: Promise<unknown>[]) {
          /* noop */
       })
    const queue = [...responses]
-   const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => {
+   const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url.includes('/default'))
+         return jsonResponse({ enabled: true, inEffect: false })
       const next = queue.shift()
       if (next === undefined) throw new Error('unexpected fetch call')
       return await next
@@ -350,7 +352,11 @@ describe('admin shipping page', () => {
       )
 
       await waitFor(() => {
-         expect(fetchMock.mock.calls[1][1]?.body).toBe('{"isActive":false}')
+         expect(
+            fetchMock.mock.calls.find(
+               ([, init]) => init?.method === 'PATCH'
+            )?.[1]?.body
+         ).toBe('{"isActive":false}')
       })
       expect(await screen.findByText('غیرفعال')).toBeInTheDocument()
    })
@@ -393,7 +399,9 @@ describe('admin shipping page', () => {
       )
 
       await waitFor(() => {
-         expect(fetchMock.mock.calls[1][1]?.method).toBe('DELETE')
+         expect(
+            fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')
+         ).toBe(true)
       })
       expect(await screen.findByText('روش ارسال غیرفعال شد.')).toHaveAttribute(
          'role',
@@ -414,7 +422,9 @@ describe('admin shipping page', () => {
       await waitFor(() => {
          expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       })
-      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(
+         fetchMock.mock.calls.filter(([url]) => !url.includes('/default'))
+      ).toHaveLength(1)
    })
 
    it('reports a failed disable', async () => {

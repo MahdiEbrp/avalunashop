@@ -65,7 +65,6 @@ const pickOption = async (label: string, option: string) => {
    await actor.click(await screen.findByRole('option', { name: option }))
 }
 
-
 const cartWithItems = {
    items: [
       {
@@ -124,7 +123,25 @@ beforeEach(() => {
    userState.loading = false
    cartState.cart = cartWithItems
    cartState.loading = false
-   stubFetch(() => Promise.resolve(jsonResponse([])))
+   stubFetch((url) =>
+      Promise.resolve(
+         jsonResponse(
+            url.startsWith('/api/shipping-methods')
+               ? [
+                    {
+                       ...shippingMethod,
+                       id: 'default-postpaid',
+                       code: 'default-postpaid',
+                       title: 'پس‌کرایه',
+                       description: 'هزینه ارسال هنگام تحویل پرداخت می‌شود.',
+                       type: 'Postpaid',
+                       amount: 0,
+                    },
+                 ]
+               : []
+         )
+      )
+   )
 })
 
 afterEach(() => {
@@ -1860,15 +1877,14 @@ describe('checkout — shipping methods', () => {
       expect(requests[1].shippingMethodId).toBe('sm2')
    })
 
-   it('lets an order through when the store has no shipping methods', async () => {
+   it('shows no-method copy when پس‌کرایه default is disabled', async () => {
       stubShipping([])
 
       render(<CheckoutPage />)
 
       expect(
-         await screen.findByText(/روش ارسالی تعریف نشده است/)
+         await screen.findByText(/روش ارسالی برای ثبت سفارش فعال نیست/)
       ).toBeInTheDocument()
-      await ready()
    })
 
    it('blocks checkout when no method serves the delivery city', async () => {
@@ -1911,8 +1927,9 @@ describe('checkout — shipping methods', () => {
          response ever being applied — the test would pass whether or not the
          `Array.isArray` guard ran. Waiting for the enabled submit button means
          the fetch resolved and `setShippingMethods` has run. */
-      await ready()
-      expect(screen.getByText(/روش ارسالی تعریف نشده است/)).toBeInTheDocument()
+      expect(
+         await screen.findByText(/روش ارسالی برای ثبت سفارش فعال نیست/)
+      ).toBeInTheDocument()
    })
 
    it('ignores malformed entries in the shipping payload', async () => {

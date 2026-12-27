@@ -3,10 +3,15 @@ import { resolveLocation } from '@/lib/geography'
 import prisma from '@/lib/prisma'
 import { resolveShippingCarrierProvider } from '@/lib/providers/shipping-carrier'
 import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
-import { canOfferCarrierRate, quoteShippingWithCarrier } from '@/lib/shipping'
+import {
+   canOfferCarrierRate,
+   defaultPostpaidShippingMethod,
+   quoteShippingWithCarrier,
+} from '@/lib/shipping'
 import { NextResponse } from 'next/server'
 
 const CITY_HEADER = 'city' as const
+const DEFAULT_STORE_ID = 'default' as const
 const SORT_ASCENDING = 'asc' as const
 const CITYID_HEADER = 'cityId' as const
 const PROVINCEID_HEADER = 'provinceId' as const
@@ -103,6 +108,21 @@ export async function GET(req: Request) {
             )
          })
       )
+
+      /* No active method defined: the shop default is پس‌کرایه (freight
+         collect) unless the admin turned it off. Once any method is defined,
+         only the defined methods are offered. */
+      if (methods.length === 0) {
+         const store = await prisma.storeSetting.findUnique({
+            where: { id: DEFAULT_STORE_ID },
+            select: { defaultPostpaidShippingEnabled: true },
+         })
+         if (store?.defaultPostpaidShippingEnabled ?? true) {
+            return NextResponse.json([defaultPostpaidShippingMethod()], {
+               headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },
+            })
+         }
+      }
 
       const result = methods.map((method, index) => {
          const quote = quotes[index]

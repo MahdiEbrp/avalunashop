@@ -115,7 +115,7 @@ interface ShippingMethod {
    code: string
    title: string
    description: string | null
-   type: 'FlatRate' | 'Free' | 'FreeAbove' | 'CarrierCalculated'
+   type: 'FlatRate' | 'Free' | 'FreeAbove' | 'CarrierCalculated' | 'Postpaid'
    amount: number
    freeAbove: number | null
    available: boolean
@@ -236,6 +236,7 @@ function methodNote(method: ShippingMethod) {
          ? checkoutT(NOTE_CITY_UNSUPPORTED)
          : checkoutT(NOTE_CARRIER_OFFLINE)
    }
+   if (method.type === 'Postpaid') return checkoutT('postpaidNote')
    if (method.type === FREE) return checkoutT(FREE_2)
    if (method.type === FREE_ABOVE) {
       return checkoutT(NOTE_FREE_ABOVE, {

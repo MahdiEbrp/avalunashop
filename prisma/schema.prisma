@@ -959,6 +959,9 @@ model StoreSetting {
   emailLoginEnabled Boolean @default(true)
   phoneLoginEnabled Boolean @default(true)
   authBlockedMessage String @default("ورود یا ثبت‌نام در حال حاضر غیرفعال است")
+  /// When no active shipping method is defined, checkout offers پس‌کرایه
+  /// (freight collect: shipping paid on delivery, 0 at checkout).
+  defaultPostpaidShippingEnabled Boolean @default(true)
   updatedAt  DateTime @updatedAt
 }
 
