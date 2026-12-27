@@ -147,9 +147,7 @@ describe('category form failure', () => {
          screen.getByPlaceholderText('توضیحات دسته‌بندی'),
          'Shoes'
       )
-      await user().click(
-         screen.getByRole('button', { name: 'ادامه: نمایش' })
-      )
+      await user().click(screen.getByRole('button', { name: 'ادامه: نمایش' }))
       await user().click(
          screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
       )
@@ -187,6 +185,43 @@ describe('admin table status cells', () => {
       )
 
       expect(screen.getAllByRole('row').length).toBeGreaterThan(1)
+   })
+
+   it('shows order contents preview and customer in the list', () => {
+      render(
+         <OrderTable
+            data={
+               [
+                  {
+                     id: 'o9',
+                     number: 'سفارش #۹',
+                     date: '۱۴۰۵/۱۰/۶',
+                     createdAt: '۱۴۰۵/۱۰/۶',
+                     payable: '۱۶۸٬۹۵۰ تومان',
+                     isPaid: false,
+                     paymentMethodName: 'پرداخت در محل',
+                     shippingMethodName: 'پس‌کرایه',
+                     customer: 'مشتری تست',
+                     itemCount: 2,
+                     items: [
+                        {
+                           title: 'جوراب نخی تابستانی خنک',
+                           image: null,
+                           count: 2,
+                           variantTitle: 'سایز M',
+                        },
+                     ],
+                     status: 'Processing',
+                  },
+               ] as never
+            }
+         />
+      )
+      expect(
+         screen.getAllByText(/جوراب نخی تابستانی خنک/).length
+      ).toBeGreaterThan(0)
+      expect(screen.getAllByText('مشتری تست').length).toBeGreaterThan(0)
+      expect(screen.getAllByText(/پس‌کرایه/).length).toBeGreaterThan(0)
    })
 
    it('renders the fresh-store empty state when there is no data and no filter', () => {
@@ -270,8 +305,20 @@ describe('admin table status cells', () => {
       render(
          <PaymentTable
             data={[
-               { id: 'pay1', number: 'پرداخت #۱', date: '۱۴ اسفند ۱۴۰۴', payable: '۱۲۰ تومان', status: 'Paid' },
-               { id: 'pay2', number: 'پرداخت #۲', date: '۱۵ اسفند ۱۴۰۴', payable: '۵۰ تومان', status: 'Failed' },
+               {
+                  id: 'pay1',
+                  number: 'پرداخت #۱',
+                  date: '۱۴ اسفند ۱۴۰۴',
+                  payable: '۱۲۰ تومان',
+                  status: 'Paid',
+               },
+               {
+                  id: 'pay2',
+                  number: 'پرداخت #۲',
+                  date: '۱۵ اسفند ۱۴۰۴',
+                  payable: '۵۰ تومان',
+                  status: 'Failed',
+               },
             ]}
          />
       )
@@ -296,8 +343,6 @@ describe('admin chrome', () => {
 
       expect(screen.getByText('نامشخص')).toBeInTheDocument()
    })
-
-
 })
 
 describe('modals and separators', () => {
@@ -373,7 +418,6 @@ describe('modals and separators', () => {
    })
 })
 
-
 describe('cart item storage failures', () => {
    it('announces when localStorage refuses the write', async () => {
       const setItem = vi
@@ -396,12 +440,13 @@ describe('cart item storage failures', () => {
       await user().click(last(screen.getAllByRole('button')))
 
       await waitFor(() => {
-         expect(screen.getByRole('alert')).toHaveTextContent('سبد خرید به‌روزرسانی نشد')
+         expect(screen.getByRole('alert')).toHaveTextContent(
+            'سبد خرید به‌روزرسانی نشد'
+         )
       })
       setItem.mockRestore()
    })
 })
-
 
 describe('product listing search params', () => {
    it('reads every filter from an undefined object', async () => {
@@ -559,5 +604,4 @@ describe('cart controls with a nonsensical negative count', () => {
 
       expect(screen.queryByText(/افزودن به سبد خرید/i)).not.toBeInTheDocument()
    })
-
 })

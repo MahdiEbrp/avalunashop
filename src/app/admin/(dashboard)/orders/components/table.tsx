@@ -16,6 +16,7 @@ import {
    XIcon,
 } from 'lucide-react'
 import { createTranslator } from 'next-intl'
+import Image from 'next/image'
 import Link from 'next/link'
 
 const PERSIAN_LOCALE = 'fa' as const
@@ -50,6 +51,15 @@ export interface OrderColumn {
    id: string
    isPaid: boolean
    paymentMethodName?: string | null
+   shippingMethodName?: string | null
+   customer?: string
+   items?: {
+      title: string
+      image: string | null
+      count: number
+      variantTitle?: string | null
+   }[]
+   itemCount?: number
    /** The `OrderStatusEnum` value — what the order is actually doing. */
    status: string
    payable: string
@@ -128,6 +138,64 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
    Denied: ordersT(STATUS_DENIED),
 }
 
+function ContentsPreview({ item }: Readonly<{ item: OrderColumn }>) {
+   const items = item.items ?? []
+   if (items.length === 0)
+      return <span className="text-muted-foreground">—</span>
+   const names = items
+      .map((i) => (i.variantTitle ? `${i.title} (${i.variantTitle})` : i.title))
+      .join('، ')
+   return (
+      <div className="flex min-w-0 items-center gap-2">
+         <span className="flex shrink-0 -space-x-2 space-x-reverse">
+            {items.slice(0, 3).map((i, index) =>
+               i.image ? (
+                  <span
+                     key={index}
+                     className="relative size-10 overflow-hidden rounded-xl bg-muted ring-2 ring-card"
+                  >
+                     <Image
+                        src={i.image}
+                        alt={i.title}
+                        fill
+                        sizes="40px"
+                        className="object-cover"
+                     />
+                  </span>
+               ) : (
+                  <span
+                     key={index}
+                     className="flex size-10 items-center justify-center rounded-xl bg-muted ring-2 ring-card"
+                  >
+                     <ShoppingCartIcon
+                        className="size-4 text-muted-foreground"
+                        aria-hidden
+                     />
+                  </span>
+               )
+            )}
+            {items.length > 3 ? (
+               <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-2xs font-bold ring-2 ring-card">
+                  +{new Intl.NumberFormat('fa-IR').format(items.length - 3)}
+               </span>
+            ) : null}
+         </span>
+         <span className="min-w-0">
+            <span className="block max-w-56 truncate text-xs font-semibold">
+               {names}
+            </span>
+            <span className="block text-2xs text-muted-foreground">
+               {new Intl.NumberFormat('fa-IR').format(
+                  item.itemCount ?? items.length
+               )}{' '}
+               کالا
+               {item.shippingMethodName ? ` — ${item.shippingMethodName}` : ''}
+            </span>
+         </span>
+      </div>
+   )
+}
+
 function RowActions({ id }: Readonly<{ id: string }>) {
    const formatAdminOrdersId = () => {
       const formatted = `/admin/orders/${id}` as const
@@ -194,7 +262,7 @@ export function OrderTable({
       <>
          {/* Desktop / tablet table */}
          <div className="bg-card hidden max-w-full min-w-0 overflow-x-auto rounded-lg border border-border md:block">
-            <table className="w-full min-w-160 text-sm">
+            <table className="w-full min-w-220 text-sm">
                <thead className="bg-secondary/50">
                   <tr>
                      <th
@@ -202,6 +270,18 @@ export function OrderTable({
                         className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
                         {ordersT(COL_NUMBER)}
+                     </th>
+                     <th
+                        scope="col"
+                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                     >
+                        محتویات سفارش
+                     </th>
+                     <th
+                        scope="col"
+                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                     >
+                        مشتری
                      </th>
                      <th
                         scope="col"
@@ -244,6 +324,12 @@ export function OrderTable({
                         <td className="px-3 py-2 font-semibold whitespace-nowrap tabular-nums">
                            {item.number}
                         </td>
+                        <td className="max-w-72 px-3 py-2">
+                           <ContentsPreview item={item} />
+                        </td>
+                        <td className="max-w-40 truncate px-3 py-2 font-medium">
+                           {item.customer ?? '—'}
+                        </td>
                         <td className="px-3 py-2 whitespace-nowrap tabular-nums text-muted-foreground">
                            {item.date}
                         </td>
@@ -283,6 +369,12 @@ export function OrderTable({
                         <span className="shrink-0 text-2xs whitespace-nowrap tabular-nums text-muted-foreground">
                            {item.date}
                         </span>
+                     </div>
+                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {item.customer ?? ''}
+                     </p>
+                     <div className="mt-2">
+                        <ContentsPreview item={item} />
                      </div>
                      <div className="mt-2 flex flex-wrap items-end justify-between gap-2 border-t border-border/70 pt-2">
                         <span className="whitespace-nowrap tabular-nums text-sm font-semibold">

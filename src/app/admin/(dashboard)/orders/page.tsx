@@ -43,6 +43,7 @@ const STATUS_WARNING = 'warning' as const
 const CONTRACT_REVENUE = 'revenue' as const
 const PREVIOUS_TRANSLATION_KEY = 'previous' as const
 const NEXT_TRANSLATION_KEY = 'next' as const
+const UNKNOWN_CUSTOMER = '—' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -85,6 +86,15 @@ export default async function OrdersPage({
             isPaid: true,
             status: true,
             paymentMethodName: true,
+            shippingMethodName: true,
+            user: { select: { name: true, username: true, phone: true } },
+            orderItems: {
+               select: {
+                  count: true,
+                  variantTitle: true,
+                  product: { select: { title: true, images: true } },
+               },
+            },
          },
          skip: (query.page - 1) * ORDERS_PAGE_SIZE,
          take: ORDERS_PAGE_SIZE,
@@ -107,6 +117,22 @@ export default async function OrdersPage({
          }),
          isPaid: order.isPaid,
          paymentMethodName: order.paymentMethodName,
+         shippingMethodName: order.shippingMethodName,
+         customer:
+            order.user.name ??
+            order.user.username ??
+            order.user.phone ??
+            UNKNOWN_CUSTOMER,
+         items: (order.orderItems ?? []).map((item) => ({
+            title: item.product.title,
+            image: item.product.images?.[0] ?? null,
+            count: item.count,
+            variantTitle: item.variantTitle,
+         })),
+         itemCount: (order.orderItems ?? []).reduce(
+            (sum, i) => sum + i.count,
+            0
+         ),
          status: order.status,
          createdAt: formattedDate,
       }
