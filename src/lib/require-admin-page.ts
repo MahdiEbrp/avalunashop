@@ -72,18 +72,24 @@ export async function requireAdminPageActor(): Promise<AdminActor> {
 }
 
 /**
- * The gate a section layout calls before any of its pages render:
+ * The gate a page calls before it queries anything:
  *
  * ```tsx
- * export default async function OrdersLayout({ children }) {
+ * export default async function OrdersPage() {
  *    await requireAdminPagePermission('orders')
- *    return children
+ *    // …queries
  * }
  * ```
  *
- * Guarding in the section's `layout.tsx` rather than in each page means a
- * page added under the section tomorrow is guarded by construction — the
- * failure mode that produced this hole was a page that forgot.
+ * It must be the page, not only the section's `layout.tsx`: Next renders a
+ * layout and its page in parallel, so a layout that throws `notFound()`
+ * still lets the page's data stream into the payload behind the 404 UI —
+ * verified live, where a catalogue staffer's `/admin/users` response
+ * contained the user table in the flight data. The section layouts call
+ * this too, as a second layer for client pages and future routes, but the
+ * in-page call before the first query is the one that keeps data out.
+ * `admin-section-guards.test.ts` enumerates the pages so a new one cannot
+ * forget.
  */
 export async function requireAdminPagePermission(
    section: Section,

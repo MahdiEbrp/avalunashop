@@ -1,3 +1,4 @@
+import { Prisma } from '@/generated/prisma/client'
 import {
    ORDER_ACTOR_LABELS,
    ORDER_EVENT_NOTES,
@@ -5,6 +6,17 @@ import {
    recordOrderEvent,
 } from '@/lib/order-events'
 import prisma from '@/lib/prisma'
+
+/**
+ * How long a `PendingPayment` order may sit before the sweep releases its
+ * stock/coupon reservation. Payment initiation refuses to mint a *new*
+ * gateway token for an order older than this, so a working payment URL is
+ * never handed out for an order the sweep is about to cancel.
+ */
+export const DEFAULT_PENDING_ORDER_EXPIRY_MINUTES = 30
+
+/** Local placeholder refId of a payment row that never reached the gateway. */
+export const PENDING_PAYMENT_REF_PREFIX = 'pending:'
 
 const CONTRACT_PENDINGPAYMENT = 'PendingPayment' as const
 const CONTRACT_CANCELLED = 'Cancelled' as const
@@ -61,9 +73,32 @@ export async function restoreCancelledOrderStock(
    }
 }
 
-export function releasePendingOrder(orderId: string, paymentId?: string) {
+export interface ReleasePendingOrderOptions {
+   /**
+    * Refuse to release when a payment already holds a real gateway token.
+    * Timer/config-driven releases (the expiry sweep, a rejected initiation)
+    * must use this: cancelling under a live token restores stock that may
+    * already be paid for. Definitive gateway verdicts (callback/verify
+    * answered "not paid") leave it off — there the token is known dead.
+    */
+   onlyIfNoGatewayToken?: boolean
+}
+
+export function releasePendingOrder(
+   orderId: string,
+   paymentId?: string,
+   options: ReleasePendingOrderOptions = {}
+) {
    return Promise.resolve(
       prisma.$transaction(async (tx) => {
+         /* The same advisory lock payment initiation takes (reserve + the
+            post-create claim), so "token stored" and "order cancelled" can
+            never interleave: whichever transaction runs second sees the
+            other's committed state and backs off. `$executeRaw` because
+            `pg_advisory_xact_lock` returns `void`. */
+         const releaseLockSql = Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${orderId}))`
+         await tx.$executeRaw(releaseLockSql)
+
          const order = await tx.order.findUnique({
             where: { id: orderId },
             include: { orderItems: true },
@@ -71,6 +106,18 @@ export function releasePendingOrder(orderId: string, paymentId?: string) {
 
          if (!order || order.isPaid || order.status !== CONTRACT_PENDINGPAYMENT)
             return false
+
+         if (options.onlyIfNoGatewayToken) {
+            const tokenPayment = await tx.payment.findFirst({
+               where: {
+                  orderId,
+                  status: CONTRACT_PROCESSING,
+                  NOT: { refId: { startsWith: PENDING_PAYMENT_REF_PREFIX } },
+               },
+               select: { id: true },
+            })
+            if (tokenPayment) return false
+         }
 
          const cancelled = await tx.order.updateMany({
             where: {
@@ -84,7 +131,22 @@ export function releasePendingOrder(orderId: string, paymentId?: string) {
 
          if (paymentId) {
             const payment = await tx.payment.updateMany({
-               where: { id: paymentId, orderId, status: CONTRACT_PROCESSING },
+               where: {
+                  id: paymentId,
+                  orderId,
+                  status: CONTRACT_PROCESSING,
+                  /* Belt-and-braces under the lock: a guarded release may
+                     only fail the local placeholder row. If a real token
+                     landed anyway, matching nothing throws and the whole
+                     cancellation (stock restore included) rolls back. */
+                  ...(options.onlyIfNoGatewayToken
+                     ? {
+                          refId: {
+                             startsWith: PENDING_PAYMENT_REF_PREFIX,
+                          },
+                       }
+                     : {}),
+               },
                data: { status: CONTRACT_FAILED },
             })
             if (payment.count !== 1)

@@ -2,12 +2,14 @@ import AdminTicketPage from '@/app/admin/(dashboard)/tickets/[ticketId]/page'
 import TicketsPage from '@/app/admin/(dashboard)/tickets/page'
 import { render, screen, within } from '@testing-library/react'
 
+import { signInAsAdmin } from '../support/admin-actor'
 import { prismaMock } from '../support/db'
 import { NotFoundError, notFound } from '../support/navigation'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
+vi.mock('next/headers', () => import('../support/headers'))
 vi.mock('next/navigation', () => import('../support/navigation'))
 
 const ticketRow = {
@@ -31,6 +33,7 @@ function mockCounts(values: number[]) {
 }
 
 beforeEach(() => {
+   signInAsAdmin()
    vi.clearAllMocks()
 })
 
@@ -62,8 +65,12 @@ describe('the admin ticket queue', () => {
          })
       )
       expect(screen.getByText('تأخیر در ارسال')).toBeInTheDocument()
-      expect(within(screen.getByRole('table')).getByText('سارا')).toBeInTheDocument()
-      expect(within(screen.getByRole('table')).getByText(/سفارش #/)).toBeInTheDocument()
+      expect(
+         within(screen.getByRole('table')).getByText('سارا')
+      ).toBeInTheDocument()
+      expect(
+         within(screen.getByRole('table')).getByText(/سفارش #/)
+      ).toBeInTheDocument()
 
       /* The pager links are the contract: whatever the arrows are labelled,
          they must carry the filters the operator is looking at. */
@@ -85,7 +92,9 @@ describe('the admin ticket queue', () => {
          })
       )
 
-      expect(screen.getByText('تیکتی با این فیلترها پیدا نشد.')).toBeInTheDocument()
+      expect(
+         screen.getByText('تیکتی با این فیلترها پیدا نشد.')
+      ).toBeInTheDocument()
    })
 
    it('renders the quieter empty state when nothing is filtered', async () => {
@@ -109,7 +118,9 @@ describe('the admin ticket queue', () => {
 
       render(await TicketsPage({}))
 
-      expect(within(screen.getByRole('table')).getByText('only@example.com')).toBeInTheDocument()
+      expect(
+         within(screen.getByRole('table')).getByText('only@example.com')
+      ).toBeInTheDocument()
       expect(screen.queryByText(/سفارش/)).not.toBeInTheDocument()
    })
 })
@@ -127,7 +138,9 @@ describe('the customer column', () => {
 
       render(await TicketsPage({}))
 
-      expect(within(screen.getByRole('table')).getByText('09120000000')).toBeInTheDocument()
+      expect(
+         within(screen.getByRole('table')).getByText('09120000000')
+      ).toBeInTheDocument()
    })
 
    it('shows an em dash for a customer with nothing on file', async () => {
@@ -141,7 +154,9 @@ describe('the customer column', () => {
 
       render(await TicketsPage({}))
 
-      expect(within(screen.getByRole('table')).getByText('—')).toBeInTheDocument()
+      expect(
+         within(screen.getByRole('table')).getByText('—')
+      ).toBeInTheDocument()
    })
 })
 
@@ -183,7 +198,9 @@ describe('the admin ticket thread page', () => {
       prismaMock.ticket.findUnique.mockResolvedValue(thread)
 
       render(
-         await AdminTicketPage({ params: Promise.resolve({ ticketId: 'ticket-1' }) })
+         await AdminTicketPage({
+            params: Promise.resolve({ ticketId: 'ticket-1' }),
+         })
       )
 
       expect(prismaMock.ticket.findUnique).toHaveBeenCalledWith(
@@ -194,7 +211,9 @@ describe('the admin ticket thread page', () => {
       expect(screen.getByText('sara@example.com')).toBeInTheDocument()
       expect(screen.getByText('09120000000')).toBeInTheDocument()
       expect(screen.getByText(/سفارش #/)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'ارسال پاسخ' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('button', { name: 'ارسال پاسخ' })
+      ).toBeInTheDocument()
    })
 
    it('falls back to the email as the author when the name is missing', async () => {
@@ -214,7 +233,9 @@ describe('the admin ticket thread page', () => {
       })
 
       render(
-         await AdminTicketPage({ params: Promise.resolve({ ticketId: 'ticket-1' }) })
+         await AdminTicketPage({
+            params: Promise.resolve({ ticketId: 'ticket-1' }),
+         })
       )
 
       expect(screen.getAllByText('anon@example.com').length).toBeGreaterThan(0)

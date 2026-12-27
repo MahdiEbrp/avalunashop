@@ -1,12 +1,14 @@
 import DiscountCodesPage from '@/app/admin/(dashboard)/codes/page'
 import { render, screen } from '@testing-library/react'
 
+import { signInAsAdmin } from '../support/admin-actor'
 import { prismaMock } from '../support/db'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
 
+vi.mock('next/headers', () => import('../support/headers'))
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
    const navigation = await import('../support/navigation')
@@ -40,7 +42,11 @@ const makeCode = (id: string, overrides: Record<string, unknown> = {}) => ({
 })
 
 const active = makeCode('a1', { code: 'WINTER20', percent: 20, stock: 15 })
-const used = makeCode('c2', { code: 'USED10', percent: 10, _count: { order: 2 } })
+const used = makeCode('c2', {
+   code: 'USED10',
+   percent: 10,
+   _count: { order: 2 },
+})
 const expired = makeCode('c3', {
    code: 'OLD30',
    percent: 30,
@@ -52,6 +58,10 @@ const upcoming = makeCode('c4', {
    percent: 5,
    startDate: future(3),
    endDate: future(30),
+})
+
+beforeEach(() => {
+   signInAsAdmin()
 })
 
 describe('admin discount codes page', () => {
@@ -81,12 +91,16 @@ describe('admin discount codes page', () => {
       expect(screen.getAllByText('USED10').length).toBeGreaterThan(0)
       expect(screen.getAllByText('فعال').length).toBeGreaterThanOrEqual(3)
       expect(screen.getAllByText('منقضی‌شده').length).toBeGreaterThanOrEqual(2)
-      expect(screen.getAllByText('در انتظار شروع').length).toBeGreaterThanOrEqual(2)
+      expect(
+         screen.getAllByText('در انتظار شروع').length
+      ).toBeGreaterThanOrEqual(2)
    })
 
    it('paginates with the orders-style footer', async () => {
       const many = Array.from({ length: 12 }, (_, index) =>
-         makeCode(`p${index + 1}`, { code: `PAGE${String(index + 1).padStart(2, '0')}` })
+         makeCode(`p${index + 1}`, {
+            code: `PAGE${String(index + 1).padStart(2, '0')}`,
+         })
       )
 
       prismaMock.discountCode.findMany.mockResolvedValue(many)
@@ -145,10 +159,7 @@ describe('admin discount codes page', () => {
          { code: { contains: 'winter', mode: 'insensitive' } },
          { description: { contains: 'winter', mode: 'insensitive' } },
       ])
-      expect(args.orderBy).toEqual([
-         { percent: 'desc' },
-         { createdAt: 'desc' },
-      ])
+      expect(args.orderBy).toEqual([{ percent: 'desc' }, { createdAt: 'desc' }])
    })
 
    it('offers a filter reset when nothing matches', async () => {

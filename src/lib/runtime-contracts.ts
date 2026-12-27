@@ -23,6 +23,7 @@ export const MESSAGE_NAMESPACE = {
    adminDashboard_products: 'adminDashboard.products',
    adminDashboard_range: 'adminDashboard.range',
    adminDashboard_setup: 'adminDashboard.setup',
+   adminEmailSms: 'adminEmailSms',
    adminGateways: 'adminGateways',
    adminNav: 'adminNav',
    adminOrders: 'adminOrders',

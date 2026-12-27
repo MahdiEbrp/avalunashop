@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { notFound } from 'next/navigation'
 
 import { BrandForm } from './components/brand-form'
@@ -10,6 +11,7 @@ const BrandPage = async ({
 }: {
    params: Promise<{ brandId: string }>
 }) => {
+   await requireAdminPagePermission('brands')
    const { brandId } = await params
 
    const brand = await prisma.brand.findUnique({

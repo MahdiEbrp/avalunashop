@@ -3,6 +3,7 @@ import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { PaginationBar } from '@/components/admin/shared/pagination-bar'
 import { SegmentTabs } from '@/components/admin/shared/segment-tabs'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -21,6 +22,8 @@ import { getTranslations } from 'next-intl/server'
 import { TicketFilters } from './components/filters'
 import { TicketsTable } from './components/table'
 
+const CONTRACT_TICKETS = 'tickets' as const
+
 const CONTRACT_OPEN = 'OPEN' as const
 const CONTRACT_PENDING = 'PENDING' as const
 const CONTRACT_RESOLVED = 'RESOLVED' as const
@@ -38,6 +41,7 @@ export const dynamic = 'force-dynamic'
 export default async function TicketsPage({
    searchParams,
 }: Readonly<{ searchParams?: Promise<TicketSearchParams> }>) {
+   await requireAdminPagePermission(CONTRACT_TICKETS)
    const params = (await searchParams) ?? {}
    const query = parseTicketQuery(params)
    const where = buildTicketWhere(query)

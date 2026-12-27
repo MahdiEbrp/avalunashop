@@ -11,6 +11,7 @@ import {
    parseOrdersQuery,
 } from '@/lib/admin/orders'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -28,6 +29,8 @@ import Link from 'next/link'
 import { OrderFilters } from './components/filters'
 import type { OrderColumn } from './components/table'
 import { OrderTable } from './components/table'
+
+const CONTRACT_ORDERS = 'orders' as const
 
 const DATE_P_FORMAT = 'P' as const
 const CONTRACT_TOMAN = 'toman' as const
@@ -52,6 +55,7 @@ export default async function OrdersPage({
 }: Readonly<{
    searchParams?: Promise<OrdersSearchParams>
 }>) {
+   await requireAdminPagePermission(CONTRACT_ORDERS)
    const params = (await searchParams) ?? {}
    const query = parseOrdersQuery(params)
    const [t, commonT] = await Promise.all([

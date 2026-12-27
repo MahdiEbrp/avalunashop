@@ -13,6 +13,7 @@ import {
 } from '@/lib/admin/attributes'
 import { ATTRIBUTE_TYPES } from '@/lib/attributes'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -28,6 +29,8 @@ import Link from 'next/link'
 
 import { AttributeFilters } from './components/filters'
 import { type AttributeColumn, AttributeTable } from './components/table'
+
+const CONTRACT_ATTRIBUTES = 'attributes' as const
 
 const SORT_ASCENDING = 'asc' as const
 const CONTRACT_EXPORTCOUNT = 'exportCount' as const
@@ -49,6 +52,7 @@ export default async function AttributesPage({
 }: Readonly<{
    searchParams?: Promise<AttributesSearchParams>
 }>) {
+   await requireAdminPagePermission(CONTRACT_ATTRIBUTES)
    const params = (await searchParams) ?? {}
    const query = parseAttributesQuery(params, ATTRIBUTE_TYPES)
    const t = await getTranslations(MESSAGE_NAMESPACE.adminAttributes)

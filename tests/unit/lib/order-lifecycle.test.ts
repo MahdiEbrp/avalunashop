@@ -140,6 +140,44 @@ describe('releasePendingOrder', () => {
       expect(prismaMock.product.update).not.toHaveBeenCalled()
    })
 
+   it('guarded release backs off when a gateway token already exists', async () => {
+      /* The expiry sweep must never cancel under a live payment URL:
+         initiation may have stored the token after the sweep read the
+         order. Stock stays reserved for provider verification. */
+      prismaMock.payment.findFirst.mockResolvedValue({ id: 'pay1' })
+
+      await expect(
+         releasePendingOrder('o1', 'pay1', { onlyIfNoGatewayToken: true })
+      ).resolves.toBe(false)
+      expect(prismaMock.payment.findFirst).toHaveBeenCalledWith({
+         where: {
+            orderId: 'o1',
+            status: 'Processing',
+            NOT: { refId: { startsWith: 'pending:' } },
+         },
+         select: { id: true },
+      })
+      expect(prismaMock.order.updateMany).not.toHaveBeenCalled()
+      expect(prismaMock.product.update).not.toHaveBeenCalled()
+   })
+
+   it('guarded release only fails the local placeholder payment row', async () => {
+      prismaMock.payment.findFirst.mockResolvedValue(null)
+
+      await expect(
+         releasePendingOrder('o1', 'pay1', { onlyIfNoGatewayToken: true })
+      ).resolves.toBe(true)
+      expect(prismaMock.payment.updateMany).toHaveBeenCalledWith({
+         where: {
+            id: 'pay1',
+            orderId: 'o1',
+            status: 'Processing',
+            refId: { startsWith: 'pending:' },
+         },
+         data: { status: 'Failed' },
+      })
+   })
+
    it('raises a state conflict when the payment moved on too', async () => {
       prismaMock.payment.updateMany.mockResolvedValue({ count: 0 })
 

@@ -12,6 +12,7 @@ import {
    parseBrandsQuery,
 } from '@/lib/admin/brands'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -28,6 +29,8 @@ import Link from 'next/link'
 
 import { BrandFilters } from './components/filters'
 import { type BrandColumn, BrandTable } from './components/table'
+
+const CONTRACT_BRANDS = 'brands' as const
 
 const CONTRACT_EXPORTCOUNT = 'exportCount' as const
 const CONTRACT_XLSX = 'xlsx' as const
@@ -50,6 +53,7 @@ export default async function BrandsPage({
 }: Readonly<{
    searchParams?: Promise<BrandsSearchParams>
 }>) {
+   await requireAdminPagePermission(CONTRACT_BRANDS)
    const params = (await searchParams) ?? {}
    const query = parseBrandsQuery(params)
    const [t, commonT] = await Promise.all([

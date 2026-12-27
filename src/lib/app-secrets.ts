@@ -104,6 +104,42 @@ export const SECRET_DEFINITIONS: readonly SecretDefinition[] = [
       kind: 'setting',
       defaultValue: 'false',
    },
+   /* The «ایمیل و پیامک» screen's readable half. The secrets themselves are
+      `smtp-password` and `sms-api-key` below; these are the fields an
+      operator may read back. */
+   {
+      key: 'mail-from-name',
+      label: runtimeT('mailFromNameLabel'),
+      group: 'mail',
+      env: null,
+      hint: runtimeT('mailFromNameHint'),
+      kind: 'setting',
+   },
+   {
+      key: 'mail-from-address',
+      label: runtimeT('mailFromAddressLabel'),
+      group: 'mail',
+      env: null,
+      hint: runtimeT('mailFromAddressHint'),
+      kind: 'setting',
+   },
+   {
+      key: 'sms-provider',
+      label: runtimeT('smsProviderLabel'),
+      group: 'sms',
+      env: null,
+      hint: runtimeT('smsProviderHint'),
+      kind: 'setting',
+      defaultValue: 'sms.ir',
+   },
+   {
+      key: 'sms-sender',
+      label: runtimeT('smsSenderLabel'),
+      group: 'sms',
+      env: null,
+      hint: runtimeT('smsSenderHint'),
+      kind: 'setting',
+   },
    /* Write-only secrets. */
    {
       key: 'tabapay-merchant-key',
@@ -188,6 +224,34 @@ export function unsealValue(key: string, blob: string): string {
  * `null` (or the variable) instead of throwing: a page load must not die
  * because an operator rotated the encryption key.
  */
+/**
+ * The stored row's value only, with no environment fallback.
+ *
+ * For callers that combine a secret with other stored fields (the SMTP
+ * account): silently pairing a database username with an environment
+ * password meant for a different account would authenticate as nobody.
+ */
+export async function readStoredValue(key: string): Promise<string | null> {
+   try {
+      const row = await prisma.appSetting.findUnique({ where: { key } })
+      if (!row?.isActive) return null
+      // This is a public type discriminant, not a secret comparison.
+      // eslint-disable-next-line security/detect-possible-timing-attacks -- No sensitive input is compared.
+      if (row.kind === SECRET) {
+         try {
+            return unsealValue(key, row.valueEncrypted ?? '')
+         } catch (error) {
+            console.error(APP_SETTING_UNSEAL_2, key, error)
+            return null
+         }
+      }
+      return typeof row.value === 'string' ? row.value : null
+   } catch (error) {
+      console.error(APP_SETTING_READ_2, key, error)
+      return null
+   }
+}
+
 export async function readValue(key: string): Promise<string | null> {
    const definition = secretDefinition(key)
 

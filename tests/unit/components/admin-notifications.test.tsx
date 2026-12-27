@@ -3,6 +3,8 @@ import { readCapturedEmail, resolveEmailProvider } from '@/lib/mail'
 import { readCapturedSms, resolveSmsProvider } from '@/lib/sms'
 import { render, screen } from '@testing-library/react'
 
+import { signInAsAdmin } from '../support/admin-actor'
+
 /**
  * The captured-messages screen.
  *
@@ -12,9 +14,10 @@ import { render, screen } from '@testing-library/react'
  * code is visible, that an HTML body does not land in the list as markup, and that
  * the screen tells the truth about which adapters are active.
  */
-vi.mock('next/headers', () => ({
-   headers: () => Promise.resolve(new Headers()),
-}))
+vi.mock('next/headers', () => import('../support/headers'))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 vi.mock('@/lib/sms', () => ({
    resolveSmsProvider: vi.fn(),
    readCapturedSms: vi.fn(),
@@ -47,6 +50,7 @@ const page = (channel?: string) =>
    })
 
 beforeEach(() => {
+   signInAsAdmin()
    vi.mocked(resolveSmsProvider).mockResolvedValue({ name: 'fake' } as never)
    vi.mocked(resolveEmailProvider).mockResolvedValue({ name: 'fake' } as never)
    vi.mocked(readCapturedSms).mockResolvedValue([])
@@ -101,7 +105,9 @@ describe('AdminNotificationsPage', () => {
       /* Matched on the whole rendered string: `getByText` normalises whitespace,
          so the collapsed body has to be compared as one run. */
       expect(
-         screen.getByText((_, node) => node?.textContent === 'قیمت نهایی & مبلغ')
+         screen.getByText(
+            (_, node) => node?.textContent === 'قیمت نهایی & مبلغ'
+         )
       ).toBeInTheDocument()
    })
 
@@ -163,19 +169,21 @@ describe('AdminNotificationsPage', () => {
    it('says the adapters are fakes when both are', async () => {
       render(await page())
 
-      expect(
-         screen.getByText(/هر دو کانال آزمایشی‌اند/)
-      ).toBeInTheDocument()
+      expect(screen.getByText(/هر دو کانال آزمایشی‌اند/)).toBeInTheDocument()
    })
 
    it('says so when an adapter is live', async () => {
       /* The note has to change: a screen that always says "nothing was really
          sent" would be wrong, and dangerously reassuring, on a live shop. */
-      vi.mocked(resolveEmailProvider).mockResolvedValue({ name: 'live' } as never)
+      vi.mocked(resolveEmailProvider).mockResolvedValue({
+         name: 'live',
+      } as never)
 
       render(await page())
 
-      expect(screen.getByText(/دست‌کم یکی از کانال‌ها واقعی است/)).toBeInTheDocument()
+      expect(
+         screen.getByText(/دست‌کم یکی از کانال‌ها واقعی است/)
+      ).toBeInTheDocument()
    })
 
    it('renders an empty state rather than a bare list', async () => {

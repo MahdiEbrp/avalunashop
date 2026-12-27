@@ -25,6 +25,8 @@ vi.mock('@/lib/payments/tabapay', () => ({
    isTabapayAmountValid: vi.fn(() => true),
 }))
 vi.mock('@/lib/payments/order-lifecycle', () => ({
+   DEFAULT_PENDING_ORDER_EXPIRY_MINUTES: 30,
+   PENDING_PAYMENT_REF_PREFIX: 'pending:',
    completePendingOrder: vi.fn(),
    releasePendingOrder: vi.fn(),
 }))
@@ -62,7 +64,7 @@ beforeEach(() => {
       isActive: true,
    })
    prismaMock.payment.create.mockResolvedValue({ id: 'payment-1' })
-   prismaMock.payment.update.mockResolvedValue({})
+   prismaMock.payment.updateMany.mockResolvedValue({ count: 1 })
    vi.mocked(createTabapayPayment).mockResolvedValue({
       token: 'tabapay-token',
       paymentUrl: 'https://api.tabapay.ir/pay/tabapay-token',
@@ -93,8 +95,15 @@ describe('POST /api/payments/tabapay', () => {
          orderNumber: 42,
          mobile: '09120000000',
       })
-      expect(prismaMock.payment.update).toHaveBeenCalledWith({
-         where: { id: 'payment-1' },
+      /* The token is claimed by CAS out of the `pending:` placeholder, so a
+         cancellation during gateway create cannot be overwritten. */
+      expect(prismaMock.payment.updateMany).toHaveBeenCalledWith({
+         where: {
+            id: 'payment-1',
+            orderId: 'order-1',
+            status: 'Processing',
+            refId: { startsWith: 'pending:' },
+         },
          data: {
             refId: 'tabapay-token',
             paymentUrl: 'https://api.tabapay.ir/pay/tabapay-token',
@@ -285,7 +294,8 @@ describe('POST /api/payments/tabapay', () => {
       })
       vi.mocked(createTabapayPayment).mockResolvedValue({
          token: 'fake_token',
-         paymentUrl: 'https://avalunashop.vercel.app/payments/fake?token=fake_token',
+         paymentUrl:
+            'https://avalunashop.vercel.app/payments/fake?token=fake_token',
       })
 
       const response = await tabapayPOST(json({ orderId: 'order-1' }, USER))
@@ -330,7 +340,9 @@ describe('POST /api/payments/tabapay', () => {
          message: 'TABAPAY_AMOUNT_OUT_OF_RANGE',
       })
       expect(createTabapayPayment).not.toHaveBeenCalled()
-      expect(releasePendingOrder).toHaveBeenCalledWith('order-1')
+      expect(releasePendingOrder).toHaveBeenCalledWith('order-1', undefined, {
+         onlyIfNoGatewayToken: true,
+      })
    })
 
    it('answers 400 when the amount is outside the gateway limits', async () => {
@@ -367,7 +379,9 @@ describe('POST /api/payments/tabapay', () => {
       const response = await tabapayPOST(json({ orderId: 'order-1' }, USER))
 
       expect(response.status).toBe(502)
-      expect(releasePendingOrder).toHaveBeenCalledWith('order-1', 'payment-1')
+      expect(releasePendingOrder).toHaveBeenCalledWith('order-1', 'payment-1', {
+         onlyIfNoGatewayToken: true,
+      })
    })
 
    it('tolerates the compensating release failing after an explicit rejection', async () => {
@@ -384,7 +398,9 @@ describe('POST /api/payments/tabapay', () => {
       await expect(response.json()).resolves.toEqual({
          message: 'PAYMENT_INITIALIZATION_FAILED',
       })
-      expect(releasePendingOrder).toHaveBeenCalledWith('order-1', 'payment-1')
+      expect(releasePendingOrder).toHaveBeenCalledWith('order-1', 'payment-1', {
+         onlyIfNoGatewayToken: true,
+      })
    })
 
    it('does not release stock after a gateway timeout, even if reconciliation is needed', async () => {
@@ -483,6 +499,79 @@ describe('POST /api/payments/tabapay', () => {
       })
       expect(releasePendingOrder).not.toHaveBeenCalled()
       expect(createTabapayPayment).not.toHaveBeenCalled()
+   })
+   it('refuses to mint a new token for an order past its payment window', async () => {
+      /* Initiating after the 30-minute expiry races the sweep: it may
+         cancel the order while the gateway create is in flight, leaving a
+         working URL for a cancelled order. The order is released (guarded)
+         and no token is created. */
+      prismaMock.order.findFirst.mockResolvedValue({
+         ...order,
+         createdAt: new Date(Date.now() - 31 * 60_000),
+      })
+
+      const response = await tabapayPOST(json({ orderId: 'order-1' }, USER))
+
+      expect(response.status).toBe(409)
+      await expect(response.json()).resolves.toEqual({
+         message: 'ORDER_EXPIRED',
+      })
+      expect(prismaMock.payment.create).not.toHaveBeenCalled()
+      expect(createTabapayPayment).not.toHaveBeenCalled()
+      expect(releasePendingOrder).toHaveBeenCalledWith('order-1', undefined, {
+         onlyIfNoGatewayToken: true,
+      })
+   })
+
+   it('still returns an existing token URL for an order past its window', async () => {
+      /* A token already at the gateway is verified by the sweep, never
+         timer-released, so reusing its URL stays safe. */
+      prismaMock.order.findFirst.mockResolvedValue({
+         ...order,
+         createdAt: new Date(Date.now() - 31 * 60_000),
+      })
+      prismaMock.payment.findFirst.mockResolvedValue({
+         id: 'payment-1',
+         refId: 'existing-token',
+         paymentUrl: 'https://api.tabapay.ir/pay/existing-token',
+      })
+
+      const response = await tabapayPOST(json({ orderId: 'order-1' }, USER))
+
+      expect(response.status).toBe(200)
+      await expect(response.json()).resolves.toEqual({
+         paymentUrl: 'https://api.tabapay.ir/pay/existing-token',
+      })
+      expect(releasePendingOrder).not.toHaveBeenCalled()
+   })
+
+   it('withholds the payment URL when the order is cancelled during gateway create', async () => {
+      /* Snapshot and reservation see a payable order; by claim time the
+         sweep/admin cancelled it. The orphaned gateway token's URL must
+         never reach the customer. */
+      prismaMock.order.findFirst
+         .mockResolvedValueOnce({ ...order, createdAt: new Date() })
+         .mockResolvedValueOnce({ ...order, createdAt: new Date() })
+         .mockResolvedValueOnce({ status: 'Cancelled', isPaid: false })
+
+      const response = await tabapayPOST(json({ orderId: 'order-1' }, USER))
+
+      expect(response.status).toBe(409)
+      await expect(response.json()).resolves.toEqual({
+         message: 'ORDER_NOT_PAYABLE',
+      })
+      expect(prismaMock.payment.updateMany).not.toHaveBeenCalled()
+   })
+
+   it('withholds the payment URL when the placeholder row was already failed', async () => {
+      prismaMock.payment.updateMany.mockResolvedValue({ count: 0 })
+
+      const response = await tabapayPOST(json({ orderId: 'order-1' }, USER))
+
+      expect(response.status).toBe(409)
+      await expect(response.json()).resolves.toEqual({
+         message: 'ORDER_NOT_PAYABLE',
+      })
    })
 })
 
@@ -654,7 +743,7 @@ describe('GET /api/payments/tabapay/callback', () => {
       expect(verifyTabapayPayment).not.toHaveBeenCalled()
    })
 
-   it('refuses a payment that is no longer processing', async () => {
+   it('fails a cancelled order payment the gateway confirms was not paid', async () => {
       prismaMock.payment.findUnique.mockResolvedValue({
          id: 'payment-1',
          refId: 'tabapay-token',
@@ -664,6 +753,7 @@ describe('GET /api/payments/tabapay/callback', () => {
          orderId: 'order-1',
          order: { id: 'order-1' },
       })
+      vi.mocked(verifyTabapayPayment).mockResolvedValue(false)
 
       const response = await tabapayCallbackGET(
          get(
@@ -673,7 +763,37 @@ describe('GET /api/payments/tabapay/callback', () => {
       )
 
       expect(response.headers.get('location')).toContain('payment=failed')
-      expect(verifyTabapayPayment).not.toHaveBeenCalled()
+      expect(verifyTabapayPayment).toHaveBeenCalled()
+      expect(prismaMock.payment.updateMany).not.toHaveBeenCalled()
+   })
+
+   it('records captured money for a cancelled order instead of dropping it', async () => {
+      /* The customer paid through a URL issued before cancellation. The
+         order stays cancelled (stock was restored), but the verified
+         capture is recorded as paid evidence for manual refund and the
+         customer is told pending, never failure. */
+      prismaMock.payment.findUnique.mockResolvedValue({
+         id: 'payment-1',
+         refId: 'tabapay-token',
+         status: 'Failed',
+         isSuccessful: false,
+         payable: 10_000,
+         orderId: 'order-1',
+         order: { id: 'order-1', status: 'Cancelled' },
+      })
+      vi.mocked(verifyTabapayPayment).mockResolvedValue(true)
+
+      const response = await tabapayCallbackGET(callback())
+
+      expect(response.headers.get('location')).toContain(
+         'payment=pending&orderId=order-1'
+      )
+      expect(prismaMock.payment.updateMany).toHaveBeenCalledWith({
+         where: { id: 'payment-1', orderId: 'order-1', status: 'Failed' },
+         data: { status: 'Paid', isSuccessful: true },
+      })
+      expect(completePendingOrder).not.toHaveBeenCalled()
+      expect(releasePendingOrder).not.toHaveBeenCalled()
    })
 
    it('releases the reserved stock after an explicitly unsuccessful verification', async () => {

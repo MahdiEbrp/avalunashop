@@ -36,10 +36,17 @@ const row = (over: Record<string, unknown> = {}) => ({
    ...over,
 })
 
+const actorWith = (roleId: string) => ({
+   id: 'owner-1',
+   isActive: true,
+   isBanned: false,
+   roles: [{ roleId }],
+})
+
 beforeEach(() => {
    resetPrismaMock()
    setHeaders({ 'x-user-id': 'owner-1', 'x-user-role': 'admin' })
-   prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'owner' }])
+   prismaMock.user.findUnique.mockResolvedValue(actorWith('owner'))
    prismaMock.appSetting.findMany.mockResolvedValue([])
    prismaMock.taxRate.count.mockResolvedValue(2)
    prismaMock.paymentProvider.count.mockResolvedValue(3)
@@ -60,7 +67,7 @@ describe('settings hub and advanced editor', () => {
       expect(
          screen.getByRole('heading', { name: 'سیاست ورود و ثبت‌نام', level: 1 })
       ).toBeInTheDocument()
-      prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'support' }])
+      prismaMock.user.findUnique.mockResolvedValue(actorWith('support'))
       await expect(AuthSettingsPage()).rejects.toThrow('NEXT_NOT_FOUND')
    })
 
@@ -120,14 +127,7 @@ describe('settings hub and advanced editor', () => {
    })
 
    it('does not hand the editor to a reader with no settings write', async () => {
-      prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'support' }])
-      /* The hub reads the actor (roles included) from `User`, not `UserRole`. */
-      prismaMock.user.findUnique.mockResolvedValue({
-         id: 'owner-1',
-         isActive: true,
-         isBanned: false,
-         roles: [{ roleId: 'support' }],
-      })
+      prismaMock.user.findUnique.mockResolvedValue(actorWith('support'))
 
       await expect(AdvancedSettingsPage()).rejects.toThrow('NEXT_NOT_FOUND')
       render(await SettingsPage())

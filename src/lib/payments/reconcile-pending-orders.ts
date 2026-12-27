@@ -2,6 +2,7 @@ import { Prisma } from '@/generated/prisma/client'
 import { isTomanAmount, tomanToRial } from '@/lib/money'
 import { isCodOrder } from '@/lib/payment-methods'
 import {
+   DEFAULT_PENDING_ORDER_EXPIRY_MINUTES,
    completePendingOrder,
    releasePendingOrder,
 } from '@/lib/payments/order-lifecycle'
@@ -22,7 +23,7 @@ const SORT_ASCENDING = 'asc' as const
 const PROCESSING = 'Processing' as const
 const PENDING = 'pending:' as const
 
-export const DEFAULT_PENDING_ORDER_EXPIRY_MINUTES = 30
+export { DEFAULT_PENDING_ORDER_EXPIRY_MINUTES } from '@/lib/payments/order-lifecycle'
 export const MIN_PENDING_ORDER_EXPIRY_MINUTES = 5
 export const MAX_PENDING_ORDER_EXPIRY_MINUTES = 1440
 export const DEFAULT_RECONCILE_BATCH_SIZE = 50
@@ -351,9 +352,14 @@ async function runSweep(
          (payment) =>
             payment.status === PROCESSING && payment.refId.startsWith(PENDING)
       )
+      /* Guarded: pass 1 only ever releases orders with no gateway token.
+         If initiation stored one after this sweep read the order, the
+         release must back off instead of cancelling under a live payment
+         URL (pass 2 will verify that token instead). */
       const released = await releasePendingOrder(
          order.id,
-         staleLocalPayment?.id
+         staleLocalPayment?.id,
+         { onlyIfNoGatewayToken: true }
       )
       if (released) releasedOrderIds.push(order.id)
    }

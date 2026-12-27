@@ -2,8 +2,8 @@ import AttributeDetailPage from '@/app/admin/(dashboard)/attributes/[attributeId
 import { AttributeForm } from '@/app/admin/(dashboard)/attributes/components/attribute-form'
 import { AttributeFilters } from '@/app/admin/(dashboard)/attributes/components/filters'
 import AttributeGroupsPage from '@/app/admin/(dashboard)/attributes/groups/page'
-import AttributesPage from '@/app/admin/(dashboard)/attributes/page'
 import NewAttributePage from '@/app/admin/(dashboard)/attributes/new/page'
+import AttributesPage from '@/app/admin/(dashboard)/attributes/page'
 import CategoryDetailPage from '@/app/admin/(dashboard)/categories/[categoryId]/page'
 import { AttributeCategoriesPicker } from '@/components/admin/attribute-categories-picker'
 import { render, screen, within } from '@testing-library/react'
@@ -11,14 +11,20 @@ import userEvent from '@testing-library/user-event'
 import { useSearchParams } from 'next/navigation'
 import { toast } from 'react-hot-toast'
 
+import { signInAsAdmin } from '../support/admin-actor'
 import { prismaMock } from '../support/db'
-import { notFound, resetNavigationMock, routerMock } from '../support/navigation'
+import {
+   notFound,
+   resetNavigationMock,
+   routerMock,
+} from '../support/navigation'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
 /* `next/navigation` is the shared double, plus a `useSearchParams` the filter
    tests can point at a query string. */
+vi.mock('next/headers', () => import('../support/headers'))
 vi.mock('next/navigation', async () => {
    const navigation = await import('../support/navigation')
 
@@ -82,6 +88,7 @@ function counts() {
 }
 
 beforeEach(() => {
+   signInAsAdmin()
    vi.clearAllMocks()
    resetNavigationMock()
    vi.mocked(useSearchParams).mockReturnValue(
@@ -99,7 +106,9 @@ describe('attributes list page', () => {
       render(await AttributesPage({ searchParams: Promise.resolve({}) }))
 
       expect(screen.getByText('ویژگی‌ها')).toBeInTheDocument()
-      expect(within(screen.getByRole('table')).getByText('وزن')).toBeInTheDocument()
+      expect(
+         within(screen.getByRole('table')).getByText('وزن')
+      ).toBeInTheDocument()
       /* Persian digits, and the totals come from the five counts above. */
       expect(screen.getByText('۸')).toBeInTheDocument()
       expect(screen.getByText('صفحهٔ ۱ از ۱')).toBeInTheDocument()
@@ -114,7 +123,9 @@ describe('attributes list page', () => {
 
       render(await AttributesPage({}))
 
-      expect(within(screen.getByRole('table')).getByText('وزن')).toBeInTheDocument()
+      expect(
+         within(screen.getByRole('table')).getByText('وزن')
+      ).toBeInTheDocument()
    })
 
    it('hides the pager when no attribute matches', async () => {
@@ -199,15 +210,20 @@ describe('new attribute page', () => {
 describe('attribute groups page', () => {
    it('lists each group with its attribute count', async () => {
       prismaMock.attributeGroup.findMany.mockResolvedValue([
-         { id: 'g1', name: 'مشخصات کلی', sortOrder: 0, _count: { definitions: 3 } },
+         {
+            id: 'g1',
+            name: 'مشخصات کلی',
+            sortOrder: 0,
+            _count: { definitions: 3 },
+         },
       ])
 
       render(await AttributeGroupsPage())
 
       expect(screen.getByText('بخش‌های مشخصات')).toBeInTheDocument()
-      expect(
-         screen.getByRole('textbox', { name: 'نام بخش ۱' })
-      ).toHaveValue('مشخصات کلی')
+      expect(screen.getByRole('textbox', { name: 'نام بخش ۱' })).toHaveValue(
+         'مشخصات کلی'
+      )
       expect(screen.getByText('۳ ویژگی')).toBeInTheDocument()
    })
 
@@ -267,13 +283,11 @@ describe('attribute detail page', () => {
       /* `null` unit becomes an empty field, not the string «null». */
       expect(screen.getByDisplayValue('وزن')).toBeInTheDocument()
 
-      await userEvent
-         .setup()
-         .click(
-            screen.getByRole('button', {
-               name: 'این ویژگی به هیچ دسته‌ای وصل نیست.',
-            })
-         )
+      await userEvent.setup().click(
+         screen.getByRole('button', {
+            name: 'این ویژگی به هیچ دسته‌ای وصل نیست.',
+         })
+      )
       expect(screen.getByRole('button', { name: 'گوشی' })).toBeInTheDocument()
    })
 
@@ -319,7 +333,9 @@ describe('attribute detail page', () => {
       prismaMock.categoryAttribute.findMany.mockResolvedValue([])
 
       await expect(
-         AttributeDetailPage({ params: Promise.resolve({ attributeId: 'gone' }) })
+         AttributeDetailPage({
+            params: Promise.resolve({ attributeId: 'gone' }),
+         })
       ).rejects.toThrow()
       expect(notFound).toHaveBeenCalled()
    })
@@ -412,7 +428,9 @@ describe('category detail page', () => {
 
 const setParams = (query: string) => {
    vi.mocked(useSearchParams).mockReturnValue(
-      new URLSearchParams(query) as unknown as ReturnType<typeof useSearchParams>
+      new URLSearchParams(query) as unknown as ReturnType<
+         typeof useSearchParams
+      >
    )
 }
 
@@ -422,7 +440,9 @@ describe('attribute filters', () => {
 
       /* Collapsed by default: a filter bar that is always open costs a row
          of the table it filters. */
-      expect(screen.getByRole('button', { name: /فیلترها/ })).toBeInTheDocument()
+      expect(
+         screen.getByRole('button', { name: /فیلترها/ })
+      ).toBeInTheDocument()
       expect(screen.queryByLabelText('جستجو')).not.toBeInTheDocument()
    })
 
@@ -497,16 +517,16 @@ describe('attribute filters', () => {
       expect(
          screen.getByRole('option', { name: 'مشخصات کلی' })
       ).toBeInTheDocument()
-      expect(screen.getByRole('option', { name: 'بدون بخش' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('option', { name: 'بدون بخش' })
+      ).toBeInTheDocument()
       expect(
          screen.getByRole('option', { name: 'همهٔ بخش‌ها' })
       ).toBeInTheDocument()
 
       /* Picking one writes it, like every other select on this bar. */
       await user.click(screen.getByRole('option', { name: 'مشخصات کلی' }))
-      expect(routerMock.push).toHaveBeenCalledWith(
-         '/admin/attributes?group=g1'
-      )
+      expect(routerMock.push).toHaveBeenCalledWith('/admin/attributes?group=g1')
    })
 
    it('filters by status and by sort order', async () => {
@@ -667,15 +687,16 @@ describe('attribute form', () => {
       /* Options are a second, explicit request: one save must not become two
          writes inside one body. */
       expect(JSON.parse(init.body as string)).toEqual({
-         options: [
-            { id: null, label: 'Navy', value: 'navy', colorCode: null },
-         ],
+         options: [{ id: null, label: 'Navy', value: 'navy', colorCode: null }],
       })
    })
 
    it('reports a rejected save and stays on the form', async () => {
       const user = userEvent.setup()
-      vi.stubGlobal('fetch', vi.fn().mockImplementation(failing('ATTRIBUTE_KEY_EXISTS')))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn().mockImplementation(failing('ATTRIBUTE_KEY_EXISTS'))
+      )
 
       render(<AttributeForm initialData={null} groups={[group]} />)
       await typeName(user)
@@ -746,7 +767,9 @@ describe('attribute form', () => {
 
       /* Each flag is its own control and its own payload field: ticking
          «الزامی» must not also make the attribute filterable. */
-      await user.click(screen.getByLabelText('در فیلترهای فروشگاه نمایش داده شود'))
+      await user.click(
+         screen.getByLabelText('در فیلترهای فروشگاه نمایش داده شود')
+      )
       await user.click(screen.getByLabelText('پر کردن این ویژگی الزامی است'))
       await user.click(screen.getByLabelText('در صفحهٔ محصول نمایش داده شود'))
       await user.click(
@@ -768,7 +791,12 @@ describe('attribute form', () => {
       const fetchMock = vi.fn().mockImplementation(okJson({ id: 'd1' }))
       vi.stubGlobal('fetch', fetchMock)
 
-      render(<AttributeForm initialData={{ ...editValue, usage: 0 }} groups={[group]} />)
+      render(
+         <AttributeForm
+            initialData={{ ...editValue, usage: 0 }}
+            groups={[group]}
+         />
+      )
 
       /* Type, then group — a NUMBER edit has no unit select. */
       await user.click(screen.getAllByRole('combobox')[1])
@@ -789,7 +817,9 @@ describe('attribute form', () => {
 
       render(<AttributeForm initialData={null} groups={[group]} />)
 
-      await user.click(screen.getByRole('button', { name: 'بازگشت به ویژگی‌ها' }))
+      await user.click(
+         screen.getByRole('button', { name: 'بازگشت به ویژگی‌ها' })
+      )
 
       expect(routerMock.push).toHaveBeenCalledWith('/admin/attributes')
       expect(fetchMock).not.toHaveBeenCalled()
@@ -797,7 +827,10 @@ describe('attribute form', () => {
 
    it('reports a rejected delete', async () => {
       const user = userEvent.setup()
-      vi.stubGlobal('fetch', vi.fn().mockImplementation(failing('ATTRIBUTE_IN_USE')))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn().mockImplementation(failing('ATTRIBUTE_IN_USE'))
+      )
 
       render(<AttributeForm initialData={editValue} groups={[group]} />)
 
@@ -849,7 +882,12 @@ describe('attribute form', () => {
    })
 
    it('keeps the key immutable once the definition exists', () => {
-      render(<AttributeForm initialData={{ ...editValue, usage: 0 }} groups={[group]} />)
+      render(
+         <AttributeForm
+            initialData={{ ...editValue, usage: 0 }}
+            groups={[group]}
+         />
+      )
 
       /* Editable only while creating: the key is what imports and the store
          front address the attribute by, so a later rename is a data break
@@ -862,7 +900,12 @@ describe('attribute form', () => {
       const fetchMock = vi.fn().mockImplementation(okJson({ id: 'd1' }))
       vi.stubGlobal('fetch', fetchMock)
 
-      render(<AttributeForm initialData={{ ...editValue, usage: 0 }} groups={[group]} />)
+      render(
+         <AttributeForm
+            initialData={{ ...editValue, usage: 0 }}
+            groups={[group]}
+         />
+      )
 
       const unit = screen.getByDisplayValue('گرم')
 
@@ -883,9 +926,7 @@ describe('attribute form', () => {
       /* Changing the type of a used attribute would orphan every stored
          value, so the control is disabled and the reason is printed. */
       expect(screen.getAllByRole('combobox')[0]).toBeDisabled()
-      expect(
-         screen.getByText(/نوع قفل است/)
-      ).toBeInTheDocument()
+      expect(screen.getByText(/نوع قفل است/)).toBeInTheDocument()
    })
 
    it('patches an existing definition and offers the delete button', async () => {
@@ -930,7 +971,10 @@ describe('attribute form', () => {
 
    it('says «بازنشسته» when the API archived instead of deleting', async () => {
       const user = userEvent.setup()
-      vi.stubGlobal('fetch', vi.fn().mockImplementation(okJson({ archived: true })))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn().mockImplementation(okJson({ archived: true }))
+      )
 
       render(<AttributeForm initialData={editValue} groups={[group]} />)
 
@@ -962,7 +1006,9 @@ describe('attribute categories picker', () => {
       )
 
       await user.click(
-         screen.getByRole('button', { name: 'این ویژگی به هیچ دسته‌ای وصل نیست.' })
+         screen.getByRole('button', {
+            name: 'این ویژگی به هیچ دسته‌ای وصل نیست.',
+         })
       )
       await user.type(screen.getByPlaceholderText('جستجوی دسته…'), 'لوازم')
 
@@ -981,7 +1027,9 @@ describe('attribute categories picker', () => {
       )
 
       await user.click(
-         screen.getByRole('button', { name: 'این ویژگی به هیچ دسته‌ای وصل نیست.' })
+         screen.getByRole('button', {
+            name: 'این ویژگی به هیچ دسته‌ای وصل نیست.',
+         })
       )
       await user.type(screen.getByPlaceholderText('جستجوی دسته…'), 'zzz')
 
@@ -990,9 +1038,11 @@ describe('attribute categories picker', () => {
 
    it('removes a category that is already selected', async () => {
       const user = userEvent.setup()
-      const fetchMock = vi.fn().mockImplementation(() =>
-         Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
-      )
+      const fetchMock = vi
+         .fn()
+         .mockImplementation(() =>
+            Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+         )
       vi.stubGlobal('fetch', fetchMock)
 
       render(

@@ -1,5 +1,6 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { getTranslations } from 'next-intl/server'
 
@@ -9,6 +10,7 @@ export const dynamic = 'force-dynamic'
 const SORT_ASCENDING = 'asc'
 
 export default async function NewBannerPage() {
+   await requireAdminPagePermission('banners')
    const t = await getTranslations(MESSAGE_NAMESPACE.adminBanners)
    const categories = await prisma.category.findMany({
       select: { id: true, title: true, parentId: true },

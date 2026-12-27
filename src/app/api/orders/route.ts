@@ -1,4 +1,4 @@
-import type { Prisma } from '@/generated/prisma/client'
+import { Prisma } from '@/generated/prisma/client'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { carrierCityCode } from '@/lib/carrier-city-code'
 import { resolveLocation } from '@/lib/geography'
@@ -12,6 +12,10 @@ import {
    DEFAULT_COD_PAYMENT_TITLE,
 } from '@/lib/payment-methods'
 import { readDefaultCodState } from '@/lib/payments/default-cod'
+import {
+   DEFAULT_PENDING_ORDER_EXPIRY_MINUTES,
+   PENDING_PAYMENT_REF_PREFIX,
+} from '@/lib/payments/order-lifecycle'
 import prisma from '@/lib/prisma'
 import { resolveShippingCarrierProvider } from '@/lib/providers/shipping-carrier'
 import {
@@ -79,6 +83,21 @@ const ORDERS_POST_3 = 'orders-post' as const
 const SHA256 = 'sha256' as const
 const HEX = 'hex' as const
 const IDEMPOTENCY_KEY_CONFLICT = 'IDEMPOTENCY_KEY_CONFLICT' as const
+const TOO_MANY_PENDING_ORDERS_2 = 'TOO_MANY_PENDING_ORDERS' as const
+const CHECKOUT_CART_CHANGED_2 = 'CHECKOUT_CART_CHANGED' as const
+const CANCELLED = 'Cancelled' as const
+const DENIED = 'Denied' as const
+
+/**
+ * Concurrent unpaid reservations one customer may hold. Each pending order
+ * locks stock and a coupon use for up to the payment window, so without a
+ * cap one account can fence off the catalogue (and every coupon) by
+ * repeatedly checking out and never paying.
+ */
+export const MAX_PENDING_PAYMENT_ORDERS_PER_USER = 3
+
+/** Terminal statuses whose idempotency key may be reused for a fresh order. */
+const DEAD_ORDER_STATUSES = [CANCELLED, DENIED] as const
 
 type Tx = Prisma.TransactionClient
 
@@ -234,6 +253,22 @@ const orderErrorResponses = new Map<string, () => NextResponse>([
          ),
    ],
    [
+      'TOO_MANY_PENDING_ORDERS',
+      () =>
+         NextResponse.json(
+            { message: TOO_MANY_PENDING_ORDERS_2 },
+            { status: 409 }
+         ),
+   ],
+   [
+      'CHECKOUT_CART_CHANGED',
+      () =>
+         NextResponse.json(
+            { message: CHECKOUT_CART_CHANGED_2 },
+            { status: 409 }
+         ),
+   ],
+   [
       'NO_PAYMENT_METHOD_AVAILABLE',
       () =>
          NextResponse.json(
@@ -363,6 +398,122 @@ function normalizeCartRow(row: RawCartRow): CartLine | null {
          stock,
       },
    }
+}
+
+/** The cart read checkout prices from — shared by the pre-transaction load
+ * and the in-transaction recheck so both normalize identical rows. */
+const checkoutCartInclude = {
+   items: {
+      include: {
+         product: {
+            select: {
+               price: true,
+               discount: true,
+               isAvailable: true,
+               stock: true,
+               status: true,
+               _count: { select: { variants: true } },
+            },
+         },
+         variant: {
+            include: {
+               optionValues: {
+                  include: { optionValue: { select: { value: true } } },
+               },
+            },
+         },
+      },
+   },
+} as const
+
+function sellableCartLines(cart: { items: RawCartRow[] } | null): CartLine[] {
+   const items: CartLine[] = []
+   for (const row of cart?.items ?? []) {
+      const line = normalizeCartRow(row)
+      if (line) items.push(line)
+   }
+   return items
+}
+
+/**
+ * Re-read the cart inside the order transaction and prove the snapshot the
+ * customer confirmed is still the snapshot being charged. The pre-transaction
+ * load races admin edits: a price/discount change, an archive/unpublish, an
+ * availability flip or a stock drop between load and commit must abort the
+ * checkout (409, retry sees fresh totals) instead of silently selling at the
+ * stale price or selling a product that just left the catalogue. Returns the
+ * fresh lines, which are what totals and order-item snapshots are built from.
+ */
+async function recheckCartInTransaction(
+   tx: Tx,
+   userId: string,
+   expected: CartLine[]
+): Promise<CartLine[]> {
+   const cart = await tx.cart.findUnique({
+      where: { userId },
+      include: checkoutCartInclude,
+   })
+   const fresh = sellableCartLines(cart)
+   const freshByKey = new Map(
+      fresh.map((line) => [`${line.productId}:${line.variantId ?? ''}`, line])
+   )
+   const changed =
+      fresh.length !== expected.length ||
+      expected.some((line) => {
+         const current = freshByKey.get(
+            `${line.productId}:${line.variantId ?? ''}`
+         )
+         return (
+            current?.count !== line.count ||
+            current?.product.price !== line.product.price ||
+            current?.product.discount !== line.product.discount ||
+            isUnavailableCartLine(current)
+         )
+      })
+   if (changed) throw new Error(CHECKOUT_CART_CHANGED_2)
+   return fresh
+}
+
+/**
+ * Cap concurrent unpaid reservations per customer, counted inside the order
+ * transaction under a per-user advisory lock so parallel checkouts cannot
+ * each observe "below cap" and all reserve. Orders already past the payment
+ * window with no gateway token are excluded: the sweep is about to release
+ * them, and counting them would trap the customer behind dead reservations
+ * (their stock is still fenced by the conditional decrement itself, so
+ * excluding them cannot oversell). A token-holding order still counts —
+ * that money may yet capture.
+ */
+async function enforcePendingOrderCap(tx: Tx, userId: string, now: Date) {
+   const capLockKey = `checkout-pending:${userId}`
+   const capLockSql = Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${capLockKey}))`
+   await tx.$executeRaw(capLockSql)
+   const cutoff = new Date(
+      now.getTime() - DEFAULT_PENDING_ORDER_EXPIRY_MINUTES * 60_000
+   )
+   const pending = await tx.order.findMany({
+      where: {
+         userId,
+         status: PENDING_PAYMENT,
+         OR: [
+            { createdAt: { gt: cutoff } },
+            {
+               payments: {
+                  some: {
+                     status: PROCESSING,
+                     NOT: {
+                        refId: { startsWith: PENDING_PAYMENT_REF_PREFIX },
+                     },
+                  },
+               },
+            },
+         ],
+      },
+      select: { id: true },
+      take: MAX_PENDING_PAYMENT_ORDERS_PER_USER,
+   })
+   if (pending.length >= MAX_PENDING_PAYMENT_ORDERS_PER_USER)
+      throw new Error(TOO_MANY_PENDING_ORDERS_2)
 }
 
 /* Coupon redemption counts as a stock decrement, so it is reserved inside the
@@ -672,6 +823,13 @@ interface OrderInput {
 
 /* Inventory, coupon usage, shipping quote and order totals are committed atomically. */
 async function createOrderInTransaction(tx: Tx, input: OrderInput) {
+   /* Cap first, under the per-user lock, before anything is reserved; then
+      prove the priced snapshot still holds inside this transaction. Every
+      total/snapshot below is built from the rechecked lines, never from the
+      pre-transaction load alone. */
+   await enforcePendingOrderCap(tx, input.userId, input.now)
+   const items = await recheckCartInTransaction(tx, input.userId, input.items)
+
    const deliveryAddress = await tx.address.findFirst({
       where: { id: input.addressId, userId: input.userId },
    })
@@ -694,7 +852,7 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
    /* The coupon's own floor is checked against the same subtotal the shipping
       quote uses, so the cart it prices is the cart the customer saw. */
    const { subtotalAfterDiscount: subtotalAfterProductDiscount } =
-      calculateDiscountedSubtotal(input.items, null)
+      calculateDiscountedSubtotal(items, null)
 
    const coupon = await reserveCoupon(tx, {
       discountCode: input.discountCode,
@@ -702,7 +860,7 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
       now: input.now,
       subtotalAfterProductDiscount,
    })
-   await reserveInventory(tx, input.items)
+   await reserveInventory(tx, items)
 
    const activeMethodCount = await tx.shippingMethod.count({
       where: { isActive: true },
@@ -714,7 +872,7 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
          city: location.city,
          cityId: location.cityId,
          provinceId: location.provinceId,
-         items: input.items,
+         items,
          coupon,
       })
 
@@ -725,7 +883,7 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
       select: { taxEnabled: true, taxRate: true },
    })
    const costs = calculateOrderTotals(
-      input.items,
+      items,
       coupon,
       {
          enabled: store?.taxEnabled ?? true,
@@ -758,7 +916,7 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
          addressId: input.addressId,
          shippingAddressSnapshot,
          orderItems: {
-            create: input.items.map((item) => ({
+            create: items.map((item) => ({
                count: item.count,
                price: item.product.price,
                discount: item.product.discount,
@@ -784,7 +942,7 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
          : ORDER_EVENT_NOTES.awaitingPayment,
       dedupeKey: `created:${order.id}`,
    })
-   if (payment.cod) await clearBoughtCartLines(tx, input.userId, input.items)
+   if (payment.cod) await clearBoughtCartLines(tx, input.userId, items)
    return order
 }
 
@@ -818,29 +976,7 @@ async function loadCheckoutRequest(
 
    const cart = await prisma.cart.findUnique({
       where: { userId },
-      include: {
-         items: {
-            include: {
-               product: {
-                  select: {
-                     price: true,
-                     discount: true,
-                     isAvailable: true,
-                     stock: true,
-                     status: true,
-                     _count: { select: { variants: true } },
-                  },
-               },
-               variant: {
-                  include: {
-                     optionValues: {
-                        include: { optionValue: { select: { value: true } } },
-                     },
-                  },
-               },
-            },
-         },
-      },
+      include: checkoutCartInclude,
    })
    if (!cart?.items?.length) {
       return new NextResponse(YOUR_CART_IS_EMPTY, { status: 400 })
@@ -849,11 +985,7 @@ async function loadCheckoutRequest(
    /* Variant rows that cannot be sold (forged variant, deleted variant, a
       variant product added without picking a variant) are dropped here; if
       that empties the sellable set the cart is treated as empty/changed. */
-   const items: CartLine[] = []
-   for (const row of cart.items) {
-      const line = normalizeCartRow(row)
-      if (line) items.push(line)
-   }
+   const items = sellableCartLines(cart)
    if (items.length === 0) {
       return new NextResponse(
          ONE_OR_MORE_PRODUCTS_ARE_UNAVAILABLE_OR_HAVE_INSUFFICIENT_,
@@ -942,6 +1074,115 @@ function replayOrder(
    return NextResponse.json(existingOrder, { status: 200 })
 }
 
+/**
+ * A cancelled/denied, unpaid order holds no reservation — replaying it traps
+ * checkout forever, because the client keeps the same key for identical
+ * choices and every retry returns the dead order (which then refuses
+ * payment). Such a key is freed for a fresh order instead. A paid order is
+ * never dead, whatever its status says.
+ */
+function isDeadReplay(order: { status: string; isPaid: boolean }) {
+   return (
+      !order.isPaid &&
+      (DEAD_ORDER_STATUSES as readonly string[]).includes(order.status)
+   )
+}
+
+/**
+ * Free a dead order's idempotency key for a fresh order, or answer why not.
+ * Identical choices (or a legacy row with no fingerprint to contradict) may
+ * start fresh; different choices under a recycled key are still a conflict.
+ * The dead row's key is tombstoned by CAS on its dead state so the unique
+ * index admits the fresh order while history keeps a traceable key. Losing
+ * the CAS means a concurrent retry already freed/claimed the key: answer
+ * with whatever now holds it, or fall through (`null`) and let the unique
+ * index arbitrate creation.
+ */
+async function freeDeadReplayKey(
+   existingOrder: { id: string; requestHash: string | null },
+   userId: string,
+   idempotencyKey: string,
+   fingerprint: string
+): Promise<NextResponse | null> {
+   if (
+      existingOrder.requestHash !== null &&
+      existingOrder.requestHash !== fingerprint
+   ) {
+      return NextResponse.json(
+         { message: IDEMPOTENCY_KEY_CONFLICT },
+         { status: 409 }
+      )
+   }
+   const freed = await prisma.order.updateMany({
+      where: {
+         id: existingOrder.id,
+         userId,
+         idempotencyKey,
+         status: { in: [...DEAD_ORDER_STATUSES] },
+         isPaid: false,
+      },
+      data: {
+         idempotencyKey: `${idempotencyKey}:dead:${existingOrder.id}`,
+      },
+   })
+   if (freed.count === 1) return null
+   const current = await findOrderByIdempotencyKey(userId, idempotencyKey)
+   return current && !isDeadReplay(current)
+      ? replayOrder(current, fingerprint)
+      : null
+}
+
+/** Replay a live keyed order; free a dead one's key for a fresh order. */
+async function resolveExistingOrder(
+   existingOrder: {
+      id: string
+      status: string
+      isPaid: boolean
+      requestHash: string | null
+   },
+   userId: string,
+   idempotencyKey: string,
+   fingerprint: string
+): Promise<NextResponse | null> {
+   if (!isDeadReplay(existingOrder))
+      return replayOrder(existingOrder, fingerprint)
+   return freeDeadReplayKey(existingOrder, userId, idempotencyKey, fingerprint)
+}
+
+/** The idempotency key + choice fingerprint, or the 400 that rejects them. */
+function parseCheckoutKey(
+   body: OrderBody
+): { idempotencyKey: string; fingerprint: string } | NextResponse {
+   const idempotencyKey = parseIdempotencyKey(body)
+   if (!idempotencyKey) return invalidOrderRequest()
+   const fingerprint = checkoutRequestHash(body)
+   if (!fingerprint) {
+      return new NextResponse(A_VALID_SHIPPING_ADDRESS_IS_REQUIRED, {
+         status: 400,
+      })
+   }
+   return { idempotencyKey, fingerprint }
+}
+
+/**
+ * A concurrent request may win the unique-key race after both requests
+ * passed the initial lookup. The losing transaction rolls back all
+ * inventory/coupon changes; return the winner's committed order.
+ */
+async function checkoutErrorResponse(
+   error: unknown,
+   userId: string | null,
+   idempotencyKey: string | null,
+   fingerprint: string | null
+): Promise<NextResponse> {
+   const raced =
+      userId && idempotencyKey && fingerprint && isUniqueViolation(error)
+         ? await findOrderByIdempotencyKey(userId, idempotencyKey)
+         : null
+   if (raced && fingerprint) return replayOrder(raced, fingerprint)
+   return orderErrorResponse(error)
+}
+
 async function POSTImpl(req: Request) {
    let requestUserId: string | null = null
    let requestKey: string | null = null
@@ -963,16 +1204,10 @@ async function POSTImpl(req: Request) {
       const body = await readOrderBody(req)
       if (!body) return invalidOrderRequest()
 
-      const idempotencyKey = parseIdempotencyKey(body)
-      if (!idempotencyKey) return invalidOrderRequest()
+      const parsedKey = parseCheckoutKey(body)
+      if (parsedKey instanceof NextResponse) return parsedKey
+      const { idempotencyKey, fingerprint } = parsedKey
       requestKey = idempotencyKey
-      const fingerprint = checkoutRequestHash(body)
-      if (!fingerprint) {
-         return new NextResponse(A_VALID_SHIPPING_ADDRESS_IS_REQUIRED, {
-            status: 400,
-         })
-      }
-
       requestHash = fingerprint
 
       // A retry must match the original choices before we touch mutable cart,
@@ -982,7 +1217,15 @@ async function POSTImpl(req: Request) {
          userId,
          idempotencyKey
       )
-      if (existingOrder) return replayOrder(existingOrder, fingerprint)
+      if (existingOrder) {
+         const blocked = await resolveExistingOrder(
+            existingOrder,
+            userId,
+            idempotencyKey,
+            fingerprint
+         )
+         if (blocked) return blocked
+      }
 
       const checkout = await loadCheckoutRequest(userId, body)
       if (checkout instanceof NextResponse) return checkout
@@ -1001,15 +1244,12 @@ async function POSTImpl(req: Request) {
          order already cleared its bought lines in the transaction. */
       return NextResponse.json(order, { status: 201 })
    } catch (error) {
-      // A concurrent request may win the unique-key race after both requests
-      // passed the initial lookup. The losing transaction rolls back all
-      // inventory/coupon changes; return the winner's committed order.
-      const raced =
-         requestUserId && requestKey && requestHash && isUniqueViolation(error)
-            ? await findOrderByIdempotencyKey(requestUserId, requestKey)
-            : null
-      if (raced && requestHash) return replayOrder(raced, requestHash)
-      return orderErrorResponse(error)
+      return await checkoutErrorResponse(
+         error,
+         requestUserId,
+         requestKey,
+         requestHash
+      )
    }
 }
 

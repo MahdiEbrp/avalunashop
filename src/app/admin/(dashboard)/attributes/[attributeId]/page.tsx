@@ -2,6 +2,7 @@ import { AttributeCategoriesPicker } from '@/components/admin/attribute-categori
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { buildCategoryPaths } from '@/lib/category-tree'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
@@ -17,6 +18,7 @@ const AttributePage = async ({
 }: {
    params: Promise<{ attributeId: string }>
 }) => {
+   await requireAdminPagePermission('attributes')
    const { attributeId } = await params
    const t = await getTranslations(MESSAGE_NAMESPACE.adminAttributes)
 

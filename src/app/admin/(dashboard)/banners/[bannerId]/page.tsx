@@ -1,5 +1,6 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { notFound } from 'next/navigation'
 
 import { BannerForm } from '../components/banner-form'
@@ -9,6 +10,7 @@ const SORT_ASCENDING = 'asc' as const
 export const dynamic = 'force-dynamic'
 
 const Page = async ({ params }: { params: Promise<{ bannerId: string }> }) => {
+   await requireAdminPagePermission('banners')
    const { bannerId } = await params
 
    const [banner, categories] = await Promise.all([

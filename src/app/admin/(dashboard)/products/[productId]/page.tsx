@@ -1,5 +1,6 @@
 import { productCatalogInclude } from '@/lib/admin-product-responses'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { notFound } from 'next/navigation'
 
 import { ProductForm } from './components/product-form'
@@ -13,6 +14,7 @@ export default async function ProductPage({
 }: Readonly<{
    params: Promise<{ productId: string }>
 }>) {
+   await requireAdminPagePermission('products')
    const { productId } = await params
 
    const product = await prisma.product.findUnique({

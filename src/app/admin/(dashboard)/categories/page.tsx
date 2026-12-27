@@ -9,6 +9,7 @@ import {
 } from '@/lib/admin/categories'
 import { type FlatCategory, buildCategoryTree } from '@/lib/category-tree'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -17,6 +18,8 @@ import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
 import { CategoriesManager } from './components/categories-manager'
+
+const CONTRACT_CATEGORIES = 'categories' as const
 
 const SORT_ASCENDING = 'asc' as const
 const PREVIOUS_TRANSLATION_KEY = 'previous' as const
@@ -29,6 +32,7 @@ export default async function CategoriesPage({
 }: Readonly<{
    searchParams?: Promise<CategoriesSearchParams>
 }>) {
+   await requireAdminPagePermission(CONTRACT_CATEGORIES)
    const params = (await searchParams) ?? {}
    const query = parseCategoriesQuery(params)
    const [t, commonT] = await Promise.all([

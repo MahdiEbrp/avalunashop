@@ -7,14 +7,16 @@
  * the range instead of linking to pages that do not exist.
  */
 import UsersPage from '@/app/admin/(dashboard)/users/page'
-
 import { render as rtlRender, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { signInAsAdmin } from '../support/admin-actor'
 import { prismaMock, resetPrismaMock } from '../support/db'
 import { setHeaders } from '../support/headers'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 vi.mock('next/cache', () => import('../support/cache'))
 vi.mock('next/headers', () => import('../support/headers'))
 vi.mock('next/navigation', async (importOriginal) => {
@@ -39,8 +41,7 @@ const renderPage = async (query: Record<string, string> = {}) =>
 
 beforeEach(() => {
    resetPrismaMock()
-   setHeaders({ 'x-user-id': 'owner-1' })
-   prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'owner' }])
+   signInAsAdmin()
    prismaMock.user.findMany.mockResolvedValue([row])
    prismaMock.user.count.mockResolvedValue(1)
 })
@@ -54,13 +55,17 @@ describe('what a read-only reader is offered', () => {
 
       await renderPage()
 
-      expect(screen.queryByRole('button', { name: /کاربر جدید/ })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('button', { name: /کاربر جدید/ })
+      ).not.toBeInTheDocument()
    })
 
    it('offers the new-user button to a writer', async () => {
       await renderPage()
 
-      expect(screen.getByRole('button', { name: /کاربر جدید/ })).toBeInTheDocument()
+      expect(
+         screen.getByRole('button', { name: /کاربر جدید/ })
+      ).toBeInTheDocument()
    })
 
    it('offers only `view` on every row when the reader cannot write', async () => {
@@ -82,7 +87,9 @@ describe('the page controls', () => {
 
       await renderPage({ page: '1' })
 
-      expect(screen.queryByRole('link', { name: 'قبلی' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('link', { name: 'قبلی' })
+      ).not.toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'بعدی' })).toBeInTheDocument()
    })
 
@@ -93,7 +100,9 @@ describe('the page controls', () => {
       await renderPage({ page: '2' })
 
       expect(screen.getByRole('link', { name: 'قبلی' })).toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: 'بعدی' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('link', { name: 'بعدی' })
+      ).not.toBeInTheDocument()
    })
 })
 
@@ -133,9 +142,8 @@ describe('the admin profile page', () => {
       reads the same request headers as the list. */
    it('renders the form for the administrator whose own page this is', async () => {
       setHeaders({ 'x-user-id': 'owner-1', 'x-user-role': 'admin' })
-      const { default: OwnerPage } = await import(
-         '@/app/admin/(dashboard)/users/owners/[ownerId]/page'
-      )
+      const { default: OwnerPage } =
+         await import('@/app/admin/(dashboard)/users/owners/[ownerId]/page')
       prismaMock.user.findFirst.mockResolvedValue({
          id: 'owner-1',
          name: 'مریم',
@@ -143,7 +151,9 @@ describe('the admin profile page', () => {
          phone: '09121234567',
       })
 
-      rtlRender(await OwnerPage({ params: Promise.resolve({ ownerId: 'owner-1' }) }))
+      rtlRender(
+         await OwnerPage({ params: Promise.resolve({ ownerId: 'owner-1' }) })
+      )
 
       expect(screen.getByDisplayValue('مریم')).toBeInTheDocument()
    })
@@ -152,9 +162,8 @@ describe('the admin profile page', () => {
       /* One administrator per file, and only their own: the page compares the
          path id with the session id, so a hand-typed id for a colleague is a
          404 rather than an editable form. */
-      const { default: OwnerPage } = await import(
-         '@/app/admin/(dashboard)/users/owners/[ownerId]/page'
-      )
+      const { default: OwnerPage } =
+         await import('@/app/admin/(dashboard)/users/owners/[ownerId]/page')
 
       await expect(
          OwnerPage({ params: Promise.resolve({ ownerId: 'someone-else' }) })
@@ -162,9 +171,8 @@ describe('the admin profile page', () => {
    })
 
    it('answers 404 when the row is gone', async () => {
-      const { default: OwnerPage } = await import(
-         '@/app/admin/(dashboard)/users/owners/[ownerId]/page'
-      )
+      const { default: OwnerPage } =
+         await import('@/app/admin/(dashboard)/users/owners/[ownerId]/page')
       prismaMock.user.findFirst.mockResolvedValue(null)
 
       await expect(
@@ -176,9 +184,8 @@ describe('the admin profile page', () => {
       /* The stamp is what the proxy writes from the token; a customer token
          carrying this id must not open the page. */
       setHeaders({ 'x-user-id': 'owner-1', 'x-user-role': 'user' })
-      const { default: OwnerPage } = await import(
-         '@/app/admin/(dashboard)/users/owners/[ownerId]/page'
-      )
+      const { default: OwnerPage } =
+         await import('@/app/admin/(dashboard)/users/owners/[ownerId]/page')
 
       await expect(
          OwnerPage({ params: Promise.resolve({ ownerId: 'owner-1' }) })
@@ -208,7 +215,9 @@ describe('an administrator in the list', () => {
          so the assertion is on the administrator badge being present and on the
          customer one being absent from the table body. */
       expect(screen.getAllByText('مدیر').length).toBeGreaterThan(0)
-      expect(screen.queryByRole('cell', { name: 'مشتری' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('cell', { name: 'مشتری' })
+      ).not.toBeInTheDocument()
    })
 
    it('is editable by its own reader and nobody else', async () => {
@@ -224,7 +233,9 @@ describe('an administrator in the list', () => {
       /* Both rows render a menu — `view` is on every row. What differs is the
          `edit` entry: only the viewer's own record offers it, and handing
          another administrator a demotion link is the accident this guards. */
-      const menus = screen.getAllByRole('button', { name: /اقدام‌های این کاربر/ })
+      const menus = screen.getAllByRole('button', {
+         name: /اقدام‌های این کاربر/,
+      })
       expect(menus).toHaveLength(4)
 
       const user = userEvent.setup()

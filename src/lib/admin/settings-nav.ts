@@ -11,6 +11,7 @@ import {
    KeyRound,
    LayoutGrid,
    type LucideIcon,
+   Mail,
    Receipt,
    ShieldCheck,
    Truck,
@@ -99,6 +100,13 @@ export const SETTINGS_NAV: SettingsNavGroup[] = [
       id: 'advanced',
       titleKey: 'groupAdvanced',
       items: [
+         {
+            href: '/admin/settings/email-sms',
+            titleKey: 'emailSmsTitle',
+            descriptionKey: 'emailSmsDescription',
+            icon: Mail,
+            requires: { section: 'settings', level: 'write' },
+         },
          {
             href: '/admin/settings/advanced',
             titleKey: 'keysSectionTitle',

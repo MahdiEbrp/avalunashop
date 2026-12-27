@@ -7,12 +7,18 @@
  * A page like this has no branches to get wrong, and pretending otherwise
  * produces a test that asserts the translation file against itself.
  */
-import NewOwnerPage from '@/app/admin/(dashboard)/users/owners/new/page'
 import NewUserPage from '@/app/admin/(dashboard)/users/new/page'
+import NewOwnerPage from '@/app/admin/(dashboard)/users/owners/new/page'
 import { render, screen } from '@testing-library/react'
 
 /* Both pages render a client form that calls `useRouter`; the support mock is
    the same one the other page tests use, so the two suites cannot drift. */
+import { signInAsAdmin } from '../support/admin-actor'
+
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
+vi.mock('next/headers', () => import('../support/headers'))
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
    return { ...actual, ...(await import('../support/navigation')) }
@@ -32,15 +38,20 @@ vi.mock('next-intl/server', () => ({
       }),
 }))
 
+beforeEach(() => {
+   signInAsAdmin()
+})
+
 describe('the customer creation page', () => {
    it('titles the page and offers a way back', async () => {
       render(await NewUserPage())
 
-      expect(screen.getByRole('heading', { name: 'کاربر جدید' })).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: /بازگشت به فهرست/ })).toHaveAttribute(
-         'href',
-         '/admin/users'
-      )
+      expect(
+         screen.getByRole('heading', { name: 'کاربر جدید' })
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('link', { name: /بازگشت به فهرست/ })
+      ).toHaveAttribute('href', '/admin/users')
    })
 })
 
@@ -48,10 +59,11 @@ describe('the administrator invitation page', () => {
    it('titles the page and offers a way back', async () => {
       render(await NewOwnerPage())
 
-      expect(screen.getByRole('heading', { name: 'دعوت مدیر' })).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: /بازگشت به فهرست/ })).toHaveAttribute(
-         'href',
-         '/admin/users'
-      )
+      expect(
+         screen.getByRole('heading', { name: 'دعوت مدیر' })
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('link', { name: /بازگشت به فهرست/ })
+      ).toHaveAttribute('href', '/admin/users')
    })
 })
