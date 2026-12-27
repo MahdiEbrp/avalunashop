@@ -12,6 +12,8 @@ import {
    tooManyRequests,
 } from '@/lib/rate-limit'
 import {
+   DEFAULT_POSTPAID_SHIPPING_ID,
+   DEFAULT_POSTPAID_SHIPPING_TITLE,
    type ShippingMethodQuoteInput,
    calculateDiscountedSubtotal,
    calculateOrderTotals,
@@ -135,6 +137,8 @@ interface ResolvedShippingMethod {
 interface ResolvedShipping {
    shippingMethod: ResolvedShippingMethod | null
    shippingAmount: number
+   /* Snapshot name for the synthetic پس‌کرایه default, which has no row. */
+   shippingMethodName?: string
 }
 
 const IDEMPOTENCY_KEY_PATTERN = /^[a-zA-Z0-9_-]{16,128}$/
@@ -484,18 +488,35 @@ async function resolveShipping(
       coupon: Coupon | null
    }
 ): Promise<ResolvedShipping> {
-   /* Only methods that can actually be priced count: a carrier-calculated row
-      has no quote yet, so counting it would block every order. */
-   if (!input.shippingMethodId) {
-      if (input.activeMethodCount > 0) {
-         throw await shippingSelectionError(
-            tx,
-            input.city,
-            input.cityId,
-            input.provinceId
-         )
+   /* Default پس‌کرایه: only while no active method is defined and the admin
+      has not disabled it. Shipping is paid on delivery, so 0 at checkout. */
+   if (
+      !input.shippingMethodId ||
+      input.shippingMethodId === DEFAULT_POSTPAID_SHIPPING_ID
+   ) {
+      if (input.activeMethodCount === 0) {
+         const store = await tx.storeSetting.findUnique({
+            where: { id: DEFAULT },
+            select: { defaultPostpaidShippingEnabled: true },
+         })
+         if (store?.defaultPostpaidShippingEnabled ?? true) {
+            return {
+               shippingMethod: null,
+               shippingAmount: 0,
+               shippingMethodName: DEFAULT_POSTPAID_SHIPPING_TITLE,
+            }
+         }
+         throw new Error(SHIPPING_NOT_AVAILABLE_FOR_CITY_2)
       }
-      return { shippingMethod: null, shippingAmount: 0 }
+      if (input.shippingMethodId === DEFAULT_POSTPAID_SHIPPING_ID) {
+         throw new Error(SHIPPING_METHOD_UNAVAILABLE_2)
+      }
+      throw await shippingSelectionError(
+         tx,
+         input.city,
+         input.cityId,
+         input.provinceId
+      )
    }
 
    const shippingMethod = await tx.shippingMethod.findFirst({
@@ -596,17 +617,18 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
    await reserveInventory(tx, input.items)
 
    const activeMethodCount = await tx.shippingMethod.count({
-      where: { isActive: true, type: { not: CARRIER_CALCULATED } },
+      where: { isActive: true },
    })
-   const { shippingMethod, shippingAmount } = await resolveShipping(tx, {
-      activeMethodCount,
-      shippingMethodId: input.shippingMethodId,
-      city: location.city,
-      cityId: location.cityId,
-      provinceId: location.provinceId,
-      items: input.items,
-      coupon,
-   })
+   const { shippingMethod, shippingAmount, shippingMethodName } =
+      await resolveShipping(tx, {
+         activeMethodCount,
+         shippingMethodId: input.shippingMethodId,
+         city: location.city,
+         cityId: location.cityId,
+         provinceId: location.provinceId,
+         items: input.items,
+         coupon,
+      })
 
    const store = await tx.storeSetting.findUnique({
       where: { id: DEFAULT },
@@ -635,7 +657,7 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
          discount: costs.discount,
          shipping: costs.shipping,
          shippingMethodId: shippingMethod?.id,
-         shippingMethodName: shippingMethod?.title,
+         shippingMethodName: shippingMethodName ?? shippingMethod?.title,
          shippingCarrierId: shippingMethod?.carrierId,
          shippingCarrierName: shippingMethod?.carrier?.title,
          discountCodeId: coupon?.id,

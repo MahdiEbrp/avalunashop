@@ -870,10 +870,29 @@ describe('POST /api/orders', () => {
             taxRateSnapshot: 0.09,
             payable: 262,
             shipping: 0,
+            shippingMethodName: 'پس‌کرایه',
          }),
       })
       expect(prismaMock.notification.createMany).not.toHaveBeenCalled()
       expect(prismaMock.cartItem.deleteMany).not.toHaveBeenCalled()
+   })
+
+   it('rejects checkout when پس‌کرایه default is disabled and no method defined', async () => {
+      stubSuccess()
+      prismaMock.shippingMethod.count.mockResolvedValue(0)
+      prismaMock.storeSetting.findUnique.mockResolvedValue({
+         defaultPostpaidShippingEnabled: false,
+         taxEnabled: true,
+         taxRate: 0.09,
+      })
+      const response = await ordersPOST(
+         orderJson(
+            { addressId: 'ad1', shippingMethodId: 'default-postpaid' },
+            USER
+         )
+      )
+      expect(response.status).toBe(409)
+      expect(prismaMock.order.create).not.toHaveBeenCalled()
    })
 
    it('rejects a malformed JSON body', async () => {

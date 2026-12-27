@@ -54,6 +54,37 @@ describe('GET /api/shipping-methods', () => {
       )
    })
 
+   it('offers پس‌کرایه by default when no active method is defined', async () => {
+      prismaMock.shippingMethod.findMany.mockResolvedValue([])
+      prismaMock.storeSetting.findUnique.mockResolvedValue({
+         defaultPostpaidShippingEnabled: true,
+      })
+      const response = await shippingGET(
+         get({}, 'http://localhost/api/shipping-methods?city=تهران')
+      )
+      const body = await response.json()
+      expect(body).toHaveLength(1)
+      expect(body[0]).toMatchObject({
+         id: 'default-postpaid',
+         title: 'پس‌کرایه',
+         type: 'Postpaid',
+         amount: 0,
+         available: true,
+      })
+      expect(body[0].description).toContain('هنگام تحویل')
+   })
+
+   it('offers nothing when the پس‌کرایه default is disabled', async () => {
+      prismaMock.shippingMethod.findMany.mockResolvedValue([])
+      prismaMock.storeSetting.findUnique.mockResolvedValue({
+         defaultPostpaidShippingEnabled: false,
+      })
+      const response = await shippingGET(
+         get({}, 'http://localhost/api/shipping-methods?city=تهران')
+      )
+      expect(await response.json()).toEqual([])
+   })
+
    it('quotes a method whose carrier is in fake mode', async () => {
       /* The fake carrier prices by weight — 45,000 Toman plus 12,000 per
          kilogram, rounded up with a 1 kg floor — so a `Carrier` method can be

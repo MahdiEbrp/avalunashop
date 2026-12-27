@@ -27,20 +27,43 @@ const runtimeT = createRuntimeTranslator({
 })
 
 export type ShippingMethodType =
-   'FlatRate' | 'Free' | 'FreeAbove' | 'CarrierCalculated'
+   'FlatRate' | 'Free' | 'FreeAbove' | 'CarrierCalculated' | 'Postpaid'
+
+/** Synthetic checkout option used only while no active method is defined. */
+export const DEFAULT_POSTPAID_SHIPPING_ID = 'default-postpaid'
+export const DEFAULT_POSTPAID_SHIPPING_TITLE = 'پس‌کرایه'
+export const DEFAULT_POSTPAID_SHIPPING_DESCRIPTION =
+   'هزینه ارسال هنگام تحویل پرداخت می‌شود.'
+
+export function defaultPostpaidShippingMethod() {
+   return {
+      id: DEFAULT_POSTPAID_SHIPPING_ID,
+      code: DEFAULT_POSTPAID_SHIPPING_ID,
+      title: DEFAULT_POSTPAID_SHIPPING_TITLE,
+      description: DEFAULT_POSTPAID_SHIPPING_DESCRIPTION,
+      type: 'Postpaid' as const,
+      amount: 0,
+      freeAbove: null,
+      allowedCities: [] as string[],
+      carrier: null,
+      carrierRateAvailable: false,
+      available: true,
+      unavailableReason: null,
+   }
+}
 
 /* Live carrier pricing is not wired to any provider yet: such methods are
    read-only in the admin screen, so the edit form only ever accepts the
    hand-priced types. Mapping keeps the select's value valid either way. */
 export type EditableShippingMethodType = Exclude<
    ShippingMethodType,
-   'CarrierCalculated'
+   'CarrierCalculated' | 'Postpaid'
 >
 
 export function editableMethodType(
    type: ShippingMethodType
 ): EditableShippingMethodType {
-   return type === CARRIER_CALCULATED ? FLAT_RATE : type
+   return type === CARRIER_CALCULATED || type === 'Postpaid' ? FLAT_RATE : type
 }
 
 export interface ShippingMethodQuoteInput {
@@ -187,7 +210,8 @@ export function quoteShipping(
       }
    }
 
-   if (method.type === FREE) return { available: true, amount: 0 }
+   if (method.type === FREE || method.type === 'Postpaid')
+      return { available: true, amount: 0 }
 
    if (
       method.type === FREE_ABOVE &&

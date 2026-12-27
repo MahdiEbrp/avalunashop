@@ -191,6 +191,10 @@ function ShippingContent() {
          ).includes(type)
       )
    const [methods, setMethods] = useState<Method[]>([])
+   const [defaultPostpaid, setDefaultPostpaid] = useState<{
+      enabled: boolean
+      inEffect: boolean
+   } | null>(null)
    const [loading, setLoading] = useState(true)
    const [message, setMessage] = useState('')
    const [error, setError] = useState(false)
@@ -266,7 +270,27 @@ function ShippingContent() {
    useEffect(() => {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data fetch; load() owns its own loading flag
       void load()
+      fetch('/api/admin/shipping-methods/default', {
+         cache: FETCH_CACHE_NO_STORE,
+      })
+         .then(async (response) => {
+            if (response.ok) {
+               const data = await response.json()
+               if (typeof data?.enabled === 'boolean') setDefaultPostpaid(data)
+            }
+         })
+         .catch(() => null)
    }, [load])
+
+   async function toggleDefaultPostpaid() {
+      if (!defaultPostpaid) return
+      const response = await fetch('/api/admin/shipping-methods/default', {
+         method: HTTP_PATCH_METHOD,
+         headers: { 'content-type': JSON_CONTENT_TYPE },
+         body: JSON.stringify({ enabled: !defaultPostpaid.enabled }),
+      })
+      if (response.ok) setDefaultPostpaid(await response.json())
+   }
 
    async function toggle(method: Method) {
       try {
@@ -317,6 +341,12 @@ function ShippingContent() {
       }
    }
 
+   let defaultPostpaidText = ''
+   if (defaultPostpaid?.enabled && defaultPostpaid.inEffect)
+      defaultPostpaidText = t('defaultPostpaidInEffect')
+   else if (defaultPostpaid?.enabled)
+      defaultPostpaidText = t('defaultPostpaidSuppressed')
+   else if (defaultPostpaid) defaultPostpaidText = t('defaultPostpaidDisabled')
    const formatPendingDisableTitleTConfirmDisableLine595 = () => {
       const formatted =
          `${pendingDisable?.title ?? ''} — ${t('confirmDisable')}` as const
@@ -387,6 +417,25 @@ function ShippingContent() {
              every method here is a hand-entered rate, or they will wait for a
              quote the shop cannot produce. */}
          <AdminNote>{t('manualOnlyNotice')}</AdminNote>
+
+         {defaultPostpaid && (
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+               <div className="min-w-0 space-y-1">
+                  <h2 className="font-bold">{t('defaultPostpaidTitle')}</h2>
+                  <p className="text-sm text-muted-foreground">
+                     {defaultPostpaidText}
+                  </p>
+               </div>
+               <Button
+                  type="button"
+                  variant={defaultPostpaid.enabled ? 'default' : 'outline'}
+                  aria-pressed={defaultPostpaid.enabled}
+                  onClick={() => void toggleDefaultPostpaid()}
+               >
+                  {t('defaultPostpaidToggle')}
+               </Button>
+            </section>
+         )}
 
          {message && (
             <p
