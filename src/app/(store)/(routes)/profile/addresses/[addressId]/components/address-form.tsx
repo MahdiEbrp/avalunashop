@@ -245,8 +245,7 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
                      control={form.control}
                      name="city"
                      render={({ field }) => (
-                        <FormItem>
-                           <FormLabel>{t('colCity')}</FormLabel>
+                        <FormItem className="md:col-span-2">
                            <FormControl>
                               <LocationPicker
                                  cityId={initialData?.cityId ?? undefined}

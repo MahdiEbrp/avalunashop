@@ -143,7 +143,16 @@ const UserPage = async ({
             <>
                <Card className="p-4">
                   <CardContent className="space-y-4">
-                     <UserForm initialData={user} />
+                     <UserForm
+                        initialData={{
+                           name: user.name,
+                           email: user.email,
+                           phone: user.phone,
+                           username: user.username,
+                           isCustomer: user.isCustomer,
+                           isBanned: user.isBanned,
+                        }}
+                     />
                   </CardContent>
                </Card>
                <Card className="p-4">
@@ -356,8 +365,15 @@ function resolveTab(tab: string | undefined): UserTab {
 }
 
 function userTitle(
-   user: { name: string | null; email: string | null; phone: string | null },
+   user: {
+      name: string | null
+      email: string | null
+      phone: string | null
+      username?: string | null
+   },
    fallback: string
 ): string {
-   return user.name || user.email || user.phone || fallback
+   /* Username-only customers have neither email nor phone; their sign-in
+      name is the title, not «کاربر بی‌نام». */
+   return user.name || user.username || user.email || user.phone || fallback
 }

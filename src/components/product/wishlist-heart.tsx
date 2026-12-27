@@ -31,10 +31,13 @@ export function WishlistHeart({
    productId,
    productTitle,
    className,
+   onWishlistChange,
 }: Readonly<{
    productId: string
    productTitle?: string
    className?: string
+   /** Fired after a confirmed toggle; the wishlist page drops the card. */
+   onWishlistChange?: (active: boolean) => void
 }>) {
    const { authenticated } = useAuthenticated()
    const formatProductIdAuthenticated = () => {
@@ -48,6 +51,7 @@ export function WishlistHeart({
          productTitle={productTitle}
          className={className}
          authenticated={authenticated}
+         onWishlistChange={onWishlistChange}
       />
    )
 }
@@ -57,11 +61,13 @@ function WishlistHeartState({
    productTitle,
    className,
    authenticated,
+   onWishlistChange,
 }: Readonly<{
    productId: string
    productTitle?: string
    className?: string
    authenticated: boolean
+   onWishlistChange?: (active: boolean) => void
 }>) {
    const t = useTranslations(MESSAGE_NAMESPACE.productDetail)
    const router = useRouter()
@@ -129,6 +135,7 @@ function WishlistHeartState({
             cache: FETCH_CACHE_NO_STORE,
          })
          if (!response.ok) throw new Error(WISHLIST_WRITE_FAILED_2)
+         onWishlistChange?.(next)
       } catch {
          if (controller.signal.aborted) return
          setActive(!next)

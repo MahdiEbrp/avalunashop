@@ -465,11 +465,15 @@ function CheckoutContent() {
 
    useEffect(() => {
       const address = addresses.find((item) => item.id === selectedAddress)
-      if (!user || !address) {
-         // eslint-disable-next-line react-hooks/set-state-in-effect -- reset loading when no destination is selected
+      if (!user) {
+         // eslint-disable-next-line react-hooks/set-state-in-effect -- reset loading when signed out
          setShippingLoading(false)
          return
       }
+      /* No destination yet (addresses still loading, or none saved): shipping
+         is unknown, not «none» — keep the loading state instead of flashing
+         «هیچ روش ارسالی فعال نیست» for one paint. */
+      if (!address) return
 
       let cancelled = false
       setShippingLoading(true)
@@ -540,8 +544,12 @@ function CheckoutContent() {
       }
    }, [user, addresses, selectedAddress, t])
 
+   /* Until addresses arrive (and one is selected) shipping is unknown, not
+      «none»: first paint used to flash «هیچ روش ارسالی فعال نیست». */
    const sectionState = shippingSectionState(
-      shippingLoading,
+      shippingLoading ||
+         loadingAddresses ||
+         (addresses.length > 0 && !selectedAddress),
       shippingLoadFailed,
       shippingMethods
    )
@@ -1040,9 +1048,12 @@ function CheckoutContent() {
                                           {method.description}
                                        </span>
                                     )}
-                                    <span className="block text-muted-foreground">
-                                       {methodNote(method)}
-                                    </span>
+                                    {methodNote(method) ===
+                                    method.description ? null : (
+                                       <span className="block text-muted-foreground">
+                                          {methodNote(method)}
+                                       </span>
+                                    )}
                                  </span>
                               </label>
                            )

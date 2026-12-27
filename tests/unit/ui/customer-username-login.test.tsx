@@ -217,3 +217,15 @@ it('hides registration when signup is off', () => {
       screen.queryByRole('button', { name: /ثبت‌نام با نام کاربری/ })
    ).not.toBeInTheDocument()
 })
+
+it('shows no red validation on untouched empty username field', async () => {
+   setMethod('username')
+   render(<UserAuthForm />)
+
+   expect(screen.queryByText(/نام کاربری باید ۳ تا ۳۲/)).not.toBeInTheDocument()
+
+   const actor = user()
+   await actor.type(screen.getByLabelText('نام کاربری'), 'ab')
+   await actor.tab()
+   expect(screen.getByText(/نام کاربری باید ۳ تا ۳۲/)).toBeInTheDocument()
+})
