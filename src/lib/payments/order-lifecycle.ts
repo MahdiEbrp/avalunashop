@@ -16,6 +16,51 @@ const CODE_PAYMENT_STATE_CONFLICT = 'PAYMENT_STATE_CONFLICT' as const
 const CONTRACT_PAID = 'Paid' as const
 const CODE_ORDER_STATE_CONFLICT = 'ORDER_STATE_CONFLICT' as const
 
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0]
+
+/** Restore reserved stock + coupon for a cancelled order (variant-aware). */
+export async function restoreCancelledOrderStock(
+   tx: Tx,
+   order: {
+      orderItems: {
+         productId: string
+         variantId: string | null
+         count: number
+      }[]
+      discountCodeId: string | null
+   }
+) {
+   for (const item of order.orderItems) {
+      if (item.variantId) {
+         /* Variant lines restore VARIANT stock (its source of truth).
+               `updateMany`, not `update`: the variant may have been deleted
+               since the order — history must not fail the release. */
+         const restored = await tx.productVariant.updateMany({
+            where: { id: item.variantId },
+            data: { stock: { increment: item.count } },
+         })
+         if (restored.count === 1) {
+            await tx.product.updateMany({
+               where: { id: item.productId },
+               data: { stock: { increment: item.count } },
+            })
+         }
+         continue
+      }
+      await tx.product.update({
+         where: { id: item.productId },
+         data: { stock: { increment: item.count } },
+      })
+   }
+
+   if (order.discountCodeId) {
+      await tx.discountCode.update({
+         where: { id: order.discountCodeId },
+         data: { stock: { increment: 1 } },
+      })
+   }
+}
+
 export function releasePendingOrder(orderId: string, paymentId?: string) {
    return Promise.resolve(
       prisma.$transaction(async (tx) => {
@@ -46,28 +91,7 @@ export function releasePendingOrder(orderId: string, paymentId?: string) {
                throw new Error(CODE_PAYMENT_STATE_CONFLICT)
          }
 
-         for (const item of order.orderItems) {
-            if (item.variantId) {
-               /* Variant lines restore VARIANT stock (its source of truth).
-                  `updateMany`, not `update`: the variant may have been deleted
-                  since the order — history must not fail the release. */
-               const restored = await tx.productVariant.updateMany({
-                  where: { id: item.variantId },
-                  data: { stock: { increment: item.count } },
-               })
-               if (restored.count === 1) {
-                  await tx.product.updateMany({
-                     where: { id: item.productId },
-                     data: { stock: { increment: item.count } },
-                  })
-               }
-               continue
-            }
-            await tx.product.update({
-               where: { id: item.productId },
-               data: { stock: { increment: item.count } },
-            })
-         }
+         await restoreCancelledOrderStock(tx, order)
 
          await recordOrderEvent(tx, {
             orderId: order.id,
@@ -80,13 +104,6 @@ export function releasePendingOrder(orderId: string, paymentId?: string) {
             note: ORDER_EVENT_NOTES.paymentFailed,
             dedupeKey: orderEventDedupe.cancelled(order.id),
          })
-
-         if (order.discountCodeId) {
-            await tx.discountCode.update({
-               where: { id: order.discountCodeId },
-               data: { stock: { increment: 1 } },
-            })
-         }
 
          return true
       })

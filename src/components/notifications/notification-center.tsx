@@ -18,6 +18,7 @@ export interface NotificationItem {
 function useNotifications(endpoint: string) {
    const [items, setItems] = React.useState<NotificationItem[]>([])
    const [unread, setUnread] = React.useState(0)
+   const [loading, setLoading] = React.useState(true)
 
    const load = React.useCallback(async () => {
       try {
@@ -31,6 +32,8 @@ function useNotifications(endpoint: string) {
          setUnread(data.unread)
       } catch {
          /* Bell stays quiet on a network blip. */
+      } finally {
+         setLoading(false)
       }
    }, [endpoint])
 
@@ -65,13 +68,14 @@ function useNotifications(endpoint: string) {
       [endpoint]
    )
 
-   return { items, unread, mark }
+   return { items, unread, mark, loading }
 }
 
 function formatWhen(iso: string) {
    return new Intl.DateTimeFormat('fa-IR', {
       dateStyle: 'medium',
       timeStyle: 'short',
+      timeZone: 'Asia/Tehran',
    }).format(new Date(iso))
 }
 
@@ -103,7 +107,69 @@ export function NotificationBell({
 export function NotificationCenter({
    endpoint,
 }: Readonly<{ endpoint: string }>) {
-   const { items, unread, mark } = useNotifications(endpoint)
+   const { items, unread, mark, loading } = useNotifications(endpoint)
+   let body: React.ReactNode
+   if (loading) {
+      body = (
+         <div
+            className="space-y-2"
+            aria-busy="true"
+            aria-label="در حال بارگذاری اعلان‌ها"
+         >
+            {[0, 1, 2].map((row) => (
+               <div
+                  key={row}
+                  className="animate-pulse rounded-2xl border border-border bg-card p-4"
+               >
+                  <div className="h-4 w-2/3 rounded bg-muted" />
+                  <div className="mt-2 h-3 w-1/3 rounded bg-muted" />
+               </div>
+            ))}
+         </div>
+      )
+   } else if (items.length === 0) {
+      body = (
+         <p className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+            هنوز اعلانی ندارید. هر اتفاقی برای سفارش بیفتد — از ثبت تا تحویل یا
+            بازگشت وجه — همین‌جا می‌بینید.
+         </p>
+      )
+   } else {
+      body = (
+         <ul className="space-y-2">
+            {items.map((item) => (
+               <li key={item.id}>
+                  <Link
+                     href={item.href ?? '#'}
+                     onClick={() => void mark({ id: item.id })}
+                     className={cn(
+                        'block min-w-0 rounded-2xl border border-border p-4 transition-colors hover:bg-secondary',
+                        item.isRead ? 'bg-card' : 'bg-secondary/60'
+                     )}
+                  >
+                     <span className="flex items-start justify-between gap-3">
+                        <span className="min-w-0 font-bold break-words">
+                           {item.title ?? item.content}
+                        </span>
+                        {item.isRead ? null : (
+                           <span
+                              className="mt-1.5 size-2.5 shrink-0 rounded-full bg-digikala"
+                              aria-label="خوانده‌نشده"
+                           />
+                        )}
+                     </span>
+                     <span className="mt-1 block text-sm text-muted-foreground break-words">
+                        {item.content}
+                     </span>
+                     <span className="mt-2 block text-xs text-muted-foreground">
+                        {formatWhen(item.createdAt)}
+                     </span>
+                  </Link>
+               </li>
+            ))}
+         </ul>
+      )
+   }
    return (
       <section className="mx-auto w-full max-w-3xl min-w-0">
          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -126,45 +192,7 @@ export function NotificationCenter({
                </Button>
             ) : null}
          </div>
-         {items.length === 0 ? (
-            <p className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-               هنوز اعلانی ندارید. هر اتفاقی برای سفارش بیفتد — از ثبت تا تحویل
-               یا بازگشت وجه — همین‌جا می‌بینید.
-            </p>
-         ) : (
-            <ul className="space-y-2">
-               {items.map((item) => (
-                  <li key={item.id}>
-                     <Link
-                        href={item.href ?? '#'}
-                        onClick={() => void mark({ id: item.id })}
-                        className={cn(
-                           'block min-w-0 rounded-2xl border border-border p-4 transition-colors hover:bg-secondary',
-                           item.isRead ? 'bg-card' : 'bg-secondary/60'
-                        )}
-                     >
-                        <span className="flex items-start justify-between gap-3">
-                           <span className="min-w-0 font-bold break-words">
-                              {item.title ?? item.content}
-                           </span>
-                           {item.isRead ? null : (
-                              <span
-                                 className="mt-1.5 size-2.5 shrink-0 rounded-full bg-digikala"
-                                 aria-label="خوانده‌نشده"
-                              />
-                           )}
-                        </span>
-                        <span className="mt-1 block text-sm text-muted-foreground break-words">
-                           {item.content}
-                        </span>
-                        <span className="mt-2 block text-xs text-muted-foreground">
-                           {formatWhen(item.createdAt)}
-                        </span>
-                     </Link>
-                  </li>
-               ))}
-            </ul>
-         )}
+         {body}
       </section>
    )
 }

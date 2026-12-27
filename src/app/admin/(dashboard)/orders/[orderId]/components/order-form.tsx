@@ -2,6 +2,14 @@
 
 import { Button } from '@/components/admin/ui/button'
 import {
+   Dialog,
+   DialogContent,
+   DialogDescription,
+   DialogFooter,
+   DialogHeader,
+   DialogTitle,
+} from '@/components/admin/ui/dialog'
+import {
    Form,
    FormControl,
    FormDescription,
@@ -18,6 +26,7 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import {
    ORDER_STATUSES,
    ORDER_STATUS_LABELS,
@@ -65,6 +74,40 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
    const params = useParams()
    const router = useRouter()
    const [loading, setLoading] = useState(false)
+   const [cancelOpen, setCancelOpen] = useState(false)
+   const [cancelReason, setCancelReason] = useState('')
+   const onCancel = async () => {
+      try {
+         setLoading(true)
+         const response = await fetch(
+            `/api/admin/orders/${String(params.orderId)}`,
+            {
+               method: HTTP_PATCH_METHOD,
+               headers: { 'content-type': JSON_CONTENT_TYPE },
+               body: JSON.stringify({
+                  status: 'Cancelled',
+                  ...(cancelReason.trim()
+                     ? { cancelReason: cancelReason.trim() }
+                     : {}),
+               }),
+               cache: FETCH_CACHE_NO_STORE,
+            }
+         )
+         if (!response.ok) {
+            const problem = await response.json().catch(() => null)
+            throw new Error(problem?.message ?? `${response.status}`)
+         }
+         setCancelOpen(false)
+         router.refresh()
+         toast.success('سفارش لغو شد')
+      } catch (error) {
+         toast.error(
+            error instanceof Error ? error.message : commonT(GENERIC_ERROR)
+         )
+      } finally {
+         setLoading(false)
+      }
+   }
 
    const currentStatus: OrderStatus = initialData?.status ?? PENDING_PAYMENT
    /* پرداخت در محل orders are confirmed unpaid; fulfilment still advances
@@ -73,6 +116,11 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
       initialData?.isPaid || isCodOrder(initialData ?? {})
          ? getNextOrderStatuses(currentStatus)
          : []
+
+   const cancellable =
+      initialData != null &&
+      !initialData.isPaid &&
+      (currentStatus === 'PendingPayment' || currentStatus === 'Processing')
 
    const form = useForm<OrderFormValues>({
       resolver: zodResolver(formSchema),
@@ -191,9 +239,69 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
                   </FormItem>
                )}
             />
-            <Button disabled={loading} className="ml-auto" type="submit">
-               {commonT(SAVE_CHANGES)}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+               {cancellable ? (
+                  <Button
+                     disabled={loading}
+                     type="button"
+                     variant="destructive"
+                     onClick={() => {
+                        setCancelOpen(true)
+                     }}
+                  >
+                     لغو سفارش
+                  </Button>
+               ) : null}
+               <Button disabled={loading} className="ms-auto" type="submit">
+                  {commonT(SAVE_CHANGES)}
+               </Button>
+            </div>
+            <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+               <DialogContent dir="rtl">
+                  <DialogHeader>
+                     <DialogTitle>لغو سفارش؟</DialogTitle>
+                     <DialogDescription>
+                        سفارش لغو می‌شود، موجودی و کد تخفیف آزاد می‌شوند و به
+                        مشتری و همکاران اعلان می‌رود. این کار برگشت‌پذیر نیست.
+                     </DialogDescription>
+                  </DialogHeader>
+                  <label
+                     htmlFor="cancel-reason"
+                     className="block text-sm font-medium"
+                  >
+                     دلیل لغو (اختیاری)
+                     <Textarea
+                        id="cancel-reason"
+                        variant="muted"
+                        className="mt-1 min-h-20 w-full"
+                        value={cancelReason}
+                        onChange={(event) => {
+                           setCancelReason(event.target.value)
+                        }}
+                        maxLength={500}
+                     />
+                  </label>
+                  <DialogFooter>
+                     <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => {
+                           setCancelOpen(false)
+                        }}
+                     >
+                        بازگشت
+                     </Button>
+                     <Button
+                        type="button"
+                        variant="destructive"
+                        disabled={loading}
+                        onClick={() => void onCancel()}
+                     >
+                        بله، لغو شود
+                     </Button>
+                  </DialogFooter>
+               </DialogContent>
+            </Dialog>
          </form>
       </Form>
    )
