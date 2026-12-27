@@ -1,3 +1,4 @@
+import { isUserTab } from '@/app/admin/(dashboard)/users/[userId]/components/user-tabs'
 import { SETTINGS_NAV } from '@/lib/admin/settings-nav'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
@@ -34,6 +35,74 @@ const t1Tables = [
    'banners/components/table.tsx',
    'users/components/table.tsx',
 ].map((file) => fromRoot(`src/app/admin/(dashboard)/${file}`))
+
+const isClientSource = (body: string) =>
+   body.trimStart().startsWith("'use client'") ||
+   body.trimStart().startsWith('"use client"')
+
+function resolveSourceImport(
+   from: string,
+   spec: string,
+   srcFiles: Set<string>
+) {
+   const base = spec.startsWith('@/')
+      ? `src/${spec.slice(2)}`
+      : path.posix.normalize(path.posix.join(path.posix.dirname(from), spec))
+   return [
+      `${base}.tsx`,
+      `${base}.ts`,
+      `${base}/index.tsx`,
+      `${base}/index.ts`,
+   ].find((candidate) => srcFiles.has(candidate))
+}
+
+/** Non-component values one server page/layout imports from client modules. */
+function fileClientBoundaryOffenders(
+   name: string,
+   body: string,
+   srcFiles: Set<string>
+): string[] {
+   const ast = ts.createSourceFile(
+      name,
+      body,
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TSX
+   )
+   return ast.statements.flatMap((statement) => {
+      if (!ts.isImportDeclaration(statement)) return []
+      if (!ts.isStringLiteral(statement.moduleSpecifier)) return []
+      const bindings = statement.importClause?.namedBindings
+      if (!bindings || !ts.isNamedImports(bindings)) return []
+      const target = resolveSourceImport(
+         name,
+         statement.moduleSpecifier.text,
+         srcFiles
+      )
+      if (!target || !isClientSource(source(fromRoot(target)))) return []
+      return bindings.elements
+         .filter(
+            (element) =>
+               !element.isTypeOnly && !/^[A-Z]/.test(element.name.text)
+         )
+         .map((element) => `${name}: ${element.name.text} from ${target}`)
+   })
+}
+
+function clientBoundaryOffenders(): string[] {
+   const srcFiles = new Set(
+      files(fromRoot('src')).map((file) => relative(file))
+   )
+   return admin.flatMap((file) => {
+      const name = relative(file)
+      if (!name.endsWith('/page.tsx') && !name.endsWith('/layout.tsx'))
+         return []
+      const body = source(file)
+      return isClientSource(body)
+         ? []
+         : fileClientBoundaryOffenders(name, body, srcFiles)
+   })
+}
 
 describe('admin architecture', () => {
    it('keeps empty states on the shared primitive', () => {
@@ -139,5 +208,19 @@ describe('admin architecture', () => {
             )
          expect(direct.test(body) || delegated, relative(file)).toBe(true)
       }
+   })
+
+   it('never calls a plain function imported from a client module on the server', () => {
+      /* `/admin/users/[userId]` crashed in production with "Attempted to call
+         isUserTab() from the server but isUserTab is on the client": the
+         server page imported the tab guard from the `'use client'` tab bar.
+         Vitest does not enforce the RSC boundary, so only a source check
+         catches this class. Components (PascalCase) may cross the boundary;
+         plain functions and constants may not — they belong in a shared
+         non-client module like `user-tabs.ts`. */
+      expect(isUserTab('orders')).toBe(true)
+      expect(isUserTab('nope')).toBe(false)
+      expect(isUserTab(null)).toBe(false)
+      expect(clientBoundaryOffenders()).toEqual([])
    })
 })

@@ -8,47 +8,19 @@ import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 
+import { USER_TABS, type UserTab } from './user-tabs'
+
 const OVERVIEW = 'overview' as const
 const TAB_NEXT_DELETE_TAB = 'tab' as const
 const SECURITY = 'security' as const
 const PAGE = 'page' as const
 
 /**
- * The six tabs of a user's file.
- *
- * Same reasoning as the segment tabs on the list: they are links, because the
- * server decides what to render from the URL. A client-side tab state would
- * mean the first paint shows the "overview" and only then swaps — which is
- * visible, and makes a deep link to "orders" impossible.
- *
- * `access` is only offered for an account that holds a role, and `security` is
- * the reader's own tab: these are passed in rather than derived here, because
- * this component has no business knowing about the permission matrix.
+ * The tab bar itself. They are links, because the server decides what to
+ * render from the URL. A client-side tab state would mean the first paint
+ * shows the "overview" and only then swaps — which is visible, and makes a
+ * deep link to "orders" impossible.
  */
-export const USER_TABS = [
-   'overview',
-   'orders',
-   'addresses',
-   'payments',
-   'reviews',
-   /* Administrators only, and it appears on someone else's file: it is where
-      their roles change. */
-   'access',
-   'activity',
-   /* The reader's own account only: password, sessions and the manual
-      verification actions. It is hidden, not disabled, for another user's file
-      — this tab changes how the *viewer* signs in. */
-   'security',
-] as const
-export type UserTab = (typeof USER_TABS)[number]
-
-export function isUserTab(value: unknown): value is UserTab {
-   return (
-      typeof value === 'string' &&
-      (USER_TABS as readonly string[]).includes(value)
-   )
-}
-
 export function UserTabs({
    active,
    counts,
