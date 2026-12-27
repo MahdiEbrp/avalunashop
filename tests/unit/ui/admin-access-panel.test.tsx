@@ -7,6 +7,7 @@
  * disabled checkbox with no explanation is the failure being prevented.
  */
 import { AccessPanel } from '@/app/admin/(dashboard)/users/[userId]/components/access-panel'
+import { CustomerAccessPanel } from '@/app/admin/(dashboard)/users/[userId]/components/customer-access-panel'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -255,5 +256,50 @@ describe('access panel', () => {
 
       /* `owner` is still the ceiling; nothing is disabled by the unknown id. */
       expect(screen.getByLabelText(/مالک/)).not.toBeDisabled()
+   })
+})
+
+describe('customer access panel', () => {
+   const customer = {
+      userId: 'u-customer',
+      isCustomer: true,
+      isActive: true,
+      isBanned: false,
+      username: 'test-customer',
+      hasPassword: true,
+      email: null,
+      isEmailVerified: false,
+      phone: null,
+      isPhoneVerified: false,
+   }
+
+   it('explains a pure customer has no panel role instead of rendering blank', () => {
+      render(<CustomerAccessPanel {...customer} />)
+
+      expect(screen.getByText('دسترسی مشتری')).toBeInTheDocument()
+      expect(screen.getByText('مشتری فعال')).toBeInTheDocument()
+      expect(screen.getByText(/نقش پنل مدیریت ندارد/)).toBeInTheDocument()
+      expect(screen.getByText('test-customer')).toBeInTheDocument()
+      expect(screen.getByText('آماده')).toBeInTheDocument()
+      expect(
+         screen.getByRole('link', {
+            name: 'ویرایش مشخصات، نام کاربری و رمز',
+         })
+      ).toHaveAttribute('href', '/admin/users/u-customer')
+   })
+
+   it('shows missing sign-in methods and a banned state honestly', () => {
+      render(
+         <CustomerAccessPanel
+            {...customer}
+            isBanned
+            username={null}
+            hasPassword={false}
+         />
+      )
+
+      expect(screen.getByText('مسدود')).toBeInTheDocument()
+      expect(screen.getByText('نام کاربری ندارد')).toBeInTheDocument()
+      expect(screen.getAllByText('ثبت نشده')).toHaveLength(2)
    })
 })
