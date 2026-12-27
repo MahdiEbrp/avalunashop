@@ -17,8 +17,8 @@ const CODE_INVALID_TAX_RATE = 'INVALID_TAX_RATE' as const
 const CODE_ADMIN_TAX_RATES_POST = '[ADMIN_TAX_RATES_POST]' as const
 const CODE_TAX_RATE_SAVE_FAILED = 'TAX_RATE_SAVE_FAILED' as const
 
-/* `rate` is a fraction, not a percentage: 0.09 is 9%. Bounded at 1 so a
-   mistyped `9` cannot become a 900% tax. */
+/* `rate` is a fraction, not a percentage: 0.15 is 15%. Bounded at 1 so a
+   mistyped `15` cannot become a 1500% tax. */
 const taxRateSchema = z.object({
    title: z.string().trim().min(MIN_TITLE_2).max(MAX_TITLE_80),
    rate: z.number().min(0).max(1),

@@ -77,6 +77,8 @@ const SELF_GUARDED_PAGES: Record<string, RegExp> = {
    'settings/auth/page.tsx': /requireAdminPagePermission\(\s*CONTRACT_SETTINGS/,
    'settings/email-sms/page.tsx':
       /requireAdminPagePermission\(\s*CONTRACT_SETTINGS/,
+   'settings/invoice/page.tsx':
+      /requireAdminPagePermission\(\s*CONTRACT_SETTINGS/,
    'settings/category-menu/page.tsx': /isPrimaryAdministrator\(/,
    'settings/content/page.tsx': /isPrimaryAdministrator\(/,
    'settings/shortcuts/page.tsx': /isPrimaryAdministrator\(/,

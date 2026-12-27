@@ -1,6 +1,7 @@
 import { readDefaultCodState } from '@/lib/payments/default-cod'
 import prisma from '@/lib/prisma'
 import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
+import { DEFAULT_TAX_RATE } from '@/lib/tax-rate'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
@@ -8,7 +9,6 @@ import { NextResponse } from 'next/server'
 const PERSIAN_LANGUAGE = 'fa' as const
 const MESSAGE_NAMESPACE_API = 'api' as const
 const DEFAULT_VARIANT = 'default' as const
-const DEFAULT_TAX_RATE = 0.09
 const CONTRACT_DEFAULTTAXLABEL = 'defaultTaxLabel' as const
 const CONTRACT_IRT = 'IRT' as const
 const CODE_STORE_SETTINGS_GET = '[STORE_SETTINGS_GET]' as const

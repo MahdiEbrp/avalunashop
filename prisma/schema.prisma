@@ -759,7 +759,7 @@ model Order {
   paymentMethodName      String?
   shippingCarrierName    String?
   shippingTrackingNumber String?
-  /// Fractional tax rate (0.09 = 9%) applied when the order was placed.
+  /// Fractional tax rate (0.15 = 15%) applied when the order was placed.
   taxRateSnapshot        Float?
 
   discountCode   DiscountCode? @relation(fields: [discountCodeId], references: [id])
@@ -993,8 +993,8 @@ model StoreSetting {
   /// Singleton settings row; use id="default".
   id         String   @id @default("default")
   taxEnabled Boolean  @default(true)
-  /// Fraction, not a percentage: 0.09 is 9%.
-  taxRate    Float    @default(0.09)
+  /// Fraction, not a percentage: 0.15 is 15% (DEFAULT_TAX_RATE in lib/tax-rate.ts).
+  taxRate    Float    @default(0.15)
   taxLabel   String   @default("مالیات بر ارزش افزوده")
   currency   String   @default("IRT")
   loginEnabled Boolean @default(true)

@@ -50,6 +50,7 @@ export const MESSAGE_NAMESPACE = {
    footer: 'footer',
    home: 'home',
    install: 'install',
+   invoice: 'invoice',
    mdx: 'mdx',
    megaMenu: 'megaMenu',
    mobileBottomNav: 'mobileBottomNav',

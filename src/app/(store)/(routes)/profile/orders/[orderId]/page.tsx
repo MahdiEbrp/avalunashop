@@ -105,6 +105,7 @@ const money = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
 const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
    const t = useTranslations(MESSAGE_NAMESPACE.profile)
+   const invoiceT = useTranslations(MESSAGE_NAMESPACE.invoice)
    const commonT = useTranslations(MESSAGE_NAMESPACE.common)
    const wishlistT = useTranslations(MESSAGE_NAMESPACE.wishlist)
    const { orderId } = use(params)
@@ -267,6 +268,11 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
                            order.status,
                      })}
                   </span>
+                  <Button asChild variant="outline" size="sm">
+                     <Link href={`/profile/orders/${order.id}/invoice`}>
+                        {invoiceT('title')}
+                     </Link>
+                  </Button>
                </CardHeader>
                <CardContent>
                   <div className="grid gap-3 border-t pt-4 text-sm sm:grid-cols-2">

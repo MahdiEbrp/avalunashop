@@ -594,6 +594,13 @@ export default async function OrderDetailPage({
                         </span>
                      </span>
                   ) : null}
+                  <Link
+                     href={`/admin/orders/${order.id}/invoice`}
+                     className="inline-flex items-center gap-1.5 rounded-full bg-digikala px-3 py-1.5 text-xs font-bold text-digikala-foreground shadow-sm"
+                  >
+                     <ReceiptTextIcon className="size-4" aria-hidden />
+                     فاکتور فروش
+                  </Link>
                </div>
             </div>
             <div className="px-4 py-4 sm:px-6">

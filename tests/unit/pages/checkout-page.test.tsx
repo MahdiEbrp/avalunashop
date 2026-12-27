@@ -415,7 +415,7 @@ describe('checkout — address selection', () => {
 })
 
 describe('checkout — order summary', () => {
-   it('shows Persian line items and the Toman totals with 9% tax', async () => {
+   it('shows Persian line items and the Toman totals with 15% tax', async () => {
       stubFetch(() => Promise.resolve(jsonResponse([address])))
 
       render(<CheckoutPage />)
@@ -423,11 +423,11 @@ describe('checkout — order summary', () => {
 
       expect(screen.getByText('گردنبند × ۲')).toBeInTheDocument()
       expect(screen.getByText('شال × ۱')).toBeInTheDocument()
-      /* subtotal 250, discount 10, after 240, tax 21.6, payable 261.6 */
+      /* subtotal 250, discount 10, after 240, tax 15% = 36, payable 276 */
       expect(screen.getByText('۲۵۰ تومان')).toBeInTheDocument()
       expect(screen.getByText('۱۰ تومان')).toBeInTheDocument()
-      expect(screen.getByText('۲۲ تومان')).toBeInTheDocument()
-      expect(screen.getByText('۲۶۲ تومان')).toBeInTheDocument()
+      expect(screen.getByText('۳۶ تومان')).toBeInTheDocument()
+      expect(screen.getByText('۲۷۶ تومان')).toBeInTheDocument()
    })
 
    it('prices variant lines with their override and titles them with the variant', async () => {
@@ -456,11 +456,11 @@ describe('checkout — order summary', () => {
       expect(screen.getByText('شال × ۱')).toBeInTheDocument()
       /* Line money uses the variant unit price: 2 × ۱۵۰. */
       expect(screen.getByText('۳۰۰ تومان')).toBeInTheDocument()
-      /* subtotal ۳۵۰, discount ۴۰ (2×۲۰), after ۳۱۰, tax ۹٪ → ۲۸, payable ۳۳۸. */
+      /* subtotal ۳۵۰, discount ۴۰ (2×۲۰), after ۳۱۰, tax ۱۵٪ → ۴۷, payable ۳۵۷. */
       expect(screen.getByText('۳۵۰ تومان')).toBeInTheDocument()
       expect(screen.getByText('۴۰ تومان')).toBeInTheDocument()
-      expect(screen.getByText('۲۸ تومان')).toBeInTheDocument()
-      expect(screen.getByText('۳۳۸ تومان')).toBeInTheDocument()
+      expect(screen.getByText('۴۷ تومان')).toBeInTheDocument()
+      expect(screen.getByText('۳۵۷ تومان')).toBeInTheDocument()
    })
 
    it('tells the shopper that online payment is not wired up', async () => {
@@ -1762,8 +1762,9 @@ describe('checkout — shipping methods', () => {
       await waitFor(() => {
          expect(summary('هزینه ارسال')).toContain('۴۵٬۰۰۰')
       })
-      /* 250 - 10 = 240 taxable; tax 9% = 21.6; payable 240 + 21.6 + 45,000. */
-      expect(summary('مالیات بر ارزش افزوده')).toContain('۲۲')
+      /* 250 - 10 = 240 taxable; tax 9% = 21.6; payable 240 + 21.6 + 45,000.
+         The row names the rate the database sent. */
+      expect(summary('مالیات بر ارزش افزوده (۹٪)')).toContain('۲۲')
       expect(summary('مبلغ نهایی تقریبی')).toContain('۴۵٬۲۶۲')
    })
 
@@ -2117,8 +2118,8 @@ describe('checkout — shipping methods', () => {
       render(<CheckoutPage />)
 
       await ready()
-      /* Default 9% on 240 rounds to 22. */
-      expect(summary('مالیات بر ارزش افزوده')).toContain('۲۲')
+      /* Default 15% on 240 is 36, and the row says so. */
+      expect(summary('مالیات بر ارزش افزوده (۱۵٪)')).toContain('۳۶')
    })
 
    it('hides the tax row when tax is disabled in the store settings', async () => {
@@ -2322,9 +2323,9 @@ describe('checkout — shipping edge cases', () => {
 
       /* The default label proves the fallback ran, not just the initial state. */
       expect(
-         await screen.findByText('مالیات بر ارزش افزوده')
+         await screen.findByText('مالیات بر ارزش افزوده (۱۵٪)')
       ).toBeInTheDocument()
-      expect(screen.getByText('۲۲ تومان')).toBeInTheDocument()
+      expect(screen.getByText('۳۶ تومان')).toBeInTheDocument()
    })
 
    it('does not update state when the quote resolves after unmount', async () => {
