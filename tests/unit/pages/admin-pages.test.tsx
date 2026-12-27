@@ -166,8 +166,36 @@ const order = {
       payments: [],
       orders: [],
    },
-   payments: [{ id: 'pay1', provider: { title: 'Stripe' } }],
-   orderItems: [{ product: { ...product } }],
+   payments: [
+      {
+         id: 'pay1',
+         isSuccessful: true,
+         refId: 'REF1',
+         provider: { title: 'Stripe' },
+      },
+   ],
+   total: 30,
+   shipping: 0,
+   tax: 0,
+   discount: 0,
+   shippingMethodName: 'پس‌کرایه',
+   paymentMethodName: 'پرداخت در محل',
+   shippingTrackingNumber: null,
+   taxRateSnapshot: null,
+   shippingAddressSnapshot: null,
+   events: [],
+   orderItems: [
+      {
+         id: 'oi1',
+         productId: 'p1',
+         count: 2,
+         price: 20,
+         discount: 5,
+         variantId: null,
+         variantTitle: 'سایز M',
+         product: { ...product },
+      },
+   ],
 }
 const user = {
    id: 'u1',
@@ -861,13 +889,14 @@ describe('admin detail pages', () => {
 
       render(await OrderPage({ params: Promise.resolve({ orderId: 'o1' }) }))
 
-      expect(screen.getByText('جزئیات سفارش')).toBeInTheDocument()
-      /* The user panel is a collapsed accordion, so only its trigger is
-         rendered until the visitor expands it. */
-      expect(screen.getByText('اطلاعات مشتری')).toBeInTheDocument()
-      expect(
-         screen.getAllByText('مشخصات ثبت‌کننده سفارش.').length
-      ).toBeGreaterThan(0)
+      expect(screen.getByText(/سفارش #/)).toBeInTheDocument()
+      expect(screen.getByText('محتویات سفارش')).toBeInTheDocument()
+      expect(screen.getAllByText('Runner').length).toBeGreaterThan(0)
+      expect(screen.getByText('سایز M')).toBeInTheDocument()
+      expect(screen.getByText('مشتری و نشانی تحویل')).toBeInTheDocument()
+      expect(screen.getByText('صورت‌حساب')).toBeInTheDocument()
+      expect(screen.getAllByText(/پرداخت در محل/).length).toBeGreaterThan(0)
+      expect(screen.getAllByText(/پس‌کرایه/).length).toBeGreaterThan(0)
    })
 
    it('order detail shows the refund panel only when a refund exists', async () => {
