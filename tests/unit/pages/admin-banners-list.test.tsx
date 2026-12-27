@@ -1,12 +1,14 @@
 import BannersPage from '@/app/admin/(dashboard)/banners/page'
 import { render, screen } from '@testing-library/react'
 
+import { signInAsAdmin } from '../support/admin-actor'
 import { prismaMock } from '../support/db'
 import { routerMock } from '../support/navigation'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
+vi.mock('next/headers', () => import('../support/headers'))
 vi.mock('next/navigation', async () => {
    const nav = await import('../support/navigation')
    return {
@@ -14,6 +16,10 @@ vi.mock('next/navigation', async () => {
       useRouter: () => routerMock,
       useSearchParams: () => new URLSearchParams(),
    }
+})
+
+beforeEach(() => {
+   signInAsAdmin()
 })
 
 describe('banner server list', () => {

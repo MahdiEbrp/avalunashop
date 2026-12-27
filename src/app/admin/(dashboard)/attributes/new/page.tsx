@@ -1,15 +1,19 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { getTranslations } from 'next-intl/server'
 
 import { AttributeForm } from '../components/attribute-form'
+
+const CONTRACT_ATTRIBUTES = 'attributes' as const
 
 const SORT_ASCENDING = 'asc' as const
 
 export const dynamic = 'force-dynamic'
 
 export default async function NewAttributePage() {
+   await requireAdminPagePermission(CONTRACT_ATTRIBUTES)
    const t = await getTranslations(MESSAGE_NAMESPACE.adminAttributes)
    const groups = await prisma.attributeGroup.findMany({
       select: { id: true, name: true },

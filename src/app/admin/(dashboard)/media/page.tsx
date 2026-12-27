@@ -1,13 +1,11 @@
-import { rolesOf } from '@/lib/admin-scope'
 import { hasPermission } from '@/lib/permissions'
+import { adminPageActor } from '@/lib/require-admin-page'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import hardcodeMessages from '@/message/fa.json'
 import { createTranslator as createRuntimeTranslator } from 'next-intl'
-import { headers } from 'next/headers'
 
 import { MediaLibrary } from './media-library'
 
-const X_USER_ID = 'x-user-id' as const
 const MEDIA = 'media' as const
 const READ = 'read' as const
 const WRITE = 'write' as const
@@ -24,9 +22,8 @@ const runtimeT = createRuntimeTranslator({
 export const dynamic = 'force-dynamic'
 
 export default async function MediaPage() {
-   const requestHeaders = await headers()
-   const userId = requestHeaders.get(X_USER_ID)
-   const roles = userId ? await rolesOf(userId) : []
+   const actor = await adminPageActor()
+   const roles = actor?.roles ?? []
    const canRead = hasPermission(roles, MEDIA, READ)
    if (!canRead) {
       return (

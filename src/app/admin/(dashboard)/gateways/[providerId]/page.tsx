@@ -1,5 +1,6 @@
 import { serializeProvider } from '@/lib/admin/payment-providers'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { notFound } from 'next/navigation'
 
 import { GatewayForm } from '../components/gateway-form'
@@ -9,6 +10,7 @@ export const dynamic = 'force-dynamic'
 export default async function EditGatewayPage({
    params,
 }: Readonly<{ params: Promise<{ providerId: string }> }>) {
+   await requireAdminPagePermission('payment-providers')
    const { providerId } = await params
    const row = await prisma.paymentProvider.findUnique({
       where: { id: providerId },

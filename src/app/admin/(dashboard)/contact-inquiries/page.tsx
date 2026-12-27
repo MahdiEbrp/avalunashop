@@ -1,9 +1,8 @@
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
-import { rolesOf } from '@/lib/admin-scope'
-import { hasPermission } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -13,15 +12,10 @@ import hardcodeMessages from '@/message/fa.json'
 import { MessageCircleIcon } from 'lucide-react'
 import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
-import { headers } from 'next/headers'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
 
 import { InquiryStatusForm } from './status-form'
 
-const X_USER_ID = 'x-user-id' as const
-const CONTACT_INQUIRIES = 'contact-inquiries' as const
-const READ = 'read' as const
 const SORT_DESCENDING = 'desc' as const
 const XLSX = 'xlsx' as const
 const CSV_SEMICOLON = 'csv-semicolon' as const
@@ -43,10 +37,7 @@ export const dynamic = 'force-dynamic'
 export default async function ContactInquiriesPage({
    searchParams,
 }: Readonly<{ searchParams?: Promise<{ page?: string }> }>) {
-   const requestHeaders = await headers()
-   const viewerId = requestHeaders.get(X_USER_ID)
-   const viewerRoles = viewerId ? await rolesOf(viewerId) : []
-   if (!hasPermission(viewerRoles, CONTACT_INQUIRIES, READ)) notFound()
+   await requireAdminPagePermission('contact-inquiries')
 
    const params = (await searchParams) ?? {}
    const requestedPage = Number(params.page ?? 1)

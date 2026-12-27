@@ -6,6 +6,7 @@ import { ControlInput } from '@/components/ui/control-input'
 import { blogPublicationLabel } from '@/lib/admin/blog-schema'
 import { buildBlogWhere, parseBlogsQuery } from '@/lib/admin/blogs'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -40,6 +41,7 @@ export const dynamic = 'force-dynamic'
 export default async function BlogsAdminPage({
    searchParams,
 }: Readonly<{ searchParams?: Promise<{ page?: string; q?: string }> }>) {
+   await requireAdminPagePermission('blogs')
    const params = (await searchParams) ?? {}
    const requestedPage = Number(params.page ?? 1)
    const page =

@@ -1,6 +1,7 @@
 import { CategoryAttributesEditor } from '@/components/admin/category-attributes-editor'
 import { type FlatCategory, buildCategoryTree } from '@/lib/category-tree'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { notFound } from 'next/navigation'
 
 import { CategoryForm } from './components/category-form'
@@ -14,6 +15,7 @@ const CategoryPage = async ({
 }: {
    params: Promise<{ categoryId: string }>
 }) => {
+   await requireAdminPagePermission('categories')
    const { categoryId } = await params
 
    const [category, categories, attributes, links] = await Promise.all([

@@ -13,6 +13,7 @@ import {
    parseCodesQuery,
 } from '@/lib/admin/codes'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -30,6 +31,8 @@ import Link from 'next/link'
 
 import { CodeFilters } from './components/filters'
 import { type CodeColumn, CodesTable } from './components/table'
+
+const CONTRACT_CODES = 'codes' as const
 
 const DATE_P_FORMAT = 'P' as const
 const CONTRACT_EXPORTCOUNT = 'exportCount' as const
@@ -52,6 +55,7 @@ export default async function DiscountCodesPage({
 }: Readonly<{
    searchParams?: Promise<CodesSearchParams>
 }>) {
+   await requireAdminPagePermission(CONTRACT_CODES)
    const params = (await searchParams) ?? {}
    const query = parseCodesQuery(params)
    const now = new Date()

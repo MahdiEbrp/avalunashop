@@ -1,5 +1,6 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
@@ -13,6 +14,7 @@ export const dynamic = 'force-dynamic'
 export default async function AdminTicketPage({
    params,
 }: Readonly<{ params: Promise<{ ticketId: string }> }>) {
+   await requireAdminPagePermission('tickets')
    const { ticketId } = await params
    const t = await getTranslations(MESSAGE_NAMESPACE.adminTickets)
 

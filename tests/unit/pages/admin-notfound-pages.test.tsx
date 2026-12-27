@@ -10,6 +10,7 @@ import EditShippingPage from '@/app/admin/(dashboard)/shipping/[methodId]/page'
 import NewShippingPage from '@/app/admin/(dashboard)/shipping/new/page'
 import { render, screen } from '@testing-library/react'
 
+import { signInAsAdmin } from '../support/admin-actor'
 import { prismaMock } from '../support/db'
 import { notFound } from '../support/navigation'
 
@@ -18,6 +19,7 @@ vi.mock('@/lib/prisma', () =>
 )
 vi.mock('next/cache', () => import('../support/cache'))
 
+vi.mock('next/headers', () => import('../support/headers'))
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
    const navigation = await import('../support/navigation')
@@ -29,6 +31,7 @@ vi.mock('next/navigation', async (importOriginal) => {
 })
 
 beforeEach(() => {
+   signInAsAdmin()
    vi.spyOn(console, 'error').mockImplementation(() => {
       /* noop */
    })
@@ -135,16 +138,16 @@ describe('admin create pages', () => {
       ).toBeInTheDocument()
    })
 
-   it('brands/new renders the create form', () => {
-      render(<NewBrandPage />)
+   it('brands/new renders the create form', async () => {
+      render(await NewBrandPage())
 
       expect(
          screen.getByRole('heading', { name: 'ایجاد برند' })
       ).toBeInTheDocument()
    })
 
-   it('shipping/new renders the create form', () => {
-      render(<NewShippingPage />)
+   it('shipping/new renders the create form', async () => {
+      render(await NewShippingPage())
       expect(
          screen.getByRole('heading', { name: 'افزودن روش ارسال' })
       ).toBeInTheDocument()
@@ -154,8 +157,8 @@ describe('admin create pages', () => {
       )
    })
 
-   it('codes/new renders the create form', () => {
-      render(<NewCodePage />)
+   it('codes/new renders the create form', async () => {
+      render(await NewCodePage())
 
       expect(
          screen.getByRole('heading', { name: 'افزودن کد تخفیف' })

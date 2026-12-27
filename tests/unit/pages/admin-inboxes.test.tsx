@@ -42,9 +42,16 @@ const row = {
    createdAt: new Date('2026-01-01T12:00:00.000Z'),
 }
 
+const actorWith = (roleId: string) => ({
+   id: 'owner-1',
+   isActive: true,
+   isBanned: false,
+   roles: [{ roleId }],
+})
+
 beforeEach(() => {
-   setHeaders({ 'x-user-id': 'owner-1' })
-   prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'owner' }])
+   setHeaders({ 'x-user-id': 'owner-1', 'x-user-role': 'admin' })
+   prismaMock.user.findUnique.mockResolvedValue(actorWith('owner'))
 })
 
 describe('administrative inbox pages', () => {
@@ -94,7 +101,7 @@ describe('administrative inbox pages', () => {
       expect(
          screen.getByText('media permissions: true / true')
       ).toBeInTheDocument()
-      prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'catalog' }])
+      prismaMock.user.findUnique.mockResolvedValue(actorWith('catalog'))
       render(await MediaPage())
       expect(
          screen.getByText('media permissions: true / false')

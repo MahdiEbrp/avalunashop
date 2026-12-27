@@ -8,9 +8,11 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'react-hot-toast'
 
+import { signInAsAdmin } from '../support/admin-actor'
 import { fetchBody, withFetch } from '../support/http'
 import { routerMock } from '../support/navigation'
 
+vi.mock('next/headers', () => import('../support/headers'))
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
    const navigation = await import('../support/navigation')
@@ -30,6 +32,10 @@ afterEach(() => {
    vi.unstubAllGlobals()
    vi.clearAllMocks()
    routerMock.push.mockClear()
+})
+
+beforeEach(() => {
+   signInAsAdmin()
 })
 
 const submit = () =>
@@ -528,12 +534,12 @@ describe('gateway form', () => {
 })
 
 describe('the tax and gateway route files', () => {
-   it('renders the bare create forms', () => {
-      const { unmount } = render(<NewTaxPage />)
+   it('renders the bare create forms', async () => {
+      const { unmount } = render(await NewTaxPage())
       expect(screen.getByLabelText('عنوان نرخ')).toBeInTheDocument()
       unmount()
 
-      render(<NewGatewayPage />)
+      render(await NewGatewayPage())
       expect(screen.getByLabelText('عنوان نمایشی')).toBeInTheDocument()
    })
 

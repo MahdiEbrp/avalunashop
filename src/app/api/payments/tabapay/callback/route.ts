@@ -17,6 +17,9 @@ const LIMIT_128 = 128
 const FAILED = 'failed' as const
 const SUCCESS = 'success' as const
 const PROCESSING = 'Processing' as const
+const FAILED_STATUS = 'Failed' as const
+const TABAPAY_CAPTURED_CANCELLED_2 =
+   '[TABAPAY_CAPTURED_FOR_CANCELLED_ORDER]' as const
 const PENDING = 'pending' as const
 const PAYMENT_STATE_CONFLICT_2 = 'PAYMENT_STATE_CONFLICT' as const
 const TABAPAY_CALLBACK_2 = '[TABAPAY_CALLBACK]' as const
@@ -51,6 +54,39 @@ async function isSettledPayment(paymentId: string, orderId: string) {
    }
 }
 
+/** `Processing` settles normally; `Failed` may still hold captured money. */
+function isVerifiablePaymentStatus(status: string) {
+   return status === PROCESSING || status === FAILED_STATUS
+}
+
+/**
+ * The order was already cancelled (expiry sweep, admin cancel, a
+ * definitive-failure release) and its stock restored, yet the customer may
+ * still have paid through a URL issued earlier. Never drop captured money
+ * on the floor: a verified payment is recorded as paid evidence for manual
+ * refund/reconciliation and the customer is told it is pending — not
+ * success (nothing will be fulfilled) and not failure (they were charged).
+ */
+async function settleFailedPayment(
+   payment: { id: string; orderId: string },
+   verified: boolean
+) {
+   if (!verified) return checkoutRedirect(FAILED, payment.orderId)
+   await prisma.payment.updateMany({
+      where: {
+         id: payment.id,
+         orderId: payment.orderId,
+         status: FAILED_STATUS,
+      },
+      data: { status: PAID, isSuccessful: true },
+   })
+   console.error(TABAPAY_CAPTURED_CANCELLED_2, {
+      orderId: payment.orderId,
+      paymentId: payment.id,
+   })
+   return checkoutRedirect(PENDING, payment.orderId)
+}
+
 export async function GET(request: Request) {
    const url = new URL(request.url)
    const token = url.searchParams.get(TOKEN)
@@ -73,18 +109,25 @@ export async function GET(request: Request) {
       if (payment.status === PAID && payment.isSuccessful) {
          return checkoutRedirect(SUCCESS, payment.orderId)
       }
-      if (payment.status !== PROCESSING) {
+      if (!isVerifiablePaymentStatus(payment.status)) {
          return checkoutRedirect(FAILED, payment.orderId)
       }
 
       /* An unrepresentable amount cannot be verified against the gateway, and
          guessing would risk confirming the wrong payment. Treat it like any
-         other unknown provider outcome. */
+         other unknown provider outcome. A `Failed` row never carried a
+         verifiable amount to the gateway, so it stays a plain failure. */
       if (!isTomanAmount(payment.payable)) {
-         return checkoutRedirect(PENDING, payment.orderId)
+         return checkoutRedirect(
+            payment.status === FAILED_STATUS ? FAILED : PENDING,
+            payment.orderId
+         )
       }
       const amountRial = tomanToRial(payment.payable)
       const verified = await verifyTabapayPayment({ token, amountRial })
+
+      if (payment.status === FAILED_STATUS)
+         return await settleFailedPayment(payment, verified)
 
       if (!verified) {
          await releasePendingOrder(payment.orderId, payment.id)

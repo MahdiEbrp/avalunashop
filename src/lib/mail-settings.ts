@@ -8,6 +8,7 @@ const MAX_TCP_PORT = 65_535
 const FALSE_ARIA_VALUE = 'false' as const
 const CODE_MAIL_SETTING_DECRYPT = '[MAIL_SETTING_DECRYPT]' as const
 const CODE_MAIL_SETTING_READ = '[MAIL_SETTING_READ]' as const
+const DATABASE_SOURCE = 'database' as const
 
 /**
  * Where the SMTP configuration actually lives.
@@ -16,7 +17,9 @@ const CODE_MAIL_SETTING_READ = '[MAIL_SETTING_READ]' as const
  *
  *   1. The `MailSetting` singleton row, when it carries a host/service and a
  *      sealed password. This is what the install wizard writes.
- *   2. `MAIL_SMTP_*` environment variables, so an existing deployment keeps
+ *   2. The same row's host/user with the sealed `smtp-password` AppSetting
+ *      secret. This is what the «ایمیل و پیامک» settings screen writes.
+ *   3. `MAIL_SMTP_*` environment variables, so an existing deployment keeps
  *      sending mail with no database change at all.
  *
  * Nothing else in the application reads SMTP configuration; `sendMail()`,
@@ -36,6 +39,10 @@ export const MAIL_SECRET_PURPOSE: SettingSecretPurpose = {
 
 export interface MailConfiguration {
    from?: string
+   /** Display name recipients see; set on the «ایمیل و پیامک» screen. */
+   fromName?: string
+   /** Sender address when it differs from the SMTP account (`user`). */
+   fromAddress?: string
    service?: string
    host?: string
    port?: number
@@ -242,7 +249,8 @@ export function preferMailConfiguration(
  * reason about in the edge-less proxy and in tests).
  */
 export async function loadMailConfiguration(
-   readRow: () => Promise<MailSettingRow | null>
+   readRow: () => Promise<MailSettingRow | null>,
+   readStoredPassword?: () => Promise<string | null>
 ): Promise<MailConfiguration | null> {
    let row: MailSettingRow | null = null
 
@@ -254,5 +262,24 @@ export async function loadMailConfiguration(
       console.error(CODE_MAIL_SETTING_READ, error)
    }
 
-   return preferMailConfiguration(row)
+   const sealed = databaseMailConfiguration(row)
+   if (sealed) return sealed
+
+   /* The settings screen's account: stored host/user, sealed AppSetting
+      secret. It outranks the environment — an operator who saved it there
+      expects it to be the one in force. */
+   if (row?.user && readStoredPassword) {
+      const password = await readStoredPassword().catch(() => null)
+      if (password) {
+         const assembled = assembleMailConfiguration(
+            row,
+            row.user,
+            password,
+            DATABASE_SOURCE
+         )
+         if (assembled) return assembled
+      }
+   }
+
+   return environmentMailConfiguration()
 }

@@ -2,9 +2,8 @@ import { AdminNote } from '@/components/admin/shared/note'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { SettingsLayout } from '@/components/admin/shared/settings-layout'
 import { AdminStats } from '@/components/admin/shared/stats'
-import { rolesOf } from '@/lib/admin-scope'
 import { listSettings } from '@/lib/app-secrets'
-import { hasPermission, isPrimaryAdministrator } from '@/lib/permissions'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -17,14 +16,12 @@ import {
    Wallet,
 } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
-import { headers } from 'next/headers'
-import { notFound } from 'next/navigation'
 
 import { SettingsTable } from '../components/settings-table'
 
-const USER_ID_HEADER = 'x-user-id' as const
 const CONTRACT_SETTINGS = 'settings' as const
 const WRITE_ACCESS = 'write' as const
+
 const CONTRACT_SECRET = 'secret' as const
 const CONTRACT_TOTAL = 'total' as const
 const CONTRACT_SECRETS = 'secrets' as const
@@ -37,17 +34,12 @@ const STATUS_WARNING = 'warning' as const
 export const dynamic = 'force-dynamic'
 
 export default async function AdvancedSettingsPage() {
-   const [t, requestHeaders] = await Promise.all([
-      getTranslations(MESSAGE_NAMESPACE.adminSettings),
-      headers(),
-   ])
-   const id = requestHeaders.get(USER_ID_HEADER)
-   const roles = id ? await rolesOf(id) : []
-   if (
-      !hasPermission(roles, CONTRACT_SETTINGS, WRITE_ACCESS) &&
-      !isPrimaryAdministrator(roles)
+   const actor = await requireAdminPagePermission(
+      CONTRACT_SETTINGS,
+      WRITE_ACCESS
    )
-      notFound()
+   const roles = actor.roles
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminSettings)
    const settings = await listSettings()
    const secrets = settings.filter((row) => row.kind === CONTRACT_SECRET)
    const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)

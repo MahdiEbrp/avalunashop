@@ -233,8 +233,24 @@ const payment = {
    order,
 }
 
+/* Admin pages now re-read the actor and check the section matrix before
+   querying, so the suite signs in as a live owner. The user-detail tests
+   override `user.findUnique` for their target row and keep this actor for
+   the guard's own lookup. */
+const ownerActor = {
+   id: 'owner-1',
+   isActive: true,
+   isBanned: false,
+   roles: [{ roleId: 'owner' }],
+}
+
 beforeEach(() => {
    routerMock.push.mockClear()
+   setHeaders({ 'x-user-id': 'owner-1', 'x-user-role': 'admin' })
+   prismaMock.user.findUnique.mockImplementation(
+      (args: { where?: { id?: string } }) =>
+         Promise.resolve(args?.where?.id === 'owner-1' ? ownerActor : null)
+   )
 })
 
 describe('admin list pages', () => {
@@ -966,7 +982,10 @@ describe('admin detail pages', () => {
    })
 
    it('user detail', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(user)
+      prismaMock.user.findUnique.mockImplementation(
+         (args: { where?: { id?: string } }) =>
+            Promise.resolve(args?.where?.id === 'owner-1' ? ownerActor : user)
+      )
 
       render(await UserPage({ params: Promise.resolve({ userId: 'u1' }) }))
 
@@ -994,7 +1013,10 @@ describe('admin detail pages', () => {
    })
 
    it('opens the tab named in the URL, not always the overview', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(user)
+      prismaMock.user.findUnique.mockImplementation(
+         (args: { where?: { id?: string } }) =>
+            Promise.resolve(args?.where?.id === 'owner-1' ? ownerActor : user)
+      )
 
       render(
          await UserPage({
@@ -1009,7 +1031,10 @@ describe('admin detail pages', () => {
    })
 
    it('treats an unknown tab as the overview', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(user)
+      prismaMock.user.findUnique.mockImplementation(
+         (args: { where?: { id?: string } }) =>
+            Promise.resolve(args?.where?.id === 'owner-1' ? ownerActor : user)
+      )
 
       render(
          await UserPage({
@@ -1024,7 +1049,10 @@ describe('admin detail pages', () => {
    it('answers a missing user with a 404 instead of throwing', async () => {
       /* A stale admin link used to reach the render and blow up on
          `user.orders`; the store-front pages already 404 here. */
-      prismaMock.user.findUnique.mockResolvedValue(null)
+      prismaMock.user.findUnique.mockImplementation(
+         (args: { where?: { id?: string } }) =>
+            Promise.resolve(args?.where?.id === 'owner-1' ? ownerActor : null)
+      )
       notFound.mockClear()
 
       await expect(

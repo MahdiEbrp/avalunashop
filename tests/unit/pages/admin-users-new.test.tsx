@@ -8,8 +8,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { toast } from 'react-hot-toast'
 
+import { signInAsAdmin } from '../support/admin-actor'
 import { prismaMock } from '../support/db'
-import { setHeaders } from '../support/headers'
 import { routerMock } from '../support/navigation'
 
 let params = new URLSearchParams()
@@ -61,7 +61,7 @@ beforeEach(() => {
    prismaMock.user.findMany.mockReset()
    prismaMock.user.findFirst.mockReset()
    params = new URLSearchParams()
-   setHeaders({ 'x-user-id': 'o1', 'x-user-role': 'admin' })
+   signInAsAdmin('owner', 'o1')
    routerMock.push.mockClear()
    routerMock.refresh.mockClear()
    vi.mocked(toast.success).mockClear()

@@ -10,6 +10,7 @@ import {
    parseBannerQuery,
 } from '@/lib/admin/banners'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -26,6 +27,8 @@ import Link from 'next/link'
 
 import { BannerFilters } from './components/filters'
 import { BannersTable } from './components/table'
+
+const CONTRACT_BANNERS = 'banners' as const
 
 const SORT_ASCENDING = 'asc' as const
 const CONTRACT_XLSX = 'xlsx' as const
@@ -44,6 +47,7 @@ export const dynamic = 'force-dynamic'
 export default async function BannersPage({
    searchParams,
 }: Readonly<{ searchParams?: Promise<BannerSearchParams> }>) {
+   await requireAdminPagePermission(CONTRACT_BANNERS)
    const params = (await searchParams) ?? {}
    const query = parseBannerQuery(params)
    const where = buildBannerWhere(query)

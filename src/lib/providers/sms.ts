@@ -10,6 +10,7 @@
  * "sent" is readable, which is the only way a login flow can be demonstrated on
  * a machine with no SMS account.
  */
+import { readValue } from '@/lib/app-secrets'
 import prisma from '@/lib/prisma'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import hardcodeMessages from '@/message/fa.json'
@@ -55,6 +56,142 @@ export interface SmsProvider {
    send(input: TransactionalSmsInput): Promise<unknown>
 }
 
+const SMS_API_KEY_SETTING = 'sms-api-key' as const
+const HTTPS_API_SMS_IR_V1_CREDIT = 'https://api.sms.ir/v1/credit' as const
+const HTTPS_API_SMS_IR_V1_SEND_BULK = 'https://api.sms.ir/v1/send/bulk' as const
+
+/**
+ * The effective sms.ir key: the sealed `sms-api-key` AppSetting the
+ * «ایمیل و پیامک» screen writes, then the `SMS_API_KEY` environment
+ * variable `readValue` already falls back to. Never logged.
+ */
+export async function resolveSmsApiKey(): Promise<string | null> {
+   return await readValue(SMS_API_KEY_SETTING)
+}
+
+export type SmsDeliveryFailure =
+   | 'SMS_API_KEY_NOT_CONFIGURED'
+   | 'SMS_AUTH_FAILED'
+   | 'SMS_CREDIT_INSUFFICIENT'
+   | 'SMS_SENDER_INVALID'
+   | 'SMS_RECIPIENT_REJECTED'
+   | 'SMS_CONNECTION_FAILED'
+   | 'SMS_SEND_FAILED'
+
+export interface SmsDeliveryResult {
+   ok: boolean
+   error: SmsDeliveryFailure | null
+   /** Account credit sms.ir reported on a connection test, when it did. */
+   credit: number | null
+}
+
+interface SmsIrBody {
+   status?: unknown
+   data?: unknown
+}
+
+async function smsIrRequest(
+   apiKey: string,
+   url: string,
+   init: { method: string; body?: string }
+): Promise<{ httpStatus: number; body: SmsIrBody | null }> {
+   const response = await fetch(url, {
+      method: init.method,
+      signal: AbortSignal.timeout(SIGNAL_ABORT_SIGNAL_TIMEO_10000),
+      headers: {
+         'X-API-KEY': apiKey,
+         'Content-Type': JSON_CONTENT_TYPE,
+         Accept: JSON_CONTENT_TYPE,
+      },
+      ...(init.body ? { body: init.body } : {}),
+   })
+   const body = (await response.json().catch(() => null)) as SmsIrBody | null
+
+   return { httpStatus: response.status, body }
+}
+
+/** sms.ir answers `status: 1` on success; anything else is a refusal. */
+function smsIrAccepted(httpStatus: number, body: SmsIrBody | null): boolean {
+   return httpStatus >= 200 && httpStatus < 300 && body?.status === 1
+}
+
+function smsFailureOf(httpStatus: number): SmsDeliveryFailure {
+   if (httpStatus === 401 || httpStatus === 403) return 'SMS_AUTH_FAILED'
+   if (httpStatus === 402) return 'SMS_CREDIT_INSUFFICIENT'
+
+   return 'SMS_SEND_FAILED'
+}
+
+/**
+ * The «تست اتصال» for SMS: reads the account credit, which authenticates
+ * the key without sending (or charging for) a message.
+ */
+export async function verifySmsConnection(
+   apiKey: string
+): Promise<SmsDeliveryResult> {
+   try {
+      const { httpStatus, body } = await smsIrRequest(
+         apiKey,
+         HTTPS_API_SMS_IR_V1_CREDIT,
+         { method: 'GET' }
+      )
+
+      if (!smsIrAccepted(httpStatus, body)) {
+         return { ok: false, error: smsFailureOf(httpStatus), credit: null }
+      }
+
+      return {
+         ok: true,
+         error: null,
+         credit: typeof body?.data === 'number' ? body.data : null,
+      }
+   } catch {
+      /* Network/timeout only — the key is in a header, never in a message
+         this could log. */
+      return { ok: false, error: 'SMS_CONNECTION_FAILED', credit: null }
+   }
+}
+
+/**
+ * One free-text SMS through sms.ir's bulk endpoint, from the operator's own
+ * line. Template sends (OTP, order notices) keep using `LiveSmsProvider`;
+ * this is the «ارسال پیام» step, where the text is whatever was typed.
+ */
+export async function sendSmsText(input: {
+   apiKey: string
+   sender: string
+   to: string
+   text: string
+}): Promise<SmsDeliveryResult> {
+   const lineNumber = Number.parseInt(input.sender, 10)
+   if (!Number.isInteger(lineNumber) || lineNumber <= 0) {
+      return { ok: false, error: 'SMS_SENDER_INVALID', credit: null }
+   }
+
+   try {
+      const { httpStatus, body } = await smsIrRequest(
+         input.apiKey,
+         HTTPS_API_SMS_IR_V1_SEND_BULK,
+         {
+            method: HTTP_POST_METHOD,
+            body: JSON.stringify({
+               lineNumber,
+               messageTexts: [input.text],
+               mobiles: [input.to],
+            }),
+         }
+      )
+
+      if (smsIrAccepted(httpStatus, body)) {
+         return { ok: true, error: null, credit: null }
+      }
+
+      return { ok: false, error: smsFailureOf(httpStatus), credit: null }
+   } catch {
+      return { ok: false, error: 'SMS_CONNECTION_FAILED', credit: null }
+   }
+}
+
 /** The live adapter: sms.ir's verify endpoint, unchanged. */
 export class LiveSmsProvider implements SmsProvider {
    readonly name = SMS_IR
@@ -64,7 +201,7 @@ export class LiveSmsProvider implements SmsProvider {
       TemplateId,
       Parameters,
    }: TransactionalSmsInput): Promise<unknown> {
-      const apiKey = process.env.SMS_API_KEY
+      const apiKey = await resolveSmsApiKey()
       if (!apiKey) {
          throw new Error(SMS_API_KEY_NOT_CONFIGURED_2)
       }

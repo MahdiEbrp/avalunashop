@@ -1,6 +1,7 @@
 import ProductsPage from '@/app/admin/(dashboard)/products/page'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 
+import { signInAsAdmin } from '../support/admin-actor'
 import { prismaMock } from '../support/db'
 import { stubLocation } from '../support/location'
 
@@ -8,6 +9,7 @@ vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
 vi.mock('next/cache', () => import('../support/cache'))
+vi.mock('next/headers', () => import('../support/headers'))
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
    const navigation = await import('../support/navigation')
@@ -39,13 +41,15 @@ const filteredWhere = () => {
    const calls = prismaMock.product.count.mock.calls
 
    for (let index = calls.length - 1; index >= 0; index -= 1) {
-      const where = calls[index][0]?.where as Record<string, unknown> | undefined
+      const where = calls[index][0]?.where as
+         Record<string, unknown> | undefined
 
       if (where !== undefined) return where
    }
 }
 
 beforeEach(() => {
+   signInAsAdmin()
    prismaMock.product.count.mockResolvedValue(100)
    prismaMock.product.findMany.mockResolvedValue([product])
    prismaMock.category.findMany.mockResolvedValue([])
@@ -136,7 +140,9 @@ describe('admin products page query building', () => {
 
       render(await renderPage({ page: '1' }))
 
-      expect(screen.queryByRole('link', { name: 'بعدی' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('link', { name: 'بعدی' })
+      ).not.toBeInTheDocument()
       expect(screen.getByLabelText('بعدی')).toHaveAttribute(
          'aria-disabled',
          'true'
@@ -299,15 +305,9 @@ describe('products page size picker', () => {
 
       /* The size is in the URL so the server can see it; paging back to 1
          stops the user landing on an out-of-range page after a resize. */
-      expect(assign).toHaveBeenCalledWith(
-         expect.stringContaining('per=50')
-      )
-      expect(assign).toHaveBeenCalledWith(
-         expect.stringContaining('page=1')
-      )
-      expect(assign).toHaveBeenCalledWith(
-         expect.stringContaining('brand=br1')
-      )
+      expect(assign).toHaveBeenCalledWith(expect.stringContaining('per=50'))
+      expect(assign).toHaveBeenCalledWith(expect.stringContaining('page=1'))
+      expect(assign).toHaveBeenCalledWith(expect.stringContaining('brand=br1'))
       vi.unstubAllGlobals()
    })
 })

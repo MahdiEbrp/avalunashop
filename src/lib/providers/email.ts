@@ -7,6 +7,7 @@
  * socket, which is what lets the whole sign-in and order-notification flow run
  * on a machine with no SMTP server.
  */
+import { readSetting, readStoredValue } from '@/lib/app-secrets'
 import {
    type MailConfiguration,
    loadMailConfiguration,
@@ -91,8 +92,37 @@ export async function readStoredMailSetting() {
    })
 }
 
+const SMTP_PASSWORD_KEY = 'smtp-password' as const
+const MAIL_FROM_NAME_KEY = 'mail-from-name' as const
+const MAIL_FROM_ADDRESS_KEY = 'mail-from-address' as const
+
+/**
+ * The effective SMTP configuration, in the order the «ایمیل و پیامک» screen
+ * promises:
+ *
+ *   1. the `MailSetting` row with its sealed password (install wizard),
+ *   2. the same row's host/user with the `smtp-password` AppSetting secret
+ *      (what the settings screen writes),
+ *   3. `MAIL_SMTP_*` environment variables.
+ *
+ * The sender name/address the operator set on that screen ride along on
+ * whichever configuration wins.
+ */
 export async function resolveMailConfig(): Promise<MailConfiguration | null> {
-   return await loadMailConfiguration(readStoredMailSetting)
+   const configuration = await loadMailConfiguration(
+      readStoredMailSetting,
+      () => readStoredValue(SMTP_PASSWORD_KEY)
+   )
+   if (!configuration) return null
+
+   const [fromName, fromAddress] = await Promise.all([
+      readSetting(MAIL_FROM_NAME_KEY),
+      readSetting(MAIL_FROM_ADDRESS_KEY),
+   ])
+   if (fromName?.trim()) configuration.fromName = fromName.trim()
+   if (fromAddress?.trim()) configuration.fromAddress = fromAddress.trim()
+
+   return configuration
 }
 
 /** The live adapter: Nodemailer, unchanged from before the seam. */
@@ -107,7 +137,10 @@ export class LiveEmailProvider implements EmailProvider {
       }
 
       return await transportFor(configuration).sendMail({
-         from: { name, address: configuration.user },
+         from: {
+            name: configuration.fromName ?? name,
+            address: configuration.fromAddress ?? configuration.user,
+         },
          to,
          subject,
          text: subject,

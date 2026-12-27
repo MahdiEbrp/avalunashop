@@ -6,6 +6,7 @@ import { rolesOf } from '@/lib/admin-scope'
 import { toFaDigits } from '@/lib/dashboard-range'
 import { readCapturedEmail, resolveEmailProvider } from '@/lib/mail'
 import { hasPermission } from '@/lib/permissions'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { readCapturedSms, resolveSmsProvider } from '@/lib/sms'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import messages from '@/message/fa.json'
@@ -104,6 +105,7 @@ interface AdminNotificationsPageProps {
 export default async function AdminNotificationsPage({
    searchParams,
 }: Readonly<AdminNotificationsPageProps>) {
+   await requireAdminPagePermission('settings')
    const { channel } = await searchParams
    const requestHeaders = await headers()
    const viewerId = requestHeaders.get(X_USER_ID)

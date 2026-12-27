@@ -1,7 +1,11 @@
 import { Prisma } from '@/generated/prisma/client'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { isTomanAmount, tomanToRial } from '@/lib/money'
-import { releasePendingOrder } from '@/lib/payments/order-lifecycle'
+import {
+   DEFAULT_PENDING_ORDER_EXPIRY_MINUTES,
+   PENDING_PAYMENT_REF_PREFIX,
+   releasePendingOrder,
+} from '@/lib/payments/order-lifecycle'
 import {
    isTabapayAmountValid,
    validateTabapayConfiguration,
@@ -23,6 +27,7 @@ import { NextResponse } from 'next/server'
 
 const PENDING_PAYMENT = 'PendingPayment' as const
 const NOT_PAYABLE = 'not-payable' as const
+const EXPIRED = 'expired' as const
 const PROCESSING = 'Processing' as const
 const PENDING = 'pending:' as const
 const EXISTING_URL = 'existing-url' as const
@@ -32,6 +37,7 @@ const NOT_CONFIGURED = 'not-configured' as const
 const DISABLED = 'disabled' as const
 const CREATED = 'created' as const
 const ORDER_NOT_PAYABLE_2 = 'ORDER_NOT_PAYABLE' as const
+const ORDER_EXPIRED_2 = 'ORDER_EXPIRED' as const
 const PAYMENT_ALREADY_INITIALIZED_2 = 'PAYMENT_ALREADY_INITIALIZED' as const
 const TABAPAY_AMOUNT_OUT_OF_RANGE_2 = 'TABAPAY_AMOUNT_OUT_OF_RANGE' as const
 const TABAPAY_NOT_CONFIGURED_2 = 'TABAPAY_NOT_CONFIGURED' as const
@@ -59,6 +65,7 @@ type OrderWithAddress = Prisma.OrderGetPayload<{ include: { address: true } }>
 
 type Reservation =
    | { kind: 'not-payable' }
+   | { kind: 'expired' }
    | { kind: 'existing-url'; paymentUrl: string }
    | { kind: 'initializing' }
    | { kind: 'amount-invalid' }
@@ -110,6 +117,20 @@ function reservePayment(
             }
          }
          return { kind: INITIALIZING }
+      }
+
+      /* A *new* token is never minted for an order past its payment window:
+         the expiry sweep may cancel it at any moment, and a working URL for
+         a cancelled order captures money with nothing to fulfil. An existing
+         token above is still reusable — the sweep verifies those instead of
+         releasing them. `createdAt` is always set on a real row; the guard
+         only keeps incomplete test fixtures from reading as expired. */
+      if (
+         order.createdAt &&
+         order.createdAt.getTime() <=
+            Date.now() - DEFAULT_PENDING_ORDER_EXPIRY_MINUTES * 60_000
+      ) {
+         return { kind: EXPIRED }
       }
 
       /* A fractional payable means pre-migration data or a bad write; it must
@@ -171,22 +192,34 @@ async function respondToRejectedReservation(
             { status: 202 }
          )
       }
+      case EXPIRED: {
+         await releasePendingOrder(orderId, undefined, {
+            onlyIfNoGatewayToken: true,
+         })
+         return NextResponse.json({ message: ORDER_EXPIRED_2 }, { status: 409 })
+      }
       case AMOUNT_INVALID: {
-         await releasePendingOrder(orderId)
+         await releasePendingOrder(orderId, undefined, {
+            onlyIfNoGatewayToken: true,
+         })
          return NextResponse.json(
             { message: TABAPAY_AMOUNT_OUT_OF_RANGE_2 },
             { status: 400 }
          )
       }
       case NOT_CONFIGURED: {
-         await releasePendingOrder(orderId)
+         await releasePendingOrder(orderId, undefined, {
+            onlyIfNoGatewayToken: true,
+         })
          return NextResponse.json(
             { message: TABAPAY_NOT_CONFIGURED_2 },
             { status: 503 }
          )
       }
       case DISABLED: {
-         await releasePendingOrder(orderId)
+         await releasePendingOrder(orderId, undefined, {
+            onlyIfNoGatewayToken: true,
+         })
          return NextResponse.json(
             { message: PAYMENT_PROVIDER_DISABLED_2 },
             { status: 503 }
@@ -211,11 +244,11 @@ async function handleCreateFailure(
       error instanceof Error &&
       error.message.startsWith(TABAPAY_CREATE_REJECTED_2)
    if (orderId && (!gatewayRequestStarted || definitiveCreateRejection)) {
-      await releasePendingOrder(orderId, paymentId).catch(
-         (releaseError: unknown) => {
-            console.error(TABAPAY_RELEASE_2, releaseError)
-         }
-      )
+      await releasePendingOrder(orderId, paymentId, {
+         onlyIfNoGatewayToken: true,
+      }).catch((releaseError: unknown) => {
+         console.error(TABAPAY_RELEASE_2, releaseError)
+      })
    }
 
    const pendingReconciliation =
@@ -386,10 +419,46 @@ async function POSTImpl(req: Request) {
          mobile: reservation.order.address?.phone,
       })
 
-      await prisma.payment.update({
-         where: { id: paymentId },
-         data: { refId: result.token, paymentUrl: result.paymentUrl },
+      /* Claim the placeholder row atomically before handing out the URL.
+         The expiry sweep (or an admin cancel) may have cancelled the order
+         while the gateway create was in flight; an unconditional update
+         would then resurrect a working payment URL for a cancelled order.
+         Under the same advisory lock the release takes, re-check the order
+         is still payable and CAS the payment out of its `pending:` state —
+         if either moved, the token is orphaned at the gateway and its URL
+         is never returned, so no money can be captured against it. */
+      const claimedPaymentId = paymentId
+      const claimed = await prisma.$transaction(async (tx) => {
+         const claimLockSql = Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${orderId}))`
+         await tx.$executeRaw(claimLockSql)
+         const currentOrder = await tx.order.findFirst({
+            where: { id: orderId, userId },
+            select: { status: true, isPaid: true },
+         })
+         if (
+            !currentOrder ||
+            currentOrder.isPaid ||
+            currentOrder.status !== PENDING_PAYMENT
+         ) {
+            return false
+         }
+         const updated = await tx.payment.updateMany({
+            where: {
+               id: claimedPaymentId,
+               orderId,
+               status: PROCESSING,
+               refId: { startsWith: PENDING_PAYMENT_REF_PREFIX },
+            },
+            data: { refId: result.token, paymentUrl: result.paymentUrl },
+         })
+         return updated.count === 1
       })
+      if (!claimed) {
+         return NextResponse.json(
+            { message: ORDER_NOT_PAYABLE_2 },
+            { status: 409 }
+         )
+      }
 
       return NextResponse.json({ paymentUrl: result.paymentUrl })
    } catch (error) {

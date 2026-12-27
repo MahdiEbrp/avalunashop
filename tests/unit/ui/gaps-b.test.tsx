@@ -18,6 +18,7 @@ import UsersPage from '@/app/admin/(dashboard)/users/page'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { signInAsAdmin } from '../support/admin-actor'
 import { present } from '../support/assert'
 import { setCookie } from '../support/cookies'
 import { prismaMock } from '../support/db'
@@ -60,6 +61,7 @@ const signOut = () => {
 }
 
 beforeEach(() => {
+   signInAsAdmin()
    signOut()
    routerMock.push.mockClear()
 })

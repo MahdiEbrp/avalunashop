@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { notFound } from 'next/navigation'
 
 import { ShippingForm } from '../components/shipping-form'
@@ -10,6 +11,7 @@ export const dynamic = 'force-dynamic'
 export default async function EditShippingPage({
    params,
 }: Readonly<{ params: Promise<{ methodId: string }> }>) {
+   await requireAdminPagePermission('shipping-methods')
    const { methodId } = await params
    const method = await prisma.shippingMethod.findUnique({
       where: { id: methodId },

@@ -1,6 +1,7 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { adminOnly } from '@/lib/admin-scope'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { getTranslations } from 'next-intl/server'
 import { headers } from 'next/headers'
@@ -16,6 +17,7 @@ export const dynamic = 'force-dynamic'
 export default async function OwnerPage({
    params,
 }: Readonly<{ params: Promise<{ ownerId: string }> }>) {
+   await requireAdminPagePermission('users')
    const { ownerId } = await params
    const requestHeaders = await headers()
    if (

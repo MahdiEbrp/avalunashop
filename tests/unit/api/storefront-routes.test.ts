@@ -727,6 +727,133 @@ describe('POST /api/orders', () => {
       expect(prismaMock.discountCode.updateMany).not.toHaveBeenCalled()
    })
 
+   it('allows a fresh order when the keyed order was cancelled', async () => {
+      /* The client keeps one key for identical choices, so replaying a
+         cancelled order traps checkout: every retry returns an order that
+         refuses payment. The dead row's key is tombstoned and a fresh
+         order is created under the original key. */
+      stubSuccess()
+      prismaMock.order.findFirst.mockResolvedValue({
+         id: 'o-cancelled',
+         number: 40,
+         status: 'Cancelled',
+         isPaid: false,
+         requestHash: checkoutHash(),
+      })
+      prismaMock.order.updateMany.mockResolvedValue({ count: 1 })
+
+      const response = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
+
+      expect(response.status).toBe(201)
+      expect(prismaMock.order.updateMany).toHaveBeenCalledWith({
+         where: {
+            id: 'o-cancelled',
+            userId: 'user-1',
+            idempotencyKey: 'unit-checkout-request-1234567890',
+            status: { in: ['Cancelled', 'Denied'] },
+            isPaid: false,
+         },
+         data: {
+            idempotencyKey: 'unit-checkout-request-1234567890:dead:o-cancelled',
+         },
+      })
+      expect(prismaMock.order.create).toHaveBeenCalled()
+   })
+
+   it('still conflicts when a cancelled key is reused for different choices', async () => {
+      prismaMock.order.findFirst.mockResolvedValue({
+         id: 'o-cancelled',
+         status: 'Cancelled',
+         isPaid: false,
+         requestHash: checkoutHash('other-address'),
+      })
+
+      const response = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
+
+      expect(response.status).toBe(409)
+      await expect(response.json()).resolves.toEqual({
+         message: 'IDEMPOTENCY_KEY_CONFLICT',
+      })
+      expect(prismaMock.$transaction).not.toHaveBeenCalled()
+   })
+
+   it('caps concurrent pending-payment reservations per customer', async () => {
+      stubSuccess()
+      prismaMock.order.findMany.mockResolvedValue([
+         { id: 'pending-1' },
+         { id: 'pending-2' },
+         { id: 'pending-3' },
+      ])
+
+      const response = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
+
+      expect(response.status).toBe(409)
+      await expect(response.json()).resolves.toEqual({
+         message: 'TOO_MANY_PENDING_ORDERS',
+      })
+      /* Counted inside the transaction, before any stock/coupon reserve.
+         Expired token-less orders are excluded by the query shape (the
+         sweep is releasing them); token-holding ones still count. */
+      expect(prismaMock.order.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({
+            where: expect.objectContaining({
+               userId: 'user-1',
+               status: 'PendingPayment',
+               OR: [
+                  { createdAt: { gt: expect.any(Date) } },
+                  {
+                     payments: {
+                        some: {
+                           status: 'Processing',
+                           NOT: { refId: { startsWith: 'pending:' } },
+                        },
+                     },
+                  },
+               ],
+            }),
+            take: 3,
+         })
+      )
+      expect(prismaMock.product.updateMany).not.toHaveBeenCalled()
+      expect(prismaMock.discountCode.updateMany).not.toHaveBeenCalled()
+      expect(prismaMock.order.create).not.toHaveBeenCalled()
+   })
+
+   it('aborts when the price changes between cart load and the transaction', async () => {
+      stubSuccess()
+      const repriced = structuredClone(cart)
+      repriced.items[0].product.price = 120
+      prismaMock.cart.findUnique
+         .mockResolvedValueOnce(cart)
+         .mockResolvedValueOnce(repriced)
+
+      const response = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
+
+      expect(response.status).toBe(409)
+      await expect(response.json()).resolves.toEqual({
+         message: 'CHECKOUT_CART_CHANGED',
+      })
+      expect(prismaMock.product.updateMany).not.toHaveBeenCalled()
+      expect(prismaMock.order.create).not.toHaveBeenCalled()
+   })
+
+   it('aborts when a product is archived between cart load and the transaction', async () => {
+      stubSuccess()
+      const archived = structuredClone(cart)
+      archived.items[0].product.status = 'ARCHIVED'
+      prismaMock.cart.findUnique
+         .mockResolvedValueOnce(cart)
+         .mockResolvedValueOnce(archived)
+
+      const response = await ordersPOST(orderJson({ addressId: 'ad1' }, USER))
+
+      expect(response.status).toBe(409)
+      await expect(response.json()).resolves.toEqual({
+         message: 'CHECKOUT_CART_CHANGED',
+      })
+      expect(prismaMock.order.create).not.toHaveBeenCalled()
+   })
+
    it('returns the committed order when concurrent requests race on the unique key', async () => {
       const existingOrder = {
          id: 'o-race-winner',

@@ -11,6 +11,7 @@ import {
    parsePaymentsQuery,
 } from '@/lib/admin/payments'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
@@ -28,6 +29,8 @@ import Link from 'next/link'
 import { PaymentFilters } from './components/filters'
 import type { PaymentColumn } from './components/table'
 import { PaymentTable } from './components/table'
+
+const CONTRACT_PAYMENTS = 'payments' as const
 
 const DATE_P_FORMAT = 'P' as const
 const CONTRACT_TOMAN = 'toman' as const
@@ -51,6 +54,7 @@ export default async function PaymentsPage({
 }: Readonly<{
    searchParams?: Promise<PaymentsSearchParams>
 }>) {
+   await requireAdminPagePermission(CONTRACT_PAYMENTS)
    const params = (await searchParams) ?? {}
    const query = parsePaymentsQuery(params)
    const [t, commonT] = await Promise.all([

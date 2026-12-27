@@ -1,5 +1,8 @@
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
+
 import { GatewayForm } from '../components/gateway-form'
 
-export default function NewGatewayPage() {
+export default async function NewGatewayPage() {
+   await requireAdminPagePermission('payment-providers')
    return <GatewayForm />
 }

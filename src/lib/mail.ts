@@ -144,19 +144,56 @@ function responseCodeOf(info: { response?: unknown }): number | null {
  * because answering differently would leak whether an address is an admin —
  * a test must never pretend: a failure is returned as a failure.
  */
+/**
+ * Opens the SMTP connection and authenticates, without sending anything —
+ * Nodemailer's `verify()`. This is the «تست اتصال» button on the
+ * «ایمیل و پیامک» screen: it proves host, port, TLS and credentials, and
+ * only a pass there unlocks sending a message.
+ */
+export async function verifyMailConnection(
+   configuration: MailConfiguration
+): Promise<MailDeliveryResult> {
+   try {
+      await transportFor(configuration).verify()
+
+      return {
+         ok: true,
+         source: configuration.source,
+         error: null,
+         responseCode: null,
+      }
+   } catch (error) {
+      const failure = failureOf(error)
+      console.error(CODE_MAIL_TEST_DELIVERY, failure)
+
+      return {
+         ok: false,
+         source: configuration.source,
+         error: failure,
+         responseCode: null,
+      }
+   }
+}
+
 export async function deliverTestMail(input: {
    configuration: MailConfiguration
    from: string
    to: string
    subject: string
    html: string
+   /** Plain-text alternative; defaults to the subject, as before. */
+   text?: string
 }): Promise<MailDeliveryResult> {
    try {
       const info = await transportFor(input.configuration).sendMail({
-         from: { name: input.from, address: input.configuration.user },
+         from: {
+            name: input.configuration.fromName ?? input.from,
+            address:
+               input.configuration.fromAddress ?? input.configuration.user,
+         },
          to: input.to,
          subject: input.subject,
-         text: input.subject,
+         text: input.text ?? input.subject,
          html: input.html,
       })
 

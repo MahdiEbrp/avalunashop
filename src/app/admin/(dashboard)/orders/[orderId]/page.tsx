@@ -7,6 +7,7 @@ import { readAddressSnapshot } from '@/lib/address-snapshot'
 import { formatAddressLine } from '@/lib/format-address'
 import { ORDER_STATUS_LABELS, type OrderStatus } from '@/lib/order-status'
 import prisma from '@/lib/prisma'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { cn } from '@/lib/utils'
 import {
    BanknoteIcon,
@@ -29,6 +30,8 @@ import { OrderForm } from './components/order-form'
 import { RefundPanel } from './components/refund-panel'
 
 export const dynamic = 'force-dynamic'
+
+const CONTRACT_ORDERS = 'orders' as const
 
 const nf = new Intl.NumberFormat('fa-IR')
 const money = (value: number) => `${nf.format(Math.round(value))} تومان`
@@ -471,6 +474,7 @@ function OrderSidebar({
 export default async function OrderDetailPage({
    params,
 }: Readonly<{ params: Promise<{ orderId: string }> }>) {
+   await requireAdminPagePermission(CONTRACT_ORDERS)
    const { orderId } = await params
    const order = await prisma.order.findUnique({
       where: { id: orderId },

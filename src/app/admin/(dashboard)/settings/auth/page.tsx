@@ -1,32 +1,23 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { SettingsLayout } from '@/components/admin/shared/settings-layout'
-import { rolesOf } from '@/lib/admin-scope'
-import { hasPermission, isPrimaryAdministrator } from '@/lib/permissions'
+import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { getTranslations } from 'next-intl/server'
-import { headers } from 'next/headers'
-import { notFound } from 'next/navigation'
 
 import { AuthPolicyForm } from '../components/auth-policy-form'
 
-const USER_ID_HEADER = 'x-user-id' as const
 const CONTRACT_SETTINGS = 'settings' as const
 const WRITE_ACCESS = 'write' as const
 
 export const dynamic = 'force-dynamic'
 
 export default async function AuthSettingsPage() {
-   const [t, requestHeaders] = await Promise.all([
-      getTranslations(MESSAGE_NAMESPACE.adminSettings),
-      headers(),
-   ])
-   const id = requestHeaders.get(USER_ID_HEADER)
-   const roles = id ? await rolesOf(id) : []
-   if (
-      !hasPermission(roles, CONTRACT_SETTINGS, WRITE_ACCESS) &&
-      !isPrimaryAdministrator(roles)
+   const actor = await requireAdminPagePermission(
+      CONTRACT_SETTINGS,
+      WRITE_ACCESS
    )
-      notFound()
+   const roles = actor.roles
+   const t = await getTranslations(MESSAGE_NAMESPACE.adminSettings)
    return (
       <SettingsLayout currentPath="/admin/settings/auth" roles={roles}>
          <div className="space-y-5 py-5">

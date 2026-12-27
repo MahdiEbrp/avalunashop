@@ -13,6 +13,7 @@ import { CartContextProvider } from '@/state/Cart'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { signInAsAdmin } from '../support/admin-actor'
 import { last, present } from '../support/assert'
 import { setCookie } from '../support/cookies'
 import { prismaMock } from '../support/db'
@@ -26,6 +27,7 @@ vi.mock('react-hot-toast', () => ({
    toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }))
 
+vi.mock('next/headers', () => import('../support/headers'))
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
    const navigation = await import('../support/navigation')
@@ -49,6 +51,7 @@ const signOut = () => {
 }
 
 beforeEach(() => {
+   signInAsAdmin()
    signOut()
    routerMock.push.mockClear()
    routerMock.refresh.mockClear()
