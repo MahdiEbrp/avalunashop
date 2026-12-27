@@ -97,7 +97,7 @@ function Field({
 }>) {
    const controlId = useId()
    return (
-      <div className={cn('block', className)}>
+      <div className={cn('block min-w-0', className)}>
          {/* Mark beside the label text, not inside it, so the accessible
              name stays exactly the label. */}
          <span className="mb-1.5 flex items-center text-2xs leading-4 font-medium text-muted-foreground">
@@ -254,7 +254,7 @@ export function CodeForm() {
       }
 
    return (
-      <div className="space-y-4 py-5 sm:py-6">
+      <div className="w-full max-w-full min-w-0 space-y-4 py-5 sm:py-6">
          <AdminPageHeader
             backHref="/admin/codes"
             backLabel={codesT(NEW_BACK)}

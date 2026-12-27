@@ -1,5 +1,9 @@
 'use client'
 
+/* Enter-to-advance is a keyboard shortcut on the fields inside the
+   wizard form, not an interactive element of its own. */
+/* eslint-disable jsx-a11y/no-noninteractive-element-interactions -- Enter shortcut for inner fields */
+
 import { AlertModal } from '@/components/admin/modals/alert-modal'
 import { WizardStepper } from '@/components/admin/shared/wizard-stepper'
 import { Button } from '@/components/admin/ui/button'
@@ -357,6 +361,20 @@ export const BannerForm: React.FC<BannerFormProps> = ({
                   if (isLastStep) submitAll()
                   else void handleNext()
                }}
+               onKeyDown={(event) => {
+                  /* Enter advances early steps, never submits: only the
+                     final save button does. */
+                  const target = event.target as HTMLElement
+                  if (
+                     event.key === 'Enter' &&
+                     target.tagName === 'INPUT' &&
+                     (target as HTMLInputElement).type !== 'checkbox' &&
+                     (target as HTMLInputElement).type !== 'radio'
+                  ) {
+                     event.preventDefault()
+                     if (!isLastStep) void handleNext()
+                  }
+               }}
                className="min-w-0 space-y-6"
             >
                <StepBody
@@ -391,11 +409,22 @@ export const BannerForm: React.FC<BannerFormProps> = ({
                      ) : null}
                   </div>
                   {isLastStep ? (
-                     <Button disabled={loading} type="submit">
+                     <Button key="wizard-submit" disabled={loading} type="submit">
                         {submitLabel}
                      </Button>
                   ) : (
-                     <Button disabled={loading} type="submit">
+                     /* type=button + distinct key: a submit-typed «ادامه»
+                        (or one morphing into submit in the same DOM node)
+                        auto-saves past the review step. */
+                     <Button
+                        key="wizard-continue"
+                        disabled={loading}
+                        type="button"
+                        onClick={(event) => {
+                           event.preventDefault()
+                           void handleNext()
+                        }}
+                     >
                         {t('nextStep', {
                            step: t(
                               STEP_LABEL_KEYS[bannerWizardSteps[stepIndex + 1]]
@@ -430,3 +459,4 @@ export const BannerForm: React.FC<BannerFormProps> = ({
       </Dialog>
    )
 }
+/* eslint-enable jsx-a11y/no-noninteractive-element-interactions -- Enter shortcut for inner fields */
