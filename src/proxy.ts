@@ -89,6 +89,12 @@ const runtimeT = createRuntimeTranslator({
  */
 
 const PUBLIC_PREFIXES = ['/api/auth', '/api/internal']
+
+/* The one `/api/auth` route that needs a session: changing your own customer
+   password from the profile. It stays behind the token check so the handler
+   receives the verified `X-USER-ID` / `X-USER-ROLE` like the profile APIs,
+   instead of trusting identity headers on a public route. */
+const SESSION_REQUIRED_AUTH_PATHS = new Set(['/api/auth/password/change'])
 /**
  * The install surface is public by necessity — there is no account to
  * authenticate with before the first administrator exists — and only that
@@ -169,6 +175,8 @@ function isPublic(pathname: string, method: string): boolean {
    if (pathname === API_SUBSCRIPTION_EMAIL && method === HTTP_DELETE_METHOD) {
       return true
    }
+
+   if (SESSION_REQUIRED_AUTH_PATHS.has(pathname)) return false
 
    return (
       PUBLIC_PATHS.has(pathname) ||

@@ -52,6 +52,7 @@ export const USER_DETAIL_SELECT = {
    name: true,
    email: true,
    phone: true,
+   username: true,
    createdAt: true,
    updatedAt: true,
    isBanned: true,

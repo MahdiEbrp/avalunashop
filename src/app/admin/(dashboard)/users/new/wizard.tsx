@@ -4,6 +4,7 @@ import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import { Input } from '@/components/admin/ui/input'
 import { contactSchema } from '@/lib/admin/user-contact'
+import { validateNewPassword } from '@/lib/password-policy'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import hardcodeMessages from '@/message/fa.json'
@@ -27,6 +28,11 @@ const HTTP_POST_METHOD = 'POST' as const
 const JSON_CONTENT_TYPE = 'application/json' as const
 const EMAIL_TAKEN_2 = 'EMAIL_TAKEN' as const
 const PHONE_TAKEN_2 = 'PHONE_TAKEN' as const
+const USERNAME_TAKEN_2 = 'USERNAME_TAKEN' as const
+const USERNAME = 'username' as const
+const CUSTOMER_PASSWORD = 'customerPassword' as const
+const PASSWORD = 'password' as const
+const LTR = 'ltr' as const
 const TEXT = 'text' as const
 const STEP = 'step' as const
 const NAME = 'name' as const
@@ -70,6 +76,8 @@ interface FormState {
    name: string
    email: string
    phone: string
+   username: string
+   customerPassword: string
    address: string
    city: string
    postalCode: string
@@ -81,6 +89,8 @@ const EMPTY: FormState = {
    name: '',
    email: '',
    phone: '',
+   username: '',
+   customerPassword: '',
    address: '',
    city: '',
    postalCode: '',
@@ -90,20 +100,44 @@ const EMPTY: FormState = {
 
 type StepErrors = Partial<Record<keyof FormState, string>>
 
+const adminUsersT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: 'adminUsers',
+})
+
 function validateIdentity(form: FormState): StepErrors {
    const errors: StepErrors = {}
    if (!form.name.trim()) errors.name = runtimeT('messageLine56')
    const contact = contactSchema.safeParse({
       email: form.email,
       phone: form.phone,
+      username: form.username,
    })
-   if (contact.success) return errors
-   /* `contactSchema` only ever reports against `email` and `phone` — the two
-      fields it validates — so the path is used directly. A filter here would be
-      a branch that no issue can take. */
-   for (const issue of contact.error.issues) {
-      const field = issue.path[0] as 'email' | 'phone'
-      errors[field] = issue.message
+   if (!contact.success) {
+      for (const issue of contact.error.issues) {
+         const field = issue.path[0] as 'email' | 'phone' | 'username'
+         errors[field] = issue.message
+      }
+   }
+   /* A username alone is not a way in, and a customer password without a
+      username opens nothing: the pair travels together or not at all when
+      there is no email or phone to fall back on. */
+   if (form.customerPassword && !form.username.trim()) {
+      errors.customerPassword = adminUsersT('customerPasswordNeedsUsername')
+   } else if (
+      form.username.trim() &&
+      !form.customerPassword &&
+      !form.email.trim() &&
+      !form.phone.trim()
+   ) {
+      errors.customerPassword = adminUsersT('customerCredentialContactRequired')
+   }
+   if (
+      form.customerPassword &&
+      validateNewPassword(form.customerPassword, form.customerPassword)
+   ) {
+      errors.customerPassword = adminUsersT('passwordTooShort')
    }
    return errors
 }
@@ -192,6 +226,12 @@ export function NewCustomerWizard() {
                name: form.name,
                email: form.email,
                phone: form.phone,
+               ...(form.username.trim()
+                  ? { username: form.username.trim() }
+                  : {}),
+               ...(form.customerPassword
+                  ? { customerPassword: form.customerPassword }
+                  : {}),
                ...(form.address.trim() || form.city.trim()
                   ? {
                        address: {
@@ -212,17 +252,35 @@ export function NewCustomerWizard() {
             }
             /* The machine codes the route sends, translated here rather than
                shown raw: an operator reading `EMAIL_TAKEN` learns nothing. */
-            const known = ['EMAIL_TAKEN', 'PHONE_TAKEN', 'INVALID_USER']
-            if (payload.message === EMAIL_TAKEN_2) {
-               setErrors({ email: runtimeT('emailLine177') })
-               /* Back to the step that owns the field, or the message is
-                  rendered on a step that does not contain it. */
-               setStep(IDENTITY)
-            } else if (payload.message === PHONE_TAKEN_2) {
-               setErrors({ phone: runtimeT('phoneLine182') })
-               setStep(IDENTITY)
-            } else if (!known.includes(payload.message ?? '')) {
-               toast.error(t('createFailed'))
+            const known = [
+               'EMAIL_TAKEN',
+               'PHONE_TAKEN',
+               'USERNAME_TAKEN',
+               'INVALID_USER',
+            ]
+            /* Back to the step that owns the field, or the message is
+               rendered on a step that does not contain it. */
+            switch (payload.message) {
+               case EMAIL_TAKEN_2: {
+                  setErrors({ email: runtimeT('emailLine177') })
+                  setStep(IDENTITY)
+                  break
+               }
+               case PHONE_TAKEN_2: {
+                  setErrors({ phone: runtimeT('phoneLine182') })
+                  setStep(IDENTITY)
+                  break
+               }
+               case USERNAME_TAKEN_2: {
+                  setErrors({ username: t('customerUsernameTaken') })
+                  setStep(IDENTITY)
+                  break
+               }
+               default: {
+                  if (!known.includes(payload.message ?? '')) {
+                     toast.error(t('createFailed'))
+                  }
+               }
             }
             return
          }
@@ -244,7 +302,13 @@ export function NewCustomerWizard() {
    const field = (
       key: keyof FormState,
       label: string,
-      options: { type?: string; required?: boolean; placeholder?: string } = {}
+      options: {
+         type?: string
+         required?: boolean
+         placeholder?: string
+         hint?: string
+         dir?: string
+      } = {}
    ) => {
       const formatErrorLine255 = () => {
          const formatted = `error-${key}` as const
@@ -270,6 +334,7 @@ export function NewCustomerWizard() {
                   ) : null}
                </span>
                <Input
+                  dir={options.dir}
                   type={options.type ?? TEXT}
                   value={form[key] as string}
                   placeholder={options.placeholder}
@@ -282,6 +347,11 @@ export function NewCustomerWizard() {
                   }}
                />
             </label>
+            {options.hint ? (
+               <span className="block text-xs text-muted-foreground">
+                  {options.hint}
+               </span>
+            ) : null}
             {errors[key] ? (
                <span
                   id={formatErrorLine264()}
@@ -345,6 +415,15 @@ export function NewCustomerWizard() {
                {field(EMAIL, t('colEmail'), { type: EMAIL })}
                {field(PHONE, t('colPhone'), {
                   placeholder: runtimeT('placeholderLine283'),
+               })}
+               {field(USERNAME, t('customerUsernameLabel'), {
+                  dir: LTR,
+                  hint: t('customerUsernameHint'),
+               })}
+               {field(CUSTOMER_PASSWORD, t('customerPasswordLabel'), {
+                  type: PASSWORD,
+                  dir: LTR,
+                  hint: t('customerPasswordHint'),
                })}
             </div>
          ) : null}

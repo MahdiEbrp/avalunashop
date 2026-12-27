@@ -68,9 +68,13 @@ describe('GET & PATCH /api/profile', () => {
    it('returns the projected profile for an active verified user', async () => {
       mockUserReads(prismaMock, {
          isBanned: false,
+         isEmailVerified: true,
          phone: '0912',
          email: 'a@b.co',
          name: 'Ada',
+         username: 'ada.shop',
+         /* Presence is all the route reads; the value is never returned. */
+         customerPasswordHash: true,
          birthday: '1990-01-01',
          addresses: [{ id: 'ad1' }],
          wishlist: [{ id: 'p1' }],
@@ -84,6 +88,8 @@ describe('GET & PATCH /api/profile', () => {
          phone: '0912',
          email: 'a@b.co',
          name: 'Ada',
+         username: 'ada.shop',
+         hasCustomerPassword: true,
          birthday: '1990-01-01',
          addresses: [{ id: 'ad1' }],
          wishlist: [{ id: 'p1' }],
@@ -94,6 +100,7 @@ describe('GET & PATCH /api/profile', () => {
    it('shapes the cart variant lines with their display title', async () => {
       mockUserReads(prismaMock, {
          isBanned: false,
+         isEmailVerified: true,
          phone: '0912',
          email: 'a@b.co',
          name: 'Ada',

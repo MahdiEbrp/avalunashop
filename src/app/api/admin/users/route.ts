@@ -1,6 +1,9 @@
 import { contactSchema } from '@/lib/admin/user-contact'
 import { recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
+import { PASSWORD_PROBLEM } from '@/lib/customer-auth'
+import { hashPassword } from '@/lib/password'
+import { validateNewPassword } from '@/lib/password-policy'
 import prisma from '@/lib/prisma'
 import {
    ADMIN_WRITE_POLICY,
@@ -10,7 +13,10 @@ import {
    tooManyRequests,
 } from '@/lib/rate-limit'
 import { forbidden, requirePermission } from '@/lib/require-permission'
+import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { getErrorResponse } from '@/lib/utils'
+import hardcodeMessages from '@/message/fa.json'
+import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
@@ -19,6 +25,7 @@ const HTTP_INTERNAL_ERROR_STATUS = 500
 const LIMIT_20 = 20
 const EMAIL_TAKEN_2 = 'EMAIL_TAKEN' as const
 const PHONE_TAKEN_2 = 'PHONE_TAKEN' as const
+const USERNAME_TAKEN_2 = 'USERNAME_TAKEN' as const
 const USERS = 'users' as const
 const WRITE = 'write' as const
 const ADMIN_USERS_CREATE = 'admin-users-create' as const
@@ -34,6 +41,12 @@ const USER_ALREADY_EXISTS = 'USER ALREADY EXISTS' as const
 const ADMIN_USER_CREATE_2 = '[ADMIN_USER_CREATE]' as const
 const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
 
+const adminUsersT = createRuntimeTranslator({
+   locale: PERSIAN_SEGMENTER_LOCALE,
+   messages: hardcodeMessages,
+   namespace: 'adminUsers',
+})
+
 /**
  * Create a customer, from the admin panel.
  *
@@ -43,34 +56,84 @@ const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
  * checklist's «دعوت، نه تعیین رمز»: there is no code path in this panel that
  * accepts a password an operator typed for someone else.
  *
- * No password either. The account is created unverified, with `isCustomer:
- * true` and no `UserRole`, and the customer signs in the way customers already
- * do: an OTP to their phone. That is why this route never touches
- * `passwordHash` — a customer row with one would be a second, unaudited way in.
+ * The one password it may set is the *customer* password
+ * (`customerPasswordHash`), optionally, next to a username — the storefront
+ * door. It never touches the admin `passwordHash`: an operator-typed secret
+ * must not become a way into the panel. The account is created unverified,
+ * with `isCustomer: true` and no `UserRole`; with only a username + customer
+ * password (no email or phone) it is a pure username customer.
  */
-const createUserSchema = contactSchema.and(
-   z.object({
-      name: z.string().trim().min(1).max(LIMIT_120),
-      /* The wizard's second step collects an address; it is optional because an
+const createUserSchema = contactSchema
+   .and(
+      z.object({
+         name: z.string().trim().min(1).max(LIMIT_120),
+         /* The wizard's second step collects an address; it is optional because an
          operator adding a walk-in customer often does not have one yet. */
-      address: z
-         .object({
-            address: z.string().trim().min(1).max(HTTP_INTERNAL_ERROR_STATUS),
-            city: z.string().trim().min(1).max(LIMIT_120),
-            postalCode: z.string().trim().max(LIMIT_20).optional(),
+         address: z
+            .object({
+               address: z
+                  .string()
+                  .trim()
+                  .min(1)
+                  .max(HTTP_INTERNAL_ERROR_STATUS),
+               city: z.string().trim().min(1).max(LIMIT_120),
+               postalCode: z.string().trim().max(LIMIT_20).optional(),
+            })
+            .optional(),
+         /* The third step's consent, recorded on the row rather than assumed. */
+         subscribeEmail: z.boolean().default(false),
+         subscribePhone: z.boolean().default(false),
+         /* Optional customer-door credential. Blank means "not provided", the
+         same convention the contact fields use. */
+         customerPassword: z.preprocess(
+            (value) =>
+               typeof value === 'string' && value === '' ? undefined : value,
+            z.string().max(200).optional()
+         ),
+      })
+   )
+   .superRefine((value, context) => {
+      /* A username alone is not a way in: without email or phone, the customer
+      password is what makes the account reachable, so both are required. */
+      if (
+         !value.email &&
+         !value.phone &&
+         !(value.username && value.customerPassword)
+      ) {
+         context.addIssue({
+            code: 'custom',
+            path: ['email'],
+            message: adminUsersT('customerCredentialContactRequired'),
          })
-         .optional(),
-      /* The third step's consent, recorded on the row rather than assumed. */
-      subscribeEmail: z.boolean().default(false),
-      subscribePhone: z.boolean().default(false),
+      }
+      if (value.customerPassword && !value.username) {
+         context.addIssue({
+            code: 'custom',
+            path: ['customerPassword'],
+            message: adminUsersT('customerPasswordNeedsUsername'),
+         })
+      }
+      if (value.customerPassword) {
+         const problem = validateNewPassword(
+            value.customerPassword,
+            value.customerPassword
+         )
+         if (problem) {
+            context.addIssue({
+               code: 'custom',
+               path: ['customerPassword'],
+               message: PASSWORD_PROBLEM[problem].message,
+            })
+         }
+      }
    })
-)
 
 const createdSelect = {
    id: true,
    name: true,
    email: true,
    phone: true,
+   username: true,
    isCustomer: true,
    createdAt: true,
 } as const
@@ -85,7 +148,8 @@ const createdSelect = {
  */
 async function findTakenContact(
    email: string | null,
-   phone: string | undefined
+   phone: string | undefined,
+   username: string | undefined
 ) {
    if (email) {
       const existing = await prisma.user.findUnique({
@@ -100,6 +164,13 @@ async function findTakenContact(
          select: { id: true },
       })
       if (existing) return PHONE_TAKEN_2
+   }
+   if (username) {
+      const existing = await prisma.user.findUnique({
+         where: { username },
+         select: { id: true },
+      })
+      if (existing) return USERNAME_TAKEN_2
    }
    return null
 }
@@ -124,8 +195,12 @@ async function POSTImpl(req: Request) {
       const input = createUserSchema.parse(await req.json())
       const email = input.email?.toLowerCase() ?? null
 
-      const taken = await findTakenContact(email, input.phone)
+      const taken = await findTakenContact(email, input.phone, input.username)
       if (taken) return getErrorResponse(HTTP_CONFLICT_STATUS, taken)
+
+      const customerPasswordHash = input.customerPassword
+         ? await hashPassword(input.customerPassword)
+         : null
 
       const created = await prisma.$transaction(async (tx) => {
          const user = await tx.user.create({
@@ -133,6 +208,8 @@ async function POSTImpl(req: Request) {
                name: input.name,
                email,
                phone: input.phone ?? null,
+               username: input.username ?? null,
+               customerPasswordHash,
                isCustomer: true,
                /* Created by an operator, not by the person: nothing about the
                   contact details has been proven yet. */
@@ -166,7 +243,12 @@ async function POSTImpl(req: Request) {
             action: USER_CREATE_2,
             entityType: USER_2,
             entityId: user.id,
-            metadata: { isCustomer: true, hasAddress: Boolean(input.address) },
+            metadata: {
+               isCustomer: true,
+               hasAddress: Boolean(input.address),
+               hasUsername: Boolean(input.username),
+               hasCustomerPassword: Boolean(customerPasswordHash),
+            },
          })
 
          return user

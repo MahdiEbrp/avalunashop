@@ -6,8 +6,10 @@ const CODE_POLICY_UNAVAILABLE = 'POLICY_UNAVAILABLE' as const
 
 export interface PublicAuthPolicy {
    loginEnabled: boolean
+   signupEnabled: boolean
    emailLoginEnabled: boolean
    phoneLoginEnabled: boolean
+   usernameLoginEnabled: boolean
    authBlockedMessage: string
 }
 export function useAuthPolicy() {

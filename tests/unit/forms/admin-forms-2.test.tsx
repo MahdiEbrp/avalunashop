@@ -187,7 +187,8 @@ describe('admin UserForm', () => {
       )
 
       expect(screen.queryByDisplayValue('null')).not.toBeInTheDocument()
-      expect(screen.getAllByDisplayValue('')).toHaveLength(3)
+      /* Name, email, phone, plus the customer username + password fields. */
+      expect(screen.getAllByDisplayValue('')).toHaveLength(5)
    })
 
    it('clears a legacy phone instead of pre-filling it', () => {

@@ -56,6 +56,9 @@ const formSchema = contactSchema.and(
    z.object({
       name: z.string().trim().min(1, runtimeT('minLine34')),
       isBanned: z.boolean().default(false).optional(),
+      /* Blank means "leave the customer's password unchanged" — the PATCH
+         route reads it the same way. */
+      customerPassword: z.string().max(200).optional(),
    })
 )
 
@@ -74,6 +77,8 @@ interface UserFormProps {
       name: string | null
       email: string | null
       phone: string | null
+      username?: string | null
+      isCustomer?: boolean
       isBanned: boolean
    } | null
 }
@@ -106,12 +111,16 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
            name: initialData.name ?? '',
            email: initialData.email ?? '',
            phone: phoneIsLegacy ? '' : storedPhone,
+           username: initialData.username ?? '',
+           customerPassword: '',
            isBanned: initialData.isBanned,
         }
       : {
            name: VALUE_,
            phone: VALUE_,
            email: VALUE_,
+           username: '',
+           customerPassword: '',
            isBanned: false,
         }
 
@@ -153,7 +162,11 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
             broken control stays broken for months. */
          if (!response.ok) {
             const problem = await response.json().catch(() => null)
-            throw new Error(problem?.message ?? `${response.status}`)
+            throw new Error(
+               problem?.message === 'USERNAME_TAKEN'
+                  ? t('customerUsernameTaken')
+                  : (problem?.message ?? `${response.status}`)
+            )
          }
 
          router.refresh()
@@ -226,6 +239,55 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                </FormItem>
             )}
          />
+         {initialData?.isCustomer === false ? null : (
+            <>
+               <FormField
+                  control={form.control}
+                  name="username"
+                  render={({ field }) => (
+                     <FormItem>
+                        <FormLabel>{t('customerUsernameLabel')}</FormLabel>
+                        <FormControl>
+                           <Input
+                              dir="ltr"
+                              disabled={loading}
+                              placeholder={t('customerUsernameLabel')}
+                              {...field}
+                              value={field.value ?? ''}
+                           />
+                        </FormControl>
+                        <FormDescription>
+                           {t('customerUsernameHint')}
+                        </FormDescription>
+                        <FormMessage />
+                     </FormItem>
+                  )}
+               />
+               <FormField
+                  control={form.control}
+                  name="customerPassword"
+                  render={({ field }) => (
+                     <FormItem>
+                        <FormLabel>{t('customerPasswordLabel')}</FormLabel>
+                        <FormControl>
+                           <Input
+                              dir="ltr"
+                              type="password"
+                              disabled={loading}
+                              placeholder={t('customerPasswordLabel')}
+                              {...field}
+                              value={field.value ?? ''}
+                           />
+                        </FormControl>
+                        <FormDescription>
+                           {t('customerPasswordUnchangedHint')}
+                        </FormDescription>
+                        <FormMessage />
+                     </FormItem>
+                  )}
+               />
+            </>
+         )}
       </div>
    )
 
@@ -276,6 +338,14 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                </dd>
             </div>
             <div>
+               <dt className="text-muted-foreground">
+                  {t('customerUsernameLabel')}
+               </dt>
+               <dd className="font-medium" dir="ltr">
+                  {watched.username || wizardT('notSet')}
+               </dd>
+            </div>
+            <div>
                <dt className="text-muted-foreground">{t('banLabel')}</dt>
                <dd className="font-medium">
                   {watched.isBanned ? t('status_banned') : t('status_active')}
@@ -305,11 +375,20 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                   {
                      id: 'identity',
                      label: wizardT('identity'),
-                     validate: () => form.trigger(['name', 'email', 'phone']),
+                     validate: () =>
+                        form.trigger([
+                           'name',
+                           'email',
+                           'phone',
+                           'username',
+                           'customerPassword',
+                        ]),
                      hasError: Boolean(
                         form.formState.errors.name ||
                         form.formState.errors.email ||
-                        form.formState.errors.phone
+                        form.formState.errors.phone ||
+                        form.formState.errors.username ||
+                        form.formState.errors.customerPassword
                      ),
                      content: identityFields,
                   },
