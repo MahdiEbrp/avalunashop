@@ -899,6 +899,31 @@ describe('admin detail pages', () => {
       expect(screen.getAllByText(/پس‌کرایه/).length).toBeGreaterThan(0)
    })
 
+   it('cancelled order stepper shows no checks or forward progress', async () => {
+      prismaMock.order.findUnique.mockResolvedValue({
+         ...order,
+         status: 'Cancelled',
+         isPaid: false,
+         address: {
+            province: 'تهران',
+            city: 'تهران',
+            address: 'تهران، خیابان ولیعصر، پلاک ۱',
+            postalCode: '1111111111',
+            phone: '09120000000',
+         },
+      })
+
+      const { container } = render(
+         await OrderPage({ params: Promise.resolve({ orderId: 'o1' }) })
+      )
+
+      /* No filled brand-red track or check circles implying progress. */
+      expect(container.querySelector('.bg-digikala')).toBeNull()
+      expect(
+         screen.getByText('تهران، خیابان ولیعصر، پلاک ۱')
+      ).toBeInTheDocument()
+   })
+
    it('order detail shows the refund panel only when a refund exists', async () => {
       prismaMock.order.findUnique.mockResolvedValue(order)
 

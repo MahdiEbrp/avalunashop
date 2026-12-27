@@ -4,6 +4,7 @@ import {
 } from '@/components/admin/ui/status-badge'
 import { OrderTimeline } from '@/components/notifications/order-timeline'
 import { readAddressSnapshot } from '@/lib/address-snapshot'
+import { formatAddressLine } from '@/lib/format-address'
 import { ORDER_STATUS_LABELS, type OrderStatus } from '@/lib/order-status'
 import prisma from '@/lib/prisma'
 import { cn } from '@/lib/utils'
@@ -79,12 +80,17 @@ function Stepper({
       'RefundProcessing',
       'RefundCompleted',
    ].includes(status)
-   const reached = reachedStep(status, isPaid, isCod)
+   /* A cancelled/denied order never progressed: red checks and a filled
+      track into «پردازش» claimed the opposite. It renders as a neutral
+      terminal state — muted steps, no checks, no filled connectors. */
+   const cancelled = status === 'Cancelled' || status === 'Denied'
+   const reached = cancelled ? -1 : reachedStep(status, isPaid, isCod)
    return (
       <div className="min-w-0">
          <ol className="grid grid-cols-5 gap-1 sm:gap-2">
             {STEPS.map((step, index) => {
-               const done = index < reached || status === 'Delivered'
+               const done =
+                  !cancelled && (index < reached || status === 'Delivered')
                const current = index === reached && !terminal
                let circleClass = 'bg-muted text-muted-foreground'
                if (done) circleClass = 'bg-digikala text-digikala-foreground'
@@ -385,7 +391,7 @@ function OrderSidebar({
                         aria-hidden
                      />
                      <span className="min-w-0 break-words">
-                        {address.province}، {address.city}، {address.address}
+                        {formatAddressLine(address)}
                      </span>
                   </p>
                   <p className="mt-1 flex flex-wrap gap-x-4 text-muted-foreground">
@@ -632,17 +638,22 @@ export default async function OrderDetailPage({
             />
          </div>
 
-         {/* Actions */}
-         <section className="rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-5">
-            <h2 className="font-extrabold">مدیریت سفارش</h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-               تغییر وضعیت، کد رهگیری و لغو سفارش — همه در روند سفارش ثبت و به
-               مشتری و همکاران اعلان می‌شود.
-            </p>
-            <div className="mt-3 max-w-2xl">
-               <OrderForm initialData={order} />
-            </div>
-         </section>
+         {/* Actions + timeline share a row on wide screens instead of two
+             full-width cards with mostly empty space. */}
+         <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-2">
+            <section className="min-w-0 rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-5">
+               <h2 className="font-extrabold">مدیریت سفارش</h2>
+               <p className="mt-0.5 text-sm text-muted-foreground">
+                  تغییر وضعیت، کد رهگیری و لغو سفارش — همه در روند سفارش ثبت و
+                  به مشتری و همکاران اعلان می‌شود.
+               </p>
+               <div className="mt-3">
+                  <OrderForm initialData={order} />
+               </div>
+            </section>
+
+            <OrderTimeline events={order.events} />
+         </div>
 
          {order.refund ? (
             <section className="rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-5">
@@ -659,8 +670,6 @@ export default async function OrderDetailPage({
                />
             </section>
          ) : null}
-
-         <OrderTimeline events={order.events} />
       </div>
    )
 }

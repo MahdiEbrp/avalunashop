@@ -44,4 +44,13 @@ describe('AdminStats', () => {
 
       expect(container.innerHTML).not.toMatch(/emerald|amber|text-red-/)
    })
+
+   it('renders the value large and bold — Persian ۰ is a small dot glyph', () => {
+      const { container } = render(
+         <AdminStats items={[{ id: 'a', label: 'سفارش‌ها', value: '۰' }]} />
+      )
+      const value = container.querySelector('dd')
+      expect(value?.className).toContain('text-3xl')
+      expect(value?.className).toContain('font-extrabold')
+   })
 })
