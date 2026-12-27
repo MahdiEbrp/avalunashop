@@ -1,3 +1,7 @@
+import {
+   ORDER_ACTOR_LABELS,
+   recordOrderEvent,
+} from '@/lib/order-events'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { MAX_TOMAN } from '@/lib/money'
 import { notifyRefundReceived } from '@/lib/notifications'
@@ -133,7 +137,7 @@ async function POSTImpl(req: Request, { params }: RouteContext) {
             throw new Error(CODE_ORDER_STATE_CONFLICT)
          }
 
-         return tx.refund.create({
+         const created = await tx.refund.create({
             data: {
                orderId,
                amount,
@@ -149,6 +153,20 @@ async function POSTImpl(req: Request, { params }: RouteContext) {
                createdAt: true,
             },
          })
+         await recordOrderEvent(tx, {
+            orderId,
+            orderNumber: order.number,
+            customerId: userId,
+            type: 'refund_requested',
+            fromStatus: order.status,
+            toStatus: CONTRACT_REFUNDPROCESSING,
+            actorId: userId,
+            actorLabel: ORDER_ACTOR_LABELS.customer,
+            note: data.reason,
+            metadata: { amount },
+            dedupeKey: `refund-requested:${created.id}`,
+         })
+         return created
       })
 
       /* Tell the customer the request was received; the decision email comes

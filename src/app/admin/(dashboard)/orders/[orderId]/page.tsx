@@ -1,3 +1,4 @@
+import { OrderTimeline } from '@/components/notifications/order-timeline'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import {
    Accordion,
@@ -69,6 +70,7 @@ const ProductPage = async ({
             },
          },
          refund: true,
+         events: { orderBy: { createdAt: 'asc' } },
       },
    })
 
@@ -213,6 +215,7 @@ const ProductPage = async ({
                   <p>{runtimeT('textLine194')}</p>
                )}
             </section>
+            <OrderTimeline events={order.events} />
             {UserCard()}
             {RefundCard()}
             {EditOrderCard()}

@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
+import { NotificationBell } from '@/components/notifications/notification-center'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { cn } from '@/lib/utils'
 import { ChevronLeft, Search } from 'lucide-react'
@@ -124,6 +125,10 @@ export function AdminTopbar({
          </nav>
 
          <div className="ms-auto flex items-center gap-2">
+            <NotificationBell
+               endpoint="/api/admin/order-notifications"
+               centerHref="/admin/order-notifications"
+            />
             <Button
                variant="outline"
                size="sm"

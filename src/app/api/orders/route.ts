@@ -3,6 +3,11 @@ import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { carrierCityCode } from '@/lib/carrier-city-code'
 import { resolveLocation } from '@/lib/geography'
 import {
+   ORDER_ACTOR_LABELS,
+   ORDER_EVENT_NOTES,
+   recordOrderEvent,
+} from '@/lib/order-events'
+import {
    DEFAULT_COD_PAYMENT_ID,
    DEFAULT_COD_PAYMENT_TITLE,
 } from '@/lib/payment-methods'
@@ -765,6 +770,19 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
             })),
          },
       },
+   })
+   await recordOrderEvent(tx, {
+      orderId: order.id,
+      orderNumber: order.number,
+      customerId: input.userId,
+      type: payment.cod ? 'cod_confirmed' : 'created',
+      toStatus: order.status,
+      actorId: input.userId,
+      actorLabel: ORDER_ACTOR_LABELS.customer,
+      note: payment.cod
+         ? ORDER_EVENT_NOTES.cod
+         : ORDER_EVENT_NOTES.awaitingPayment,
+      dedupeKey: `created:${order.id}`,
    })
    if (payment.cod) await clearBoughtCartLines(tx, input.userId, input.items)
    return order

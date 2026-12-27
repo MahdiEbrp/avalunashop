@@ -82,6 +82,7 @@ model User {
   addresses      Address[]
   payments       Payment[]
   notifications  Notification[]
+  orderEvents    OrderEvent[] @relation("OrderEventActor")
   productReviews ProductReview[]
   errors         Error[]
   files          File[]
@@ -739,6 +740,7 @@ model Order {
 
   payments   Payment[]
   orderItems OrderItem[]
+  events     OrderEvent[]
   refund     Refund?
 
   /// Support tickets opened about this order. `SetNull` on the ticket side, so
@@ -836,6 +838,13 @@ model Notification {
   id      String  @id @default(cuid())
   content String
   isRead  Boolean @default(false)
+  /// In-app centre fields. Null on legacy rows.
+  title     String?
+  href      String?
+  orderId   String?
+  eventId   String?
+  /// `${eventId}:${userId}` — fanout replay can never double-notify.
+  dedupeKey String? @unique
 
   user   User   @relation(fields: [userId], references: [id])
   userId String
@@ -843,7 +852,29 @@ model Notification {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([userId])
+  @@index([userId, isRead, createdAt])
+  @@index([orderId])
+}
+
+/// Immutable order lifecycle log: one row per event from creation to
+/// delivery/refund. Append-only trigger in prisma/sql; never update/delete.
+model OrderEvent {
+  id         String   @id @default(cuid())
+  order      Order    @relation(fields: [orderId], references: [id])
+  orderId    String
+  type       String
+  fromStatus String?
+  toStatus   String?
+  actor      User?    @relation("OrderEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actorId    String?
+  actorLabel String?
+  note       String?
+  metadata   Json?
+  /// Caller-supplied idempotency key; replay returns the existing event.
+  dedupeKey  String   @unique
+  createdAt  DateTime @default(now())
+
+  @@index([orderId, createdAt])
 }
 
 model DiscountCode {

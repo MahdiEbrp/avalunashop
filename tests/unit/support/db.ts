@@ -44,6 +44,7 @@ export interface PrismaMock {
    discountCode: TableMock
    refund: TableMock
    notification: TableMock
+   orderEvent: TableMock
    productReview: TableMock
    error: TableMock
    file: TableMock
@@ -101,6 +102,7 @@ const TABLES = [
    'discountCode',
    'refund',
    'notification',
+   'orderEvent',
    'productReview',
    'error',
    'file',
@@ -178,6 +180,18 @@ export function createPrismaMock(): PrismaMock {
       mock[table as keyof PrismaMock] = delegate as never
    }
 
+   mock.orderEvent.create.mockImplementation((args: unknown) =>
+      Promise.resolve({
+         id: 'event-1',
+         ...(args as { data?: object })?.data,
+      })
+   )
+   mock.notification.createMany.mockImplementation((args: unknown) =>
+      Promise.resolve({
+         count: ((args as { data?: unknown[] })?.data ?? []).length,
+      })
+   )
+
    return mock
 }
 
@@ -231,6 +245,22 @@ export function resetPrismaMock() {
       }
       return Promise.resolve(null)
    })
+
+   /* Order-event logger: create echoes its input with an id, fanout
+      createMany reports the rows it was given. */
+   prismaMock.orderEvent.create.mockReset()
+   prismaMock.orderEvent.create.mockImplementation((args: unknown) =>
+      Promise.resolve({
+         id: 'event-1',
+         ...(args as { data?: object })?.data,
+      })
+   )
+   prismaMock.notification.createMany.mockReset()
+   prismaMock.notification.createMany.mockImplementation((args: unknown) =>
+      Promise.resolve({
+         count: ((args as { data?: unknown[] })?.data ?? []).length,
+      })
+   )
 
    prismaMock.$queryRaw.mockReset()
    prismaMock.$queryRaw.mockResolvedValue([{ '?column?': 1 }])

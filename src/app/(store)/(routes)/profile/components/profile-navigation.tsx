@@ -36,6 +36,7 @@ export function ProfileNavigation() {
       { href: '/profile/orders', label: t('switcherOrders') },
       { href: '/profile/addresses', label: t('switcherAddresses') },
       { href: '/profile/tickets', label: t('switcherTickets') },
+      { href: '/profile/notifications', label: 'اعلان‌های سفارش' },
       { href: '/wishlist', label: t('switcherWishlist') },
    ]
    return (
