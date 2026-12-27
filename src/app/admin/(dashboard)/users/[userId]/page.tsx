@@ -31,8 +31,9 @@ import {
    ReviewList,
 } from './components/relation-lists'
 import { SecurityPanel } from './components/security-panel'
-import { type UserTab, UserTabs, isUserTab } from './components/tabs'
+import { UserTabs } from './components/tabs'
 import { UserForm } from './components/user-form'
+import { type UserTab, isUserTab } from './components/user-tabs'
 
 const X_USER_ID = 'x-user-id' as const
 const OVERVIEW = 'overview' as const
