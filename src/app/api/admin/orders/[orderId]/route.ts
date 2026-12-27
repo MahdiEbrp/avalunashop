@@ -8,6 +8,7 @@ import {
 } from '@/lib/order-events'
 import { ORDER_STATUSES, canTransitionOrderStatus } from '@/lib/order-status'
 import { isCodOrder } from '@/lib/payment-methods'
+import { restoreCancelledOrderStock } from '@/lib/payments/order-lifecycle'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { getErrorResponse } from '@/lib/utils'
@@ -44,6 +45,7 @@ const ADMIN_ORDER_PATCH_2 = '[ADMIN_ORDER_PATCH]' as const
 const orderPatch = z
    .object({
       status: z.enum(ORDER_STATUSES),
+      cancelReason: z.string().trim().max(500).optional(),
       shippingTrackingNumber: z
          .string()
          .trim()
@@ -164,6 +166,79 @@ async function sendShippingNotification(orderId: string) {
    }
 }
 
+async function cancelOrderByAdmin(
+   adminId: string,
+   orderId: string,
+   existing: ExistingOrderState & { number: number; userId: string },
+   cancelReason: string | undefined
+): Promise<NextResponse> {
+   /* Admin cancellation: unpaid / COD orders in PendingPayment or
+      Processing. Paid orders go through the refund flow instead. */
+   const cancellable =
+      (existing.status === 'PendingPayment' ||
+         existing.status === 'Processing') &&
+      !existing.isPaid
+   if (!cancellable)
+      return getErrorResponse(
+         HTTP_CONFLICT_STATUS,
+         existing.isPaid
+            ? 'ORDER PAID USE REFUND'
+            : INVALID_ORDER_STATUS_TRANSITION
+      )
+   const applied = await prisma.$transaction(async (tx) => {
+      const result = await tx.order.updateMany({
+         where: {
+            id: orderId,
+            status: existing.status as 'Processing',
+            isPaid: false,
+         },
+         data: { status: 'Cancelled' },
+      })
+      if (result.count !== 1) return false
+      const full = await tx.order.findUnique({
+         where: { id: orderId },
+         include: { orderItems: true },
+      })
+      if (full) await restoreCancelledOrderStock(tx, full)
+      await tx.payment.updateMany({
+         where: { orderId, status: 'Processing' },
+         data: { status: 'Failed' },
+      })
+      await recordAudit(tx, {
+         actorId: adminId,
+         actorRole: ADMIN,
+         action: ORDER_STATUS_CHANGE_2,
+         entityType: ORDER_2,
+         entityId: orderId,
+         changes: {
+            status: { from: existing.status, to: 'Cancelled' },
+            ...(cancelReason
+               ? { cancelReason: { from: null, to: cancelReason } }
+               : {}),
+         },
+      })
+      await recordOrderEvent(tx, {
+         orderId,
+         orderNumber: existing.number,
+         customerId: existing.userId,
+         type: 'cancelled',
+         fromStatus: existing.status,
+         toStatus: 'Cancelled',
+         actorId: adminId,
+         actorLabel: ORDER_ACTOR_LABELS.panel,
+         note: cancelReason
+            ? `سفارش توسط فروشگاه لغو شد. دلیل: ${cancelReason}`
+            : 'سفارش توسط فروشگاه لغو شد؛ موجودی آزاد شد.',
+         dedupeKey: `cancelled:${orderId}`,
+      })
+      return true
+   })
+   if (!applied)
+      return getErrorResponse(HTTP_CONFLICT_STATUS, ORDER_STATE_CONFLICT)
+   const order = await prisma.order.findUnique({ where: { id: orderId } })
+   return NextResponse.json(order)
+}
+
 async function PATCHImpl(req: Request, { params }: RouteContext) {
    const admin = await requirePermission(req, ORDERS, WRITE)
    if (!admin) return forbidden()
@@ -188,6 +263,14 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
       if (!existing)
          return getErrorResponse(HTTP_NOT_FOUND_STATUS, ORDER_NOT_FOUND)
 
+      if (data.status === 'Cancelled' && existing.status !== 'Cancelled')
+         return await cancelOrderByAdmin(
+            admin.id,
+            orderId,
+            existing,
+            data.cancelReason
+         )
+
       const validationError = validateOrderFulfilmentPatch(existing, data)
       if (validationError) return validationError
 
@@ -205,7 +288,10 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
                   shippingTrackingNumber: existing.shippingTrackingNumber,
                },
                data: {
-                  ...data,
+                  status: data.status,
+                  ...(data.shippingTrackingNumber === undefined
+                     ? {}
+                     : { shippingTrackingNumber: data.shippingTrackingNumber }),
                   ...(data.status === DELIVERED
                      ? {
                           isCompleted: true,
@@ -281,7 +367,11 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
       const order = await prisma.$transaction(async (tx) => {
          const saved = await tx.order.update({
             where: { id: orderId },
-            data,
+            data: {
+               ...(data.shippingTrackingNumber === undefined
+                  ? {}
+                  : { shippingTrackingNumber: data.shippingTrackingNumber }),
+            },
          })
          await recordAudit(tx, {
             actorId: admin.id,

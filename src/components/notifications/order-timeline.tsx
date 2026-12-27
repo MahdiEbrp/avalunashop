@@ -40,6 +40,7 @@ export function OrderTimeline({
                         {new Intl.DateTimeFormat('fa-IR', {
                            dateStyle: 'medium',
                            timeStyle: 'short',
+                           timeZone: 'Asia/Tehran',
                         }).format(new Date(event.createdAt))}
                         {event.actorLabel ? ` — ${event.actorLabel}` : ''}
                      </p>
