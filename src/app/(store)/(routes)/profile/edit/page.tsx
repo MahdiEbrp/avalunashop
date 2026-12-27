@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader } from '@/components/ui/loader'
+import { useAuthPolicy } from '@/hooks/use-auth-policy'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import {
    FETCH_CACHE_NO_STORE,
@@ -16,6 +17,7 @@ import { z } from 'zod'
 
 import { UserCombobox } from '../components/switcher'
 import { UserForm } from './components/user-form'
+import { UsernamePasswordForm } from './components/username-password-form'
 
 const LOADING = 'loading' as const
 const API_PROFILE = '/api/profile' as const
@@ -30,6 +32,8 @@ const profileSchema = z.object({
    name: z.string().nullable(),
    email: z.string().nullable(),
    phone: z.string().nullable(),
+   username: z.string().nullable().optional(),
+   hasCustomerPassword: z.boolean().optional(),
 })
 type ProfileData = z.infer<typeof profileSchema>
 type ProfileState =
@@ -85,7 +89,15 @@ function ProfileEditor({
    if (!authenticated)
       content = <Link href="/login">{t('signInToContinue')}</Link>
    else if (state.status === READY)
-      content = <UserForm initialData={state.user} />
+      content = (
+         <div className="space-y-8">
+            <UserForm initialData={state.user} />
+            <UsernamePasswordSection
+               initialUsername={state.user.username ?? null}
+               hasCustomerPassword={state.user.hasCustomerPassword === true}
+            />
+         </div>
+      )
    else if (state.status === ERROR)
       content = (
          <div role="alert" className="space-y-3">
@@ -122,5 +134,30 @@ function ProfileEditor({
             <CardContent className="py-6">{content}</CardContent>
          </Card>
       </section>
+   )
+}
+
+/**
+ * The username/password section, mounted only once the profile has loaded:
+ * the policy fetch must not fire for signed-out or error states. Hidden
+ * while the username door is switched off in the panel — offering a
+ * credential the shop will not accept at sign-in helps nobody.
+ */
+function UsernamePasswordSection({
+   initialUsername,
+   hasCustomerPassword,
+}: Readonly<{
+   initialUsername: string | null
+   hasCustomerPassword: boolean
+}>) {
+   const { policy } = useAuthPolicy()
+   if (!policy || !policy.loginEnabled || !policy.usernameLoginEnabled) {
+      return null
+   }
+   return (
+      <UsernamePasswordForm
+         initialUsername={initialUsername}
+         hasCustomerPassword={hasCustomerPassword}
+      />
    )
 }

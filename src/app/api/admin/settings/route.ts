@@ -24,6 +24,7 @@ const updateSchema = z.object({
    signupEnabled: z.boolean().optional(),
    emailLoginEnabled: z.boolean().optional(),
    phoneLoginEnabled: z.boolean().optional(),
+   usernameLoginEnabled: z.boolean().optional(),
    authBlockedMessage: z
       .string()
       .trim()
@@ -70,6 +71,7 @@ export async function GET(req: Request) {
          signupEnabled: store.signupEnabled,
          emailLoginEnabled: store.emailLoginEnabled,
          phoneLoginEnabled: store.phoneLoginEnabled,
+         usernameLoginEnabled: store.usernameLoginEnabled,
          authBlockedMessage: store.authBlockedMessage,
          /* The two summary counts let this page point at the new screens with
             a real number instead of an empty link. */

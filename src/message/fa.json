@@ -271,7 +271,24 @@
       "verificationFailed": "کد تأیید پذیرفته نشد. کد را بررسی و دوباره تلاش کنید.",
       "networkError": "ارتباط برقرار نشد. لطفاً دوباره تلاش کنید.",
       "adminSignedIn": "با حساب مدیریت وارد شده‌اید؛ برای ادامه خرید، با حساب مشتری وارد شوید.",
-      "goToPanel": "رفتن به پنل مدیریت"
+      "goToPanel": "رفتن به پنل مدیریت",
+      "username": "نام کاربری",
+      "password": "رمز عبور",
+      "confirmPassword": "تکرار رمز عبور",
+      "nameOptional": "نام (اختیاری)",
+      "loginWithUsername": "ورود با نام کاربری",
+      "registerWithUsername": "ثبت‌نام با نام کاربری",
+      "createAccountAndLogin": "ساخت حساب و ورود",
+      "haveAccountLogin": "حساب دارید؟ ورود",
+      "noAccountRegister": "حساب ندارید؟ ثبت‌نام با نام کاربری",
+      "invalidUsername": "نام کاربری باید ۳ تا ۳۲ نویسهٔ لاتین باشد و فقط شامل حروف کوچک، عدد، نقطه، خط تیره و زیرخط باشد.",
+      "invalidCredentials": "نام کاربری یا رمز عبور درست نیست.",
+      "usernameTaken": "این نام کاربری قبلاً استفاده شده است؛ نام دیگری انتخاب کنید.",
+      "passwordTooShort": "رمز عبور باید دست‌کم ۱۲ نویسه باشد.",
+      "passwordMismatch": "رمز عبور و تکرار آن یکسان نیستند.",
+      "usernameHint": "فقط حروف لاتین کوچک، عدد، نقطه، خط تیره و زیرخط؛ ۳ تا ۳۲ نویسه.",
+      "passwordHint": "دست‌کم ۱۲ نویسه.",
+      "passwordTooLong": "رمز عبور بیش از حد طولانی است."
    },
    "adminAuth": {
       "metaTitle": "ورود مدیران",
@@ -709,7 +726,25 @@
       "orderLoadErrorTitle": "دریافت اطلاعات سفارش انجام نشد.",
       "orderLoadErrorDesc": "ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.",
       "switcherTickets": "تیکت‌های پشتیبانی",
-      "switcherTicketsDesc": "گفتگو با پشتیبانی درباره سفارش‌ها و محصولات"
+      "switcherTicketsDesc": "گفتگو با پشتیبانی درباره سفارش‌ها و محصولات",
+      "usernamePasswordTitle": "نام کاربری و رمز عبور",
+      "usernamePasswordDesc": "با نام کاربری و رمز عبور هم می‌توانید وارد شوید؛ جدا از کد یک‌بارمصرف.",
+      "usernameLabel": "نام کاربری",
+      "currentPasswordLabel": "رمز عبور فعلی",
+      "newPasswordLabel": "رمز عبور جدید",
+      "confirmPasswordLabel": "تکرار رمز عبور جدید",
+      "setUsernamePassword": "ثبت نام کاربری و رمز عبور",
+      "usernamePasswordSaved": "نام کاربری و رمز عبور ذخیره شد.",
+      "passwordChangedRelogin": "رمز عبور تغییر کرد؛ برای ادامه دوباره وارد شوید.",
+      "usernameTaken": "این نام کاربری قبلاً استفاده شده است؛ نام دیگری انتخاب کنید.",
+      "invalidUsername": "نام کاربری باید ۳ تا ۳۲ نویسهٔ لاتین باشد و فقط شامل حروف کوچک، عدد، نقطه، خط تیره و زیرخط باشد.",
+      "passwordTooShort": "رمز عبور باید دست‌کم ۱۲ نویسه باشد.",
+      "passwordMismatch": "رمز عبور و تکرار آن یکسان نیستند.",
+      "currentPasswordWrong": "رمز عبور فعلی درست نیست.",
+      "usernamePasswordFailed": "ذخیره انجام نشد. دوباره تلاش کنید.",
+      "usernameHint": "فقط حروف لاتین کوچک، عدد، نقطه، خط تیره و زیرخط؛ ۳ تا ۳۲ نویسه.",
+      "passwordHint": "دست‌کم ۱۲ نویسه. خالی بگذارید تا رمز فعلی تغییر نکند.",
+      "noCustomerPasswordHint": "هنوز رمز عبوری برای ورود با نام کاربری تعیین نکرده‌اید."
    },
    "aboutPage": {
       "title": "درباره آوالونا شاپ",
@@ -2043,7 +2078,7 @@
       "postalCode": "کد پستی",
       "subscribeEmail": "اشتراک خبرنامهٔ ایمیلی",
       "subscribePhone": "دریافت پیامک",
-      "noPasswordNotice": "این حساب بدون رمز ساخته می‌شود؛ مشتری با کد یک‌بارمصرف وارد می‌شود.",
+      "noPasswordNotice": "اگر نام کاربری و رمز عبور مشتری را خالی بگذارید، این حساب بدون رمز ساخته می‌شود و مشتری با کد یک‌بارمصرف وارد می‌شود.",
       "createCustomer": "ساخت مشتری",
       "createSuccess": "مشتری ساخته شد.",
       "createFailed": "ساخت مشتری انجام نشد.",
@@ -2190,7 +2225,16 @@
       "section_settings": "تنظیمات سایت",
       "section_tickets": "تیکت‌ها",
       "section_media": "رسانه‌ها",
-      "section_inventory": "موجودی انبار"
+      "section_inventory": "موجودی انبار",
+      "customerUsernameLabel": "نام کاربری مشتری",
+      "customerPasswordLabel": "رمز عبور مشتری",
+      "customerUsernameHint": "فقط حروف لاتین کوچک، عدد، نقطه، خط تیره و زیرخط؛ ۳ تا ۳۲ نویسه. اختیاری است.",
+      "customerPasswordHint": "دست‌کم ۱۲ نویسه. اختیاری است؛ برای ورود مشتری با نام کاربری لازم است.",
+      "customerPasswordUnchangedHint": "خالی بگذارید تا رمز فعلی مشتری تغییر نکند. دست‌کم ۱۲ نویسه.",
+      "customerUsernameTaken": "این نام کاربری قبلاً استفاده شده است.",
+      "customerCredentialInvalid": "نام کاربری یا رمز عبور مشتری معتبر نیست.",
+      "customerCredentialContactRequired": "دست‌کم یکی از ایمیل یا شمارهٔ موبایل، یا نام کاربری همراه رمز عبور مشتری لازم است.",
+      "customerPasswordNeedsUsername": "رمز عبور مشتری بدون نام کاربری مشتری معنا ندارد؛ نام کاربری را هم وارد کنید."
    },
    "adminCodes": {
       "pageTitle": "کدهای تخفیف ({count})",
@@ -3490,7 +3534,7 @@
          "maxLine48": "نام حداکثر ۱۲۰ نویسه است.",
          "emailLine53": "ایمیل معتبر نیست.",
          "z_string_regexLine59": "شمارهٔ موبایل باید با ۰۹ شروع شود و ۱۱ رقم باشد.",
-         "messageLine70": "دست‌کم یکی از ایمیل یا شمارهٔ موبایل لازم است."
+         "messageLine70": "دست‌کم یکی از ایمیل، شمارهٔ موبایل یا نام کاربری مشتری لازم است."
       },
       "lib_app_secrets": {
          "labelLine51": "نام فروشگاه",
@@ -3864,7 +3908,9 @@
          "textLine70": " این محدودیت‌ها شامل ورود مستقل مدیر نمی‌شوند. ",
          "textLine86": " پیام غیرفعال بودن ",
          "textLine102": "ذخیره سیاست ورود",
-         "unsavedLine103": "تغییرات ذخیره‌نشده دارید."
+         "unsavedLine103": "تغییرات ذخیره‌نشده دارید.",
+         "usernameLoginEnabledLine11": "ورود مشتری با نام کاربری و رمز عبور",
+         "usernameLoginEnabledDescriptionLine11": "مشتری می‌تواند با نام کاربری و رمز عبور وارد شود یا ثبت‌نام کند؛ جدا از کد یک‌بارمصرف ایمیل و موبایل."
       },
       "app_admin_dashboard_shipping_components_shipping_form": {
          "textLine279": " استان‌های تحت پوشش (خالی = همه) ",
@@ -4085,6 +4131,10 @@
          "formatLine40": "امتیاز {value0} از ۵",
          "textLine73": " (",
          "textLine74": ") "
+      },
+      "lib_username": {
+         "invalidUsername": "نام کاربری باید ۳ تا ۳۲ نویسهٔ لاتین باشد و فقط شامل حروف کوچک، عدد، نقطه، خط تیره و زیرخط باشد.",
+         "usernameTaken": "این نام کاربری قبلاً استفاده شده است؛ نام دیگری انتخاب کنید."
       }
    },
    "iconBrowser": {

@@ -11,6 +11,7 @@ const policy = {
    signupEnabled: true,
    emailLoginEnabled: true,
    phoneLoginEnabled: true,
+   usernameLoginEnabled: true,
    authBlockedMessage: 'بسته',
 }
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
@@ -46,6 +47,9 @@ it('edits auth switches and saves a policy without changing currency', async () 
    await waitFor(() =>
       expect(screen.getByLabelText('پیام غیرفعال بودن')).toBeEnabled()
    )
+   expect(
+      screen.getByText('ورود مشتری با نام کاربری و رمز عبور')
+   ).toBeInTheDocument()
    await user().click(screen.getByLabelText('ورود مشتری'))
    await user().clear(screen.getByLabelText('پیام غیرفعال بودن'))
    await user().type(screen.getByLabelText('پیام غیرفعال بودن'), 'توقف موقت')

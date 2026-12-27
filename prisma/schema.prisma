@@ -15,8 +15,12 @@ datasource db {
 
 model User {
   id    String  @id @default(cuid())
-  email String? @unique
-  phone String? @unique
+  email    String? @unique
+  phone    String? @unique
+  /// Customer sign-in name for the username + password door, stored
+  /// normalised (trimmed, lower-case Latin — see `src/lib/username.ts`).
+  /// Nullable: OTP-only customers never pick one.
+  username String? @unique
 
   name     String?
   birthday String?
@@ -48,6 +52,11 @@ model User {
   /// it, and nothing in the storefront reads it.
   passwordHash           String?   @db.Text
   passwordUpdatedAt      DateTime?
+  /// Argon2id hash of the *customer* password, deliberately a separate
+  /// column from `passwordHash`: the customer password must never open the
+  /// admin door and the admin password must never open the customer door.
+  /// Only `/api/auth/password/*` reads or writes it.
+  customerPasswordHash   String?   @db.Text
   /// SHA-256 digest of a single-use password reset token. Also carries the
   /// 30-minute invitation link an owner sends to a newly invited administrator.
   /// Kept for the mailed flow; nothing new depends on it.
@@ -958,6 +967,7 @@ model StoreSetting {
   signupEnabled Boolean @default(true)
   emailLoginEnabled Boolean @default(true)
   phoneLoginEnabled Boolean @default(true)
+  usernameLoginEnabled Boolean @default(true)
   authBlockedMessage String @default("ورود یا ثبت‌نام در حال حاضر غیرفعال است")
   /// When no active shipping method is defined, checkout offers پس‌کرایه
   /// (freight collect: shipping paid on delivery, 0 at checkout).

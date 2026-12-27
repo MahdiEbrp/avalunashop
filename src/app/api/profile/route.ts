@@ -41,7 +41,7 @@ export async function GET(req: Request) {
       }
 
       const user = await prisma.user.findUnique({
-         where: { id: userId, isEmailVerified: true },
+         where: { id: userId },
          include: {
             cart: {
                include: {
@@ -90,10 +90,30 @@ export async function GET(req: Request) {
          )
       }
 
+      /* A proven credential, any door: a verified email or phone (OTP), or
+         a customer password set for the username door. An unverified OTP
+         placeholder row has none of these and stays out. */
+      const hasProvenCredential =
+         user?.isEmailVerified === true ||
+         user?.isPhoneVerified === true ||
+         Boolean(user?.customerPasswordHash)
+      if (!hasProvenCredential) {
+         return NextResponse.json(
+            {
+               status: FAIL,
+               message: PROFILE_UNAVAILABLE_2,
+               detail: THE_ACCOUNT_IS_MISSING_OR_ITS_EMAIL_IS_UNVERIFIED,
+            },
+            { status: 403 }
+         )
+      }
+
       return NextResponse.json({
          phone: user.phone,
          email: user.email,
          name: user.name,
+         username: user.username,
+         hasCustomerPassword: Boolean(user.customerPasswordHash),
          birthday: user.birthday,
          addresses: user.addresses,
          wishlist: user.wishlist,

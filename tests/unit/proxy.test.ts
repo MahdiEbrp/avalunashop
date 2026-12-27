@@ -503,6 +503,23 @@ describe('proxy — matcher & identity headers', () => {
       expect(response.headers.get('x-middleware-next')).toBe('1')
    })
 
+   it('keeps the customer password change behind a session', async () => {
+      /* Login and register are public; changing your own password is not —
+         the handler trusts the identity headers this proxy stamps. */
+      expect(
+         await statusOf(
+            proxy(request('/api/auth/password/login', { method: 'POST' }))
+         )
+      ).toBe(200)
+      const change = await proxy(
+         request('/api/auth/password/change', {
+            method: 'POST',
+            headers: { 'x-user-id': 'attacker', 'x-user-role': 'user' },
+         })
+      )
+      expect(change.status).toBe(401)
+   })
+
    it('treats the exact public prefixes as public, but not look-alikes', async () => {
       expect(await statusOf(proxy(request('/api/auth')))).toBe(200)
       expect(await statusOf(proxy(request('/api/internal')))).toBe(200)

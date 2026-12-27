@@ -37,6 +37,23 @@ it.each(['email', 'phone'] as const)(
       expect(await optionalStatus(rejectAuthPolicy(method, true))).toBe(403)
    }
 )
+it('gates the username door on its own switch and on signup only for new accounts', async () => {
+   prismaMock.storeSetting.findUnique.mockResolvedValue({
+      ...defaultAuthPolicy,
+      usernameLoginEnabled: false,
+   })
+   expect(await optionalStatus(rejectAuthPolicy('username', true))).toBe(403)
+   expect(await optionalStatus(rejectAuthPolicy('username', false))).toBe(403)
+
+   prismaMock.storeSetting.findUnique.mockResolvedValue({
+      ...defaultAuthPolicy,
+      signupEnabled: false,
+   })
+   /* Existing customer signing in: signup switch does not apply. */
+   expect(await rejectAuthPolicy('username', true)).toBeNull()
+   expect(await optionalStatus(rejectAuthPolicy('username', false))).toBe(403)
+   expect(defaultAuthPolicy.usernameLoginEnabled).toBe(true)
+})
 it('distinguishes an unverified OTP placeholder from a returning verified account', async () => {
    prismaMock.storeSetting.findUnique.mockResolvedValue({
       ...defaultAuthPolicy,

@@ -1,10 +1,17 @@
 import { type AccessChange, accessRefusal } from '@/lib/admin/access-rules'
 import { recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
+import { hashPassword } from '@/lib/password'
+import { validateNewPassword } from '@/lib/password-policy'
 import { canManageStaffTarget, highestRank } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revokeSubjectSessions } from '@/lib/session-store'
+import {
+   INVALID_USERNAME_MESSAGE,
+   USERNAME_PATTERN,
+   normalizeUsername,
+} from '@/lib/username'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -72,6 +79,20 @@ const userPatch = z
          .regex(/^09\d{9}$/)
          .optional(),
       isBanned: z.boolean().optional(),
+      /* Customer-door credential, editable only on customer accounts.
+         Blank means "leave unchanged" for both fields. */
+      username: z.preprocess(
+         (value) =>
+            typeof value === 'string' && value.trim() !== ''
+               ? normalizeUsername(value)
+               : undefined,
+         z.string().regex(USERNAME_PATTERN, INVALID_USERNAME_MESSAGE).optional()
+      ),
+      customerPassword: z.preprocess(
+         (value) =>
+            typeof value === 'string' && value === '' ? undefined : value,
+         z.string().max(200).optional()
+      ),
    })
    .refine((value) => Object.keys(value).length > 0, {
       message: AT_LEAST_ONE_FIELD_IS_REQUIRED,
@@ -93,6 +114,8 @@ const userSelect = {
    name: true,
    email: true,
    phone: true,
+   username: true,
+   isCustomer: true,
    birthday: true,
    isBanned: true,
    isEmailVerified: true,
@@ -195,7 +218,14 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
 
       const before = await prisma.user.findUnique({
          where: { id: userId },
-         select: { name: true, email: true, phone: true, isBanned: true },
+         select: {
+            name: true,
+            email: true,
+            phone: true,
+            username: true,
+            isCustomer: true,
+            isBanned: true,
+         },
       })
       /* The same row the lockout check read; if it has vanished between the two
          reads there is nothing to diff against and nothing to update. */
@@ -220,6 +250,16 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
          if (refusal) return refusal
       }
 
+      const credential = await prepareCustomerCredential({
+         actor,
+         userId,
+         data,
+         before,
+         contactChanged,
+      })
+      if (credential.refusal) return credential.refusal
+      const { customerPasswordHash } = credential
+
       /* Revoke before the write as well as after it, the way the owner
          self-edit route does: a session minted against the old contact
          details in the window between the two must not survive either. */
@@ -232,16 +272,102 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
          before,
          emailChanged,
          phoneChanged,
+         customerPasswordHash,
       })
 
-      if (contactChanged) await revokeContactSessions(userId)
-      else if (data.isBanned === true) {
-         await revokeSubjectSessions(USER_3, userId)
-      }
+      await revokeAfterPatch({
+         userId,
+         contactChanged,
+         customerPasswordHash,
+         banned: data.isBanned === true,
+      })
 
       return NextResponse.json(user)
    } catch (error) {
       return patchErrorResponse(error)
+   }
+}
+
+/**
+ * The customer username + password are a credential too, and only a customer
+ * account may hold one: setting it on a staff row would mint a storefront
+ * door for an account that deliberately has none. The rank gate is the
+ * contact-change one — re-pointing a peer's credential is a takeover,
+ * whoever's door it opens. Returns the refusal, or the hash to store.
+ */
+async function prepareCustomerCredential(input: {
+   actor: { id: string; roles: string[] }
+   userId: string
+   data: z.infer<typeof userPatch>
+   before: { username: string | null; isCustomer: boolean }
+   contactChanged: boolean
+}): Promise<{ refusal: Response | null; customerPasswordHash?: string }> {
+   const { actor, userId, data, before, contactChanged } = input
+   const usernameChanged =
+      data.username !== undefined && data.username !== before.username
+   const customerCredentialChanged =
+      usernameChanged || data.customerPassword !== undefined
+   if (customerCredentialChanged && !before.isCustomer) {
+      return {
+         refusal: getErrorResponse(HTTP_BAD_REQUEST_STATUS, 'NOT_A_CUSTOMER'),
+      }
+   }
+   const passwordRefusal = customerPasswordRefusal(data.customerPassword)
+   if (passwordRefusal) return { refusal: passwordRefusal }
+   if (usernameChanged && (await usernameTakenByOther(data.username, userId))) {
+      return {
+         refusal: getErrorResponse(HTTP_CONFLICT_STATUS, 'USERNAME_TAKEN'),
+      }
+   }
+   if (customerCredentialChanged && !contactChanged) {
+      const refusal = await checkContactChange(actor, userId)
+      if (refusal) return { refusal }
+   }
+   return {
+      refusal: null,
+      customerPasswordHash: data.customerPassword
+         ? await hashPassword(data.customerPassword)
+         : undefined,
+   }
+}
+
+function customerPasswordRefusal(
+   customerPassword: string | undefined
+): Response | null {
+   if (!customerPassword) return null
+   const problem = validateNewPassword(customerPassword, customerPassword)
+   if (!problem) return null
+   return getErrorResponse(
+      HTTP_BAD_REQUEST_STATUS,
+      problem === 'too_short' ? 'PASSWORD_TOO_SHORT' : 'PASSWORD_TOO_LONG'
+   )
+}
+
+async function usernameTakenByOther(
+   username: string | undefined,
+   userId: string
+): Promise<boolean> {
+   const existing = await prisma.user.findUnique({
+      where: { username },
+      select: { id: true },
+   })
+   return existing !== null && existing.id !== userId
+}
+
+async function revokeAfterPatch(input: {
+   userId: string
+   contactChanged: boolean
+   customerPasswordHash?: string
+   banned: boolean
+}) {
+   if (input.contactChanged) {
+      await revokeContactSessions(input.userId)
+      return
+   }
+   /* An operator-reset customer password ends the customer's sessions:
+      whoever held the old secret may be why it was reset. A ban does too. */
+   if (input.customerPasswordHash || input.banned) {
+      await revokeSubjectSessions(USER_3, input.userId)
    }
 }
 
@@ -295,16 +421,32 @@ async function applyUserPatch(input: {
       name: string | null
       email: string | null
       phone: string | null
+      username: string | null
+      isCustomer: boolean
       isBanned: boolean
    }
+   customerPasswordHash?: string
    emailChanged: boolean
    phoneChanged: boolean
 }) {
-   const { actorId, userId, data, before, emailChanged, phoneChanged } = input
+   const {
+      actorId,
+      userId,
+      data,
+      before,
+      emailChanged,
+      phoneChanged,
+      customerPasswordHash,
+   } = input
    return prisma.$transaction(async (tx) => {
       const updated = await tx.user.update({
          where: { id: userId },
-         data: userUpdateData(data, emailChanged, phoneChanged),
+         data: userUpdateData(
+            data,
+            emailChanged,
+            phoneChanged,
+            customerPasswordHash
+         ),
          select: userSelect,
       })
 
@@ -330,6 +472,15 @@ async function applyUserPatch(input: {
             email: { from: before.email, to: updated.email },
             phone: { from: before.phone, to: updated.phone },
             isBanned: { from: before.isBanned, to: updated.isBanned },
+            username: { from: before.username, to: updated.username },
+            ...(customerPasswordHash
+               ? {
+                    customerPasswordHash: {
+                       from: '[redacted]',
+                       to: '[redacted]',
+                    },
+                 }
+               : {}),
          },
       })
 
@@ -346,11 +497,17 @@ async function applyUserPatch(input: {
 function userUpdateData(
    data: z.infer<typeof userPatch>,
    emailChanged: boolean,
-   phoneChanged: boolean
+   phoneChanged: boolean,
+   customerPasswordHash?: string
 ) {
-   if (!emailChanged && !phoneChanged) return data
+   /* The plaintext never reaches Prisma: only its hash, when one was set. */
+   const rest = { ...data }
+   delete rest.customerPassword
+   const credential = customerPasswordHash ? { customerPasswordHash } : {}
+   if (!emailChanged && !phoneChanged) return { ...rest, ...credential }
    return {
-      ...data,
+      ...rest,
+      ...credential,
       otpHash: null,
       otpExpiresAt: null,
       otpAttempts: 0,

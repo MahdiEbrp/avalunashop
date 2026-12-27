@@ -1,6 +1,11 @@
 import { normalizeIranianMobile } from '@/lib/address'
 import { toLatinDigits } from '@/lib/digits'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import {
+   INVALID_USERNAME_MESSAGE,
+   USERNAME_PATTERN,
+   normalizeUsername,
+} from '@/lib/username'
 import hardcodeMessages from '@/message/fa.json'
 import { createTranslator as createRuntimeTranslator } from 'next-intl'
 import { z } from 'zod'
@@ -31,7 +36,8 @@ const runtimeT = createRuntimeTranslator({
  *
  * - `email` is optional but must be an email if present.
  * - `phone` is optional but must be a mobile number if present.
- * - the object requires at least one of the two, via `superRefine` so the
+ * - `username` is optional but must follow the customer username rules.
+ * - the object requires at least one of the three, via `superRefine` so the
  *   message attaches to the right field instead of to the object.
  *
  * Both sides import from here. A form-level copy of this rule would drift from
@@ -78,9 +84,18 @@ export const contactSchema = z
             .regex(/^09\d{9}$/, runtimeT('z_string_regexLine59'))
             .optional()
       ),
+      /* The customer username door: normalised before it is judged, so the
+         form and the API store the one spelling the unique index sees. */
+      username: z.preprocess(
+         (value) =>
+            typeof value === 'string' && value.trim() !== ''
+               ? normalizeUsername(value)
+               : undefined,
+         z.string().regex(USERNAME_PATTERN, INVALID_USERNAME_MESSAGE).optional()
+      ),
    })
    .superRefine((value, context) => {
-      if (!value.email && !value.phone) {
+      if (!value.email && !value.phone && !value.username) {
          /* Attached to `email` rather than the object: a form can render a
             message under a field, not under the whole form. */
          context.addIssue({

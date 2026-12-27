@@ -54,7 +54,7 @@ describe('new customer wizard', () => {
       /* No email and no phone: the shared contact rule refuses, and the message
          lands on the email field. */
       expect(
-         await screen.findByText(/دست‌کم یکی از ایمیل یا شمارهٔ موبایل/)
+         await screen.findByText(/دست‌کم یکی از ایمیل، شمارهٔ موبایل یا نام کاربری مشتری/)
       ).toBeInTheDocument()
       expect(screen.getByText('هویت و تماس')).toBeInTheDocument()
    })

@@ -15,6 +15,14 @@ vi.mock('react-hot-toast', () => ({
 }))
 
 const user = { name: 'Ada', email: 'a@example.test', phone: null }
+const policy = {
+   loginEnabled: true,
+   signupEnabled: true,
+   emailLoginEnabled: true,
+   phoneLoginEnabled: true,
+   usernameLoginEnabled: true,
+   authBlockedMessage: 'بسته',
+}
 beforeEach(() => {
    auth.authenticated = true
    vi.mocked(usePathname).mockReturnValue('/profile/edit')
@@ -22,7 +30,9 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 it('routes the account entry to the edit screen and marks nested desktop navigation correctly', () => {
-   expect(() => { ProfilePage(); }).toThrow('NEXT_REDIRECT:/profile/edit')
+   expect(() => {
+      ProfilePage()
+   }).toThrow('NEXT_REDIRECT:/profile/edit')
    vi.mocked(usePathname).mockReturnValue('/profile/orders/order-1')
    render(
       <ProfileLayout>
@@ -62,6 +72,9 @@ it.each([401, 403, 500])(
             Response.json({ message: 'not a user' }, { status })
          )
          .mockResolvedValueOnce(Response.json(user))
+         /* The username/password section reads the auth policy once the
+            profile has loaded. */
+         .mockResolvedValueOnce(Response.json(policy))
       vi.stubGlobal('fetch', fetch)
       render(<EditProfilePage />)
       expect(screen.getByRole('status')).toHaveAccessibleName(
@@ -74,7 +87,7 @@ it.each([401, 403, 500])(
          .setup()
          .click(screen.getByRole('button', { name: 'تلاش دوباره' }))
       expect(await screen.findByDisplayValue('Ada')).toBeInTheDocument()
-      expect(fetch).toHaveBeenCalledTimes(2)
+      expect(fetch).toHaveBeenCalledTimes(3)
    }
 )
 
@@ -86,6 +99,7 @@ it('rejects malformed successful responses and recovers from a network failure',
          .mockResolvedValueOnce(Response.json({ status: 'fail' }))
          .mockRejectedValueOnce(new Error('private error'))
          .mockResolvedValueOnce(Response.json(user))
+         .mockResolvedValueOnce(Response.json(policy))
    )
    render(<EditProfilePage />)
    await screen.findByRole('alert')

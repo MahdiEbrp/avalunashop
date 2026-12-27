@@ -28,6 +28,10 @@ const labels = {
    signupEnabled: runtimeT('signupEnabledLine8'),
    emailLoginEnabled: runtimeT('emailLoginEnabledLine9'),
    phoneLoginEnabled: runtimeT('phoneLoginEnabledLine10'),
+   usernameLoginEnabled: runtimeT('usernameLoginEnabledLine11'),
+}
+const descriptions: Partial<Record<keyof typeof labels, string>> = {
+   usernameLoginEnabled: runtimeT('usernameLoginEnabledDescriptionLine11'),
 }
 export function AuthPolicyForm() {
    const [policy, setPolicy] = useState({
@@ -35,6 +39,7 @@ export function AuthPolicyForm() {
       signupEnabled: true,
       emailLoginEnabled: true,
       phoneLoginEnabled: true,
+      usernameLoginEnabled: true,
       authBlockedMessage: '',
    })
    const [ready, setReady] = useState(false)
@@ -56,6 +61,7 @@ export function AuthPolicyForm() {
                signupEnabled: data.signupEnabled,
                emailLoginEnabled: data.emailLoginEnabled,
                phoneLoginEnabled: data.phoneLoginEnabled,
+               usernameLoginEnabled: data.usernameLoginEnabled ?? true,
                authBlockedMessage: data.authBlockedMessage,
             }
             setPolicy(current)
@@ -133,7 +139,18 @@ export function AuthPolicyForm() {
                                     })
                                  }}
                               />
-                              {label}
+                              <span>
+                                 {label}
+                                 {descriptions[key as keyof typeof labels] ? (
+                                    <span className="block text-sm text-muted-foreground">
+                                       {
+                                          descriptions[
+                                             key as keyof typeof labels
+                                          ]
+                                       }
+                                    </span>
+                                 ) : null}
+                              </span>
                            </label>
                         ))}
                         <label className="grid grid-cols-1 gap-2">
