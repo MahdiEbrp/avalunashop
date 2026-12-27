@@ -1,6 +1,11 @@
 import { recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { notifyOrderShipped } from '@/lib/notifications'
+import {
+   ORDER_ACTOR_LABELS,
+   ORDER_EVENT_NOTES,
+   recordOrderEvent,
+} from '@/lib/order-events'
 import { ORDER_STATUSES, canTransitionOrderStatus } from '@/lib/order-status'
 import { isCodOrder } from '@/lib/payment-methods'
 import prisma from '@/lib/prisma'
@@ -171,6 +176,8 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
          where: { id: orderId },
          select: {
             id: true,
+            number: true,
+            userId: true,
             status: true,
             isPaid: true,
             paymentMethodName: true,
@@ -233,6 +240,27 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
                },
             })
 
+            let eventType: 'shipped' | 'delivered' | 'processing' = 'processing'
+            if (data.status === SHIPPED) eventType = 'shipped'
+            else if (data.status === DELIVERED) eventType = 'delivered'
+            let eventNote: string | null = null
+            if (data.status === SHIPPED && data.shippingTrackingNumber)
+               eventNote = `کد رهگیری: ${data.shippingTrackingNumber}`
+            else if (data.status === DELIVERED && isCodOrder(existing))
+               eventNote = ORDER_EVENT_NOTES.codDelivered
+            await recordOrderEvent(tx, {
+               orderId,
+               orderNumber: existing.number,
+               customerId: existing.userId,
+               type: eventType,
+               fromStatus: existing.status,
+               toStatus: data.status,
+               actorId: admin.id,
+               actorLabel: ORDER_ACTOR_LABELS.panel,
+               note: eventNote,
+               dedupeKey: `status:${orderId}:${existing.status}->${data.status}`,
+            })
+
             return true
          })
 
@@ -268,6 +296,22 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
                },
             },
          })
+         if (saved.shippingTrackingNumber !== existing.shippingTrackingNumber) {
+            await recordOrderEvent(tx, {
+               orderId,
+               orderNumber: existing.number,
+               customerId: existing.userId,
+               type: 'tracking_updated',
+               fromStatus: existing.status,
+               toStatus: saved.status,
+               actorId: admin.id,
+               actorLabel: ORDER_ACTOR_LABELS.panel,
+               note: saved.shippingTrackingNumber
+                  ? `کد رهگیری: ${saved.shippingTrackingNumber}`
+                  : null,
+               dedupeKey: `tracking:${orderId}:${saved.shippingTrackingNumber ?? ''}`,
+            })
+         }
          return saved
       })
 

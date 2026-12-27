@@ -52,6 +52,16 @@ export async function GET(
                   createdAt: true,
                },
             },
+            events: {
+               orderBy: { createdAt: 'asc' },
+               select: {
+                  id: true,
+                  type: true,
+                  actorLabel: true,
+                  note: true,
+                  createdAt: true,
+               },
+            },
             orderItems: {
                select: {
                   count: true,

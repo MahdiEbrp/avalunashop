@@ -1,7 +1,15 @@
+import {
+   ORDER_ACTOR_LABELS,
+   ORDER_EVENT_NOTES,
+   orderEventDedupe,
+   recordOrderEvent,
+} from '@/lib/order-events'
 import prisma from '@/lib/prisma'
 
 const CONTRACT_PENDINGPAYMENT = 'PendingPayment' as const
 const CONTRACT_CANCELLED = 'Cancelled' as const
+const CANCELLED_EVENT = 'cancelled' as const
+const PAYMENT_PAID_EVENT = 'payment_paid' as const
 const CONTRACT_PROCESSING = 'Processing' as const
 const CONTRACT_FAILED = 'Failed' as const
 const CODE_PAYMENT_STATE_CONFLICT = 'PAYMENT_STATE_CONFLICT' as const
@@ -61,6 +69,18 @@ export function releasePendingOrder(orderId: string, paymentId?: string) {
             })
          }
 
+         await recordOrderEvent(tx, {
+            orderId: order.id,
+            orderNumber: order.number,
+            customerId: order.userId,
+            type: CANCELLED_EVENT,
+            fromStatus: CONTRACT_PENDINGPAYMENT,
+            toStatus: CONTRACT_CANCELLED,
+            actorLabel: ORDER_ACTOR_LABELS.system,
+            note: ORDER_EVENT_NOTES.paymentFailed,
+            dedupeKey: orderEventDedupe.cancelled(order.id),
+         })
+
          if (order.discountCodeId) {
             await tx.discountCode.update({
                where: { id: order.discountCodeId },
@@ -105,6 +125,17 @@ export function completePendingOrder(orderId: string, paymentId: string) {
             include: { orderItems: true },
          })
          if (order) {
+            await recordOrderEvent(tx, {
+               orderId: order.id,
+               orderNumber: order.number,
+               customerId: order.userId,
+               type: PAYMENT_PAID_EVENT,
+               fromStatus: CONTRACT_PENDINGPAYMENT,
+               toStatus: CONTRACT_PROCESSING,
+               actorLabel: ORDER_ACTOR_LABELS.gateway,
+               note: ORDER_EVENT_NOTES.paymentPaid,
+               dedupeKey: orderEventDedupe.paid(paymentId),
+            })
             for (const item of order.orderItems) {
                /* `findFirst`, not the compound-unique `findUnique`: the cart
                   key now includes a nullable `variantId` and Prisma rejects

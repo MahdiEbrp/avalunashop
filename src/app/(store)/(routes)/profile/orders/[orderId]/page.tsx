@@ -1,5 +1,6 @@
 'use client'
 
+import { OrderTimeline } from '@/components/notifications/order-timeline'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Loader } from '@/components/ui/loader'
@@ -78,6 +79,13 @@ export interface OrderTrackingView {
       createdAt: string
    } | null
    orderItems?: OrderLineItem[]
+   events?: {
+      id: string
+      type: string
+      actorLabel: string | null
+      note: string | null
+      createdAt: string
+   }[]
 }
 
 /**
@@ -405,6 +413,8 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
                   })}
                </CardContent>
             </Card>
+
+            <OrderTimeline events={order.events ?? []} />
 
             <RefundSection
                order={{

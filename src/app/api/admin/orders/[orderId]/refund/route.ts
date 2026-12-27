@@ -1,3 +1,7 @@
+import {
+   ORDER_ACTOR_LABELS,
+   recordOrderEvent,
+} from '@/lib/order-events'
 import { recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { notifyRefundDecision } from '@/lib/notifications'
@@ -184,6 +188,20 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
                amount: refund.amount,
                note: decision.note,
             },
+         })
+
+         await recordOrderEvent(tx, {
+            orderId,
+            orderNumber: existing.number,
+            customerId: existing.userId,
+            type: decision.action === COMPLETE ? 'refunded' : 'refund_denied',
+            fromStatus: existing.status,
+            toStatus: nextStatus,
+            actorId: admin.id,
+            actorLabel: ORDER_ACTOR_LABELS.panel,
+            note: decision.note,
+            metadata: { amount: refund.amount },
+            dedupeKey: `refund-decision:${refund.id}:${decision.action}`,
          })
 
          return refund
