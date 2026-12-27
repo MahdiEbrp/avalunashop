@@ -988,9 +988,10 @@ describe('POST /api/orders', () => {
       expect(response.status).toBe(201)
       await expect(response.json()).resolves.toEqual({ id: 'o1', number: 42 })
 
-      /* Integer Toman: total 250, discount 10, tax 9% of 240 = 21.6 → 22
-         (rounded once), payable = 240 + 22 + 0. The stored line items always
-         add up to the stored total. */
+      /* Integer Toman: total 250, discount 10, tax 15% of 240 = 36,
+         payable = 240 + 36 + 0. The stored line items always add up to the
+         stored total. No settings row is stubbed, so this also pins the
+         DEFAULT_TAX_RATE fallback. */
       expect(prismaMock.order.create).toHaveBeenCalledWith({
          data: expect.objectContaining({
             status: 'PendingPayment',
@@ -998,9 +999,9 @@ describe('POST /api/orders', () => {
             requestHash: checkoutHash(),
             total: 250,
             discount: 10,
-            tax: 22,
-            taxRateSnapshot: 0.09,
-            payable: 262,
+            tax: 36,
+            taxRateSnapshot: 0.15,
+            payable: 276,
             shipping: 0,
             shippingMethodName: 'پس‌کرایه',
          }),
@@ -1458,10 +1459,10 @@ describe('POST /api/orders', () => {
       expect(prismaMock.order.create).toHaveBeenCalledWith({
          data: expect.objectContaining({
             discountCodeId: 'd1',
-            /* 250 − 30 (product + coupon) = 220; 9% of 220 = 19.8 → 20. */
+            /* 250 − 30 (product + coupon) = 220; 15% of 220 = 33. */
             discount: 30,
-            tax: 20,
-            payable: 240,
+            tax: 33,
+            payable: 253,
          }),
       })
    })
@@ -1586,8 +1587,8 @@ describe('POST /api/orders', () => {
          data: expect.objectContaining({
             discountCodeId: 'd1',
             discount: 10,
-            tax: 22,
-            payable: 262,
+            tax: 36,
+            payable: 276,
          }),
       })
    })

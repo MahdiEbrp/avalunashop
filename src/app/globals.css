@@ -714,3 +714,55 @@
 @layer components {
    .settings-save-bar { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
 }
+
+/* The sales invoice («فاکتور فروش») is a paper document, not a screen: the
+   sheet pins the light token palette inside itself so it previews and
+   prints black-on-white even when the panel is in the dark theme, and the
+   print rules below isolate it from the app shell around it. */
+.invoice-sheet {
+   color-scheme: light;
+   --background: 0 0% 100%;
+   --foreground: 222 25% 17%;
+   --card: 0 0% 100%;
+   --card-foreground: 222 25% 17%;
+   --muted: 220 16% 96%;
+   --muted-foreground: 220 10% 42%;
+   --border: 220 16% 82%;
+   --digikala: 348 65% 46%;
+}
+
+@media print {
+   @page {
+      size: A4;
+      margin: 12mm;
+   }
+
+   /* Only the invoice sheet reaches paper: the admin shell, the storefront
+      header/footer and the print toolbar are screen furniture. Visibility
+      (not display) keeps the sheet's own layout intact wherever the shell
+      nested it. */
+   body:has(.invoice-sheet) * {
+      visibility: hidden;
+   }
+   body:has(.invoice-sheet) .invoice-sheet,
+   body:has(.invoice-sheet) .invoice-sheet * {
+      visibility: visible;
+   }
+   body:has(.invoice-sheet) .invoice-sheet {
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 100%;
+      max-width: none;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+   }
+   .invoice-sheet table {
+      page-break-inside: auto;
+   }
+   .invoice-sheet tr {
+      page-break-inside: avoid;
+   }
+}

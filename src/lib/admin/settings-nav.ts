@@ -13,6 +13,7 @@ import {
    type LucideIcon,
    Mail,
    Receipt,
+   ReceiptText,
    ShieldCheck,
    Truck,
 } from 'lucide-react'
@@ -66,6 +67,13 @@ export const SETTINGS_NAV: SettingsNavGroup[] = [
             descriptionKey: 'taxDescription',
             icon: Receipt,
             requires: { section: 'tax-rates', level: 'read' },
+         },
+         {
+            href: '/admin/settings/invoice',
+            titleKey: 'invoiceTitle',
+            descriptionKey: 'invoiceDescription',
+            icon: ReceiptText,
+            requires: { section: 'settings', level: 'write' },
          },
          {
             href: '/admin/gateways',

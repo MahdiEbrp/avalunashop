@@ -22,6 +22,7 @@ import {
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import { DEFAULT_TAX_RATE, taxRatePercent } from '@/lib/tax-rate'
 import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import { CartContextProvider, useCartContext } from '@/state/Cart'
@@ -93,7 +94,6 @@ const ERR_GATEWAY_CONNECT_FAILED = 'errGatewayConnectFailed' as const
 const API_ORDERS = '/api/orders' as const
 const API_ADDRESSES = '/api/addresses' as const
 const API_STORE_SETTINGS = '/api/store-settings' as const
-const _0_09 = 0.09
 const HTTP_POST_METHOD = 'POST' as const
 const JSON_CONTENT_TYPE = 'application/json' as const
 const API_PAYMENTS_TABAPAY = '/api/payments/tabapay' as const
@@ -544,7 +544,7 @@ function CheckoutContent() {
    const [shippingLoadFailed, setShippingLoadFailed] = useState(false)
    const [storeSettings, setStoreSettings] = useState<StoreSettings>({
       taxEnabled: true,
-      taxRate: 0.09,
+      taxRate: DEFAULT_TAX_RATE,
       taxLabel: t('defaultTaxLabel'),
    })
    const [discountCode, setDiscountCode] = useState('')
@@ -724,7 +724,7 @@ function CheckoutContent() {
                taxRate:
                   typeof settings.taxRate === 'number'
                      ? settings.taxRate
-                     : _0_09,
+                     : DEFAULT_TAX_RATE,
                taxLabel:
                   typeof settings.taxLabel === 'string'
                      ? settings.taxLabel
@@ -1300,7 +1300,16 @@ function CheckoutContent() {
                         <span>{toman(totals.shipping)}</span>
                      </div>
                      <div className="flex justify-between">
-                        <span>{storeSettings.taxLabel}</span>
+                        <span>
+                           {storeSettings.taxEnabled
+                              ? t('taxLabelWithPercent', {
+                                   label: storeSettings.taxLabel,
+                                   percent: money.format(
+                                      taxRatePercent(storeSettings.taxRate)
+                                   ),
+                                })
+                              : storeSettings.taxLabel}
+                        </span>
                         <span>{toman(totals.tax)}</span>
                      </div>
                      <div className="flex justify-between font-bold">

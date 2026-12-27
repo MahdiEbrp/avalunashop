@@ -34,6 +34,7 @@ import {
    quoteShipping,
    quoteShippingWithCarrier,
 } from '@/lib/shipping'
+import { DEFAULT_TAX_RATE } from '@/lib/tax-rate'
 import { rejectBannedUser } from '@/lib/user-guard'
 import {
    isProductSellable,
@@ -68,7 +69,6 @@ const INSUFFICIENT_STOCK_2 = 'INSUFFICIENT_STOCK' as const
 const CARRIER_CALCULATED = 'CarrierCalculated' as const
 const LIVE = 'Live' as const
 const DEFAULT = 'default' as const
-const LIMIT_0_09 = 0.09
 const PENDING_PAYMENT = 'PendingPayment' as const
 const A_VALID_SHIPPING_ADDRESS_IS_REQUIRED =
    'A valid shipping address is required' as const
@@ -887,7 +887,7 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
       coupon,
       {
          enabled: store?.taxEnabled ?? true,
-         rate: store?.taxRate ?? LIMIT_0_09,
+         rate: store?.taxRate ?? DEFAULT_TAX_RATE,
       },
       shippingAmount
    )
