@@ -262,7 +262,7 @@ export function GatewayForm({
             onSubmit={(event) => {
                void save(event)
             }}
-            className="grid gap-4"
+            className="grid grid-cols-1 gap-4"
          >
             {/* Each step's content is keyed so switching steps remounts it:
                 otherwise React reuses the first field's DOM node for the
@@ -278,7 +278,10 @@ export function GatewayForm({
                      validate: () => validateStep('basic', basicValid),
                      hasError: attempted.has('basic') && !basicValid,
                      content: (
-                        <div key="basic" className="grid gap-4 sm:grid-cols-2">
+                        <div
+                           key="basic"
+                           className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+                        >
                            <label className="space-y-1 text-sm">
                               <span>{t('displayTitleLabel')}</span>
                               <ControlInput
@@ -336,7 +339,7 @@ export function GatewayForm({
                      content: (
                         <div
                            key="connection"
-                           className="grid gap-4 sm:grid-cols-2"
+                           className="grid grid-cols-1 gap-4 sm:grid-cols-2"
                         >
                            <label className="block space-y-1 text-sm sm:col-span-2">
                               <span>{t('merchantKeyLabel')}</span>
@@ -398,11 +401,11 @@ export function GatewayForm({
                      id: 'review',
                      label: wizardT('review'),
                      content: (
-                        <div key="review" className="grid gap-4">
+                        <div key="review" className="grid grid-cols-1 gap-4">
                            <p className="text-sm text-muted-foreground">
                               {wizardT('checkBeforeSave')}
                            </p>
-                           <dl className="grid gap-3 sm:grid-cols-2">
+                           <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                               {reviewRows.map(([label, value]) => (
                                  <div
                                     key={label}

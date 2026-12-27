@@ -317,7 +317,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                            form.formState.errors.description
                         ),
                         content: (
-                           <div className="grid gap-6 md:grid-cols-2">
+                           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                               <FormField
                                  control={form.control}
                                  name="title"
@@ -425,7 +425,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                            form.formState.errors.sortOrder
                         ),
                         content: (
-                           <div className="grid gap-6">
+                           <div className="grid grid-cols-1 gap-6">
                               <FormField
                                  control={form.control}
                                  name="image"
@@ -451,7 +451,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                                     </FormItem>
                                  )}
                               />
-                              <div className="grid gap-6 md:grid-cols-2">
+                              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                                  <FormField
                                     control={form.control}
                                     name="sortOrder"
@@ -504,11 +504,11 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                         id: 'review',
                         label: wizardT('review'),
                         content: (
-                           <div className="grid gap-4">
+                           <div className="grid grid-cols-1 gap-4">
                               <p className="text-sm text-muted-foreground">
                                  {wizardT('checkBeforeSave')}
                               </p>
-                              <dl className="grid gap-4 rounded-2xl bg-muted/50 p-4 sm:grid-cols-2">
+                              <dl className="grid grid-cols-1 gap-4 rounded-2xl bg-muted/50 p-4 sm:grid-cols-2">
                                  <ReviewRow
                                     label={t('nameLabel')}
                                     value={watched.title ?? ''}

@@ -211,7 +211,7 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                         validate: () => form.trigger(['title', 'description']),
                         hasError: Boolean(form.formState.errors.title),
                         content: (
-                           <div className="grid gap-6 md:grid-cols-2">
+                           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                               <FormField
                                  control={form.control}
                                  name="title"
@@ -313,7 +313,7 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                         id: 'review',
                         label: wizardT('review'),
                         content: (
-                           <div className="grid gap-4">
+                           <div className="grid grid-cols-1 gap-4">
                               <p className="text-sm text-muted-foreground">
                                  {wizardT('checkBeforeSave')}
                               </p>
@@ -333,7 +333,7 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                                     </p>
                                  </div>
                               </div>
-                              <dl className="grid gap-4 rounded-2xl bg-muted/50 p-4 text-sm sm:grid-cols-2">
+                              <dl className="grid grid-cols-1 gap-4 rounded-2xl bg-muted/50 p-4 text-sm sm:grid-cols-2">
                                  <div className="min-w-0">
                                     <dt className="text-xs text-muted-foreground">
                                        {t('reviewSlug')}

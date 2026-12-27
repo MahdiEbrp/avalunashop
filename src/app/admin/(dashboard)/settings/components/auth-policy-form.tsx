@@ -111,7 +111,7 @@ export function AuthPolicyForm() {
                   validate: () => policy.authBlockedMessage.trim() !== '',
                   hasError: ready && policy.authBlockedMessage.trim() === '',
                   content: (
-                     <div className="grid gap-4">
+                     <div className="grid grid-cols-1 gap-4">
                         <div>
                            <h2 className="font-bold">
                               {runtimeT('textLine69')}
@@ -136,7 +136,7 @@ export function AuthPolicyForm() {
                               {label}
                            </label>
                         ))}
-                        <label className="grid gap-2">
+                        <label className="grid grid-cols-1 gap-2">
                            {runtimeT('textLine86')}
                            <ControlInput
                               className="min-w-0 w-full rounded-lg border bg-background p-2"
@@ -159,11 +159,11 @@ export function AuthPolicyForm() {
                   id: 'review',
                   label: wizardT('review'),
                   content: (
-                     <div className="grid gap-4">
+                     <div className="grid grid-cols-1 gap-4">
                         <p className="text-sm text-muted-foreground">
                            {wizardT('checkBeforeSave')}
                         </p>
-                        <dl className="grid gap-3 rounded-2xl bg-muted/50 p-4 text-sm sm:grid-cols-2">
+                        <dl className="grid grid-cols-1 gap-3 rounded-2xl bg-muted/50 p-4 text-sm sm:grid-cols-2">
                            {Object.entries(labels).map(([key, label]) => (
                               <div key={key}>
                                  <dt className="text-muted-foreground">

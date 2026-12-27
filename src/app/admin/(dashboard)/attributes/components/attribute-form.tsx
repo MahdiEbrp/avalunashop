@@ -353,7 +353,7 @@ export function AttributeForm({
                      },
                      hasError: form.name.trim().length < 2,
                      content: (
-                        <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                            <label className="block">
                               <span className="mb-1.5 block text-xs font-medium text-foreground">
                                  {t('nameLabel')}
@@ -484,8 +484,8 @@ export function AttributeForm({
                         ? wizardT('values')
                         : wizardT('settings'),
                      content: (
-                        <div className="grid gap-4">
-                           <div className="grid gap-2 sm:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-4">
+                           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                               <Checkbox
                                  id="attr-filterable"
                                  checked={form.isFilterable}
@@ -529,11 +529,11 @@ export function AttributeForm({
                      id: 'review',
                      label: wizardT('review'),
                      content: (
-                        <div className="grid gap-4">
+                        <div className="grid grid-cols-1 gap-4">
                            <p className="text-sm text-muted-foreground">
                               {wizardT('checkBeforeSave')}
                            </p>
-                           <dl className="grid gap-4 rounded-2xl bg-muted/50 p-4 sm:grid-cols-2">
+                           <dl className="grid grid-cols-1 gap-4 rounded-2xl bg-muted/50 p-4 sm:grid-cols-2">
                               <ReviewRow
                                  label={t('nameLabel')}
                                  value={form.name}

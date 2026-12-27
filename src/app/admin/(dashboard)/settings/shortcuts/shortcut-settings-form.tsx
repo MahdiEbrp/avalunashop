@@ -134,7 +134,7 @@ export function ShortcutSettingsForm({
                   validate: () => valid,
                   hasError: !valid,
                   content: (
-                     <div className="grid gap-4">
+                     <div className="grid grid-cols-1 gap-4">
                         <p className="text-sm text-muted-foreground">
                            {t('eligibility')}
                         </p>
@@ -160,7 +160,7 @@ export function ShortcutSettingsForm({
                                  <fieldset
                                     key={category.id}
                                     disabled={saving}
-                                    className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-3"
+                                    className="grid grid-cols-1 gap-4 rounded-xl border bg-card p-4 sm:grid-cols-3"
                                  >
                                     <legend className="px-2 font-medium">
                                        {category.title}
@@ -252,7 +252,7 @@ export function ShortcutSettingsForm({
                   id: 'review',
                   label: wizardT('review'),
                   content: (
-                     <div className="grid gap-4">
+                     <div className="grid grid-cols-1 gap-4">
                         <p className="text-sm text-muted-foreground">
                            {wizardT('checkBeforeSave')}
                         </p>

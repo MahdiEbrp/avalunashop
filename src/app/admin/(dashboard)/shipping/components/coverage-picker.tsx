@@ -137,7 +137,7 @@ export function CoveragePicker({
    )
 
    return (
-      <fieldset className="grid gap-3 sm:col-span-2">
+      <fieldset className="grid grid-cols-1 gap-3 sm:col-span-2">
          <legend className="text-sm font-medium">{t('coverageLabel')}</legend>
          <p className="text-xs text-muted-foreground">{t('coverageHint')}</p>
 
@@ -185,7 +185,7 @@ export function CoveragePicker({
                   ? chips
                   : chips.slice(0, COLLAPSED_CHIP_COUNT)
                return (
-                  <div className="grid gap-2">
+                  <div className="grid grid-cols-1 gap-2">
                      <div className="flex flex-wrap items-center gap-1.5">
                         {visibleChips.map((entry) =>
                            chip(entry.key, entry.label, entry.remove)
@@ -327,7 +327,7 @@ export function CoveragePicker({
                         </ButtonBase>
                      </div>
                      {isExpanded && (
-                        <div className="grid gap-0.5 px-1 pb-2 ps-8">
+                        <div className="grid grid-cols-1 gap-0.5 px-1 pb-2 ps-8">
                            <label
                               className={cn(
                                  'flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-sm font-medium transition-colors hover:bg-background',
@@ -351,7 +351,7 @@ export function CoveragePicker({
                                  )}
                               </span>
                            </label>
-                           <div className="grid gap-1 sm:grid-cols-2">
+                           <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
                               {shownCities.map((city) => (
                                  <label
                                     key={city.id}
