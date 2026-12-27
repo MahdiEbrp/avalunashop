@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Loader } from '@/components/ui/loader'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { readAddressSnapshot } from '@/lib/address-snapshot'
+import { formatAddressLine } from '@/lib/format-address'
 import { ORDER_STATUS_LABELS, type OrderStatus } from '@/lib/order-status'
 import {
    FETCH_CACHE_NO_STORE,
@@ -454,11 +455,7 @@ function OrderAddress({ value }: Readonly<{ value: unknown }>) {
    const snapshot = readAddressSnapshot(value)
    return snapshot ? (
       <p>
-         {snapshot.province}
-         {runtimeT('textLine393')}
-         {snapshot.city}
-         {runtimeT('textLine393')}
-         {snapshot.address}
+         {formatAddressLine(snapshot)}
          {runtimeT('textLine393_2')} {snapshot.postalCode}
       </p>
    ) : (

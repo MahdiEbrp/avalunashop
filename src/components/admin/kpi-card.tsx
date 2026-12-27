@@ -66,7 +66,7 @@ export function KpiCard({
 
          <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
-               <p className="text-2xl font-semibold break-words tabular-nums">
+               <p className="text-3xl leading-9 font-extrabold break-words tabular-nums">
                   {value}
                </p>
                {sub ? (
