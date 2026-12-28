@@ -518,6 +518,28 @@ describe('admin list pages', () => {
       expect(screen.getAllByText('سفارش #۴۲').length).toBeGreaterThan(0)
    })
 
+   it('orders pending stat only counts unpaid orders still in fulfilment', async () => {
+      prismaMock.order.findMany.mockResolvedValue([])
+      prismaMock.order.count.mockResolvedValue(0)
+
+      render(await OrdersPage({ searchParams: Promise.resolve({}) }))
+
+      /* A cancelled order stays isPaid=false, so the awaiting-payment
+         stat must filter by status too, not by isPaid alone. */
+      const countArgs = prismaMock.order.count.mock.calls.map(
+         (call) => call[0]
+      )
+      expect(countArgs).toContainEqual({
+         where: {
+            isPaid: false,
+            status: {
+               in: ['PendingPayment', 'Processing', 'Shipped', 'Delivered'],
+            },
+         },
+      })
+      expect(countArgs).not.toContainEqual({ where: { isPaid: false } })
+   })
+
    it('orders list honours every filter', async () => {
       prismaMock.order.findMany.mockResolvedValue([])
 
