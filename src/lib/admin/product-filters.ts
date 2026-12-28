@@ -30,6 +30,10 @@ const PAGE = 'page' as const
 const PAGE_2 = '{page}' as const
 const ADMIN_PRODUCTS = '/admin/products' as const
 const SIZE = '{size}' as const
+const STATUS = 'status' as const
+const DRAFT = 'draft' as const
+const ARCHIVED = 'archived' as const
+const PUBLISHED = 'published' as const
 
 /**
  * The products list's URL contract, in one place.
@@ -45,6 +49,8 @@ export interface ProductSearchParams {
    category?: string
    brand?: string
    availability?: string
+   /** `draft` | `published` | `archived` — the product lifecycle status. */
+   status?: string
    discount?: string
    stock?: string
    page?: string
@@ -81,7 +87,13 @@ export function buildProductWhere(
    if (params.brand) where.brandId = params.brand
    if (params.availability === AVAILABLE) where.isAvailable = true
    if (params.availability === UNAVAILABLE) where.isAvailable = false
-   if (params.discount === DISCOUNT_ENABLED_QUERY_VALUE) where.discount = { gt: 0 }
+   /* Lifecycle status is its own axis: a draft can be `isAvailable` and a
+      published product can be unavailable, so neither flag implies the other. */
+   if (params.status === DRAFT) where.status = 'DRAFT'
+   if (params.status === PUBLISHED) where.status = 'PUBLISHED'
+   if (params.status === ARCHIVED) where.status = 'ARCHIVED'
+   if (params.discount === DISCOUNT_ENABLED_QUERY_VALUE)
+      where.discount = { gt: 0 }
    /* The low-stock tab means "1 to the threshold". `lte` included zero, so a
       sold-out product counted as low *and* as out, the two tabs disagreed with
       their own counts, and the low-stock badge overstated the problem. */
@@ -211,6 +223,7 @@ export function buildProductSortHref(
       CATEGORY,
       BRAND,
       AVAILABILITY,
+      STATUS,
       DISCOUNT,
       STOCK,
       PER_PER,
@@ -235,6 +248,7 @@ export function hasProductFilters(params: ProductSearchParams): boolean {
       params.category ||
       params.brand ||
       params.availability ||
+      params.status ||
       params.discount === DISCOUNT_ENABLED_QUERY_VALUE ||
       params.stock
    )
@@ -249,6 +263,8 @@ export function activeProductTab(params: ProductSearchParams): string {
    if (params.stock === OUT_IF_PARAMS_STOCK_OU) return OUT_IF_PARAMS_STOCK_OU
    if (params.stock === LOW_IF_PARAMS_STOCK_LO) return LOW_IF_PARAMS_STOCK_LO
    if (params.discount === DISCOUNT_ENABLED_QUERY_VALUE) return DISCOUNTED
+   if (params.status === DRAFT) return DRAFT
+   if (params.status === ARCHIVED) return ARCHIVED
    if (params.availability === AVAILABLE) return ACTIVE
    return ALL_RETURN_ALL
 }
@@ -292,6 +308,7 @@ export function buildProductTabHref(
    params: ProductSearchParams,
    tab: {
       availability?: string
+      status?: string
       stock?: string
       discount?: string
    }

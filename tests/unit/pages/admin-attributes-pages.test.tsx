@@ -56,7 +56,6 @@ const typeName = async (user: ReturnType<typeof userEvent.setup>) => {
    await user.type(screen.getByPlaceholderText('مثلاً اندازهٔ صفحه‌نمایش'), 'جنس')
 }
 
-
 const okJson = (body: unknown) => () =>
    Promise.resolve({ ok: true, json: () => Promise.resolve(body) })
 const failing = (code: string) => () =>
@@ -112,6 +111,28 @@ describe('attributes list page', () => {
       /* Persian digits, and the totals come from the five counts above. */
       expect(screen.getByText('۸')).toBeInTheDocument()
       expect(screen.getByText('صفحهٔ ۱ از ۱')).toBeInTheDocument()
+   })
+
+   it('counts distinct products, not value assignments', async () => {
+      counts()
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([
+         { ...definition, _count: { options: 4, values: 20 } },
+      ])
+      prismaMock.attributeGroup.findMany.mockResolvedValue([group])
+      /* Twenty value rows collapse to two distinct products. */
+      prismaMock.productAttributeValue.groupBy.mockResolvedValue([
+         { definitionId: 'd1', productId: 'p1' },
+         { definitionId: 'd1', productId: 'p2' },
+      ])
+
+      render(await AttributesPage({ searchParams: Promise.resolve({}) }))
+
+      expect(prismaMock.productAttributeValue.groupBy).toHaveBeenCalledWith(
+         expect.objectContaining({ by: ['definitionId', 'productId'] })
+      )
+      expect(
+         within(screen.getByRole('table')).queryByText(/۲۰/)
+      ).not.toBeInTheDocument()
    })
 
    it('works when Next passes no search params object at all', async () => {
@@ -198,9 +219,9 @@ describe('new attribute page', () => {
 
       expect(screen.getByText('ویژگی جدید')).toBeInTheDocument()
       /* The form opens empty, with the group offered as a choice. */
-      expect(
-         screen.getByPlaceholderText('مثلاً اندازهٔ صفحه‌نمایش')
-      ).toHaveValue('')
+      expect(screen.getByPlaceholderText('مثلاً اندازهٔ صفحه‌نمایش')).toHaveValue(
+         ''
+      )
       expect(
          screen.getByRole('button', { name: 'ادامه: تنظیمات' })
       ).toBeEnabled()
@@ -868,7 +889,9 @@ describe('attribute form', () => {
       )
 
       await toSecondStep(user)
-      await user.click(screen.getByLabelText('در فیلترهای فروشگاه نمایش داده شود'))
+      await user.click(
+         screen.getByLabelText('در فیلترهای فروشگاه نمایش داده شود')
+      )
       await user.click(
          screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
       )

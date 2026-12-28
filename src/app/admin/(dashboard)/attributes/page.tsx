@@ -44,6 +44,8 @@ const CONTRACT_REQUIRED = 'required' as const
 const CONTRACT_ARCHIVED = 'archived' as const
 const STATUS_WARNING = 'warning' as const
 const DEFAULT_VARIANT = 'default' as const
+const DEFINITION_ID = 'definitionId' as const
+const PRODUCT_ID = 'productId' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -105,6 +107,24 @@ export default async function AttributesPage({
    )
    const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
+   /* «محصول» means distinct products: a multi-select attribute writes one
+      value row per chosen option, so `_count.values` counts assignments and
+      can exceed the shop's whole catalogue. Grouping by (definition,
+      product) collapses those rows before counting. */
+   const distinctPairs = await prisma.productAttributeValue.groupBy({
+      by: [DEFINITION_ID, PRODUCT_ID],
+      where: {
+         definitionId: { in: attributes.map((attribute) => attribute.id) },
+      },
+   })
+   const distinctProducts = new Map<string, number>()
+   for (const pair of distinctPairs) {
+      distinctProducts.set(
+         pair.definitionId,
+         (distinctProducts.get(pair.definitionId) ?? 0) + 1
+      )
+   }
+
    const columns: AttributeColumn[] = attributes.map((attribute) => ({
       id: attribute.id,
       name: attribute.name,
@@ -113,7 +133,7 @@ export default async function AttributesPage({
       unit: attribute.unit,
       groupName: attribute.group?.name ?? null,
       options: attribute._count.options,
-      products: attribute._count.values,
+      products: distinctProducts.get(attribute.id) ?? 0,
       isActive: attribute.isActive,
       isRequired: attribute.isRequired,
    }))

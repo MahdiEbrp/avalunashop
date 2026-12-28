@@ -24,6 +24,7 @@ import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
+import { getSoldCounts } from '@/lib/sales'
 import { PlusIcon } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
@@ -48,6 +49,12 @@ const OUT_ID_OUT = 'out' as const
 const DANGER = 'danger' as const
 const DISCOUNTED = 'discounted' as const
 const DISCOUNT_ENABLED_QUERY_VALUE = '1' as const
+const PUBLISHED = 'PUBLISHED' as const
+const DRAFT = 'DRAFT' as const
+const ARCHIVED = 'ARCHIVED' as const
+const TAB_DRAFT = 'draft' as const
+const TAB_ARCHIVED = 'archived' as const
+const STATUS_PUBLISHED = 'published' as const
 
 export const dynamic = 'force-dynamic'
 
@@ -82,19 +89,34 @@ export default async function ProductsPage({
       totalLowStock,
       totalOut,
       totalDiscounted,
+      totalDraft,
+      totalArchived,
       filteredCount,
       products,
       brands,
    ] = await Promise.all([
       prisma.product.count(),
-      prisma.product.count({ where: { isAvailable: true } }),
+      /* «فعال» means published AND available: a draft prepared with
+         isAvailable=true is not selling, and neither is an archived row
+         whose flag was never cleared. Stock/discount stats are likewise
+         scoped to published products, matching their tabs. */
+      prisma.product.count({
+         where: { status: PUBLISHED, isAvailable: true },
+      }),
       /* `gte: 1` to match the `stock=low` filter exactly: counting zero here
          made the badge say one number and the tab show another. */
       prisma.product.count({
-         where: { stock: { gte: 1, lte: LOW_STOCK_THRESHOLD } },
+         where: {
+            status: PUBLISHED,
+            stock: { gte: 1, lte: LOW_STOCK_THRESHOLD },
+         },
       }),
-      prisma.product.count({ where: { stock: 0 } }),
-      prisma.product.count({ where: { discount: { gt: 0 } } }),
+      prisma.product.count({ where: { status: PUBLISHED, stock: 0 } }),
+      prisma.product.count({
+         where: { status: PUBLISHED, discount: { gt: 0 } },
+      }),
+      prisma.product.count({ where: { status: DRAFT } }),
+      prisma.product.count({ where: { status: ARCHIVED } }),
       prisma.product.count({ where }),
       prisma.product.findMany({
          where,
@@ -104,12 +126,12 @@ export default async function ProductsPage({
             price: true,
             discount: true,
             stock: true,
+            status: true,
             isAvailable: true,
             brandId: true,
             images: true,
             categories: { select: { title: true } },
             brand: { select: { title: true } },
-            _count: { select: { orders: true } },
          },
          /* Whitelisted in `buildProductOrderBy`: an unchecked `?sort=` would
             reach Prisma as a column name. */
@@ -123,6 +145,9 @@ export default async function ProductsPage({
       }),
    ])
 
+   /* Units actually sold: order lines from cancelled/pending/refunded/
+      returned orders are not sales, and a line of 3 is 3 sales, not 1. */
+   const soldCounts = await getSoldCounts(products.map((product) => product.id))
    const formattedProducts: ProductColumn[] = products.map((product) => ({
       id: product.id,
       title: product.title,
@@ -130,8 +155,9 @@ export default async function ProductsPage({
       discountValue: product.discount,
       category: product.categories[0]?.title ?? EMPTY_VALUE_MARKER,
       brand: product.brand?.title ?? EMPTY_VALUE_MARKER,
-      sales: product._count.orders,
+      sales: soldCounts.get(product.id) ?? 0,
       stock: product.stock,
+      status: product.status,
       isAvailable: product.isAvailable,
       image: product.images[0] ?? null,
    }))
@@ -182,6 +208,7 @@ export default async function ProductsPage({
                   dot: SUCCESS,
                   href: buildProductTabHref(params, {
                      availability: AVAILABLE,
+                     status: STATUS_PUBLISHED,
                   }),
                },
                {
@@ -189,14 +216,20 @@ export default async function ProductsPage({
                   label: t('tabLow'),
                   count: nf.format(totalLowStock),
                   dot: WARNING,
-                  href: buildProductTabHref(params, { stock: LOW_ID_LOW }),
+                  href: buildProductTabHref(params, {
+                     stock: LOW_ID_LOW,
+                     status: STATUS_PUBLISHED,
+                  }),
                },
                {
                   id: OUT_ID_OUT,
                   label: t('tabOut'),
                   count: nf.format(totalOut),
                   dot: DANGER,
-                  href: buildProductTabHref(params, { stock: OUT_ID_OUT }),
+                  href: buildProductTabHref(params, {
+                     stock: OUT_ID_OUT,
+                     status: STATUS_PUBLISHED,
+                  }),
                },
                {
                   id: DISCOUNTED,
@@ -204,7 +237,20 @@ export default async function ProductsPage({
                   count: nf.format(totalDiscounted),
                   href: buildProductTabHref(params, {
                      discount: DISCOUNT_ENABLED_QUERY_VALUE,
+                     status: STATUS_PUBLISHED,
                   }),
+               },
+               {
+                  id: TAB_DRAFT,
+                  label: t('statusDraft'),
+                  count: nf.format(totalDraft),
+                  href: buildProductTabHref(params, { status: TAB_DRAFT }),
+               },
+               {
+                  id: TAB_ARCHIVED,
+                  label: t('statusArchived'),
+                  count: nf.format(totalArchived),
+                  href: buildProductTabHref(params, { status: TAB_ARCHIVED }),
                },
             ]}
          />

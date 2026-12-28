@@ -7,19 +7,19 @@
  */
 import { LOW_STOCK_THRESHOLD } from '@/app/admin/(dashboard)/products/components/constants'
 import {
+   DEFAULT_PRODUCT_PAGE_SIZE,
+   PRODUCT_PAGE_SIZES,
    activeProductTab,
    buildProductOrderBy,
-   buildProductSortHref,
-   buildProductTabHref,
    buildProductPageHrefTemplate,
    buildProductSizeHrefTemplate,
+   buildProductSortHref,
+   buildProductTabHref,
    buildProductWhere,
    hasProductFilters,
    parseProductPage,
    parseProductPageSize,
    parseProductSort,
-   PRODUCT_PAGE_SIZES,
-   DEFAULT_PRODUCT_PAGE_SIZE,
 } from '@/lib/admin/product-filters'
 
 describe('buildProductTabHref', () => {
@@ -49,9 +49,12 @@ describe('buildProductTabHref', () => {
       /* Going from «کم‌موجود» to «فعال» used to leave `stock=low` in the URL if
          the href had merely appended, producing a combination that is empty by
          construction and reads as «no products». */
-      const href = buildProductTabHref({ stock: 'low', q: 'کفش' }, {
-         availability: 'available',
-      })
+      const href = buildProductTabHref(
+         { stock: 'low', q: 'کفش' },
+         {
+            availability: 'available',
+         }
+      )
       const query = new URL(href, 'http://localhost').searchParams
 
       expect(query.get('stock')).toBeNull()
@@ -61,9 +64,14 @@ describe('buildProductTabHref', () => {
    it('drops the page number', () => {
       /* Page 4 of a narrower result set may not exist; landing on it shows an
          empty table for a filter that has rows. */
-      const href = buildProductTabHref({ page: '4', q: 'کفش' }, { stock: 'out' })
+      const href = buildProductTabHref(
+         { page: '4', q: 'کفش' },
+         { stock: 'out' }
+      )
 
-      expect(new URL(href, 'http://localhost').searchParams.get('page')).toBeNull()
+      expect(
+         new URL(href, 'http://localhost').searchParams.get('page')
+      ).toBeNull()
    })
 
    it('returns the bare path when nothing is selected', () => {
@@ -170,7 +178,9 @@ describe('buildProductSortHref', () => {
          { q: 'کفش', brand: 'b1', page: '4', sort: 'stock', dir: 'asc' },
          'priceValue'
       )
-      expect(href).toBe('/admin/products?q=%DA%A9%D9%81%D8%B4&brand=b1&sort=priceValue&dir=desc')
+      expect(href).toBe(
+         '/admin/products?q=%DA%A9%D9%81%D8%B4&brand=b1&sort=priceValue&dir=desc'
+      )
    })
 })
 
@@ -188,7 +198,9 @@ describe('sorting is not filtering', () => {
          { q: 'کفش', sort: 'stock', dir: 'asc' },
          { stock: 'low' }
       )
-      expect(href).toBe('/admin/products?q=%DA%A9%D9%81%D8%B4&sort=stock&dir=asc&stock=low')
+      expect(href).toBe(
+         '/admin/products?q=%DA%A9%D9%81%D8%B4&sort=stock&dir=asc&stock=low'
+      )
    })
 })
 
@@ -289,6 +301,8 @@ describe('activeProductTab', () => {
       expect(activeProductTab({ stock: 'low' })).toBe('low')
       expect(activeProductTab({ discount: '1' })).toBe('discounted')
       expect(activeProductTab({ availability: 'available' })).toBe('active')
+      expect(activeProductTab({ status: 'draft' })).toBe('draft')
+      expect(activeProductTab({ status: 'archived' })).toBe('archived')
       expect(activeProductTab({})).toBe('all')
       /* Precedence is explicit: a URL carrying two filter keys resolves to the
          first one below, not to whichever the object happened to list first. */
@@ -298,8 +312,34 @@ describe('activeProductTab', () => {
 
 it('includes all descendants when filtering products by a parent category', () => {
    const where = buildProductWhere({ category: 'root' }, [
-      { id: 'root', parentId: null }, { id: 'child', parentId: 'root' },
-      { id: 'grandchild', parentId: 'child' }, { id: 'other', parentId: null },
+      { id: 'root', parentId: null },
+      { id: 'child', parentId: 'root' },
+      { id: 'grandchild', parentId: 'child' },
+      { id: 'other', parentId: null },
    ])
-   expect(where.categories).toEqual({ some: { id: { in: ['root', 'child', 'grandchild'] } } })
+   expect(where.categories).toEqual({
+      some: { id: { in: ['root', 'child', 'grandchild'] } },
+   })
+})
+
+describe('buildProductWhere — lifecycle status', () => {
+   it('maps the status param to the product status enum', () => {
+      expect(buildProductWhere({ status: 'draft' }).status).toBe('DRAFT')
+      expect(buildProductWhere({ status: 'published' }).status).toBe(
+         'PUBLISHED'
+      )
+      expect(buildProductWhere({ status: 'archived' }).status).toBe('ARCHIVED')
+      expect(buildProductWhere({ status: 'banana' }).status).toBeUndefined()
+      expect(hasProductFilters({ status: 'draft' })).toBe(true)
+   })
+
+   it('clears the status when another tab is chosen', () => {
+      const href = buildProductTabHref(
+         { status: 'draft', q: 'کفش' },
+         { availability: 'available', status: 'published' }
+      )
+      const query = new URL(href, 'http://localhost').searchParams
+      expect(query.get('status')).toBe('published')
+      expect(query.get('availability')).toBe('available')
+   })
 })

@@ -117,3 +117,53 @@ export function buildCategoryPaths(
 
    return paths
 }
+
+/**
+ * Distinct product count per category, including descendants. A product
+ * filed under two sibling categories counts once in their parent, and the
+ * returned total counts it once overall — summing direct counts did both
+ * wrong (parents read 0, totals double-counted).
+ */
+export function subtreeProductCounts(
+   categories: {
+      id: string
+      parentId: string | null
+      products: { id: string }[]
+   }[]
+): { counts: Map<string, number>; total: number } {
+   const direct = new Map(
+      categories.map((category) => [
+         category.id,
+         new Set(category.products?.map((product) => product.id)),
+      ])
+   )
+   const childrenByParent = new Map<string, string[]>()
+   for (const category of categories) {
+      if (!category.parentId) continue
+      const bucket = childrenByParent.get(category.parentId) ?? []
+      bucket.push(category.id)
+      childrenByParent.set(category.parentId, bucket)
+   }
+   const collected = new Map<string, Set<string>>()
+   const collect = (id: string): Set<string> => {
+      const cached = collected.get(id)
+      if (cached) return cached
+      const set = new Set(direct.get(id))
+      /* Cache before recursing so a malformed parent cycle terminates. */
+      collected.set(id, set)
+      for (const childId of childrenByParent.get(id) ?? []) {
+         for (const productId of collect(childId)) set.add(productId)
+      }
+      return set
+   }
+   const counts = new Map<string, number>()
+   for (const category of categories) {
+      counts.set(category.id, collect(category.id).size)
+   }
+   const total = new Set(
+      categories.flatMap((category) =>
+         (category.products ?? []).map((product) => product.id)
+      )
+   ).size
+   return { counts, total }
+}

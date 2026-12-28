@@ -3,7 +3,11 @@ import {
    parseCategoriesQuery,
 } from '@/lib/admin/categories'
 import { createExportRoute } from '@/lib/admin/export'
-import { type CategoryNode, buildCategoryTree } from '@/lib/category-tree'
+import {
+   type CategoryNode,
+   buildCategoryTree,
+   subtreeProductCounts,
+} from '@/lib/category-tree'
 import prisma from '@/lib/prisma'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import hardcodeMessages from '@/message/fa.json'
@@ -52,16 +56,17 @@ async function matchingRows(
          parentId: true,
          sortOrder: true,
          isActive: true,
-         _count: { select: { products: true } },
+         products: { select: { id: true } },
       },
       orderBy: [{ sortOrder: SORT_ASCENDING }, { title: SORT_ASCENDING }],
       take: MAX_TREE_SIZE,
    })
+   const { counts } = subtreeProductCounts(categories)
    const tree = filterCategoryTree(
       buildCategoryTree(
          categories.map((category) => ({
             ...category,
-            productCount: category._count.products,
+            productCount: counts.get(category.id) ?? 0,
          }))
       ),
       query

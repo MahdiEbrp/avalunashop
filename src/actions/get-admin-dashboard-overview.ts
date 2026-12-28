@@ -5,6 +5,7 @@
  */
 import { type DashboardRange, bucketIndexFor } from '@/lib/dashboard-range'
 import prisma from '@/lib/prisma'
+import { EXCLUDED_SOLD_STATUSES } from '@/lib/sales'
 
 const PERCENT_SCALE = 100
 const LIMIT_60 = 60
@@ -20,6 +21,31 @@ const LIMIT_6 = 6
 const ORDER = 'order' as const
 const CUSTOMER = 'customer' as const
 const FAILED_PAYMENT = 'failedPayment' as const
+const REFUND_COMPLETED = 'RefundCompleted' as const
+const PUBLISHED = 'PUBLISHED' as const
+
+const refundTotal = (refunds: { amount: number }[]) =>
+   refunds.reduce((sum, refund) => sum + refund.amount, 0)
+
+/* A fully refunded order is no longer a paid order; a partial refund still
+   leaves a sale, so it stays counted. */
+const paidOrderCount = (
+   orders: {
+      payable: number
+      status: string
+      refund: { amount: number } | null
+   }[]
+) =>
+   orders.filter(
+      (order) =>
+         order.status !== REFUND_COMPLETED ||
+         (order.refund?.amount ?? 0) < order.payable
+   ).length
+
+const fullyRefundedCount = (
+   orders: { payable: number; refund: { amount: number } | null }[]
+) =>
+   orders.filter((order) => (order.refund?.amount ?? 0) >= order.payable).length
 
 export interface RevenuePoint {
    label: string
@@ -38,22 +64,52 @@ export interface RevenueOverview {
 export const getRevenueOverview = async (
    range: DashboardRange
 ): Promise<RevenueOverview> => {
-   const [currentPaid, previousPaid] = await Promise.all([
-      prisma.order.findMany({
-         where: {
-            isPaid: true,
-            createdAt: { gte: range.from, lt: range.to },
-         },
-         select: { createdAt: true, payable: true },
-      }),
-      prisma.order.findMany({
-         where: {
-            isPaid: true,
-            createdAt: { gte: range.previousFrom, lt: range.previousTo },
-         },
-         select: { createdAt: true, payable: true },
-      }),
-   ])
+   /* Revenue is net of completed refunds. A refund is attributed to the
+      window in which it completed (`Refund.updatedAt` is stamped by the
+      decision that completes it), not back-dated to the order: the money
+      left the shop on the completion date, and rewriting a closed period
+      would make last month's chart change under the operator. */
+   const [currentPaid, previousPaid, currentRefunds, previousRefunds] =
+      await Promise.all([
+         prisma.order.findMany({
+            where: {
+               isPaid: true,
+               createdAt: { gte: range.from, lt: range.to },
+            },
+            select: {
+               createdAt: true,
+               payable: true,
+               status: true,
+               refund: { select: { amount: true } },
+            },
+         }),
+         prisma.order.findMany({
+            where: {
+               isPaid: true,
+               createdAt: { gte: range.previousFrom, lt: range.previousTo },
+            },
+            select: {
+               createdAt: true,
+               payable: true,
+               status: true,
+               refund: { select: { amount: true } },
+            },
+         }),
+         prisma.refund.findMany({
+            where: {
+               order: { status: REFUND_COMPLETED },
+               updatedAt: { gte: range.from, lt: range.to },
+            },
+            select: { amount: true, updatedAt: true },
+         }),
+         prisma.refund.findMany({
+            where: {
+               order: { status: REFUND_COMPLETED },
+               updatedAt: { gte: range.previousFrom, lt: range.previousTo },
+            },
+            select: { amount: true, updatedAt: true },
+         }),
+      ])
 
    const points: RevenuePoint[] = range.buckets.map((bucket) => ({
       label: bucket.label,
@@ -66,31 +122,36 @@ export const getRevenueOverview = async (
       Math.min(Math.max(index, 0), points.length - 1)
 
    for (const order of currentPaid) {
-      points[clamp(bucketIndexFor(range, order.createdAt))].current += Number(
+      points[clamp(bucketIndexFor(range, order.createdAt))].current +=
          order.payable
-      )
    }
    for (const order of previousPaid) {
       points[
          clamp(bucketIndexFor(range, order.createdAt, range.previousFrom))
-      ].previous += Number(order.payable)
+      ].previous += order.payable
+   }
+   for (const refund of currentRefunds) {
+      points[clamp(bucketIndexFor(range, refund.updatedAt))].current -=
+         refund.amount
+   }
+   for (const refund of previousRefunds) {
+      points[
+         clamp(bucketIndexFor(range, refund.updatedAt, range.previousFrom))
+      ].previous -= refund.amount
    }
 
-   const currentTotal = currentPaid.reduce(
-      (sum, order) => Number(sum) + Number(order.payable),
-      0
-   )
-   const previousTotal = previousPaid.reduce(
-      (sum, order) => Number(sum) + Number(order.payable),
-      0
-   )
-
+   const currentTotal =
+      currentPaid.reduce((sum, order) => sum + order.payable, 0) -
+      refundTotal(currentRefunds)
+   const previousTotal =
+      previousPaid.reduce((sum, order) => sum + order.payable, 0) -
+      refundTotal(previousRefunds)
    return {
       points,
       currentTotal,
       previousTotal,
-      currentOrders: currentPaid.length,
-      previousOrders: previousPaid.length,
+      currentOrders: paidOrderCount(currentPaid),
+      previousOrders: paidOrderCount(previousPaid),
    }
 }
 
@@ -121,8 +182,12 @@ export const getDashboardKpis = async (
    const [
       revenueCurrent,
       revenuePrevious,
+      refundsCurrent,
+      refundsPrevious,
       paidOrdersCurrent,
       paidOrdersPrevious,
+      fullyRefundedCurrent,
+      fullyRefundedPrevious,
       paymentsCurrent,
       paymentsPrevious,
       customersCurrent,
@@ -136,11 +201,46 @@ export const getDashboardKpis = async (
          _sum: { payable: true },
          where: { isPaid: true, createdAt: previousWindow },
       }),
+      /* Completed refunds are deducted in the window they completed in,
+         matching the revenue chart's attribution. */
+      prisma.refund.aggregate({
+         _sum: { amount: true },
+         where: {
+            order: { status: REFUND_COMPLETED },
+            updatedAt: currentWindow,
+         },
+      }),
+      prisma.refund.aggregate({
+         _sum: { amount: true },
+         where: {
+            order: { status: REFUND_COMPLETED },
+            updatedAt: previousWindow,
+         },
+      }),
       prisma.order.count({
          where: { isPaid: true, createdAt: currentWindow },
       }),
       prisma.order.count({
          where: { isPaid: true, createdAt: previousWindow },
+      }),
+      /* Fully refunded orders stop counting as paid orders. Prisma cannot
+         compare `refund.amount` to `payable` in a count, so the (small)
+         refunded set is read and compared here. */
+      prisma.order.findMany({
+         where: {
+            isPaid: true,
+            status: REFUND_COMPLETED,
+            createdAt: currentWindow,
+         },
+         select: { payable: true, refund: { select: { amount: true } } },
+      }),
+      prisma.order.findMany({
+         where: {
+            isPaid: true,
+            status: REFUND_COMPLETED,
+            createdAt: previousWindow,
+         },
+         select: { payable: true, refund: { select: { amount: true } } },
       }),
       prisma.payment.count({
          where: { isSuccessful: true, createdAt: currentWindow },
@@ -148,12 +248,22 @@ export const getDashboardKpis = async (
       prisma.payment.count({
          where: { isSuccessful: true, createdAt: previousWindow },
       }),
-      prisma.user.count({ where: { createdAt: currentWindow } }),
-      prisma.user.count({ where: { createdAt: previousWindow } }),
+      prisma.user.count({
+         where: { createdAt: currentWindow, roles: { none: {} } },
+      }),
+      prisma.user.count({
+         where: { createdAt: previousWindow, roles: { none: {} } },
+      }),
    ])
 
-   const revenueCurrentValue = revenueCurrent._sum.payable ?? 0
-   const revenuePreviousValue = revenuePrevious._sum.payable ?? 0
+   const revenueCurrentValue =
+      (revenueCurrent._sum.payable ?? 0) - (refundsCurrent?._sum?.amount ?? 0)
+   const revenuePreviousValue =
+      (revenuePrevious._sum.payable ?? 0) - (refundsPrevious?._sum?.amount ?? 0)
+   const paidOrdersCurrentValue =
+      paidOrdersCurrent - fullyRefundedCount(fullyRefundedCurrent)
+   const paidOrdersPreviousValue =
+      paidOrdersPrevious - fullyRefundedCount(fullyRefundedPrevious)
 
    return {
       revenue: {
@@ -161,8 +271,8 @@ export const getDashboardKpis = async (
          deltaPct: monthDelta(revenueCurrentValue, revenuePreviousValue),
       },
       paidOrders: {
-         value: paidOrdersCurrent,
-         deltaPct: monthDelta(paidOrdersCurrent, paidOrdersPrevious),
+         value: paidOrdersCurrentValue,
+         deltaPct: monthDelta(paidOrdersCurrentValue, paidOrdersPreviousValue),
       },
       successfulPayments: {
          value: paymentsCurrent,
@@ -226,7 +336,11 @@ export const getNeedsAttention = async (
          },
       }),
       prisma.product.count({
-         where: { isAvailable: true, stock: { lte: LOW_STOCK_THRESHOLD } },
+         where: {
+            status: PUBLISHED,
+            isAvailable: true,
+            stock: { lte: LOW_STOCK_THRESHOLD },
+         },
       }),
    ])
 
@@ -292,6 +406,7 @@ export const getTopProducts = async (
       where: {
          order: {
             isPaid: true,
+            status: { notIn: [...EXCLUDED_SOLD_STATUSES] },
             createdAt: { gte: range.from, lt: range.to },
          },
       },
@@ -343,7 +458,7 @@ export const getRecentActivity = async (
          select: { id: true, number: true, createdAt: true },
       }),
       prisma.user.findMany({
-         where: { createdAt: inRange },
+         where: { createdAt: inRange, roles: { none: {} } },
          orderBy: { createdAt: SORT_DESCENDING },
          take,
          select: {
@@ -422,7 +537,7 @@ export const getStoreCounters = async (): Promise<StoreCounters> => {
       await Promise.all([
          prisma.product.count(),
          prisma.product.count({
-            where: { isAvailable: true, stock: { gt: 0 } },
+            where: { status: PUBLISHED, isAvailable: true, stock: { gt: 0 } },
          }),
          prisma.category.count(),
          prisma.brand.count(),

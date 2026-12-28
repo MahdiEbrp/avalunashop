@@ -10,11 +10,11 @@ import {
 } from '@/actions/get-admin-dashboard-overview'
 import { resolveDashboardRange } from '@/lib/dashboard-range'
 
+import { prismaMock } from '../support/db'
+
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
-
-import { prismaMock } from '../support/db'
 
 const NOW = new Date(2026, 11, 2, 15, 30, 0)
 const range7d = resolveDashboardRange({ range: '7d' }, NOW)
@@ -27,7 +27,10 @@ describe('getRevenueOverview', () => {
             createdAt: new Date(range7d.from.getTime() + 3_600_000),
             payable: 100_000,
          },
-         { createdAt: new Date(range7d.from.getTime() + 3_600_000), payable: 50_000 },
+         {
+            createdAt: new Date(range7d.from.getTime() + 3_600_000),
+            payable: 50_000,
+         },
          { createdAt: range7d.to, payable: 999_000 }, // excluded by query (lt) — mock returns it, index clamps
       ]
       const previousPaid = [
@@ -36,14 +39,14 @@ describe('getRevenueOverview', () => {
             payable: 40_000,
          },
       ]
-      prismaMock.order.findMany.mockImplementation((args?: {
-         where?: { createdAt?: { gte?: Date } }
-      }) => {
-         const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
-         return Promise.resolve(
-            gte >= range7d.from.getTime() ? currentPaid : previousPaid
-         )
-      })
+      prismaMock.order.findMany.mockImplementation(
+         (args?: { where?: { createdAt?: { gte?: Date } } }) => {
+            const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
+            return Promise.resolve(
+               gte >= range7d.from.getTime() ? currentPaid : previousPaid
+            )
+         }
+      )
 
       const overview = await getRevenueOverview(range7d)
 
@@ -54,17 +57,91 @@ describe('getRevenueOverview', () => {
       expect(overview.previousOrders).toBe(1)
    })
 
+   it('deducts completed refunds in the completion window and drops fully refunded orders from the paid count', async () => {
+      prismaMock.order.findMany.mockImplementation(
+         (args?: { where?: { createdAt?: { gte?: Date } } }) => {
+            const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
+            return Promise.resolve(
+               gte >= range7d.from.getTime()
+                  ? [
+                       {
+                          createdAt: new Date(
+                             range7d.from.getTime() + 3_600_000
+                          ),
+                          payable: 100_000,
+                          status: 'RefundCompleted',
+                          refund: { amount: 100_000 },
+                       },
+                       {
+                          createdAt: new Date(
+                             range7d.from.getTime() + 3_600_000
+                          ),
+                          payable: 50_000,
+                          status: 'RefundCompleted',
+                          refund: { amount: 10_000 },
+                       },
+                    ]
+                  : []
+            )
+         }
+      )
+      prismaMock.refund.findMany.mockImplementation(
+         (args?: { where?: { updatedAt?: { gte?: Date } } }) => {
+            const gte = args?.where?.updatedAt?.gte?.getTime?.() ?? 0
+            return Promise.resolve(
+               gte >= range7d.from.getTime()
+                  ? [
+                       {
+                          amount: 100_000,
+                          updatedAt: new Date(
+                             range7d.from.getTime() + 3_600_000
+                          ),
+                       },
+                       {
+                          amount: 10_000,
+                          updatedAt: new Date(
+                             range7d.from.getTime() + 3_600_000
+                          ),
+                       },
+                    ]
+                  : []
+            )
+         }
+      )
+
+      const overview = await getRevenueOverview(range7d)
+
+      expect(overview.currentTotal).toBe(40_000)
+      expect(overview.points[0].current).toBe(40_000)
+      /* Only the partially refunded order is still a paid order. */
+      expect(overview.currentOrders).toBe(1)
+      expect(prismaMock.refund.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({
+            where: expect.objectContaining({
+               order: { status: 'RefundCompleted' },
+            }),
+         })
+      )
+   })
+
    it('buckets hourly for today including clock-skewed future orders', async () => {
-      prismaMock.order.findMany.mockImplementation((args?: {
-         where?: { createdAt?: { gte?: Date } }
-      }) => {
-         const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
-         return Promise.resolve(
-            gte >= rangeToday.from.getTime()
-               ? [{ createdAt: new Date(rangeToday.from.getTime() + 2 * 3_600_000), payable: 10_000 }]
-               : []
-         )
-      })
+      prismaMock.order.findMany.mockImplementation(
+         (args?: { where?: { createdAt?: { gte?: Date } } }) => {
+            const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
+            return Promise.resolve(
+               gte >= rangeToday.from.getTime()
+                  ? [
+                       {
+                          createdAt: new Date(
+                             rangeToday.from.getTime() + 2 * 3_600_000
+                          ),
+                          payable: 10_000,
+                       },
+                    ]
+                  : []
+            )
+         }
+      )
 
       const overview = await getRevenueOverview(rangeToday)
 
@@ -76,32 +153,60 @@ describe('getRevenueOverview', () => {
 
 describe('getDashboardKpis', () => {
    it('computes toman revenue and deltas against the previous window', async () => {
-      prismaMock.order.aggregate.mockImplementation((args?: {
-         where?: { createdAt?: { gte?: Date } }
-      }) => {
-         const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
-         return Promise.resolve({
-            _sum: { payable: gte >= range7d.from.getTime() ? 200_000 : 100_000 },
-         })
-      })
-      prismaMock.order.count.mockImplementation((args?: {
-         where?: { createdAt?: { gte?: Date } }
-      }) => {
-         const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
-         return Promise.resolve(gte >= range7d.from.getTime() ? 4 : 2)
-      })
+      prismaMock.order.aggregate.mockImplementation(
+         (args?: { where?: { createdAt?: { gte?: Date } } }) => {
+            const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
+            return Promise.resolve({
+               _sum: {
+                  payable: gte >= range7d.from.getTime() ? 200_000 : 100_000,
+               },
+            })
+         }
+      )
+      prismaMock.order.count.mockImplementation(
+         (args?: { where?: { createdAt?: { gte?: Date } } }) => {
+            const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
+            return Promise.resolve(gte >= range7d.from.getTime() ? 4 : 2)
+         }
+      )
+      prismaMock.refund.aggregate.mockImplementation(
+         (args?: { where?: { updatedAt?: { gte?: Date } } }) => {
+            const gte = args?.where?.updatedAt?.gte?.getTime?.() ?? 0
+            return Promise.resolve({
+               _sum: { amount: gte >= range7d.from.getTime() ? 50_000 : 0 },
+            })
+         }
+      )
+      prismaMock.order.findMany.mockImplementation(
+         (args?: { where?: { createdAt?: { gte?: Date } } }) => {
+            const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
+            return Promise.resolve(
+               gte >= range7d.from.getTime()
+                  ? [{ payable: 80_000, refund: { amount: 80_000 } }]
+                  : []
+            )
+         }
+      )
       prismaMock.payment.count.mockResolvedValue(3)
-      prismaMock.user.count.mockImplementation((args?: {
-         where?: { createdAt?: { gte?: Date } }
-      }) => {
-         const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
-         return Promise.resolve(gte >= range7d.from.getTime() ? 10 : 0)
-      })
+      prismaMock.user.count.mockImplementation(
+         (args?: { where?: { createdAt?: { gte?: Date } } }) => {
+            const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
+            return Promise.resolve(gte >= range7d.from.getTime() ? 10 : 0)
+         }
+      )
 
       const kpis = await getDashboardKpis(range7d)
 
-      expect(kpis.revenue).toEqual({ value: 200_000, deltaPct: 100 })
-      expect(kpis.paidOrders).toEqual({ value: 4, deltaPct: 100 })
+      /* Revenue is net of the 50k completed refund; the fully refunded
+         order no longer counts as a paid order. */
+      expect(kpis.revenue).toEqual({ value: 150_000, deltaPct: 50 })
+      expect(kpis.paidOrders).toEqual({ value: 3, deltaPct: 50 })
+      /* New customers are role-less users only — never staff/admin rows. */
+      expect(prismaMock.user.count).toHaveBeenCalledWith(
+         expect.objectContaining({
+            where: expect.objectContaining({ roles: { none: {} } }),
+         })
+      )
       expect(kpis.successfulPayments.deltaPct).toBe(0)
       // zero previous baseline ⇒ no fake +100%
       expect(kpis.newCustomers).toEqual({ value: 10, deltaPct: null })
@@ -118,14 +223,14 @@ describe('getDashboardKpis', () => {
 
 describe('getNeedsAttention', () => {
    it('splits fresh vs delayed processing and counts the other chips', async () => {
-      prismaMock.order.count.mockImplementation((args?: {
-         where?: { createdAt?: { gte?: Date; lt?: Date } }
-      }) => {
-         const where = args?.where
-         if (where?.createdAt?.gte) return Promise.resolve(2)
-         if (where?.createdAt?.lt) return Promise.resolve(5)
-         return Promise.resolve(0)
-      })
+      prismaMock.order.count.mockImplementation(
+         (args?: { where?: { createdAt?: { gte?: Date; lt?: Date } } }) => {
+            const where = args?.where
+            if (where?.createdAt?.gte) return Promise.resolve(2)
+            if (where?.createdAt?.lt) return Promise.resolve(5)
+            return Promise.resolve(0)
+         }
+      )
       prismaMock.payment.count.mockResolvedValue(7)
       prismaMock.product.count.mockResolvedValue(3)
 
@@ -228,7 +333,20 @@ describe('getTopProducts', () => {
          { productId: 'p-missing', title: '', image: null, quantity: 0 },
       ])
       expect(prismaMock.orderItem.groupBy).toHaveBeenCalledWith(
-         expect.objectContaining({ take: 5 })
+         expect.objectContaining({
+            take: 5,
+            where: expect.objectContaining({
+               order: expect.objectContaining({
+                  status: {
+                     notIn: expect.arrayContaining([
+                        'Cancelled',
+                        'RefundCompleted',
+                        'ReturnCompleted',
+                     ]),
+                  },
+               }),
+            }),
+         })
       )
    })
 })
@@ -304,9 +422,10 @@ describe('getRecentActivity', () => {
 
 describe('getStoreCounters', () => {
    it('returns product, in-stock, category, brand and banner counts', async () => {
-      prismaMock.product.count.mockImplementation((args?: {
-         where?: { stock?: unknown }
-      }) => Promise.resolve(args?.where ? 3 : 9))
+      prismaMock.product.count.mockImplementation(
+         (args?: { where?: { stock?: unknown } }) =>
+            Promise.resolve(args?.where ? 3 : 9)
+      )
       prismaMock.category.count.mockResolvedValue(4)
       prismaMock.brand.count.mockResolvedValue(2)
       prismaMock.banner.count.mockResolvedValue(1)

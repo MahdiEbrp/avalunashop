@@ -130,6 +130,7 @@ const product = {
    discount: 5,
    stock: 3,
    images: ['/r.png'],
+   status: 'PUBLISHED',
    isAvailable: true,
    isFeatured: true,
    isFastDelivery: false,
@@ -243,6 +244,13 @@ const ownerActor = {
    isBanned: false,
    roles: [{ roleId: 'owner' }],
 }
+
+/* The orders page also reads fully-refunded orders for its stats; the list
+   query is the one carrying pagination. */
+const orderListArgs = (index = 0) =>
+   prismaMock.order.findMany.mock.calls.filter(
+      (call) => 'skip' in (call[0] as Record<string, unknown>)
+   )[index][0]
 
 beforeEach(() => {
    routerMock.push.mockClear()
@@ -507,6 +515,89 @@ describe('admin list pages', () => {
       expect(screen.getAllByText('Runner').length).toBeGreaterThan(0)
    })
 
+   it('products list scopes stats to published and labels drafts by status', async () => {
+      prismaMock.product.count.mockResolvedValue(2)
+      prismaMock.product.findMany.mockResolvedValue([
+         { ...product, status: 'DRAFT', isAvailable: true },
+         {
+            ...product,
+            id: 'p2',
+            title: 'Hidden',
+            status: 'PUBLISHED',
+            isAvailable: false,
+         },
+      ])
+      prismaMock.category.findMany.mockResolvedValue([category])
+      prismaMock.brand.findMany.mockResolvedValue([brand])
+      prismaMock.orderItem.groupBy.mockResolvedValue([
+         { productId: 'p1', _sum: { count: 7 } },
+      ])
+
+      render(await ProductsPage({}))
+
+      /* Active = published + available, never a draft with the flag set. */
+      expect(prismaMock.product.count).toHaveBeenCalledWith({
+         where: { status: 'PUBLISHED', isAvailable: true },
+      })
+      expect(prismaMock.product.count).toHaveBeenCalledWith({
+         where: { status: 'DRAFT' },
+      })
+      /* Sales are units from sold orders only, via getSoldCounts. */
+      expect(prismaMock.orderItem.groupBy).toHaveBeenCalledWith(
+         expect.objectContaining({
+            where: expect.objectContaining({
+               order: {
+                  status: {
+                     notIn: expect.arrayContaining([
+                        'Cancelled',
+                        'ReturnCompleted',
+                     ]),
+                  },
+               },
+            }),
+         })
+      )
+      expect(screen.getAllByText('۷').length).toBeGreaterThan(0)
+      /* Draft row says draft even though available; published-but-hidden
+         says inactive, not draft. */
+      expect(screen.getAllByText('پیش‌نویس').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('غیرفعال').length).toBeGreaterThan(0)
+   })
+
+   it('categories list counts descendant products once per parent', async () => {
+      prismaMock.category.findMany.mockResolvedValue([
+         {
+            ...category,
+            id: 'root',
+            title: 'والد',
+            parentId: null,
+            products: [],
+         },
+         {
+            ...category,
+            id: 'child-a',
+            title: 'فرزند الف',
+            parentId: 'root',
+            products: [{ id: 'p1' }, { id: 'p2' }],
+         },
+         {
+            ...category,
+            id: 'child-b',
+            title: 'فرزند ب',
+            parentId: 'root',
+            sortOrder: 1,
+            products: [{ id: 'p2' }, { id: 'p3' }],
+         },
+      ])
+
+      render(await CategoriesPage({}))
+
+      /* Parent shows the distinct union (3), and the global total is the
+         same 3 — p2 filed under both children is not double-counted. */
+      expect(screen.getAllByText('۳').length).toBeGreaterThan(0)
+      expect(screen.queryByText('۴')).not.toBeInTheDocument()
+   })
+
    it('orders list', async () => {
       prismaMock.order.findMany.mockResolvedValue([order])
       prismaMock.order.count.mockResolvedValue(1)
@@ -526,9 +617,7 @@ describe('admin list pages', () => {
 
       /* A cancelled order stays isPaid=false, so the awaiting-payment
          stat must filter by status too, not by isPaid alone. */
-      const countArgs = prismaMock.order.count.mock.calls.map(
-         (call) => call[0]
-      )
+      const countArgs = prismaMock.order.count.mock.calls.map((call) => call[0])
       expect(countArgs).toContainEqual({
          where: {
             isPaid: false,
@@ -538,6 +627,34 @@ describe('admin list pages', () => {
          },
       })
       expect(countArgs).not.toContainEqual({ where: { isPaid: false } })
+   })
+
+   it('orders stats are net of completed refunds', async () => {
+      prismaMock.order.findMany.mockImplementation(
+         (args: { where?: { status?: string } }) =>
+            Promise.resolve(
+               args?.where?.status === 'RefundCompleted'
+                  ? [{ payable: 100, refund: { amount: 100 } }]
+                  : []
+            )
+      )
+      prismaMock.order.count.mockResolvedValue(3)
+      prismaMock.order.aggregate.mockResolvedValue({
+         _sum: { payable: 500 },
+      })
+      prismaMock.refund.aggregate.mockResolvedValue({
+         _sum: { amount: 130 },
+      })
+
+      render(await OrdersPage({ searchParams: Promise.resolve({}) }))
+
+      expect(prismaMock.refund.aggregate).toHaveBeenCalledWith(
+         expect.objectContaining({
+            where: { order: { status: 'RefundCompleted' } },
+         })
+      )
+      /* 500 paid − 130 refunded = 370 net sales, in Persian digits. */
+      expect(screen.getByText('۳۷۰')).toBeInTheDocument()
    })
 
    it('orders list honours every filter', async () => {
@@ -562,7 +679,7 @@ describe('admin list pages', () => {
          })
       )
 
-      const args = prismaMock.order.findMany.mock.calls[0][0]
+      const args = orderListArgs()
       expect(args.skip).toBe(12)
       expect(args.orderBy).toEqual({ payable: 'desc' })
       expect(args.where).toMatchObject({
@@ -591,7 +708,7 @@ describe('admin list pages', () => {
          })
       )
 
-      const where = prismaMock.order.findMany.mock.calls[0][0].where
+      const where = orderListArgs().where
       expect(where.isPaid).toBe(false)
       expect(where.createdAt.gte.getTime()).toBeLessThan(
          where.createdAt.lte.getTime()
@@ -607,12 +724,8 @@ describe('admin list pages', () => {
             searchParams: Promise.resolve({ from: '2026-11-01' }),
          })
       )
-      expect(
-         prismaMock.order.findMany.mock.calls[0][0].where.createdAt.gte
-      ).toBeInstanceOf(Date)
-      expect(
-         prismaMock.order.findMany.mock.calls[0][0].where.createdAt.lte
-      ).toBeUndefined()
+      expect(orderListArgs().where.createdAt.gte).toBeInstanceOf(Date)
+      expect(orderListArgs().where.createdAt.lte).toBeUndefined()
       unmount()
 
       render(
@@ -620,12 +733,8 @@ describe('admin list pages', () => {
             searchParams: Promise.resolve({ to: '2026-12-01' }),
          })
       )
-      expect(
-         prismaMock.order.findMany.mock.calls[1][0].where.createdAt.lte
-      ).toBeInstanceOf(Date)
-      expect(
-         prismaMock.order.findMany.mock.calls[1][0].where.createdAt.gte
-      ).toBeUndefined()
+      expect(orderListArgs(1).where.createdAt.lte).toBeInstanceOf(Date)
+      expect(orderListArgs(1).where.createdAt.gte).toBeUndefined()
    })
 
    it('orders list ignores malformed and overflowing query values', async () => {
@@ -642,7 +751,7 @@ describe('admin list pages', () => {
          })
       )
 
-      const args = prismaMock.order.findMany.mock.calls[0][0]
+      const args = orderListArgs()
       expect(args.where).toEqual({})
       expect(args.skip).toBe(0)
    })
@@ -656,7 +765,7 @@ describe('admin list pages', () => {
          })
       )
 
-      expect(prismaMock.order.findMany.mock.calls[0][0].where).toEqual({})
+      expect(orderListArgs().where).toEqual({})
    })
 
    it('orders list defaults to the first page with no filters, invalid page, or multi-page results', async () => {
@@ -680,7 +789,7 @@ describe('admin list pages', () => {
          })
       )
 
-      const args = prismaMock.order.findMany.mock.calls[0][0]
+      const args = orderListArgs()
       expect(args.skip).toBe(0)
       expect(args.orderBy).toEqual({ createdAt: 'desc' })
       expect(screen.getByRole('link', { name: 'بعدی' })).toBeInTheDocument()
@@ -698,7 +807,7 @@ describe('admin list pages', () => {
          })
       )
 
-      expect(prismaMock.order.findMany.mock.calls[0][0].where).toEqual({})
+      expect(orderListArgs().where).toEqual({})
    })
 
    it('orders list sorts by cheapest on demand', async () => {
@@ -710,7 +819,7 @@ describe('admin list pages', () => {
          })
       )
 
-      expect(prismaMock.order.findMany.mock.calls[0][0].orderBy).toEqual({
+      expect(orderListArgs().orderBy).toEqual({
          payable: 'asc',
       })
    })
@@ -768,6 +877,13 @@ describe('admin list pages', () => {
 
       expect(args.skip).toBe(0)
       expect(args.orderBy).toEqual({ createdAt: 'desc' })
+      /* Failed = terminal status only; a Processing payment is not failed. */
+      expect(prismaMock.payment.count).toHaveBeenCalledWith({
+         where: { status: { in: ['Failed', 'Denied'] } },
+      })
+      expect(prismaMock.payment.count).not.toHaveBeenCalledWith({
+         where: { isSuccessful: false },
+      })
    })
 
    it('payments list paginates forwards and backwards', async () => {

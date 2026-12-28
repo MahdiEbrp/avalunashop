@@ -5,6 +5,7 @@ import {
    buildProductWhere,
 } from '@/lib/admin/product-filters'
 import prisma from '@/lib/prisma'
+import { getSoldCounts } from '@/lib/sales'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import hardcodeMessages from '@/message/fa.json'
 import { createTranslator as createRuntimeTranslator } from 'next-intl'
@@ -32,7 +33,7 @@ interface Row {
    isAvailable: boolean
    categories: { title: string }[]
    brand: { title: string } | null
-   _count: { orders: number }
+   sales: number
 }
 interface Query {
    params: ProductSearchParams
@@ -55,8 +56,8 @@ export const GET = createExportRoute<ReturnType<typeof parse>, Row>({
       prisma.product.count({
          where: buildProductWhere(query.params, await query.categories),
       }),
-   fetch: async (query, take) =>
-      prisma.product.findMany({
+   fetch: async (query, take) => {
+      const products = await prisma.product.findMany({
          where: buildProductWhere(query.params, await query.categories),
          select: {
             id: true,
@@ -67,11 +68,19 @@ export const GET = createExportRoute<ReturnType<typeof parse>, Row>({
             isAvailable: true,
             categories: { select: { title: true } },
             brand: { select: { title: true } },
-            _count: { select: { orders: true } },
          },
          orderBy: buildProductOrderBy(query.params),
          take,
-      }),
+      })
+      /* Same definition as the list: units from sold orders only. */
+      const soldCounts = await getSoldCounts(
+         products.map((product) => product.id)
+      )
+      return products.map((product) => ({
+         ...product,
+         sales: soldCounts.get(product.id) ?? 0,
+      }))
+   },
    columns: [
       { header: runtimeT('headerLine60'), value: (row) => row.id, kind: TEXT },
       {
@@ -101,7 +110,7 @@ export const GET = createExportRoute<ReturnType<typeof parse>, Row>({
       },
       {
          header: runtimeT('headerLine71'),
-         value: (row) => row._count.orders,
+         value: (row) => row.sales,
          kind: NUMBER,
       },
       {
