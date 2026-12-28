@@ -45,6 +45,8 @@ const CONTRACT_FAILED = 'failed' as const
 const STATUS_WARNING = 'warning' as const
 const CONTRACT_REVENUE = 'revenue' as const
 const PREVIOUS_TRANSLATION_KEY = 'previous' as const
+const PAYMENT_FAILED = 'Failed' as const
+const PAYMENT_DENIED = 'Denied' as const
 const NEXT_TRANSLATION_KEY = 'next' as const
 
 export const dynamic = 'force-dynamic'
@@ -73,7 +75,11 @@ export default async function PaymentsPage({
    ] = await Promise.all([
       prisma.payment.count(),
       prisma.payment.count({ where: { isSuccessful: true } }),
-      prisma.payment.count({ where: { isSuccessful: false } }),
+      /* `isSuccessful: false` also matches payments still Processing at the
+         gateway; only terminal failures are «ناموفق». */
+      prisma.payment.count({
+         where: { status: { in: [PAYMENT_FAILED, PAYMENT_DENIED] } },
+      }),
       prisma.payment.aggregate({
          _sum: { payable: true },
          where: { isSuccessful: true },

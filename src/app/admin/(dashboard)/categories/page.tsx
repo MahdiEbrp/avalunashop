@@ -7,7 +7,11 @@ import {
    hasActiveCategoryFilters,
    parseCategoriesQuery,
 } from '@/lib/admin/categories'
-import { type FlatCategory, buildCategoryTree } from '@/lib/category-tree'
+import {
+   type FlatCategory,
+   buildCategoryTree,
+   subtreeProductCounts,
+} from '@/lib/category-tree'
 import prisma from '@/lib/prisma'
 import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
@@ -48,10 +52,13 @@ export default async function CategoriesPage({
          parentId: true,
          sortOrder: true,
          isActive: true,
-         _count: { select: { products: true } },
+         products: { select: { id: true } },
       },
       orderBy: [{ sortOrder: SORT_ASCENDING }, { title: SORT_ASCENDING }],
    })
+
+   const { counts: productCounts, total: totalProducts } =
+      subtreeProductCounts(categories)
 
    const flat: FlatCategory[] = categories.map((category) => ({
       id: category.id,
@@ -61,7 +68,7 @@ export default async function CategoriesPage({
       parentId: category.parentId,
       sortOrder: category.sortOrder,
       isActive: category.isActive,
-      productCount: category._count.products,
+      productCount: productCounts.get(category.id) ?? 0,
    }))
    const tree = buildCategoryTree(flat)
    const visibleTree = filterCategoryTree(tree, query)
@@ -84,6 +91,7 @@ export default async function CategoriesPage({
             tree={pageTree}
             flat={flat}
             visibleCount={visibleCount}
+            totalProducts={totalProducts}
             exportParams={params}
             sort={query.sort}
             hasActiveFilters={hasActiveCategoryFilters(query)}

@@ -47,6 +47,7 @@ const CONTRACT_REVENUE = 'revenue' as const
 const PREVIOUS_TRANSLATION_KEY = 'previous' as const
 const NEXT_TRANSLATION_KEY = 'next' as const
 const UNKNOWN_CUSTOMER = '—' as const
+const REFUND_COMPLETED = 'RefundCompleted' as const
 /* Unpaid is not the same as awaiting payment: a cancelled, denied or
    returned order keeps isPaid=false forever. Only orders still in the
    fulfilment flow can be waiting on money — including cash-on-delivery
@@ -76,14 +77,22 @@ export default async function OrdersPage({
 
    const [
       totalOrders,
-      totalPaid,
+      paidCount,
+      fullyRefunded,
       totalPending,
       revenueAggregate,
+      refundAggregate,
       filteredCount,
       orders,
    ] = await Promise.all([
       prisma.order.count(),
       prisma.order.count({ where: { isPaid: true } }),
+      /* Fully refunded orders are not paid orders any more; the amount
+         comparison cannot be expressed in a Prisma count. */
+      prisma.order.findMany({
+         where: { isPaid: true, status: REFUND_COMPLETED },
+         select: { payable: true, refund: { select: { amount: true } } },
+      }),
       prisma.order.count({
          where: {
             isPaid: false,
@@ -93,6 +102,11 @@ export default async function OrdersPage({
       prisma.order.aggregate({
          _sum: { payable: true },
          where: { isPaid: true },
+      }),
+      /* Total sales is net of completed refunds (partial ones included). */
+      prisma.refund.aggregate({
+         _sum: { amount: true },
+         where: { order: { status: REFUND_COMPLETED } },
       }),
       prisma.order.count({ where }),
       prisma.order.findMany({
@@ -124,7 +138,14 @@ export default async function OrdersPage({
    const totalPages = Math.max(1, Math.ceil(filteredCount / ORDERS_PAGE_SIZE))
    const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    /* Unit doubles default aggregate() to null — treat it as "no revenue yet". */
-   const paidRevenue = revenueAggregate?._sum?.payable ?? 0
+   const paidRevenue =
+      (revenueAggregate?._sum?.payable ?? 0) -
+      (refundAggregate?._sum?.amount ?? 0)
+   const totalPaid =
+      paidCount -
+      fullyRefunded.filter(
+         (order) => (order.refund?.amount ?? 0) >= order.payable
+      ).length
    const formattedOrders: OrderColumn[] = orders.map((order) => {
       const formattedDate = format(order.createdAt, DATE_P_FORMAT)
       return {

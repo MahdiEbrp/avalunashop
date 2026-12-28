@@ -58,6 +58,10 @@ const SUCCESS = 'success' as const
 const NEUTRAL = 'neutral' as const
 const STATUS_ACTIVE = 'statusActive' as const
 const STATUS_DRAFT = 'statusDraft' as const
+const STATUS_ARCHIVED = 'statusArchived' as const
+const STATUS_INACTIVE = 'statusInactive' as const
+const PRODUCT_DRAFT = 'DRAFT' as const
+const PRODUCT_ARCHIVED = 'ARCHIVED' as const
 const ACTIVE_OUT_OF_STOCK = 'activeOutOfStock' as const
 const EDIT_PRODUCT = 'editProduct' as const
 const ACTIONS = 'actions' as const
@@ -101,6 +105,7 @@ export interface ProductColumn {
    brand: string
    sales: number
    stock: number
+   status: string
    isAvailable: boolean
    image: string | null
 }
@@ -278,16 +283,22 @@ function StockCell({
  */
 function AvailabilityCell({
    value,
+   status,
    stock,
-}: Readonly<{ value: boolean; stock: number }>) {
+}: Readonly<{ value: boolean; status: string; stock: number }>) {
    const outOfStock = stock === 0
+   /* Lifecycle first: a draft that happens to be available is still a draft,
+      and a published-but-unavailable product is inactive, not a draft. */
+   let label = productsT(STATUS_INACTIVE)
+   if (status === PRODUCT_DRAFT) label = productsT(STATUS_DRAFT)
+   else if (status === PRODUCT_ARCHIVED) label = productsT(STATUS_ARCHIVED)
+   else if (value) label = productsT(STATUS_ACTIVE)
+   const live = status !== PRODUCT_DRAFT && status !== PRODUCT_ARCHIVED && value
 
    return (
       <div className="flex flex-col gap-1">
-         <StatusBadge status={value ? SUCCESS : NEUTRAL}>
-            {value ? productsT(STATUS_ACTIVE) : productsT(STATUS_DRAFT)}
-         </StatusBadge>
-         {value && outOfStock ? (
+         <StatusBadge status={live ? SUCCESS : NEUTRAL}>{label}</StatusBadge>
+         {live && outOfStock ? (
             <span className="text-tone-danger-text text-xs">
                {productsT(ACTIVE_OUT_OF_STOCK)}
             </span>
@@ -718,6 +729,7 @@ export function ProductsTable({
                            <td className="px-3 py-2">
                               <AvailabilityCell
                                  value={item.isAvailable}
+                                 status={item.status}
                                  stock={item.stock}
                               />
                            </td>
@@ -765,6 +777,7 @@ export function ProductsTable({
                         <div className="flex flex-wrap items-center gap-2">
                            <AvailabilityCell
                               value={item.isAvailable}
+                              status={item.status}
                               stock={item.stock}
                            />
                            {/* Labeled, not a bare number: on the card there

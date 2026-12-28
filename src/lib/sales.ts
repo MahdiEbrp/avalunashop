@@ -8,11 +8,13 @@ const CONTRACT_PRODUCTID = 'productId' as const
  * never an invented one.
  */
 
-const EXCLUDED_STATUSES = [
+export const EXCLUDED_SOLD_STATUSES = [
    'PendingPayment',
    'Cancelled',
    'RefundProcessing',
    'RefundCompleted',
+   'ReturnProcessing',
+   'ReturnCompleted',
    'Denied',
 ] as const
 
@@ -26,7 +28,7 @@ export async function getSoldCounts(
       by: [CONTRACT_PRODUCTID],
       where: {
          productId: { in: ids },
-         order: { status: { notIn: [...EXCLUDED_STATUSES] } },
+         order: { status: { notIn: [...EXCLUDED_SOLD_STATUSES] } },
       },
       _sum: { count: true },
    })

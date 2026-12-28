@@ -61,6 +61,9 @@ interface CategoriesManagerProps {
    flat: CategoryTreeItem[]
    /** Number of nodes still visible after filtering — the header count. */
    visibleCount: number
+   /** Distinct products across all categories; summing per-category counts
+       would double-count a product filed under several categories. */
+   totalProducts?: number
    exportParams: Readonly<object>
    sort: CategorySort
    hasActiveFilters: boolean
@@ -70,6 +73,7 @@ export function CategoriesManager({
    tree,
    flat,
    visibleCount,
+   totalProducts: distinctTotalProducts,
    exportParams,
    sort,
    hasActiveFilters,
@@ -96,7 +100,9 @@ export function CategoriesManager({
       return null
    }, [])
 
-   const totalProducts = flat.reduce((sum, item) => sum + item.productCount, 0)
+   const totalProducts =
+      distinctTotalProducts ??
+      flat.reduce((sum, item) => sum + item.productCount, 0)
    const inactive = flat.filter((item) => !item.isActive).length
    const rootCount = flat.filter((item) => item.parentId === null).length
 
