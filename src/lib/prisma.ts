@@ -11,10 +11,20 @@ const CONTRACT_PRODUCTION = 'production' as const
    Internal modules that genuinely verify an OTP or decrypt a gateway secret
    must opt in explicitly with `select`. */
 export const GLOBAL_SENSITIVE_OMIT = {
-   user: { otpHash: true },
+   /* Every stored credential on the shared account row: both password
+      hashes, the reset digest, recovery-code digests and the unsubscribe
+      token. Auth flows that verify one select it explicitly. */
+   user: {
+      otpHash: true,
+      emailUnsubscribeToken: true,
+      passwordHash: true,
+      customerPasswordHash: true,
+      passwordResetHash: true,
+      recoveryCodeHashes: true,
+   },
    /* The administrator password hash is never part of a default read; the
      sign-in route selects it explicitly. */
-   owner: { otpHash: true, passwordHash: true },
+   owner: { otpHash: true, passwordHash: true, passwordResetHash: true },
    author: { otpHash: true },
    paymentProvider: { credentialsEncrypted: true },
    shippingCarrier: { credentialsEncrypted: true },

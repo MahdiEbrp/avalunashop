@@ -24,17 +24,25 @@ export {
    mediaUrlSchema,
 } from './media-url'
 
+/* The general upload signature must never name an existing asset:
+   `public_id` + `overwrite` would let any media:write holder replace a
+   live image, bypassing the owner-only media delete. Only the scoped
+   replacement flow — which binds the signature to one asset it looked
+   up itself — may add those keys. */
 const SIGNABLE_KEYS = new Set([
    'allowed_formats',
    'custom_coordinates',
    'eager',
    'folder',
-   'public_id',
    'source',
    'tags',
    'timestamp',
    'transformation',
    'upload_preset',
+])
+
+const SCOPED_OVERWRITE_KEYS = new Set([
+   'public_id',
    'overwrite',
    'invalidate',
 ])
@@ -64,7 +72,8 @@ export function blobUploadConfigured(): boolean {
  */
 export function signCloudinaryUpload(
    rawParams: Record<string, string | number | undefined> = {},
-   nowSeconds = Math.floor(Date.now() / MILLISECONDS_PER_SECOND)
+   nowSeconds = Math.floor(Date.now() / MILLISECONDS_PER_SECOND),
+   options: { scopedOverwrite?: boolean } = {}
 ): SignedUploadConfig {
    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME?.trim()
    const apiKey = process.env.CLOUDINARY_API_KEY?.trim()
@@ -79,9 +88,12 @@ export function signCloudinaryUpload(
          ? Math.floor(rawParams.timestamp)
          : nowSeconds
 
+   const signableKeys = options.scopedOverwrite
+      ? new Set([...SIGNABLE_KEYS, ...SCOPED_OVERWRITE_KEYS])
+      : SIGNABLE_KEYS
    const enforcedParams: Record<string, string> = {}
    for (const [key, val] of Object.entries(rawParams)) {
-      if (SIGNABLE_KEYS.has(key) && val !== undefined && val !== '') {
+      if (signableKeys.has(key) && val !== undefined && val !== '') {
          enforcedParams[key] = String(val)
       }
    }

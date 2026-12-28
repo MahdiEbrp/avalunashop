@@ -24,7 +24,21 @@ export async function GET(req: Request, { params }: RouteContext) {
    try {
       const payment = await prisma.payment.findUnique({
          where: { id: paymentId },
-         include: {
+         /* Explicit select: the full row carries cardPan, cardHash and the
+            gateway paymentUrl, none of which a payments:read holder needs. */
+         select: {
+            id: true,
+            number: true,
+            status: true,
+            refId: true,
+            fee: true,
+            isSuccessful: true,
+            payable: true,
+            providerId: true,
+            userId: true,
+            orderId: true,
+            createdAt: true,
+            updatedAt: true,
             provider: {
                select: {
                   id: true,

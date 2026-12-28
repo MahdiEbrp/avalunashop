@@ -42,6 +42,10 @@ export async function GET(req: Request) {
 
       const user = await prisma.user.findUnique({
          where: { id: userId },
+         /* Only whether a customer password exists is reported; the hash
+            itself never leaves this handler. It is omitted globally, so
+            this read opts back in explicitly. */
+         omit: { customerPasswordHash: false },
          include: {
             cart: {
                include: {

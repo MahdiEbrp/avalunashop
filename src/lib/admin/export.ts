@@ -10,7 +10,11 @@ import {
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
-import { forbidden, requirePermission } from '@/lib/require-permission'
+import {
+   type AdminActor,
+   forbidden,
+   requirePermission,
+} from '@/lib/require-permission'
 import { RESPONSE_CACHE_NO_STORE } from '@/lib/runtime-contracts'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
@@ -52,8 +56,10 @@ export interface ExportConfig<Query, Row> {
    maxRows?: number
    sensitive?: boolean
    parse: (params: Record<string, string>) => Query
-   count: (query: Query) => Promise<number>
-   fetch: (query: Query, take: number) => Promise<Row[]>
+   /* The actor is passed so an export can apply the same per-role scope
+      its list page applies; an unscoped export leaks the hidden rows. */
+   count: (query: Query, actor: AdminActor) => Promise<number>
+   fetch: (query: Query, take: number, actor: AdminActor) => Promise<Row[]>
    columns: readonly ExportColumn<Row>[]
 }
 
@@ -117,8 +123,8 @@ export function createExportRoute<Query, Row>(
             Math.max(1, config.maxRows ?? LIMIT_5000)
          )
          const [total, rows] = await Promise.all([
-            config.count(query),
-            config.fetch(query, maxRows),
+            config.count(query, actor),
+            config.fetch(query, maxRows, actor),
          ])
          const { data: selectedFormat } = format
          const isXlsx = selectedFormat === XLSX

@@ -5,6 +5,10 @@ interface UserSensitiveOmit {
    otpExpiresAt: true
    otpAttempts: true
    emailUnsubscribeToken: true
+   passwordHash: true
+   customerPasswordHash: true
+   passwordResetHash: true
+   recoveryCodeHashes: true
 }
 
 export type ProductWithIncludes = Prisma.ProductGetPayload<{
@@ -75,19 +79,25 @@ export type OrderWithIncludes = Prisma.OrderGetPayload<{
    include: {
       address: true
       discountCode: true
+      /* Only the customer fields the order page renders. The full user row
+         carries credential hashes, and its addresses/payments/orders
+         relations are unbounded — none of that belongs in a page payload
+         handed to a client component. */
       user: {
-         omit: UserSensitiveOmit
-         include: {
-            addresses: true
-            payments: true
-            orders: true
+         select: {
+            id: true
+            name: true
+            username: true
+            phone: true
+            email: true
          }
       }
       payments: {
          include: {
             provider: {
-               omit: {
-                  credentialsEncrypted: true
+               select: {
+                  id: true
+                  title: true
                }
             }
          }

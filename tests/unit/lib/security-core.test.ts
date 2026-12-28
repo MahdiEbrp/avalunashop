@@ -222,6 +222,36 @@ describe('cloudinary media URL allowlist & upload signing', () => {
       const defaultTs = signCloudinaryUpload({}, 1_700_000_500)
       expect(defaultTs.timestamp).toBe(1_700_000_500)
    })
+
+   it('never signs an overwrite of an existing asset on the general path', () => {
+      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', 'shop-cloud')
+      vi.stubEnv('CLOUDINARY_API_KEY', 'key-123')
+      vi.stubEnv('CLOUDINARY_API_SECRET', 'secret-xyz')
+
+      /* public_id/overwrite/invalidate from the caller are dropped, so the
+         signature is identical to a plain upload signature. */
+      const clean = signCloudinaryUpload({ timestamp: 1_700_000_000 })
+      const hostile = signCloudinaryUpload({
+         timestamp: 1_700_000_000,
+         public_id: 'avalunashop/existing-banner',
+         overwrite: 'true',
+         invalidate: 'true',
+      })
+      expect(hostile.signature).toBe(clean.signature)
+
+      /* Only the scoped replacement flow may sign those keys. */
+      const scoped = signCloudinaryUpload(
+         {
+            timestamp: 1_700_000_000,
+            public_id: 'campaign',
+            overwrite: 'true',
+            invalidate: 'true',
+         },
+         undefined,
+         { scopedOverwrite: true }
+      )
+      expect(scoped.signature).not.toBe(clean.signature)
+   })
 })
 
 describe('mail & sms first-party transports', () => {
