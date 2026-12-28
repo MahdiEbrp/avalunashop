@@ -71,4 +71,11 @@ describe('exported Persian text and dates', () => {
          '1405/09/13'
       )
    })
+
+   it('uses the Tehran day, not the UTC day, near midnight', () => {
+      /* 20:45Z is 00:15 the next day in Tehran. */
+      expect(formatJalaliDate(new Date('2026-12-03T20:45:00Z'))).toBe(
+         '1405/09/13'
+      )
+   })
 })

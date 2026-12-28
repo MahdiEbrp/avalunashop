@@ -8,6 +8,7 @@ import {
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import { TEHRAN_TIME_ZONE } from '@/lib/tehran-time'
 import hardcodeMessages from '@/message/fa.json'
 import { MessageCircleIcon } from 'lucide-react'
 import { createTranslator as createRuntimeTranslator } from 'next-intl'
@@ -112,6 +113,7 @@ export default async function ContactInquiriesPage({
                                     {
                                        dateStyle: MEDIUM,
                                        timeStyle: SHORT,
+                                       timeZone: TEHRAN_TIME_ZONE,
                                     }
                                  ).format(inquiry.createdAt)}
                               </p>

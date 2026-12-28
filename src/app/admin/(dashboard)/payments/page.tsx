@@ -16,6 +16,7 @@ import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
+import { tehranWallDate } from '@/lib/tehran-time'
 import { format } from 'date-fns-jalali'
 import {
    CheckCircle2Icon,
@@ -105,7 +106,10 @@ export default async function PaymentsPage({
    /* Unit doubles default aggregate() to null — treat it as "nothing yet". */
    const successfulAmount = successfulAggregate?._sum?.payable ?? 0
    const formattedPayments: PaymentColumn[] = payments.map((payment) => {
-      const formattedDate = format(payment.createdAt, DATE_P_FORMAT)
+      const formattedDate = format(
+         tehranWallDate(payment.createdAt),
+         DATE_P_FORMAT
+      )
 
       return {
          id: payment.id,

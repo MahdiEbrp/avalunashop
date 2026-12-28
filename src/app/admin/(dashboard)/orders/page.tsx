@@ -16,6 +16,7 @@ import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
+import { tehranWallDate } from '@/lib/tehran-time'
 import { format } from 'date-fns-jalali'
 import {
    CheckCircle2Icon,
@@ -147,7 +148,10 @@ export default async function OrdersPage({
          (order) => (order.refund?.amount ?? 0) >= order.payable
       ).length
    const formattedOrders: OrderColumn[] = orders.map((order) => {
-      const formattedDate = format(order.createdAt, DATE_P_FORMAT)
+      const formattedDate = format(
+         tehranWallDate(order.createdAt),
+         DATE_P_FORMAT
+      )
       return {
          id: order.id,
          number: t('orderNumberItem', { number: nf.format(order.number) }),

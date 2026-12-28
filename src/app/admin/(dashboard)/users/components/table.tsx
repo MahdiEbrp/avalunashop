@@ -1,5 +1,4 @@
 'use client'
-
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
@@ -10,6 +9,7 @@ import {
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import { TEHRAN_TIME_ZONE } from '@/lib/tehran-time'
 import hardcodeMessages from '@/message/fa.json'
 import { SearchXIcon, UsersIcon } from 'lucide-react'
 import {
@@ -64,6 +64,7 @@ const dateFormatter = new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE, {
    year: NUMERIC,
    month: VALUE_2_DIGIT,
    day: VALUE_2_DIGIT,
+   timeZone: TEHRAN_TIME_ZONE,
 })
 
 function StatusCell({ item }: Readonly<{ item: UserColumn }>) {

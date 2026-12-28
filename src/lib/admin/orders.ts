@@ -1,5 +1,6 @@
 import type { Prisma } from '@/generated/prisma/client'
 import { toLatinDigits } from '@/lib/digits'
+import { parseTehranIsoDay } from '@/lib/tehran-time'
 
 const PERCENT_SCALE = 100
 const TRUE = 'true' as const
@@ -64,8 +65,6 @@ export interface OrdersQuery {
    page: number
 }
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
-
 function trim(value: string | undefined): string | undefined {
    const trimmed = value?.trim()
 
@@ -88,19 +87,16 @@ function orderNumber(value: string | undefined): number | undefined {
    return Number.isSafeInteger(parsed) ? parsed : undefined
 }
 
-/* Iran is fixed at UTC+03:30 (no DST since 2022), so calendar-day bounds the
-   admin picks in Tehran map 1:1 onto UTC instants. */
-const TEHRAN_START = 'T00:00:00.000+03:30'
-const TEHRAN_END = 'T23:59:59.999+03:30'
-
+/* Calendar-day bounds are Tehran days; the shared parser rejects rollover
+   dates (2026-02-31) and accepts Persian/Arabic digits. */
 function isoDate(
    value: string | undefined,
    endOfDay: boolean
 ): Date | undefined {
-   if (!value || !ISO_DATE.test(value)) return undefined
-   const parsed = new Date(`${value}${endOfDay ? TEHRAN_END : TEHRAN_START}`)
+   const day = parseTehranIsoDay(value)
+   if (!day) return undefined
 
-   return Number.isNaN(parsed.getTime()) ? undefined : parsed
+   return endOfDay ? new Date(day.endExclusive.getTime() - 1) : day.start
 }
 
 function paidFlag(value: string | undefined): boolean | undefined {
@@ -158,7 +154,6 @@ export function getOrderBy(
 }
 
 function buildPayableFilter(query: OrdersQuery):
-   // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- generated Prisma client is unavailable without the schema engine in this environment
    Prisma.FloatFilter | undefined {
    const hasMin = query.minPayable !== undefined
    const hasMax = query.maxPayable !== undefined

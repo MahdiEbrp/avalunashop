@@ -12,6 +12,7 @@ import {
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import { TEHRAN_TIME_ZONE } from '@/lib/tehran-time'
 import hardcodeMessages from '@/message/fa.json'
 import { BookOpenIcon, SearchXIcon } from 'lucide-react'
 import { createTranslator as createRuntimeTranslator } from 'next-intl'
@@ -159,7 +160,10 @@ export default async function BlogsAdminPage({
                                  </td>
                                  <td className="p-3 whitespace-nowrap tabular-nums">
                                     {new Intl.DateTimeFormat(
-                                       PERSIAN_FORMAT_LOCALE
+                                       PERSIAN_FORMAT_LOCALE,
+                                       {
+                                          timeZone: TEHRAN_TIME_ZONE,
+                                       }
                                     ).format(post.createdAt)}
                                  </td>
                                  <td className="p-3">
@@ -209,7 +213,10 @@ export default async function BlogsAdminPage({
                               </span>
                               <time dateTime={post.createdAt.toISOString()}>
                                  {new Intl.DateTimeFormat(
-                                    PERSIAN_FORMAT_LOCALE
+                                    PERSIAN_FORMAT_LOCALE,
+                                    {
+                                       timeZone: TEHRAN_TIME_ZONE,
+                                    }
                                  ).format(post.createdAt)}
                               </time>
                            </div>

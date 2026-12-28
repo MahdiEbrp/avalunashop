@@ -1,4 +1,5 @@
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import { TEHRAN_TIME_ZONE } from '@/lib/tehran-time'
 import hardcodeMessages from '@/message/fa.json'
 import { createTranslator as createRuntimeTranslator } from 'next-intl'
 
@@ -7,7 +8,6 @@ const VALUE_ = '"' as const
 const VALUE__2 = '""' as const
 const CSV_COLUMN_COUNT_MISMATCH_2 = 'CSV_COLUMN_COUNT_MISMATCH' as const
 const FA_IR_U_CA_PERSIAN_NU_LATN = 'fa-IR-u-ca-persian-nu-latn' as const
-const STRING_TIME_ZONE_UTC = 'UTC' as const
 const NUMERIC = 'numeric' as const
 const VALUE_2_DIGIT = '2-digit' as const
 const YEAR = 'year' as const
@@ -95,7 +95,7 @@ export function buildCsv({
 }
 
 const jalali = new Intl.DateTimeFormat(FA_IR_U_CA_PERSIAN_NU_LATN, {
-   timeZone: STRING_TIME_ZONE_UTC,
+   timeZone: TEHRAN_TIME_ZONE,
    year: NUMERIC,
    month: VALUE_2_DIGIT,
    day: VALUE_2_DIGIT,

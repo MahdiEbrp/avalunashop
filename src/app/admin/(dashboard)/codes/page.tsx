@@ -18,6 +18,7 @@ import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
+import { tehranWallDate } from '@/lib/tehran-time'
 import { format } from 'date-fns-jalali'
 import {
    BadgePercentIcon,
@@ -115,8 +116,8 @@ export default async function DiscountCodesPage({
       minOrderAmount: code.minOrderAmount,
       maxUsesPerUser: code.maxUsesPerUser,
       validity: t('dateRange', {
-         start: format(code.startDate, DATE_P_FORMAT),
-         end: format(code.endDate, DATE_P_FORMAT),
+         start: format(tehranWallDate(code.startDate), DATE_P_FORMAT),
+         end: format(tehranWallDate(code.endDate), DATE_P_FORMAT),
       }),
       orders: code._count.order,
       status: getCodeStatus(code, now),

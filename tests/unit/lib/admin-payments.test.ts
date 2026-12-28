@@ -38,19 +38,26 @@ describe('parsePaymentsQuery', () => {
    it('rejects malformed payment numbers', () => {
       expect(parsePaymentsQuery({ number: '۱۲a3' }).number).toBeUndefined()
       expect(parsePaymentsQuery({ number: '-5' }).number).toBeUndefined()
-      expect(parsePaymentsQuery({ number: '99999999999999999999' }).number).toBeUndefined()
+      expect(
+         parsePaymentsQuery({ number: '99999999999999999999' }).number
+      ).toBeUndefined()
    })
 
    it('accepts only known status values', () => {
       expect(parsePaymentsQuery({ status: 'Paid' }).status).toBe('Paid')
-      expect(parsePaymentsQuery({ status: 'Processing' }).status).toBe('Processing')
+      expect(parsePaymentsQuery({ status: 'Processing' }).status).toBe(
+         'Processing'
+      )
       expect(parsePaymentsQuery({ status: 'Failed' }).status).toBe('Failed')
       expect(parsePaymentsQuery({ status: 'Denied' }).status).toBe('Denied')
       expect(parsePaymentsQuery({ status: 'banana' }).status).toBeUndefined()
    })
 
    it('parses finite decimal amounts with Persian digits', () => {
-      const query = parsePaymentsQuery({ minAmount: '۱۰۰۰', maxAmount: '2500.5' })
+      const query = parsePaymentsQuery({
+         minAmount: '۱۰۰۰',
+         maxAmount: '2500.5',
+      })
 
       expect(query.minAmount).toBe(1000)
       expect(query.maxAmount).toBe(2500.5)
@@ -69,6 +76,18 @@ describe('parsePaymentsQuery', () => {
 
       expect(query.from).toBeUndefined()
       expect(query.to).toBeUndefined()
+      const rollover = parsePaymentsQuery({
+         from: '2026-02-31',
+         to: '2026-02-31',
+      })
+      expect(rollover.from).toBeUndefined()
+      expect(rollover.to).toBeUndefined()
+      expect(hasActivePaymentFilters(rollover)).toBe(false)
+   })
+
+   it('accepts Persian-digit dates', () => {
+      const query = parsePaymentsQuery({ from: '۲۰۲۶-۱۱-۰۱' })
+      expect(query.from?.toISOString()).toBe('2026-10-31T20:30:00.000Z')
    })
 
    it('swaps a reversed date range instead of matching nothing', () => {
@@ -89,8 +108,12 @@ describe('parsePaymentsQuery', () => {
    })
 
    it('only honours known sort values', () => {
-      expect(parsePaymentsQuery({ sort: 'highest_payable' }).sort).toBe('highest_payable')
-      expect(parsePaymentsQuery({ sort: 'lowest_payable' }).sort).toBe('lowest_payable')
+      expect(parsePaymentsQuery({ sort: 'highest_payable' }).sort).toBe(
+         'highest_payable'
+      )
+      expect(parsePaymentsQuery({ sort: 'lowest_payable' }).sort).toBe(
+         'lowest_payable'
+      )
       expect(parsePaymentsQuery({ sort: 'banana' }).sort).toBe('newest')
    })
 })
@@ -134,7 +157,9 @@ describe('buildPaymentWhere', () => {
    })
 
    it('builds single-sided date ranges', () => {
-      const fromOnly = buildPaymentWhere(parsePaymentsQuery({ from: '2026-11-01' }))
+      const fromOnly = buildPaymentWhere(
+         parsePaymentsQuery({ from: '2026-11-01' })
+      )
       const toOnly = buildPaymentWhere(parsePaymentsQuery({ to: '2026-11-30' }))
 
       const fromCreatedAt = fromOnly.createdAt as { gte?: Date; lte?: Date }
@@ -160,20 +185,32 @@ describe('hasActivePaymentFilters', () => {
    it('is false with no params and true with any filter', () => {
       expect(hasActivePaymentFilters(parsePaymentsQuery({}))).toBe(false)
       expect(hasActivePaymentFilters(parsePaymentsQuery({ q: 'x' }))).toBe(true)
-      expect(hasActivePaymentFilters(parsePaymentsQuery({ number: '1' }))).toBe(true)
-      expect(hasActivePaymentFilters(parsePaymentsQuery({ status: 'Paid' }))).toBe(true)
-      expect(hasActivePaymentFilters(parsePaymentsQuery({ minAmount: '1' }))).toBe(true)
-      expect(hasActivePaymentFilters(parsePaymentsQuery({ maxAmount: '1' }))).toBe(true)
-      expect(hasActivePaymentFilters(parsePaymentsQuery({ from: '2026-11-01' }))).toBe(true)
-      expect(hasActivePaymentFilters(parsePaymentsQuery({ to: '2026-11-01' }))).toBe(true)
+      expect(hasActivePaymentFilters(parsePaymentsQuery({ number: '1' }))).toBe(
+         true
+      )
+      expect(
+         hasActivePaymentFilters(parsePaymentsQuery({ status: 'Paid' }))
+      ).toBe(true)
+      expect(
+         hasActivePaymentFilters(parsePaymentsQuery({ minAmount: '1' }))
+      ).toBe(true)
+      expect(
+         hasActivePaymentFilters(parsePaymentsQuery({ maxAmount: '1' }))
+      ).toBe(true)
+      expect(
+         hasActivePaymentFilters(parsePaymentsQuery({ from: '2026-11-01' }))
+      ).toBe(true)
+      expect(
+         hasActivePaymentFilters(parsePaymentsQuery({ to: '2026-11-01' }))
+      ).toBe(true)
    })
 })
 
 describe('buildPaymentsPageUrl', () => {
    it('carries the params plus the requested page', () => {
-      expect(
-         buildPaymentsPageUrl({ q: 'علی', status: 'Paid' }, 3)
-      ).toBe('/admin/payments?q=%D8%B9%D9%84%DB%8C&status=Paid&page=3')
+      expect(buildPaymentsPageUrl({ q: 'علی', status: 'Paid' }, 3)).toBe(
+         '/admin/payments?q=%D8%B9%D9%84%DB%8C&status=Paid&page=3'
+      )
    })
 
    it('skips empty values', () => {

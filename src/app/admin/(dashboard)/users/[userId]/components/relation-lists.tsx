@@ -1,10 +1,10 @@
 'use client'
-
 import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import { TEHRAN_TIME_ZONE } from '@/lib/tehran-time'
 import hardcodeMessages from '@/message/fa.json'
 import {
    createTranslator as createRuntimeTranslator,
@@ -70,6 +70,7 @@ const date = new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE, {
    year: NUMERIC,
    month: VALUE_2_DIGIT,
    day: VALUE_2_DIGIT,
+   timeZone: TEHRAN_TIME_ZONE,
 })
 
 const asDate = (value: Date | string) =>

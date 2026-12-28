@@ -9,6 +9,7 @@ import { hasPermission } from '@/lib/permissions'
 import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { readCapturedSms, resolveSmsProvider } from '@/lib/sms'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import { tehranWallDate } from '@/lib/tehran-time'
 import messages from '@/message/fa.json'
 import { format } from 'date-fns-jalali'
 import { faIR } from 'date-fns-jalali/locale'
@@ -255,9 +256,13 @@ export default async function AdminNotificationsPage({
                            dateTime={message.createdAt.toISOString()}
                         >
                            {toFaDigits(
-                              format(message.createdAt, HH_MM_D_MMMM, {
-                                 locale: faIR,
-                              })
+                              format(
+                                 tehranWallDate(message.createdAt),
+                                 HH_MM_D_MMMM,
+                                 {
+                                    locale: faIR,
+                                 }
+                              )
                            )}
                         </time>
                      </div>

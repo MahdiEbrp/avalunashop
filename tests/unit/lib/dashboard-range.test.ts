@@ -10,8 +10,8 @@ import {
 } from '@/lib/dashboard-range'
 import { differenceInCalendarDays } from 'date-fns-jalali'
 
-/* All range math is pinned to a fixed "now": 2026-12-02 (local midnight-ish). */
-const NOW = new Date(2026, 11, 2, 15, 30, 0)
+/* All range math is pinned to a fixed "now": 2026-12-02 15:30 Tehran. */
+const NOW = new Date('2026-12-02T12:00:00Z')
 
 describe('toFaDigits', () => {
    it('maps ASCII digits to Persian digits and leaves other characters alone', () => {
@@ -21,8 +21,9 @@ describe('toFaDigits', () => {
 })
 
 describe('toIsoDate', () => {
-   it('emits zero-padded local yyyy-MM-dd', () => {
-      expect(toIsoDate(new Date(2026, 0, 5))).toBe('2026-01-05')
+   it('emits the Tehran yyyy-MM-dd, not the server-local one', () => {
+      /* 21:00Z is already 00:30 the next day in Tehran. */
+      expect(toIsoDate(new Date('2026-01-04T21:00:00Z'))).toBe('2026-01-05')
    })
 })
 
@@ -60,7 +61,9 @@ describe('resolveDashboardRange', () => {
       expect(range.bucketKind).toBe('day')
       expect(range.buckets).toHaveLength(30)
       expect(differenceInCalendarDays(range.to, range.from)).toBe(30)
-      expect(differenceInCalendarDays(range.previousTo, range.previousFrom)).toBe(30)
+      expect(
+         differenceInCalendarDays(range.previousTo, range.previousFrom)
+      ).toBe(30)
    })
 
    it('falls back to 30d for an unknown range key', () => {
@@ -72,7 +75,7 @@ describe('resolveDashboardRange', () => {
       expect(range.key).toBe('today')
       expect(range.bucketKind).toBe('hour')
       expect(range.buckets).toHaveLength(24)
-      expect(range.from.getDate()).toBe(NOW.getDate())
+      expect(toIsoDate(range.from)).toBe('2026-12-02')
       expect(range.buckets[0].label).toBe('۰۰:۰۰')
       expect(differenceInCalendarDays(range.to, range.from)).toBe(1)
    })
@@ -102,9 +105,7 @@ describe('resolveDashboardRange', () => {
    })
 
    it('falls back to 30d when the custom window is incomplete', () => {
-      expect(
-         resolveDashboardRange({ range: 'custom' }, NOW).key
-      ).toBe('30d')
+      expect(resolveDashboardRange({ range: 'custom' }, NOW).key).toBe('30d')
       expect(
          resolveDashboardRange({ range: 'custom', from: '2026-11-01' }, NOW).key
       ).toBe('30d')
@@ -122,7 +123,46 @@ describe('resolveDashboardRange', () => {
       ).toBe('30d')
    })
 
-   it('falls back to 30d when from is not before to', () => {
+   it('accepts a single-day custom window as that Tehran day', () => {
+      const range = resolveDashboardRange(
+         { range: 'custom', from: '2026-11-14', to: '2026-11-14' },
+         NOW
+      )
+      expect(range.key).toBe('custom')
+      expect(range.buckets).toHaveLength(1)
+      expect(range.from.toISOString()).toBe('2026-11-13T20:30:00.000Z')
+      expect(range.to.toISOString()).toBe('2026-11-14T20:30:00.000Z')
+   })
+
+   it('starts today at Tehran midnight even on a UTC server', () => {
+      /* 21:00Z on 1 Dec is 00:30 Tehran on 2 Dec: "today" is 2 Dec. */
+      const range = resolveDashboardRange(
+         { range: 'today' },
+         new Date('2026-12-01T21:00:00Z')
+      )
+      expect(range.from.toISOString()).toBe('2026-12-01T20:30:00.000Z')
+      expect(bucketIndexFor(range, new Date('2026-12-01T21:00:00Z'))).toBe(0)
+   })
+
+   it('clips the previous window to the elapsed portion for KPI deltas', () => {
+      /* NOW is 15:30 Tehran; yesterday-so-far ends at 15:30 yesterday. */
+      const range = resolveDashboardRange({ range: 'today' }, NOW)
+      expect(range.previousFrom.toISOString()).toBe('2026-11-30T20:30:00.000Z')
+      expect(range.previousComparableTo.toISOString()).toBe(
+         '2026-12-01T12:00:00.000Z'
+      )
+      expect(range.previousTo).toEqual(range.from)
+   })
+
+   it('does not clip a fully elapsed custom window', () => {
+      const range = resolveDashboardRange(
+         { range: 'custom', from: '2026-11-01', to: '2026-11-07' },
+         NOW
+      )
+      expect(range.previousComparableTo).toEqual(range.previousTo)
+   })
+
+   it('falls back to 30d when from is after to', () => {
       expect(
          resolveDashboardRange(
             { range: 'custom', from: '2026-11-14', to: '2026-11-01' },
@@ -173,22 +213,22 @@ describe('bucketIndexFor', () => {
 
    it('indexes the previous window from its own base', () => {
       const range = resolveDashboardRange({ range: '7d' }, NOW)
-      expect(bucketIndexFor(range, range.previousFrom, range.previousFrom)).toBe(
-         0
-      )
+      expect(
+         bucketIndexFor(range, range.previousFrom, range.previousFrom)
+      ).toBe(0)
    })
 })
 
 describe('shortJalaliLabel', () => {
    it('formats day and month in Jalali with Persian digits', () => {
-      expect(shortJalaliLabel(new Date(2026, 10, 1))).toBe('۱۰ آبان')
+      expect(shortJalaliLabel(new Date('2026-11-01T08:30:00Z'))).toBe('۱۰ آبان')
    })
 })
 
 describe('greetingDateLabel', () => {
    it('formats the fixed day in Persian digits and calendar', () => {
       vi.useFakeTimers()
-      vi.setSystemTime(new Date(2026, 11, 2, 10, 0, 0))
+      vi.setSystemTime(new Date('2026-12-02T06:30:00Z'))
       expect(greetingDateLabel()).toBe('چهارشنبه ۱۱ آذر')
       vi.useRealTimers()
    })

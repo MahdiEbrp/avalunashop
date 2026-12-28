@@ -1,11 +1,11 @@
 'use client'
-
 import { AdminWizard } from '@/components/admin/shared/admin-wizard'
 import { JalaliDateRangeField } from '@/components/admin/shared/jalali-date-range-field'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Input } from '@/components/admin/ui/input'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
+import { TEHRAN_TIME_ZONE } from '@/lib/tehran-time'
 import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
@@ -76,6 +76,7 @@ const wizardT = createTranslator({
 const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 const df = new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE, {
    dateStyle: 'medium',
+   timeZone: TEHRAN_TIME_ZONE,
 })
 
 const TEHRAN_START = 'T00:00:00.000+03:30'
