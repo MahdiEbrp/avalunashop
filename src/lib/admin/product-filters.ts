@@ -1,5 +1,6 @@
 import { LOW_STOCK_THRESHOLD } from '@/app/admin/(dashboard)/products/components/constants'
 import type { Prisma } from '@/generated/prisma/client'
+import { parsePageParam } from '@/lib/admin/list-query'
 import { collectSubtreeIds } from '@/lib/category-tree'
 
 const INSENSITIVE = 'insensitive' as const
@@ -107,8 +108,7 @@ export function buildProductWhere(
 
 /** A page number from the URL: anything unparseable falls back to page 1. */
 export function parseProductPage(raw: string | undefined): number {
-   const parsed = Number.parseInt(raw ?? '', 10)
-   return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1
+   return parsePageParam(raw)
 }
 
 export const PRODUCT_PAGE_SIZES = [LIMIT_25, LIMIT_50, PERCENT_SCALE] as const
@@ -152,14 +152,18 @@ export type ProductSortKey = keyof typeof PRODUCT_SORT_KEYS
 export type SortDirection = 'asc' | 'desc'
 
 /** The newest-first order the list has always used, and still falls back to. */
-export const DEFAULT_PRODUCT_ORDER: Prisma.ProductOrderByWithRelationInput = {
-   createdAt: 'desc',
-}
+export const DEFAULT_PRODUCT_ORDER: Prisma.ProductOrderByWithRelationInput[] = [
+   { createdAt: 'desc' },
+   { id: 'asc' },
+]
 
 export function isProductSortKey(
    value: string | undefined
 ): value is ProductSortKey {
-   return value !== undefined && value in PRODUCT_SORT_KEYS
+   /* `in` walks the prototype chain, so `?sort=toString` (and
+      `constructor`, `__proto__`) passed the whitelist and an undefined field
+      reached Prisma's orderBy — a 500 from a hand-edited URL. Own keys only. */
+   return value !== undefined && Object.hasOwn(PRODUCT_SORT_KEYS, value)
 }
 
 /**
@@ -184,15 +188,18 @@ export function parseProductSort(
 /** The Prisma `orderBy` for a remembered sort, or the default newest-first. */
 export function buildProductOrderBy(
    params: ProductSearchParams
-): Prisma.ProductOrderByWithRelationInput {
+): Prisma.ProductOrderByWithRelationInput[] {
    const sort = parseProductSort(params)
    if (!sort) return DEFAULT_PRODUCT_ORDER
 
-   if (sort.key === SALES) return { orders: { _count: sort.dir } }
+   /* `id` last makes the order total: without a unique tie-breaker, rows
+      sharing a price/stock/title can repeat or vanish between pages. */
+   if (sort.key === SALES)
+      return [{ orders: { _count: sort.dir } }, { id: 'asc' }]
 
    /* A computed key is already assignable to Prisma's order-by shape; the
       assertion that used to be here was a no-op the linter was right to flag. */
-   return { [PRODUCT_SORT_KEYS[sort.key].field]: sort.dir }
+   return [{ [PRODUCT_SORT_KEYS[sort.key].field]: sort.dir }, { id: 'asc' }]
 }
 
 function flipDirection(dir: SortDirection): SortDirection {

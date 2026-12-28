@@ -40,7 +40,9 @@ describe('parseCodesQuery', () => {
 
    it('only honours known sort values', () => {
       expect(parseCodesQuery({ sort: 'newest' }).sort).toBe('newest')
-      expect(parseCodesQuery({ sort: 'percent_desc' }).sort).toBe('percent_desc')
+      expect(parseCodesQuery({ sort: 'percent_desc' }).sort).toBe(
+         'percent_desc'
+      )
       expect(parseCodesQuery({ sort: 'percent_asc' }).sort).toBe('percent_asc')
       expect(parseCodesQuery({ sort: 'banana' }).sort).toBe('newest')
    })
@@ -136,26 +138,31 @@ describe('buildCodeWhere', () => {
 
 describe('getCodeOrderBy', () => {
    it('orders newest first by default', () => {
-      expect(getCodeOrderBy('newest')).toEqual([{ createdAt: 'desc' }])
+      expect(getCodeOrderBy('newest')).toEqual([
+         { createdAt: 'desc' },
+         { id: 'asc' },
+      ])
    })
 
    it('orders by percent with a recency tiebreak', () => {
       expect(getCodeOrderBy('percent_desc')).toEqual([
          { percent: 'desc' },
          { createdAt: 'desc' },
+         { id: 'asc' },
       ])
       expect(getCodeOrderBy('percent_asc')).toEqual([
          { percent: 'asc' },
          { createdAt: 'desc' },
+         { id: 'asc' },
       ])
    })
 })
 
 describe('buildCodesPageUrl', () => {
    it('carries the params plus the requested page', () => {
-      expect(
-         buildCodesPageUrl({ q: 'WINTER', status: 'active' }, 2)
-      ).toBe('/admin/codes?q=WINTER&status=active&page=2')
+      expect(buildCodesPageUrl({ q: 'WINTER', status: 'active' }, 2)).toBe(
+         '/admin/codes?q=WINTER&status=active&page=2'
+      )
    })
 
    it('skips empty values', () => {

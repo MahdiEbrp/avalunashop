@@ -18,6 +18,7 @@ import {
    ticketsPageHrefTemplate,
    ticketsPageUrl,
    ticketsSizeHrefTemplate,
+   ticketsTabHref,
    unreadWhere,
 } from '@/lib/tickets'
 
@@ -90,11 +91,17 @@ describe('parseTicketQuery', () => {
       status: undefined,
       priority: undefined,
       page: 1,
+      pageSize: 20,
    }
 
    it('drops everything it cannot trust', () => {
       expect(
-         parseTicketQuery({ q: '', status: 'NOPE', priority: 'HIGHEST', page: '-3' })
+         parseTicketQuery({
+            q: '',
+            status: 'NOPE',
+            priority: 'HIGHEST',
+            page: '-3',
+         })
       ).toEqual({ ...empty, page: 1 })
    })
 
@@ -106,6 +113,7 @@ describe('parseTicketQuery', () => {
          status: 'PENDING',
          priority: 'URGENT',
          page: 3,
+         pageSize: 20,
       })
    })
 
@@ -140,6 +148,7 @@ describe('buildTicketWhere', () => {
          status: 'OPEN',
          priority: 'HIGH',
          page: 1,
+         pageSize: 20,
       })
 
       expect(where.status).toBe('OPEN')
@@ -152,12 +161,17 @@ describe('buildTicketWhere', () => {
          status: undefined,
          priority: undefined,
          page: 1,
+         pageSize: 20,
       })
 
       expect(where.OR).toEqual([
          { subject: { contains: '42', mode: 'insensitive' } },
          { number: 42 },
-         { messages: { some: { body: { contains: '42', mode: 'insensitive' } } } },
+         {
+            messages: {
+               some: { body: { contains: '42', mode: 'insensitive' } },
+            },
+         },
       ])
    })
 
@@ -167,11 +181,16 @@ describe('buildTicketWhere', () => {
          status: undefined,
          priority: undefined,
          page: 1,
+         pageSize: 20,
       })
 
       expect(where.OR).toEqual([
          { subject: { contains: 'ارسال', mode: 'insensitive' } },
-         { messages: { some: { body: { contains: 'ارسال', mode: 'insensitive' } } } },
+         {
+            messages: {
+               some: { body: { contains: 'ارسال', mode: 'insensitive' } },
+            },
+         },
       ])
    })
 })
@@ -182,11 +201,15 @@ describe('ordering', () => {
          { status: 'asc' },
          { priority: 'desc' },
          { lastMessageAt: 'desc' },
+         { id: 'asc' },
       ])
    })
 
    it('puts the newest reply first for the customer', () => {
-      expect(CUSTOMER_TICKET_ORDER).toEqual([{ lastMessageAt: 'desc' }])
+      expect(CUSTOMER_TICKET_ORDER).toEqual([
+         { lastMessageAt: 'desc' },
+         { id: 'asc' },
+      ])
    })
 })
 
@@ -240,7 +263,7 @@ describe('pagination URLs', () => {
          priority: '',
          page: '4',
          per: '50',
-      } as never)
+      })
 
       expect(template).toBe('/profile/tickets?per=%7Bsize%7D')
    })
@@ -270,5 +293,39 @@ describe('normalizing text', () => {
    it('trims the subject and caps it at the column size', () => {
       expect(normalizeSubject('  تأخیر  ')).toBe('تأخیر')
       expect(normalizeSubject('x'.repeat(300))).toHaveLength(160)
+   })
+})
+
+describe('ticket page size, tab links and numeric search', () => {
+   it('honours the per-page picker sizes and defaults otherwise', () => {
+      expect(parseTicketQuery({ per: '25' }).pageSize).toBe(25)
+      expect(parseTicketQuery({ per: '50' }).pageSize).toBe(50)
+      expect(parseTicketQuery({ per: '100' }).pageSize).toBe(100)
+      expect(parseTicketQuery({ per: '7' }).pageSize).toBe(20)
+      expect(parseTicketQuery({}).pageSize).toBe(20)
+   })
+
+   it('keeps search, priority and page size across status tabs', () => {
+      const href = ticketsTabHref(
+         { q: 'ارسال', priority: 'HIGH', per: '50', page: '3' },
+         'OPEN'
+      )
+      const url = new URL(href, 'http://localhost')
+
+      expect(url.searchParams.get('q')).toBe('ارسال')
+      expect(url.searchParams.get('priority')).toBe('HIGH')
+      expect(url.searchParams.get('per')).toBe('50')
+      expect(url.searchParams.get('status')).toBe('OPEN')
+      expect(url.searchParams.get('page')).toBeNull()
+      expect(ticketsTabHref({})).toBe('/admin/tickets')
+   })
+
+   it('does not turn a text search into a ticket number', () => {
+      const where = buildTicketWhere(parseTicketQuery({ q: '1e3' }))
+
+      expect(where.OR).not.toContainEqual({ number: 1000 })
+      const persian = buildTicketWhere(parseTicketQuery({ q: '۴۲' }))
+
+      expect(persian.OR).toContainEqual({ number: 42 })
    })
 })

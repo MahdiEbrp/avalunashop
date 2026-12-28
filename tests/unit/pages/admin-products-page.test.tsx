@@ -35,17 +35,12 @@ const renderPage = (searchParams: Record<string, string> = {}) =>
    ProductsPage({ searchParams: Promise.resolve(searchParams) })
 
 const filteredWhere = () => {
-   /* The page issues five count calls; the "filtered" one is the last of
-      them (after the bare total and the fixed availability/stock/discount
-      tallies). */
+   /* The filtered count is issued first — it decides the clamped page —
+      before the bare total and the fixed tallies. */
    const calls = prismaMock.product.count.mock.calls
+   const where = calls[0]?.[0]?.where as Record<string, unknown> | undefined
 
-   for (let index = calls.length - 1; index >= 0; index -= 1) {
-      const where = calls[index][0]?.where as
-         Record<string, unknown> | undefined
-
-      if (where !== undefined) return where
-   }
+   return where ?? {}
 }
 
 beforeEach(() => {

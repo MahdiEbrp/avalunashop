@@ -61,23 +61,34 @@ interface OrderEntry {
    sortOrder: number
 }
 
-function StatusCell({ isActive }: Readonly<{ isActive: boolean }>) {
+function StatusCell({ banner }: Readonly<{ banner: BannerWithIncludes }>) {
    const t = useTranslations(MESSAGE_NAMESPACE.adminBanners)
+   /* Switched on is not the same as showing: a scheduled or ended banner is
+      `isActive` yet invisible on the storefront, and labelling it «فعال»
+      sent operators hunting for a banner no customer could see. */
+   const state = bannerScheduleState(banner)
+   const live = state === 'live'
+   const label = {
+      live: t('statusActive'),
+      scheduled: t('scheduleScheduled'),
+      ended: t('scheduleEnded'),
+      inactive: t('statusInactive'),
+   }[state]
    return (
       <span
          className={cn(
             'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-2xs font-semibold whitespace-nowrap',
-            isActive
+            live
                ? 'bg-success/10 text-success'
                : 'bg-muted text-muted-foreground'
          )}
       >
-         {isActive ? (
+         {live ? (
             <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
          ) : (
             <XIcon className="h-3.5 w-3.5" aria-hidden="true" />
          )}
-         <span>{isActive ? t('statusActive') : t('statusInactive')}</span>
+         <span>{label}</span>
       </span>
    )
 }
@@ -358,7 +369,7 @@ export function BannersTable({
                               </div>
                            </td>
                            <td className="px-3 py-2">
-                              <StatusCell isActive={banner.isActive} />
+                              <StatusCell banner={banner} />
                            </td>
                            <td className="px-3 py-2">
                               <PlacementCell banner={banner} />
@@ -479,7 +490,7 @@ export function BannersTable({
                      </div>
                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2">
                         <div className="flex flex-wrap items-center gap-2">
-                           <StatusCell isActive={banner.isActive} />
+                           <StatusCell banner={banner} />
                            <span className="text-2xs tabular-nums text-muted-foreground">
                               {t('colSort')}
                               {runtimeT('textLine260')}

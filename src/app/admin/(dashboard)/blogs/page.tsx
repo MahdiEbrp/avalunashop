@@ -5,6 +5,11 @@ import { Button } from '@/components/admin/ui/button'
 import { ControlInput } from '@/components/ui/control-input'
 import { blogPublicationLabel } from '@/lib/admin/blog-schema'
 import { buildBlogWhere, parseBlogsQuery } from '@/lib/admin/blogs'
+import {
+   clampPage,
+   parsePageParam,
+   totalPagesFor,
+} from '@/lib/admin/list-query'
 import prisma from '@/lib/prisma'
 import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
@@ -44,25 +49,27 @@ export default async function BlogsAdminPage({
 }: Readonly<{ searchParams?: Promise<{ page?: string; q?: string }> }>) {
    await requireAdminPagePermission('blogs')
    const params = (await searchParams) ?? {}
-   const requestedPage = Number(params.page ?? 1)
-   const page =
-      Number.isSafeInteger(requestedPage) && requestedPage > 0
-         ? requestedPage
-         : 1
+   const requestedPage = parsePageParam(params.page)
    const query = parseBlogsQuery(params)
    const where = buildBlogWhere(query)
-   const [t, total, posts] = await Promise.all([
+   const [t, total] = await Promise.all([
       getTranslations(MESSAGE_NAMESPACE.adminBlogs),
       prisma.blog.count({ where }),
-      prisma.blog.findMany({
-         where,
-         include: { author: { select: { name: true } } },
-         orderBy: [{ updatedAt: SORT_DESCENDING }, { slug: SORT_ASCENDING }],
-         skip: (page - 1) * SKIP_PAGE_25,
-         take: 25,
-      }),
    ])
-   const pages = Math.max(1, Math.ceil(total / SKIP_PAGE_25))
+   /* Clamp after counting so `?page=999` shows the last page, not a void. */
+   const page = clampPage(requestedPage, total, SKIP_PAGE_25)
+   const posts = await prisma.blog.findMany({
+      where,
+      include: { author: { select: { name: true } } },
+      orderBy: [
+         { updatedAt: SORT_DESCENDING },
+         { slug: SORT_ASCENDING },
+         { id: SORT_ASCENDING },
+      ],
+      skip: (page - 1) * SKIP_PAGE_25,
+      take: 25,
+   })
+   const pages = totalPagesFor(total, SKIP_PAGE_25)
    const now = new Date()
    const formatAdminBlogsPageLine223 = () => {
       const formatted =

@@ -1,3 +1,4 @@
+import { clampPage, totalPagesFor } from '@/lib/admin/list-query'
 import {
    ORDERS_PAGE_SIZE,
    buildOrderWhere,
@@ -54,33 +55,32 @@ export async function GET(req: Request) {
       })
       const where = buildOrderWhere(query)
 
-      const [total, orders] = await Promise.all([
-         prisma.order.count({ where }),
-         prisma.order.findMany({
-            where,
-            select: {
-               id: true,
-               number: true,
-               payable: true,
-               isPaid: true,
-               status: true,
-               createdAt: true,
-               user: {
-                  select: { id: true, name: true, phone: true, email: true },
-               },
+      const total = await prisma.order.count({ where })
+      const page = clampPage(query.page, total, ORDERS_PAGE_SIZE)
+      const orders = await prisma.order.findMany({
+         where,
+         select: {
+            id: true,
+            number: true,
+            payable: true,
+            isPaid: true,
+            status: true,
+            createdAt: true,
+            user: {
+               select: { id: true, name: true, phone: true, email: true },
             },
-            orderBy: getOrderBy(query.sort),
-            skip: (query.page - 1) * ORDERS_PAGE_SIZE,
-            take: ORDERS_PAGE_SIZE,
-         }),
-      ])
+         },
+         orderBy: getOrderBy(query.sort),
+         skip: (page - 1) * ORDERS_PAGE_SIZE,
+         take: ORDERS_PAGE_SIZE,
+      })
 
       return NextResponse.json(
          {
             orders,
             total,
-            page: query.page,
-            totalPages: Math.max(1, Math.ceil(total / ORDERS_PAGE_SIZE)),
+            page,
+            totalPages: totalPagesFor(total, ORDERS_PAGE_SIZE),
          },
          { headers: { 'Cache-Control': PRIVATE_NO_STORE_HEADER } }
       )

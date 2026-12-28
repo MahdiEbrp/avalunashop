@@ -108,7 +108,10 @@ describe('buildProductWhere — stock filters', () => {
 describe('product sort contract', () => {
    it('falls back to newest-first when the URL asks for nothing', () => {
       expect(parseProductSort({})).toBeNull()
-      expect(buildProductOrderBy({})).toEqual({ createdAt: 'desc' })
+      expect(buildProductOrderBy({})).toEqual([
+         { createdAt: 'desc' },
+         { id: 'asc' },
+      ])
    })
 
    it('refuses a column the table does not show', () => {
@@ -116,9 +119,10 @@ describe('product sort contract', () => {
          not a passthrough. A key like `cost` would sort by a column the admin
          never displays. */
       expect(parseProductSort({ sort: 'cost' })).toBeNull()
-      expect(buildProductOrderBy({ sort: 'cost', dir: 'asc' })).toEqual({
-         createdAt: 'desc',
-      })
+      expect(buildProductOrderBy({ sort: 'cost', dir: 'asc' })).toEqual([
+         { createdAt: 'desc' },
+         { id: 'asc' },
+      ])
    })
 
    it('reads the direction, and uses the column default when it is absent', () => {
@@ -127,16 +131,21 @@ describe('product sort contract', () => {
          dir: 'asc',
       })
       /* Price defaults to «most expensive first»; stock to «fewest first». */
-      expect(buildProductOrderBy({ sort: 'priceValue' })).toEqual({
-         price: 'desc',
-      })
-      expect(buildProductOrderBy({ sort: 'stock' })).toEqual({ stock: 'asc' })
+      expect(buildProductOrderBy({ sort: 'priceValue' })).toEqual([
+         { price: 'desc' },
+         { id: 'asc' },
+      ])
+      expect(buildProductOrderBy({ sort: 'stock' })).toEqual([
+         { stock: 'asc' },
+         { id: 'asc' },
+      ])
    })
 
    it('sorts by sales through the relation, not a fake column', () => {
-      expect(buildProductOrderBy({ sort: 'sales', dir: 'desc' })).toEqual({
-         orders: { _count: 'desc' },
-      })
+      expect(buildProductOrderBy({ sort: 'sales', dir: 'desc' })).toEqual([
+         { orders: { _count: 'desc' } },
+         { id: 'asc' },
+      ])
    })
 
    it('ignores a garbage direction instead of dropping the sort', () => {
@@ -144,6 +153,20 @@ describe('product sort contract', () => {
          key: 'stock',
          dir: 'asc',
       })
+   })
+})
+
+describe('product sort whitelist hardening', () => {
+   it('refuses prototype-chain keys instead of crashing Prisma', () => {
+      /* `value in PRODUCT_SORT_KEYS` walked the prototype chain, so these
+         passed the whitelist and an undefined field reached orderBy. */
+      for (const sort of ['toString', 'constructor', '__proto__']) {
+         expect(parseProductSort({ sort })).toBeNull()
+         expect(buildProductOrderBy({ sort })).toEqual([
+            { createdAt: 'desc' },
+            { id: 'asc' },
+         ])
+      }
    })
 })
 

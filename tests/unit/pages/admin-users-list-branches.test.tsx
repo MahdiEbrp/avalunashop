@@ -93,9 +93,27 @@ describe('the page controls', () => {
       expect(screen.getByRole('link', { name: 'بعدی' })).toBeInTheDocument()
    })
 
+   it('clamps a page past the end onto the last page', async () => {
+      prismaMock.user.findMany.mockResolvedValue([row])
+      prismaMock.user.count.mockResolvedValue(13)
+
+      await renderPage({ page: '999' })
+
+      expect(screen.getByText('صفحه ۲ از ۲')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'قبلی' })).toBeInTheDocument()
+      expect(
+         screen.queryByRole('link', { name: 'بعدی' })
+      ).not.toBeInTheDocument()
+      /* The query itself used the clamped page, not skip=11976. */
+      expect(prismaMock.user.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({ skip: 12, take: 12 })
+      )
+   })
+
    it('offers no «next» on the last page', async () => {
       prismaMock.user.findMany.mockResolvedValue([row])
-      prismaMock.user.count.mockResolvedValue(2)
+      /* 13 rows at 12 per page: page 2 exists and is the last. */
+      prismaMock.user.count.mockResolvedValue(13)
 
       await renderPage({ page: '2' })
 

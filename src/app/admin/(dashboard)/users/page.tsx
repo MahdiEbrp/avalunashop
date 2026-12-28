@@ -3,6 +3,7 @@ import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { userStatusTone } from '@/components/admin/ui/status-badge'
 import { rolesOf } from '@/lib/admin-scope'
+import { clampPage, totalPagesFor } from '@/lib/admin/list-query'
 import { rowActionsFor } from '@/lib/admin/user-detail'
 import {
    USERS_PAGE_SIZE,
@@ -72,32 +73,27 @@ export default async function UsersPage({
       (owner/admin/seller) — except themselves. The same scope folds into
       the stat cards and segment tabs below, not just the list rows. */
    const where = scopedUsersWhere(baseWhere, actor)
-   const listArgs = { ...usersListArgs(query), where }
-   const [
-      t,
-      commonT,
-      requestHeaders,
-      totalUsers,
-      totalAdmins,
-      banned,
-      total,
-      rows,
-   ] = await Promise.all([
-      getTranslations(MESSAGE_NAMESPACE.adminUsers),
-      getTranslations(MESSAGE_NAMESPACE.common),
-      headers(),
-      prisma.user.count({
-         where: scopedUsersWhere({ roles: { none: {} } }, actor),
-      }),
-      prisma.user.count({
-         where: scopedUsersWhere({ roles: { some: {} } }, actor),
-      }),
-      prisma.user.count({
-         where: scopedUsersWhere({ isBanned: true }, actor),
-      }),
-      prisma.user.count({ where }),
-      prisma.user.findMany(listArgs),
-   ])
+   /* Count first, then clamp: the list query's skip must come from a page
+      that exists, not from the raw URL. */
+   const total = await prisma.user.count({ where })
+   const page = clampPage(query.page, total, USERS_PAGE_SIZE)
+   const listArgs = { ...usersListArgs({ ...query, page }), where }
+   const [t, commonT, requestHeaders, totalUsers, totalAdmins, banned, rows] =
+      await Promise.all([
+         getTranslations(MESSAGE_NAMESPACE.adminUsers),
+         getTranslations(MESSAGE_NAMESPACE.common),
+         headers(),
+         prisma.user.count({
+            where: scopedUsersWhere({ roles: { none: {} } }, actor),
+         }),
+         prisma.user.count({
+            where: scopedUsersWhere({ roles: { some: {} } }, actor),
+         }),
+         prisma.user.count({
+            where: scopedUsersWhere({ isBanned: true }, actor),
+         }),
+         prisma.user.findMany(listArgs),
+      ])
    const currentAdmin = requestHeaders.get(USER_ID_HEADER)
    /* What the *reader* may do, decided once. The row menu renders only these;
       every link it produces still hits a route that re-checks. */
@@ -131,7 +127,7 @@ export default async function UsersPage({
          canErase,
       }),
    }))
-   const pages = Math.max(1, Math.ceil(total / USERS_PAGE_SIZE))
+   const pages = totalPagesFor(total, USERS_PAGE_SIZE)
    const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    return (
       <div className="space-y-4 py-5 sm:py-6">
@@ -200,15 +196,15 @@ export default async function UsersPage({
          <div className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">
                {t('pageOf', {
-                  page: nf.format(query.page),
+                  page: nf.format(page),
                   totalPages: nf.format(pages),
                })}
             </span>
             <div className="flex gap-2">
-               {query.page > 1 ? (
+               {page > 1 ? (
                   <Link
                      className="rounded-lg border px-3 py-2"
-                     href={usersPageUrl(params, query.page - 1)}
+                     href={usersPageUrl(params, page - 1)}
                   >
                      {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </Link>
@@ -220,10 +216,10 @@ export default async function UsersPage({
                      {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </span>
                )}
-               {query.page < pages ? (
+               {page < pages ? (
                   <Link
                      className="rounded-lg border px-3 py-2"
-                     href={usersPageUrl(params, query.page + 1)}
+                     href={usersPageUrl(params, page + 1)}
                   >
                      {commonT(NEXT_TRANSLATION_KEY)}
                   </Link>

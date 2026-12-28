@@ -1,6 +1,11 @@
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import {
+   clampPage,
+   parsePageParam,
+   totalPagesFor,
+} from '@/lib/admin/list-query'
 import prisma from '@/lib/prisma'
 import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
@@ -41,18 +46,14 @@ export default async function ContactInquiriesPage({
    await requireAdminPagePermission('contact-inquiries')
 
    const params = (await searchParams) ?? {}
-   const requestedPage = Number(params.page ?? 1)
-   const requested =
-      Number.isSafeInteger(requestedPage) && requestedPage > 0
-         ? requestedPage
-         : 1
+   const requested = parsePageParam(params.page)
    const pageSize = 25
    const [t, total] = await Promise.all([
       getTranslations(MESSAGE_NAMESPACE.adminContactInquiries),
       prisma.contactInquiry.count(),
    ])
-   const pages = Math.max(1, Math.ceil(total / pageSize))
-   const page = Math.min(requested, pages)
+   const pages = totalPagesFor(total, pageSize)
+   const page = clampPage(requested, total, pageSize)
    const inquiries = await prisma.contactInquiry.findMany({
       orderBy: [{ createdAt: SORT_DESCENDING }, { id: SORT_DESCENDING }],
       skip: (page - 1) * pageSize,

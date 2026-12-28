@@ -1,14 +1,14 @@
 import {
    ATTRIBUTES_PAGE_SIZE,
+   NO_GROUP,
    buildAttributeWhere,
    buildAttributesPageUrl,
    getAttributeOrderBy,
    hasActiveAttributeFilters,
-   NO_GROUP,
-   parseAttributesQuery,
-   typeChangeBlocker,
    hasOptions,
+   parseAttributesQuery,
    supportsOptionColor,
+   typeChangeBlocker,
    valueColumnFor,
 } from '@/lib/admin/attributes'
 import { ATTRIBUTE_TYPES } from '@/lib/attributes'
@@ -51,9 +51,9 @@ describe('parseAttributesQuery', () => {
       expect(
          parseAttributesQuery({ group: NO_GROUP }, ATTRIBUTE_TYPES).group
       ).toBe(NO_GROUP)
-      expect(
-         parseAttributesQuery({ group: 'g1' }, ATTRIBUTE_TYPES).group
-      ).toBe('g1')
+      expect(parseAttributesQuery({ group: 'g1' }, ATTRIBUTE_TYPES).group).toBe(
+         'g1'
+      )
       expect(
          parseAttributesQuery({ group: ' '.repeat(3) }, ATTRIBUTE_TYPES).group
       ).toBeUndefined()
@@ -71,17 +71,15 @@ describe('parseAttributesQuery', () => {
 
    it('keeps every known status', () => {
       for (const status of ['active', 'archived', 'required'] as const) {
-         expect(
-            parseAttributesQuery({ status }, ATTRIBUTE_TYPES).status
-         ).toBe(status)
+         expect(parseAttributesQuery({ status }, ATTRIBUTE_TYPES).status).toBe(
+            status
+         )
       }
    })
 
    it('rejects a non-numeric, zero or negative page', () => {
       for (const page of ['0', '-3', 'abc', '']) {
-         expect(
-            parseAttributesQuery({ page }, ATTRIBUTE_TYPES).page
-         ).toBe(1)
+         expect(parseAttributesQuery({ page }, ATTRIBUTE_TYPES).page).toBe(1)
       }
       expect(parseAttributesQuery({ page: '4' }, ATTRIBUTE_TYPES).page).toBe(4)
    })
@@ -100,7 +98,9 @@ describe('buildAttributeWhere', () => {
    })
 
    it('filters the ungrouped attributes with a null group, not a sentinel', () => {
-      expect(buildAttributeWhere({ ...base, group: NO_GROUP }).groupId).toBeNull()
+      expect(
+         buildAttributeWhere({ ...base, group: NO_GROUP }).groupId
+      ).toBeNull()
       expect(buildAttributeWhere({ ...base, group: 'g1' }).groupId).toBe('g1')
    })
 
@@ -125,7 +125,10 @@ describe('buildAttributeWhere', () => {
 
 describe('getAttributeOrderBy', () => {
    it('orders by name for the name sort', () => {
-      expect(getAttributeOrderBy('name')).toEqual([{ name: 'asc' }])
+      expect(getAttributeOrderBy('name')).toEqual([
+         { name: 'asc' },
+         { id: 'asc' },
+      ])
    })
 
    it('orders by usage with a stable tie-break', () => {
@@ -134,6 +137,7 @@ describe('getAttributeOrderBy', () => {
       expect(getAttributeOrderBy('usage')).toEqual([
          { values: { _count: 'desc' } },
          { name: 'asc' },
+         { id: 'asc' },
       ])
    })
 
@@ -141,6 +145,7 @@ describe('getAttributeOrderBy', () => {
       expect(getAttributeOrderBy('order')).toEqual([
          { groupId: 'asc' },
          { name: 'asc' },
+         { id: 'asc' },
       ])
    })
 })
@@ -261,6 +266,7 @@ describe('the edge cases the list page actually reaches', () => {
       expect(getAttributeOrderBy('nope' as never)).toEqual([
          { groupId: 'asc' },
          { name: 'asc' },
+         { id: 'asc' },
       ])
    })
 

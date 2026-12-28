@@ -1,6 +1,7 @@
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
+import { clampPage, totalPagesFor } from '@/lib/admin/list-query'
 import {
    PAYMENTS_PAGE_SIZE,
    type PaymentsSearchParams,
@@ -66,12 +67,16 @@ export default async function PaymentsPage({
    ])
    const where = buildPaymentWhere(query)
 
+   /* Count first, then clamp: `skip` from the raw URL page is how
+      `?page=999` rendered an empty table captioned past the end. */
+   const filteredCount = await prisma.payment.count({ where })
+   const page = clampPage(query.page, filteredCount, PAYMENTS_PAGE_SIZE)
+
    const [
       totalPayments,
       totalSuccessful,
       totalFailed,
       successfulAggregate,
-      filteredCount,
       payments,
    ] = await Promise.all([
       prisma.payment.count(),
@@ -85,7 +90,6 @@ export default async function PaymentsPage({
          _sum: { payable: true },
          where: { isSuccessful: true },
       }),
-      prisma.payment.count({ where }),
       prisma.payment.findMany({
          where,
          select: {
@@ -95,13 +99,13 @@ export default async function PaymentsPage({
             payable: true,
             createdAt: true,
          },
-         skip: (query.page - 1) * PAYMENTS_PAGE_SIZE,
+         skip: (page - 1) * PAYMENTS_PAGE_SIZE,
          take: PAYMENTS_PAGE_SIZE,
          orderBy: getPaymentBy(query.sort),
       }),
    ])
 
-   const totalPages = Math.max(1, Math.ceil(filteredCount / PAYMENTS_PAGE_SIZE))
+   const totalPages = totalPagesFor(filteredCount, PAYMENTS_PAGE_SIZE)
    const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    /* Unit doubles default aggregate() to null — treat it as "nothing yet". */
    const successfulAmount = successfulAggregate?._sum?.payable ?? 0
@@ -186,15 +190,15 @@ export default async function PaymentsPage({
          <div className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">
                {t('pageOf', {
-                  page: nf.format(query.page),
+                  page: nf.format(page),
                   totalPages: nf.format(totalPages),
                })}
             </span>
             <div className="flex gap-2">
-               {query.page > 1 ? (
+               {page > 1 ? (
                   <Link
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                     href={buildPaymentsPageUrl(params, query.page - 1)}
+                     href={buildPaymentsPageUrl(params, page - 1)}
                   >
                      {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </Link>
@@ -206,10 +210,10 @@ export default async function PaymentsPage({
                      {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </span>
                )}
-               {query.page < totalPages ? (
+               {page < totalPages ? (
                   <Link
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                     href={buildPaymentsPageUrl(params, query.page + 1)}
+                     href={buildPaymentsPageUrl(params, page + 1)}
                   >
                      {commonT(NEXT_TRANSLATION_KEY)}
                   </Link>

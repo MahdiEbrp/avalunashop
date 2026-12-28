@@ -4,6 +4,7 @@ import { AdminPageSection } from '@/components/admin/shared/page-shell'
 import { PaginationBar } from '@/components/admin/shared/pagination-bar'
 import { SegmentTabs } from '@/components/admin/shared/segment-tabs'
 import { Button } from '@/components/admin/ui/button'
+import { clampPage } from '@/lib/admin/list-query'
 import {
    type ProductSearchParams,
    activeProductTab,
@@ -67,7 +68,7 @@ export default async function ProductsPage({
 }>) {
    const actor = await requireAdminPagePermission('products')
    const params = (await searchParams) ?? {}
-   const page = parseProductPage(params.page)
+   const requestedPage = parseProductPage(params.page)
    const pageSize = parseProductPageSize(params.per)
    const categories = await prisma.category.findMany({
       select: { id: true, title: true, parentId: true },
@@ -83,6 +84,11 @@ export default async function ProductsPage({
    const sizeTemplate = buildProductSizeHrefTemplate(params)
    const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
+   /* Count first, then clamp: `?page=999` must land on the last page,
+      not an empty table with a caption past the end. */
+   const filteredCount = await prisma.product.count({ where })
+   const page = clampPage(requestedPage, filteredCount, pageSize)
+
    const [
       totalProducts,
       totalAvailable,
@@ -91,7 +97,6 @@ export default async function ProductsPage({
       totalDiscounted,
       totalDraft,
       totalArchived,
-      filteredCount,
       products,
       brands,
    ] = await Promise.all([
@@ -117,7 +122,6 @@ export default async function ProductsPage({
       }),
       prisma.product.count({ where: { status: DRAFT } }),
       prisma.product.count({ where: { status: ARCHIVED } }),
-      prisma.product.count({ where }),
       prisma.product.findMany({
          where,
          select: {

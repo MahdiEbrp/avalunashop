@@ -11,6 +11,7 @@ import {
    hasActiveAttributeFilters,
    parseAttributesQuery,
 } from '@/lib/admin/attributes'
+import { clampPage, totalPagesFor } from '@/lib/admin/list-query'
 import { ATTRIBUTE_TYPES } from '@/lib/attributes'
 import prisma from '@/lib/prisma'
 import { requireAdminPagePermission } from '@/lib/require-admin-page'
@@ -61,12 +62,16 @@ export default async function AttributesPage({
    const commonT = await getTranslations(MESSAGE_NAMESPACE.common)
    const where = buildAttributeWhere(query)
 
+   /* Count first, then clamp: `skip` from the raw URL page is how
+      `?page=999` rendered an empty table captioned past the end. */
+   const filteredCount = await prisma.attributeDefinition.count({ where })
+   const page = clampPage(query.page, filteredCount, ATTRIBUTES_PAGE_SIZE)
+
    const [
       totalAttributes,
       activeAttributes,
       requiredAttributes,
       archivedAttributes,
-      filteredCount,
       attributes,
       groups,
    ] = await Promise.all([
@@ -74,7 +79,6 @@ export default async function AttributesPage({
       prisma.attributeDefinition.count({ where: { isActive: true } }),
       prisma.attributeDefinition.count({ where: { isRequired: true } }),
       prisma.attributeDefinition.count({ where: { isActive: false } }),
-      prisma.attributeDefinition.count({ where }),
       prisma.attributeDefinition.findMany({
          where,
          select: {
@@ -90,7 +94,7 @@ export default async function AttributesPage({
                select: { options: true, values: true },
             },
          },
-         skip: (query.page - 1) * ATTRIBUTES_PAGE_SIZE,
+         skip: (page - 1) * ATTRIBUTES_PAGE_SIZE,
          take: ATTRIBUTES_PAGE_SIZE,
          orderBy: getAttributeOrderBy(query.sort),
       }),
@@ -101,10 +105,7 @@ export default async function AttributesPage({
       }),
    ])
 
-   const totalPages = Math.max(
-      1,
-      Math.ceil(filteredCount / ATTRIBUTES_PAGE_SIZE)
-   )
+   const totalPages = totalPagesFor(filteredCount, ATTRIBUTES_PAGE_SIZE)
    const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 
    /* «محصول» means distinct products: a multi-select attribute writes one
@@ -221,26 +222,26 @@ export default async function AttributesPage({
             <div className="flex items-center justify-between text-sm">
                <span className="text-muted-foreground">
                   {t('pageOf', {
-                     page: nf.format(query.page),
+                     page: nf.format(page),
                      total: nf.format(totalPages),
                   })}
                </span>
                <div className="flex gap-2">
-                  {query.page > 1 ? (
+                  {page > 1 ? (
                      <Link
                         className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                         href={buildAttributesPageUrl(query, {
-                           page: query.page - 1,
+                           page: page - 1,
                         })}
                      >
                         {t('previousPage')}
                      </Link>
                   ) : null}
-                  {query.page < totalPages ? (
+                  {page < totalPages ? (
                      <Link
                         className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                         href={buildAttributesPageUrl(query, {
-                           page: query.page + 1,
+                           page: page + 1,
                         })}
                      >
                         {t('nextPage')}

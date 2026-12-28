@@ -38,7 +38,7 @@ describe('GET /api/admin/orders', () => {
       expect(prismaMock.order.findMany).toHaveBeenCalledWith(
          expect.objectContaining({
             where: {},
-            orderBy: { createdAt: 'desc' },
+            orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
             skip: 0,
             take: 12,
          })
@@ -50,9 +50,9 @@ describe('GET /api/admin/orders', () => {
       prismaMock.order.findMany.mockResolvedValue([{ id: 'o1', number: 42 }])
 
       const filtered =
-         'http://localhost/api/admin/orders?q=%D8%B9%D9%84%DB%8C&number=%DB%B4%DB%B2'
-         + '&isPaid=true&sort=highest_payable&minPayable=10&maxPayable=900'
-         + '&from=2026-11-01&to=2026-12-01&page=2'
+         'http://localhost/api/admin/orders?q=%D8%B9%D9%84%DB%8C&number=%DB%B4%DB%B2' +
+         '&isPaid=true&sort=highest_payable&minPayable=10&maxPayable=900' +
+         '&from=2026-11-01&to=2026-12-01&page=2'
       const response = await ordersGET(get(ADMIN, filtered))
 
       expect(response.status).toBe(200)
@@ -62,7 +62,7 @@ describe('GET /api/admin/orders', () => {
 
       const args = prismaMock.order.findMany.mock.calls[0][0]
       expect(args.skip).toBe(12)
-      expect(args.orderBy).toEqual({ payable: 'desc' })
+      expect(args.orderBy).toEqual([{ payable: 'desc' }, { id: 'asc' }])
       expect(args.where).toMatchObject({
          user: { name: { contains: 'علی', mode: 'insensitive' } },
          number: 42,
@@ -105,7 +105,7 @@ describe('GET /api/admin/orders', () => {
       expect(prismaMock.order.findMany).toHaveBeenCalledWith(
          expect.objectContaining({
             where: {},
-            orderBy: { createdAt: 'desc' },
+            orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
             skip: 0,
          })
       )
