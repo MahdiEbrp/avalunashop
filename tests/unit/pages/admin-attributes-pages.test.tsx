@@ -78,12 +78,13 @@ const definition = {
 
 /** Counts come back in the order the page asks for them. */
 function counts() {
+   /* Filtered count first (it decides the clamped page), then stats. */
    prismaMock.attributeDefinition.count
+      .mockResolvedValueOnce(1)
       .mockResolvedValueOnce(8)
       .mockResolvedValueOnce(6)
       .mockResolvedValueOnce(2)
       .mockResolvedValueOnce(2)
-      .mockResolvedValueOnce(1)
 }
 
 beforeEach(() => {

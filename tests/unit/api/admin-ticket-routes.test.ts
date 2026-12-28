@@ -51,7 +51,8 @@ describe('GET /api/admin/tickets', () => {
    })
 
    it('lists the queue with the total and the filtered count', async () => {
-      prismaMock.ticket.count.mockResolvedValueOnce(12).mockResolvedValueOnce(3)
+      /* Filtered count first (clamped page), then the total. */
+      prismaMock.ticket.count.mockResolvedValueOnce(3).mockResolvedValueOnce(12)
       prismaMock.ticket.findMany.mockResolvedValue([{ id: 'ticket-1' }])
 
       const response = await GET(
@@ -69,8 +70,9 @@ describe('GET /api/admin/tickets', () => {
          total: 12,
          filtered: 3,
       })
+      /* 3 filtered rows have no page 2: the page clamps to 1. */
       expect(prismaMock.ticket.findMany).toHaveBeenCalledWith(
-         expect.objectContaining({ skip: 20 })
+         expect.objectContaining({ skip: 0 })
       )
    })
 
@@ -82,9 +84,9 @@ describe('GET /api/admin/tickets', () => {
 
 describe('GET /api/admin/tickets/[ticketId]', () => {
    it('refuses an unauthenticated caller', async () => {
-      expect(await statusOf(GET_ONE(get(), call({ ticketId: 'ticket-1' })))).toBe(
-         403
-      )
+      expect(
+         await statusOf(GET_ONE(get(), call({ ticketId: 'ticket-1' })))
+      ).toBe(403)
    })
 
    it('answers 404 for an unknown ticket', async () => {
@@ -99,10 +101,7 @@ describe('GET /api/admin/tickets/[ticketId]', () => {
    it('returns the thread and marks the customer’s messages read', async () => {
       prismaMock.ticket.findUnique.mockResolvedValue(ticket)
 
-      const response = await GET_ONE(
-         get(ADMIN),
-         call({ ticketId: 'ticket-1' })
-      )
+      const response = await GET_ONE(get(ADMIN), call({ ticketId: 'ticket-1' }))
 
       expect(response.status).toBe(200)
       expect(prismaMock.ticketMessage.updateMany).toHaveBeenCalledWith({
@@ -113,13 +112,19 @@ describe('GET /api/admin/tickets/[ticketId]', () => {
 
    it('answers 500 when the ticket cannot be read', async () => {
       prismaMock.ticket.findUnique.mockRejectedValue(new Error('boom'))
-      expect(await statusOf(GET_ONE(get(ADMIN), call({ ticketId: 'ticket-1' })))).toBe(500)
+      expect(
+         await statusOf(GET_ONE(get(ADMIN), call({ ticketId: 'ticket-1' })))
+      ).toBe(500)
    })
 })
 
 describe('POST /api/admin/tickets/[ticketId]', () => {
    it('refuses an unauthenticated caller', async () => {
-      expect(await statusOf(POST(json({ body: 'x' }), call({ ticketId: 'ticket-1' })))).toBe(403)
+      expect(
+         await statusOf(
+            POST(json({ body: 'x' }), call({ ticketId: 'ticket-1' }))
+         )
+      ).toBe(403)
    })
 
    it('stores the reply, moves the status and writes one audit row', async () => {
@@ -174,31 +179,50 @@ describe('POST /api/admin/tickets/[ticketId]', () => {
    it('rejects an empty reply, a malformed body and broken JSON', async () => {
       prismaMock.ticket.findUnique.mockResolvedValue(ticket)
 
-      expect(await statusOf(POST(json({ body: ' '.repeat(3) }, ADMIN), call({ ticketId: 'ticket-1' })))).toBe(400)
-      expect(await statusOf(POST(json({}, ADMIN), call({ ticketId: 'ticket-1' })))).toBe(400)
+      expect(
+         await statusOf(
+            POST(
+               json({ body: ' '.repeat(3) }, ADMIN),
+               call({ ticketId: 'ticket-1' })
+            )
+         )
+      ).toBe(400)
+      expect(
+         await statusOf(POST(json({}, ADMIN), call({ ticketId: 'ticket-1' })))
+      ).toBe(400)
 
-      const broken = new Request('http://localhost/api/admin/tickets/ticket-1', {
-         method: 'POST',
-         headers: { 'content-type': 'application/json', ...ADMIN },
-         body: '{',
-      })
-      expect(await statusOf(POST(broken, call({ ticketId: 'ticket-1' })))).toBe(400)
+      const broken = new Request(
+         'http://localhost/api/admin/tickets/ticket-1',
+         {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', ...ADMIN },
+            body: '{',
+         }
+      )
+      expect(await statusOf(POST(broken, call({ ticketId: 'ticket-1' })))).toBe(
+         400
+      )
    })
 
    it('answers 500 when the transaction fails', async () => {
       prismaMock.ticket.findUnique.mockResolvedValue(ticket)
       prismaMock.ticketMessage.create.mockRejectedValue(new Error('boom'))
 
-      expect(await statusOf(POST(
-               json({ body: 'سلام' }, ADMIN),
-               call({ ticketId: 'ticket-1' })
-            ))).toBe(500)
+      expect(
+         await statusOf(
+            POST(json({ body: 'سلام' }, ADMIN), call({ ticketId: 'ticket-1' }))
+         )
+      ).toBe(500)
    })
 })
 
 describe('PATCH /api/admin/tickets/[ticketId]', () => {
    it('refuses an unauthenticated caller', async () => {
-      expect(await statusOf(PATCH(json({ status: 'PENDING' }), call({ ticketId: 'ticket-1' })))).toBe(403)
+      expect(
+         await statusOf(
+            PATCH(json({ status: 'PENDING' }), call({ ticketId: 'ticket-1' }))
+         )
+      ).toBe(403)
    })
 
    it('changes the status along a reachable transition and audits it', async () => {
@@ -225,7 +249,10 @@ describe('PATCH /api/admin/tickets/[ticketId]', () => {
    it('stamps closedAt when the transition lands on CLOSED', async () => {
       prismaMock.ticket.findUnique.mockResolvedValue(ticket)
 
-      await PATCH(json({ status: 'CLOSED' }, ADMIN), call({ ticketId: 'ticket-1' }))
+      await PATCH(
+         json({ status: 'CLOSED' }, ADMIN),
+         call({ ticketId: 'ticket-1' })
+      )
 
       expect(prismaMock.ticket.update).toHaveBeenCalledWith(
          expect.objectContaining({
@@ -240,7 +267,10 @@ describe('PATCH /api/admin/tickets/[ticketId]', () => {
          status: 'CLOSED',
       })
 
-      await PATCH(json({ status: 'OPEN' }, ADMIN), call({ ticketId: 'ticket-1' }))
+      await PATCH(
+         json({ status: 'OPEN' }, ADMIN),
+         call({ ticketId: 'ticket-1' })
+      )
 
       expect(prismaMock.ticket.update).toHaveBeenCalledWith(
          expect.objectContaining({ data: { status: 'OPEN', closedAt: null } })
@@ -281,32 +311,49 @@ describe('PATCH /api/admin/tickets/[ticketId]', () => {
    it('answers 404 for an unknown ticket', async () => {
       prismaMock.ticket.findUnique.mockResolvedValue(null)
 
-      expect(await statusOf(PATCH(json({ status: 'OPEN' }, ADMIN), call({ ticketId: 'nope' })))).toBe(404)
+      expect(
+         await statusOf(
+            PATCH(json({ status: 'OPEN' }, ADMIN), call({ ticketId: 'nope' }))
+         )
+      ).toBe(404)
    })
 
    it('rejects malformed bodies and broken JSON', async () => {
       prismaMock.ticket.findUnique.mockResolvedValue(ticket)
 
-      expect(await statusOf(PATCH(
+      expect(
+         await statusOf(
+            PATCH(
                json({ status: 'NOT_A_STATUS' }, ADMIN),
                call({ ticketId: 'ticket-1' })
-            ))).toBe(400)
+            )
+         )
+      ).toBe(400)
 
-      const broken = new Request('http://localhost/api/admin/tickets/ticket-1', {
-         method: 'PATCH',
-         headers: { 'content-type': 'application/json', ...ADMIN },
-         body: '{',
-      })
-      expect(await statusOf(PATCH(broken, call({ ticketId: 'ticket-1' })))).toBe(400)
+      const broken = new Request(
+         'http://localhost/api/admin/tickets/ticket-1',
+         {
+            method: 'PATCH',
+            headers: { 'content-type': 'application/json', ...ADMIN },
+            body: '{',
+         }
+      )
+      expect(
+         await statusOf(PATCH(broken, call({ ticketId: 'ticket-1' })))
+      ).toBe(400)
    })
 
    it('answers 500 when the update fails', async () => {
       prismaMock.ticket.findUnique.mockResolvedValue(ticket)
       prismaMock.ticket.update.mockRejectedValue(new Error('boom'))
 
-      expect(await statusOf(PATCH(
+      expect(
+         await statusOf(
+            PATCH(
                json({ status: 'RESOLVED' }, ADMIN),
                call({ ticketId: 'ticket-1' })
-            ))).toBe(500)
+            )
+         )
+      ).toBe(500)
    })
 })

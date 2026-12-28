@@ -1,9 +1,9 @@
 import type { Prisma } from '@/generated/prisma/client'
+import { parsePageParam } from '@/lib/admin/list-query'
 
 const PERCENT_SCALE = 100
 const WITH = 'with' as const
 const WITHOUT = 'without' as const
-const FIRST_PAGE_QUERY_VALUE = '1' as const
 const INSENSITIVE = 'insensitive' as const
 const PRODUCTS = 'products' as const
 const SORT_DESCENDING = 'desc' as const
@@ -61,16 +61,13 @@ export function parseBrandsQuery(params: BrandsSearchParams): BrandsQuery {
          ? (params.sort as BrandSort)
          : DEFAULT_BRAND_SORT
 
-   const requestedPage = Number.parseInt(params.page ?? FIRST_PAGE_QUERY_VALUE, 10)
+   const requestedPage = parsePageParam(params.page)
 
    return {
       q: trim(params.q),
       hasProducts: productsFilter(params.products),
       sort,
-      page:
-         Number.isFinite(requestedPage) && requestedPage >= 1
-            ? requestedPage
-            : 1,
+      page: requestedPage,
    }
 }
 
@@ -103,10 +100,11 @@ export function getBrandOrderBy(
       return [
          { products: { _count: SORT_DESCENDING } },
          { title: SORT_ASCENDING },
+         { id: SORT_ASCENDING },
       ]
    }
 
-   return [{ title: SORT_ASCENDING }]
+   return [{ title: SORT_ASCENDING }, { id: SORT_ASCENDING }]
 }
 
 /** Raw-params page URL helper shared by the page footer links. */

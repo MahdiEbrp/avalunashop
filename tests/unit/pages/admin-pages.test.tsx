@@ -275,10 +275,11 @@ describe('admin list pages', () => {
 
    it('brands list', async () => {
       prismaMock.brand.findMany.mockResolvedValue([brand])
+      /* Filtered count first (it decides the clamped page), then stats. */
       prismaMock.brand.count
+         .mockResolvedValueOnce(1)
          .mockResolvedValueOnce(5)
          .mockResolvedValueOnce(2)
-         .mockResolvedValueOnce(1)
 
       render(await BrandsPage({}))
 
@@ -659,6 +660,7 @@ describe('admin list pages', () => {
 
    it('orders list honours every filter', async () => {
       prismaMock.order.findMany.mockResolvedValue([])
+      prismaMock.order.count.mockResolvedValue(25)
 
       render(
          await OrdersPage({
@@ -681,7 +683,7 @@ describe('admin list pages', () => {
 
       const args = orderListArgs()
       expect(args.skip).toBe(12)
-      expect(args.orderBy).toEqual({ payable: 'desc' })
+      expect(args.orderBy).toEqual([{ payable: 'desc' }, { id: 'asc' }])
       expect(args.where).toMatchObject({
          userId: 'u1',
          isPaid: true,
@@ -791,7 +793,7 @@ describe('admin list pages', () => {
 
       const args = orderListArgs()
       expect(args.skip).toBe(0)
-      expect(args.orderBy).toEqual({ createdAt: 'desc' })
+      expect(args.orderBy).toEqual([{ createdAt: 'desc' }, { id: 'asc' }])
       expect(screen.getByRole('link', { name: 'بعدی' })).toBeInTheDocument()
    })
 
@@ -819,9 +821,10 @@ describe('admin list pages', () => {
          })
       )
 
-      expect(orderListArgs().orderBy).toEqual({
-         payable: 'asc',
-      })
+      expect(orderListArgs().orderBy).toEqual([
+         { payable: 'asc' },
+         { id: 'asc' },
+      ])
    })
 
    it('users list with nullable fields and pagination', async () => {
@@ -841,10 +844,10 @@ describe('admin list pages', () => {
       /* customers, administrators, banned, then the filtered total. */
       prismaMock.user.count
          .mockReset()
+         .mockResolvedValueOnce(45) // the filtered total, counted first
          .mockResolvedValueOnce(20) // customers
          .mockResolvedValueOnce(25) // administrators
          .mockResolvedValueOnce(0) // banned
-         .mockResolvedValueOnce(45) // the filtered total the heading shows
 
       const { unmount } = render(
          await UsersPage({ searchParams: Promise.resolve({ page: '2' }) })
@@ -876,7 +879,7 @@ describe('admin list pages', () => {
       const args = prismaMock.payment.findMany.mock.calls[0][0]
 
       expect(args.skip).toBe(0)
-      expect(args.orderBy).toEqual({ createdAt: 'desc' })
+      expect(args.orderBy).toEqual([{ createdAt: 'desc' }, { id: 'asc' }])
       /* Failed = terminal status only; a Processing payment is not failed. */
       expect(prismaMock.payment.count).toHaveBeenCalledWith({
          where: { status: { in: ['Failed', 'Denied'] } },
@@ -915,6 +918,7 @@ describe('admin list pages', () => {
 
    it('payments list honours every filter', async () => {
       prismaMock.payment.findMany.mockResolvedValue([])
+      prismaMock.payment.count.mockResolvedValue(25)
 
       render(
          await PaymentsPage({
@@ -935,7 +939,7 @@ describe('admin list pages', () => {
       const args = prismaMock.payment.findMany.mock.calls[0][0]
 
       expect(args.skip).toBe(12)
-      expect(args.orderBy).toEqual({ payable: 'desc' })
+      expect(args.orderBy).toEqual([{ payable: 'desc' }, { id: 'asc' }])
       expect(args.where).toMatchObject({
          status: 'Paid',
          number: 42,

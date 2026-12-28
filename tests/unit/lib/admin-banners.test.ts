@@ -18,14 +18,29 @@ describe('banner query', () => {
          category: 'c1',
          page: 2,
       })
-      expect(buildBannerWhere(query)).toEqual({
+      const now = new Date('2026-12-28T12:00:00.000Z')
+      /* «فعال» means live on the storefront: on AND inside the window. */
+      expect(buildBannerWhere(query, now)).toEqual({
          label: { contains: 'sale', mode: 'insensitive' },
          isActive: true,
+         AND: [
+            { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+            { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+         ],
          categories: { some: { id: 'c1' } },
       })
+      /* «غیرفعال» is the exact complement — scheduled and ended included. */
       expect(
-         buildBannerWhere(parseBannerQuery({ status: 'inactive' }))
-      ).toEqual({ isActive: false })
+         buildBannerWhere(parseBannerQuery({ status: 'inactive' }), now)
+      ).toEqual({
+         NOT: {
+            isActive: true,
+            AND: [
+               { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+               { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+            ],
+         },
+      })
    })
    it('defaults invalid input and bounds queries', () => {
       expect(

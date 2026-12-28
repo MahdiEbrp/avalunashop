@@ -1,4 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client'
+import { parsePageParam } from '@/lib/admin/list-query'
 import { SENSITIVE_ROLE_IDS, isPrimaryAdministrator } from '@/lib/permissions'
 
 const PERCENT_SCALE = 100
@@ -34,11 +35,10 @@ export function isUserSegment(value: unknown): value is UserSegment {
 }
 
 export function parseUsersQuery(params: UsersSearchParams) {
-   const n = Number(params.page)
    return {
       q: params.q?.trim().slice(0, PERCENT_SCALE) || undefined,
       type: isUserSegment(params.type) ? params.type : undefined,
-      page: Number.isSafeInteger(n) && n > 0 ? n : 1,
+      page: parsePageParam(params.page),
    }
 }
 export function userSearchWhere(q?: string): Prisma.UserWhereInput {
@@ -98,8 +98,7 @@ export function sellerScopeWhere(actor: {
    roles: readonly string[]
 }): Prisma.UserWhereInput {
    const sellerScoped =
-      actor.roles.includes(SELLER_ROLE) &&
-      !isPrimaryAdministrator(actor.roles)
+      actor.roles.includes(SELLER_ROLE) && !isPrimaryAdministrator(actor.roles)
    if (!sellerScoped) return {}
    return {
       OR: [

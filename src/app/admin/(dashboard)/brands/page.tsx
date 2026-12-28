@@ -11,6 +11,7 @@ import {
    hasActiveBrandFilters,
    parseBrandsQuery,
 } from '@/lib/admin/brands'
+import { clampPage, totalPagesFor } from '@/lib/admin/list-query'
 import prisma from '@/lib/prisma'
 import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
@@ -62,33 +63,32 @@ export default async function BrandsPage({
    ])
    const where = buildBrandWhere(query)
 
-   const [
-      totalBrands,
-      brandsWithProducts,
-      totalProducts,
-      filteredCount,
-      brands,
-   ] = await Promise.all([
-      prisma.brand.count(),
-      prisma.brand.count({ where: { products: { some: {} } } }),
-      /* brandId is required, so every product belongs to exactly one brand. */
-      prisma.product.count(),
-      prisma.brand.count({ where }),
-      prisma.brand.findMany({
-         where,
-         select: {
-            id: true,
-            title: true,
-            logo: true,
-            _count: { select: { products: true } },
-         },
-         skip: (query.page - 1) * BRANDS_PAGE_SIZE,
-         take: BRANDS_PAGE_SIZE,
-         orderBy: getBrandOrderBy(query.sort),
-      }),
-   ])
+   /* Count first, then clamp: `skip` from the raw URL page is how
+      `?page=999` rendered an empty table captioned past the end. */
+   const filteredCount = await prisma.brand.count({ where })
+   const page = clampPage(query.page, filteredCount, BRANDS_PAGE_SIZE)
 
-   const totalPages = Math.max(1, Math.ceil(filteredCount / BRANDS_PAGE_SIZE))
+   const [totalBrands, brandsWithProducts, totalProducts, brands] =
+      await Promise.all([
+         prisma.brand.count(),
+         prisma.brand.count({ where: { products: { some: {} } } }),
+         /* brandId is required, so every product belongs to exactly one brand. */
+         prisma.product.count(),
+         prisma.brand.findMany({
+            where,
+            select: {
+               id: true,
+               title: true,
+               logo: true,
+               _count: { select: { products: true } },
+            },
+            skip: (page - 1) * BRANDS_PAGE_SIZE,
+            take: BRANDS_PAGE_SIZE,
+            orderBy: getBrandOrderBy(query.sort),
+         }),
+      ])
+
+   const totalPages = totalPagesFor(filteredCount, BRANDS_PAGE_SIZE)
    const brandsWithoutProducts = totalBrands - brandsWithProducts
    const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    const formattedBrands: BrandColumn[] = brands.map((brand) => ({
@@ -173,15 +173,15 @@ export default async function BrandsPage({
          <div className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">
                {t('pageOf', {
-                  page: nf.format(query.page),
+                  page: nf.format(page),
                   totalPages: nf.format(totalPages),
                })}
             </span>
             <div className="flex gap-2">
-               {query.page > 1 ? (
+               {page > 1 ? (
                   <Link
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                     href={buildBrandsPageUrl(params, query.page - 1)}
+                     href={buildBrandsPageUrl(params, page - 1)}
                   >
                      {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </Link>
@@ -193,10 +193,10 @@ export default async function BrandsPage({
                      {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </span>
                )}
-               {query.page < totalPages ? (
+               {page < totalPages ? (
                   <Link
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                     href={buildBrandsPageUrl(params, query.page + 1)}
+                     href={buildBrandsPageUrl(params, page + 1)}
                   >
                      {commonT(NEXT_TRANSLATION_KEY)}
                   </Link>

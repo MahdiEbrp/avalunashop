@@ -7,6 +7,7 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
+import { clampPage, totalPagesFor } from '@/lib/admin/list-query'
 import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import { cn } from '@/lib/utils'
@@ -120,14 +121,17 @@ export function fillTemplate(
  * the two neighbours of where you are.
  */
 export function PaginationBar({
-   page,
+   page: requestedPage,
    pageSize,
    total,
    hrefTemplate,
    sizeTemplate,
    actions,
 }: Readonly<PaginationBarProps>) {
-   const totalPages = Math.max(1, Math.ceil(total / pageSize))
+   const totalPages = totalPagesFor(total, pageSize)
+   /* Defensive clamp: callers clamp before querying, but the caption must
+      never read «نمایش ۹۹۹ تا …» even if one forgets. */
+   const page = clampPage(requestedPage, total, pageSize)
    const from = total === 0 ? 0 : (page - 1) * pageSize + 1
    const to = Math.min(page * pageSize, total)
    const pageHref = (next: number) => fillTemplate(hrefTemplate, { page: next })

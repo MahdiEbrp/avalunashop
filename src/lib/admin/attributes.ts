@@ -1,4 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client'
+import { parsePageParam } from '@/lib/admin/list-query'
 
 const PERCENT_SCALE = 100
 const ALL_STATUS_STATUSES_HAS_STA = 'all' as const
@@ -92,9 +93,7 @@ function trim(value: string | undefined): string | undefined {
 }
 
 function parsePage(raw: string | undefined): number {
-   const page = Number.parseInt(raw ?? '', 10)
-
-   return Number.isFinite(page) && page > 0 ? page : 1
+   return parsePageParam(raw)
 }
 
 /**
@@ -165,22 +164,24 @@ export function getAttributeOrderBy(
 ): Prisma.AttributeDefinitionOrderByWithRelationInput[] {
    switch (sort) {
       case NAME: {
-         return [{ name: SORT_ASCENDING }]
+         return [{ name: SORT_ASCENDING }, { id: SORT_ASCENDING }]
       }
       case USAGE: {
          /* Most-used first; the tie-break keeps paging stable. */
          return [
             { values: { _count: SORT_DESCENDING } },
             { name: SORT_ASCENDING },
+            { id: SORT_ASCENDING },
          ]
       }
-      case ORDER: {
+      default: {
          /* `sortOrder` is on the group, so within the list the stable order is
             the group's, then the attribute's own name. */
-         return [{ groupId: SORT_ASCENDING }, { name: SORT_ASCENDING }]
-      }
-      default: {
-         return [{ groupId: SORT_ASCENDING }, { name: SORT_ASCENDING }]
+         return [
+            { groupId: SORT_ASCENDING },
+            { name: SORT_ASCENDING },
+            { id: SORT_ASCENDING },
+         ]
       }
    }
 }

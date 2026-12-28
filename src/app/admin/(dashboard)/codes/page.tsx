@@ -12,6 +12,7 @@ import {
    hasActiveCodesFilters,
    parseCodesQuery,
 } from '@/lib/admin/codes'
+import { clampPage, totalPagesFor } from '@/lib/admin/list-query'
 import prisma from '@/lib/prisma'
 import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
@@ -66,46 +67,44 @@ export default async function DiscountCodesPage({
    ])
    const where = buildCodeWhere(query, now)
 
-   const [
-      totalCodes,
-      activeCodes,
-      upcomingCodes,
-      expiredCodes,
-      filteredCount,
-      codes,
-   ] = await Promise.all([
-      prisma.discountCode.count(),
-      prisma.discountCode.count({
-         where: {
-            startDate: { lte: now },
-            endDate: { gte: now },
-            stock: { gt: 0 },
-         },
-      }),
-      prisma.discountCode.count({ where: { startDate: { gt: now } } }),
-      prisma.discountCode.count({ where: { endDate: { lt: now } } }),
-      prisma.discountCode.count({ where }),
-      prisma.discountCode.findMany({
-         where,
-         select: {
-            id: true,
-            code: true,
-            description: true,
-            percent: true,
-            stock: true,
-            minOrderAmount: true,
-            maxUsesPerUser: true,
-            startDate: true,
-            endDate: true,
-            _count: { select: { order: true } },
-         },
-         skip: (query.page - 1) * CODES_PAGE_SIZE,
-         take: CODES_PAGE_SIZE,
-         orderBy: getCodeOrderBy(query.sort),
-      }),
-   ])
+   /* Count first, then clamp: `skip` from the raw URL page is how
+      `?page=999` rendered an empty table captioned past the end. */
+   const filteredCount = await prisma.discountCode.count({ where })
+   const page = clampPage(query.page, filteredCount, CODES_PAGE_SIZE)
 
-   const totalPages = Math.max(1, Math.ceil(filteredCount / CODES_PAGE_SIZE))
+   const [totalCodes, activeCodes, upcomingCodes, expiredCodes, codes] =
+      await Promise.all([
+         prisma.discountCode.count(),
+         prisma.discountCode.count({
+            where: {
+               startDate: { lte: now },
+               endDate: { gte: now },
+               stock: { gt: 0 },
+            },
+         }),
+         prisma.discountCode.count({ where: { startDate: { gt: now } } }),
+         prisma.discountCode.count({ where: { endDate: { lt: now } } }),
+         prisma.discountCode.findMany({
+            where,
+            select: {
+               id: true,
+               code: true,
+               description: true,
+               percent: true,
+               stock: true,
+               minOrderAmount: true,
+               maxUsesPerUser: true,
+               startDate: true,
+               endDate: true,
+               _count: { select: { order: true } },
+            },
+            skip: (page - 1) * CODES_PAGE_SIZE,
+            take: CODES_PAGE_SIZE,
+            orderBy: getCodeOrderBy(query.sort),
+         }),
+      ])
+
+   const totalPages = totalPagesFor(filteredCount, CODES_PAGE_SIZE)
    const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
    const formattedCodes: CodeColumn[] = codes.map((code) => ({
       id: code.id,
@@ -195,15 +194,15 @@ export default async function DiscountCodesPage({
          <div className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">
                {t('pageOf', {
-                  page: nf.format(query.page),
+                  page: nf.format(page),
                   totalPages: nf.format(totalPages),
                })}
             </span>
             <div className="flex gap-2">
-               {query.page > 1 ? (
+               {page > 1 ? (
                   <Link
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                     href={buildCodesPageUrl(params, query.page - 1)}
+                     href={buildCodesPageUrl(params, page - 1)}
                   >
                      {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </Link>
@@ -215,10 +214,10 @@ export default async function DiscountCodesPage({
                      {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </span>
                )}
-               {query.page < totalPages ? (
+               {page < totalPages ? (
                   <Link
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                     href={buildCodesPageUrl(params, query.page + 1)}
+                     href={buildCodesPageUrl(params, page + 1)}
                   >
                      {commonT(NEXT_TRANSLATION_KEY)}
                   </Link>

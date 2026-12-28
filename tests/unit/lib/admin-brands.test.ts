@@ -26,7 +26,9 @@ describe('parseBrandsQuery', () => {
    it('maps the products param to a boolean', () => {
       expect(parseBrandsQuery({ products: 'with' }).hasProducts).toBe(true)
       expect(parseBrandsQuery({ products: 'without' }).hasProducts).toBe(false)
-      expect(parseBrandsQuery({ products: 'banana' }).hasProducts).toBeUndefined()
+      expect(
+         parseBrandsQuery({ products: 'banana' }).hasProducts
+      ).toBeUndefined()
    })
 
    it('only honours known sort values', () => {
@@ -48,7 +50,7 @@ describe('parseBrandsQuery', () => {
       expect(parseBrandsQuery({ page: '0' }).page).toBe(1)
       expect(parseBrandsQuery({ page: '-2' }).page).toBe(1)
       expect(parseBrandsQuery({ page: 'abc' }).page).toBe(1)
-      expect(parseBrandsQuery({ page: '2.5' }).page).toBe(2)
+      expect(parseBrandsQuery({ page: '2.5' }).page).toBe(1)
    })
 })
 
@@ -86,7 +88,9 @@ describe('buildBrandWhere', () => {
       expect(buildBrandWhere(parseBrandsQuery({ products: 'with' }))).toEqual({
          products: { some: {} },
       })
-      expect(buildBrandWhere(parseBrandsQuery({ products: 'without' }))).toEqual({
+      expect(
+         buildBrandWhere(parseBrandsQuery({ products: 'without' }))
+      ).toEqual({
          products: { none: {} },
       })
    })
@@ -103,13 +107,17 @@ describe('buildBrandWhere', () => {
 
 describe('getBrandOrderBy', () => {
    it('orders by title by default', () => {
-      expect(getBrandOrderBy('title')).toEqual([{ title: 'asc' }])
+      expect(getBrandOrderBy('title')).toEqual([
+         { title: 'asc' },
+         { id: 'asc' },
+      ])
    })
 
    it('orders by product count with a title tiebreak', () => {
       expect(getBrandOrderBy('products')).toEqual([
          { products: { _count: 'desc' } },
          { title: 'asc' },
+         { id: 'asc' },
       ])
    })
 })

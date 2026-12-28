@@ -56,13 +56,19 @@ describe('parseCategoriesQuery', () => {
    it('maps the status param to a boolean', () => {
       expect(parseCategoriesQuery({ status: 'active' }).isActive).toBe(true)
       expect(parseCategoriesQuery({ status: 'inactive' }).isActive).toBe(false)
-      expect(parseCategoriesQuery({ status: 'banana' }).isActive).toBeUndefined()
+      expect(
+         parseCategoriesQuery({ status: 'banana' }).isActive
+      ).toBeUndefined()
    })
 
    it('maps the products param to a boolean', () => {
       expect(parseCategoriesQuery({ products: 'with' }).hasProducts).toBe(true)
-      expect(parseCategoriesQuery({ products: 'without' }).hasProducts).toBe(false)
-      expect(parseCategoriesQuery({ products: 'banana' }).hasProducts).toBeUndefined()
+      expect(parseCategoriesQuery({ products: 'without' }).hasProducts).toBe(
+         false
+      )
+      expect(
+         parseCategoriesQuery({ products: 'banana' }).hasProducts
+      ).toBeUndefined()
    })
 
    it('only honours known sort values', () => {
@@ -78,7 +84,9 @@ describe('hasActiveCategoryFilters', () => {
    })
 
    it('counts each non-default filter', () => {
-      expect(hasActiveCategoryFilters(parseCategoriesQuery({ q: 'x' }))).toBe(true)
+      expect(hasActiveCategoryFilters(parseCategoriesQuery({ q: 'x' }))).toBe(
+         true
+      )
       expect(
          hasActiveCategoryFilters(parseCategoriesQuery({ status: 'active' }))
       ).toBe(true)
@@ -99,13 +107,19 @@ describe('filterCategoryTree', () => {
    })
 
    it('prunes non-matching branches', () => {
-      const filtered = filterCategoryTree(tree(), parseCategoriesQuery({ q: 'کیف' }))
+      const filtered = filterCategoryTree(
+         tree(),
+         parseCategoriesQuery({ q: 'کیف' })
+      )
 
       expect(filtered.map((node) => node.id)).toEqual(['r2'])
    })
 
    it('keeps ancestors of a matching child', () => {
-      const filtered = filterCategoryTree(tree(), parseCategoriesQuery({ q: 'گوشواره' }))
+      const filtered = filterCategoryTree(
+         tree(),
+         parseCategoriesQuery({ q: 'گوشواره' })
+      )
 
       expect(filtered).toHaveLength(1)
       expect(filtered[0].id).toBe('r1')
@@ -148,7 +162,9 @@ describe('filterCategoryTree', () => {
 
       const titles = filtered.map((node) => node.title)
 
-      expect(titles).toEqual([...titles].toSorted((a, b) => a.localeCompare(b, 'fa')))
+      expect(titles).toEqual(
+         [...titles].toSorted((a, b) => a.localeCompare(b, 'fa'))
+      )
       const childTitles = filtered
          .find((node) => node.id === 'r1')
          ?.children.map((node) => node.title)
@@ -174,7 +190,10 @@ describe('filterCategoryTree', () => {
          node('t2', null, 1, 'آلفا', [], { productCount: 5 }),
       ]
 
-      const filtered = filterCategoryTree(tied, parseCategoriesQuery({ sort: 'products' }))
+      const filtered = filterCategoryTree(
+         tied,
+         parseCategoriesQuery({ sort: 'products' })
+      )
 
       expect(filtered.map((entry) => entry.id)).toEqual(['t2', 't1'])
    })
@@ -211,15 +230,15 @@ describe('parseCategoriesQuery page handling', () => {
       expect(parseCategoriesQuery({ page: '0' }).page).toBe(1)
       expect(parseCategoriesQuery({ page: '-2' }).page).toBe(1)
       expect(parseCategoriesQuery({ page: 'abc' }).page).toBe(1)
-      expect(parseCategoriesQuery({ page: '2.5' }).page).toBe(2)
+      expect(parseCategoriesQuery({ page: '2.5' }).page).toBe(1)
    })
 })
 
 describe('buildCategoriesPageUrl', () => {
    it('carries the params plus the requested page', () => {
-      expect(
-         buildCategoriesPageUrl({ q: 'کیف', status: 'active' }, 3)
-      ).toBe('/admin/categories?q=%DA%A9%DB%8C%D9%81&status=active&page=3')
+      expect(buildCategoriesPageUrl({ q: 'کیف', status: 'active' }, 3)).toBe(
+         '/admin/categories?q=%DA%A9%DB%8C%D9%81&status=active&page=3'
+      )
    })
 
    it('skips empty values', () => {
@@ -232,5 +251,26 @@ describe('buildCategoriesPageUrl', () => {
 describe('CATEGORIES_PAGE_SIZE', () => {
    it('matches the orders page size', () => {
       expect(CATEGORIES_PAGE_SIZE).toBe(12)
+   })
+})
+
+describe('filterCategoryTree search spelling', () => {
+   it('matches Arabic ي/ك against Persian titles', () => {
+      /* Typed on an Arabic keyboard: زيورآلات with Arabic ي. */
+      const filtered = filterCategoryTree(
+         tree(),
+         parseCategoriesQuery({ q: 'زيور' })
+      )
+
+      expect(filtered.map((node) => node.id)).toEqual(['r1'])
+   })
+
+   it('prunes everything when nothing matches', () => {
+      const filtered = filterCategoryTree(
+         tree(),
+         parseCategoriesQuery({ q: 'رنگی' })
+      )
+
+      expect(filtered).toEqual([])
    })
 })

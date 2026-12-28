@@ -2,6 +2,7 @@ import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { PaginationBar } from '@/components/admin/shared/pagination-bar'
 import { SegmentTabs } from '@/components/admin/shared/segment-tabs'
+import { clampPage } from '@/lib/admin/list-query'
 import prisma from '@/lib/prisma'
 import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
@@ -9,12 +10,13 @@ import {
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
 import {
-   TICKETS_PAGE_SIZE,
+   STAFF_TICKET_ORDER,
    type TicketSearchParams,
    buildTicketWhere,
    parseTicketQuery,
    ticketsPageHrefTemplate,
    ticketsSizeHrefTemplate,
+   ticketsTabHref,
 } from '@/lib/tickets'
 import { InboxIcon, MessageSquareIcon, TicketIcon } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
@@ -28,7 +30,6 @@ const CONTRACT_OPEN = 'OPEN' as const
 const CONTRACT_PENDING = 'PENDING' as const
 const CONTRACT_RESOLVED = 'RESOLVED' as const
 const CONTRACT_CLOSED = 'CLOSED' as const
-const SORT_DESCENDING = 'desc' as const
 const CONTRACT_ALL = 'all' as const
 const DATE_EXPORTCOUNT_FORMAT = 'exportCount' as const
 const CONTRACT_XLSX = 'xlsx' as const
@@ -48,36 +49,36 @@ export default async function TicketsPage({
    const t = await getTranslations(MESSAGE_NAMESPACE.adminTickets)
    const commonT = await getTranslations(MESSAGE_NAMESPACE.common)
 
-   const [total, open, pending, resolved, closed, filtered, tickets] =
-      await Promise.all([
-         prisma.ticket.count(),
-         prisma.ticket.count({ where: { status: CONTRACT_OPEN } }),
-         prisma.ticket.count({ where: { status: CONTRACT_PENDING } }),
-         prisma.ticket.count({ where: { status: CONTRACT_RESOLVED } }),
-         prisma.ticket.count({ where: { status: CONTRACT_CLOSED } }),
-         prisma.ticket.count({ where }),
-         prisma.ticket.findMany({
-            where,
-            orderBy: [
-               { priority: SORT_DESCENDING },
-               { lastMessageAt: SORT_DESCENDING },
-            ],
-            skip: (query.page - 1) * TICKETS_PAGE_SIZE,
-            take: TICKETS_PAGE_SIZE,
-            select: {
-               id: true,
-               number: true,
-               subject: true,
-               status: true,
-               priority: true,
-               lastMessageAt: true,
-               createdAt: true,
-               customer: { select: { name: true, email: true, phone: true } },
-               order: { select: { number: true } },
-               _count: { select: { messages: true } },
-            },
-         }),
-      ])
+   /* Count first, then clamp the page into range before querying rows. */
+   const filtered = await prisma.ticket.count({ where })
+   const page = clampPage(query.page, filtered, query.pageSize)
+   const [total, open, pending, resolved, closed, tickets] = await Promise.all([
+      prisma.ticket.count(),
+      prisma.ticket.count({ where: { status: CONTRACT_OPEN } }),
+      prisma.ticket.count({ where: { status: CONTRACT_PENDING } }),
+      prisma.ticket.count({ where: { status: CONTRACT_RESOLVED } }),
+      prisma.ticket.count({ where: { status: CONTRACT_CLOSED } }),
+      prisma.ticket.findMany({
+         where,
+         /* Open before closed, then priority: a closed urgent ticket
+               must not top the «all» queue above work still waiting. */
+         orderBy: STAFF_TICKET_ORDER,
+         skip: (page - 1) * query.pageSize,
+         take: query.pageSize,
+         select: {
+            id: true,
+            number: true,
+            subject: true,
+            status: true,
+            priority: true,
+            lastMessageAt: true,
+            createdAt: true,
+            customer: { select: { name: true, email: true, phone: true } },
+            order: { select: { number: true } },
+            _count: { select: { messages: true } },
+         },
+      }),
+   ])
 
    /* The two counters that actually mean something to an agent: "waiting on
       us" is the work queue, "waiting on them" is not. Both are already counted
@@ -93,34 +94,34 @@ export default async function TicketsPage({
          id: 'all',
          label: t('tabAll'),
          count: nf.format(total),
-         href: '/admin/tickets',
+         href: ticketsTabHref(params),
       },
       {
          id: 'OPEN',
          label: t('tabOpen'),
          count: nf.format(open),
-         href: '/admin/tickets?status=OPEN',
+         href: ticketsTabHref(params, CONTRACT_OPEN),
          dot: 'danger' as const,
       },
       {
          id: 'PENDING',
          label: t('tabPending'),
          count: nf.format(pending),
-         href: '/admin/tickets?status=PENDING',
+         href: ticketsTabHref(params, CONTRACT_PENDING),
          dot: 'warning' as const,
       },
       {
          id: 'RESOLVED',
          label: t('tabResolved'),
          count: nf.format(resolved),
-         href: '/admin/tickets?status=RESOLVED',
+         href: ticketsTabHref(params, CONTRACT_RESOLVED),
          dot: 'success' as const,
       },
       {
          id: 'CLOSED',
          label: t('tabClosed'),
          count: nf.format(closed),
-         href: '/admin/tickets?status=CLOSED',
+         href: ticketsTabHref(params, CONTRACT_CLOSED),
       },
    ]
 
@@ -193,8 +194,8 @@ export default async function TicketsPage({
          />
 
          <PaginationBar
-            page={query.page}
-            pageSize={TICKETS_PAGE_SIZE}
+            page={page}
+            pageSize={query.pageSize}
             total={filtered}
             hrefTemplate={ticketsPageHrefTemplate(
                ROUTE_ADMIN_TICKETS_PATH,

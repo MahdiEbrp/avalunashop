@@ -9,6 +9,8 @@ import {
    buildBannerWhere,
    parseBannerQuery,
 } from '@/lib/admin/banners'
+import { clampPage, totalPagesFor } from '@/lib/admin/list-query'
+import { bannerLiveWhere } from '@/lib/banners'
 import prisma from '@/lib/prisma'
 import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
@@ -55,12 +57,15 @@ export default async function BannersPage({
       getTranslations(MESSAGE_NAMESPACE.adminBanners),
       getTranslations(MESSAGE_NAMESPACE.common),
    ])
-   const [total, active, linked, filtered, banners, order, categories] =
+   /* Count first, then clamp the page into range before querying rows. */
+   const filtered = await prisma.banner.count({ where })
+   const page = clampPage(query.page, filtered, BANNERS_PAGE_SIZE)
+   const [total, active, linked, banners, order, categories] =
       await Promise.all([
          prisma.banner.count(),
-         prisma.banner.count({ where: { isActive: true } }),
+         /* «فعال» = actually showing: on and inside the display window. */
+         prisma.banner.count({ where: bannerLiveWhere() }),
          prisma.banner.count({ where: { categories: { some: {} } } }),
-         prisma.banner.count({ where }),
          prisma.banner.findMany({
             where,
             include: { categories: true },
@@ -69,7 +74,7 @@ export default async function BannersPage({
                { createdAt: SORT_ASCENDING },
                { id: SORT_ASCENDING },
             ],
-            skip: (query.page - 1) * BANNERS_PAGE_SIZE,
+            skip: (page - 1) * BANNERS_PAGE_SIZE,
             take: BANNERS_PAGE_SIZE,
          }),
          prisma.banner.findMany({
@@ -86,7 +91,7 @@ export default async function BannersPage({
          }),
       ])
    const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
-   const pages = Math.max(1, Math.ceil(filtered / BANNERS_PAGE_SIZE))
+   const pages = totalPagesFor(filtered, BANNERS_PAGE_SIZE)
    const filtersActive = Boolean(query.q || query.status || query.category)
    return (
       <div className="min-w-0 space-y-4 py-5 sm:py-6">
@@ -158,15 +163,15 @@ export default async function BannersPage({
          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="min-w-0 text-muted-foreground">
                {t('pageOf', {
-                  page: nf.format(query.page),
+                  page: nf.format(page),
                   totalPages: nf.format(pages),
                })}
             </span>
             <div className="flex gap-2">
-               {query.page > 1 ? (
+               {page > 1 ? (
                   <Link
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                     href={bannersPageUrl(params, query.page - 1)}
+                     href={bannersPageUrl(params, page - 1)}
                   >
                      {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </Link>
@@ -178,10 +183,10 @@ export default async function BannersPage({
                      {commonT(PREVIOUS_TRANSLATION_KEY)}
                   </span>
                )}
-               {query.page < pages ? (
+               {page < pages ? (
                   <Link
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                     href={bannersPageUrl(params, query.page + 1)}
+                     href={bannersPageUrl(params, page + 1)}
                   >
                      {commonT(NEXT_TRANSLATION_KEY)}
                   </Link>

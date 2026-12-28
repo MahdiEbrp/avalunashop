@@ -53,14 +53,15 @@ describe('parsePaymentsQuery', () => {
       expect(parsePaymentsQuery({ status: 'banana' }).status).toBeUndefined()
    })
 
-   it('parses finite decimal amounts with Persian digits', () => {
+   it('parses integer amounts with Persian digits and drops decimals', () => {
       const query = parsePaymentsQuery({
          minAmount: '۱۰۰۰',
          maxAmount: '2500.5',
       })
 
       expect(query.minAmount).toBe(1000)
-      expect(query.maxAmount).toBe(2500.5)
+      /* payable is Int: a decimal bound is ignored, not sent to Prisma. */
+      expect(query.maxAmount).toBeUndefined()
       expect(parsePaymentsQuery({ minAmount: 'abc' }).minAmount).toBeUndefined()
    })
 
@@ -120,9 +121,18 @@ describe('parsePaymentsQuery', () => {
 
 describe('getPaymentBy', () => {
    it('maps each sort to a Prisma orderBy', () => {
-      expect(getPaymentBy('highest_payable')).toEqual({ payable: 'desc' })
-      expect(getPaymentBy('lowest_payable')).toEqual({ payable: 'asc' })
-      expect(getPaymentBy('newest')).toEqual({ createdAt: 'desc' })
+      expect(getPaymentBy('highest_payable')).toEqual([
+         { payable: 'desc' },
+         { id: 'asc' },
+      ])
+      expect(getPaymentBy('lowest_payable')).toEqual([
+         { payable: 'asc' },
+         { id: 'asc' },
+      ])
+      expect(getPaymentBy('newest')).toEqual([
+         { createdAt: 'desc' },
+         { id: 'asc' },
+      ])
    })
 })
 
@@ -223,5 +233,27 @@ describe('buildPaymentsPageUrl', () => {
 describe('PAYMENTS_PAGE_SIZE', () => {
    it('matches the orders page size', () => {
       expect(PAYMENTS_PAGE_SIZE).toBe(12)
+   })
+})
+
+describe('parsePaymentsQuery amount bounds', () => {
+   it('ignores decimals and out-of-Int32 bounds instead of 500ing', () => {
+      const query = parsePaymentsQuery({
+         minAmount: '2500.5',
+         maxAmount: '9999999999',
+      })
+
+      expect(query.minAmount).toBeUndefined()
+      expect(query.maxAmount).toBeUndefined()
+      /* An ignored bound is not an active filter. */
+      expect(hasActivePaymentFilters(query)).toBe(false)
+   })
+
+   it('accepts plain integers and Persian digits', () => {
+      const query = parsePaymentsQuery({ minAmount: '۲۵۰۰', maxAmount: '5000' })
+
+      expect(query.minAmount).toBe(2500)
+      expect(query.maxAmount).toBe(5000)
+      expect(hasActivePaymentFilters(query)).toBe(true)
    })
 })

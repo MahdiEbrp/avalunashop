@@ -22,3 +22,27 @@ describe('parseOrdersQuery date bounds', () => {
       expect(hasActiveOrderFilters(query)).toBe(false)
    })
 })
+
+describe('parseOrdersQuery payable bounds', () => {
+   it('ignores decimals and out-of-Int32 bounds instead of 500ing', () => {
+      const query = parseOrdersQuery({
+         minPayable: '2500.5',
+         maxPayable: '1e9',
+      })
+
+      expect(query.minPayable).toBeUndefined()
+      expect(query.maxPayable).toBeUndefined()
+      expect(hasActiveOrderFilters(query)).toBe(false)
+   })
+
+   it('accepts plain integers and Persian digits', () => {
+      const query = parseOrdersQuery({ minPayable: '۲۵۰۰', number: '۴۲' })
+
+      expect(query.minPayable).toBe(2500)
+      expect(query.number).toBe(42)
+   })
+
+   it('rejects an order number past Int32', () => {
+      expect(parseOrdersQuery({ number: '2147483648' }).number).toBeUndefined()
+   })
+})

@@ -11,6 +11,7 @@ import type {
    TicketPriority,
    TicketStatus,
 } from '@/generated/prisma/client'
+import { parseInt32Id, parsePageParam } from '@/lib/admin/list-query'
 
 const CLOSED_2 = 'CLOSED' as const
 const OPEN_2 = 'OPEN' as const
@@ -26,6 +27,9 @@ const LIMIT_5000 = 5000
 const LIMIT_160 = 160
 
 export const TICKETS_PAGE_SIZE = 20
+
+/** Page sizes the pagination bar offers; anything else falls back to 20. */
+export const TICKET_PAGE_SIZES = [25, 50, 100] as const
 
 /** Every status, in the order a ticket moves through them. */
 export const TICKET_STATUSES = [
@@ -105,16 +109,22 @@ export interface TicketSearchParams {
    status?: string
    priority?: string
    page?: string
+   per?: string
 }
 
 export function parseTicketQuery(params: TicketSearchParams) {
-   const page = Number(params.page)
+   const per = Number.parseInt(params.per ?? '', 10)
 
    return {
       q: params.q?.trim().slice(0, PERCENT_SCALE) || undefined,
       status: isTicketStatus(params.status) ? params.status : undefined,
       priority: isTicketPriority(params.priority) ? params.priority : undefined,
-      page: Number.isSafeInteger(page) && page > 0 ? page : 1,
+      page: parsePageParam(params.page),
+      /* The bar's 25/50/100 picker wrote `per` into the URL and nothing read
+         it back, so the queue was always 20 rows whatever was chosen. */
+      pageSize: (TICKET_PAGE_SIZES as readonly number[]).includes(per)
+         ? per
+         : TICKETS_PAGE_SIZE,
    }
 }
 
@@ -141,9 +151,11 @@ export function buildTicketWhere(
          subject. */
       where.OR = [
          { subject: { contains: query.q, mode: INSENSITIVE } },
-         ...(Number.isSafeInteger(Number(query.q))
-            ? [{ number: Number(query.q) }]
-            : []),
+         /* Plain integers only: `Number('1e3')` is 1000, so searching the
+            text «1e3» used to surface ticket #1000. Persian digits count. */
+         ...(parseInt32Id(query.q) === undefined
+            ? []
+            : [{ number: parseInt32Id(query.q) }]),
          {
             messages: {
                some: { body: { contains: query.q, mode: INSENSITIVE } },
@@ -160,12 +172,34 @@ export const STAFF_TICKET_ORDER: Prisma.TicketOrderByWithRelationInput[] = [
    { status: 'asc' },
    { priority: 'desc' },
    { lastMessageAt: 'desc' },
+   { id: 'asc' },
 ]
 
 /** The customer's own list: whatever moved most recently, first. */
 export const CUSTOMER_TICKET_ORDER: Prisma.TicketOrderByWithRelationInput[] = [
    { lastMessageAt: 'desc' },
+   { id: 'asc' },
 ]
+
+/**
+ * A status-tab href that keeps the search, priority and page size. The tabs
+ * used to be bare `/admin/tickets?status=OPEN`, so switching tab silently
+ * dropped the operator's search — the list changed for two reasons at once.
+ * Page resets: page 3 of «all» is not page 3 of «open».
+ */
+export function ticketsTabHref(
+   params: TicketSearchParams,
+   status?: TicketStatus
+): string {
+   const search = new URLSearchParams()
+   if (params.q) search.set('q', params.q)
+   if (status) search.set('status', status)
+   if (params.priority) search.set('priority', params.priority)
+   if (params.per) search.set(PER_IF_VALUE_KEY_P, params.per)
+   const qs = search.toString()
+
+   return qs ? `/admin/tickets?${qs}` : '/admin/tickets'
+}
 
 export function ticketsPageUrl(
    basePath: '/admin/tickets' | '/profile/tickets',

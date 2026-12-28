@@ -159,7 +159,11 @@ describe('admin discount codes page', () => {
          { code: { contains: 'winter', mode: 'insensitive' } },
          { description: { contains: 'winter', mode: 'insensitive' } },
       ])
-      expect(args.orderBy).toEqual([{ percent: 'desc' }, { createdAt: 'desc' }])
+      expect(args.orderBy).toEqual([
+         { percent: 'desc' },
+         { createdAt: 'desc' },
+         { id: 'asc' },
+      ])
    })
 
    it('offers a filter reset when nothing matches', async () => {

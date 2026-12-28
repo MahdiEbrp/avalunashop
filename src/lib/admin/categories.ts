@@ -1,11 +1,12 @@
+import { parsePageParam } from '@/lib/admin/list-query'
 import type { CategoryNode } from '@/lib/category-tree'
+import { toLatinDigits } from '@/lib/digits'
 
 const PERCENT_SCALE = 100
 const ACTIVE = 'active' as const
 const INACTIVE = 'inactive' as const
 const WITH = 'with' as const
 const WITHOUT = 'without' as const
-const FIRST_PAGE_QUERY_VALUE = '1' as const
 const PERSIAN_LOCALE = 'fa' as const
 const TITLE = 'title' as const
 const PRODUCTS = 'products' as const
@@ -84,17 +85,14 @@ export function parseCategoriesQuery(
          ? (params.sort as CategorySort)
          : DEFAULT_CATEGORY_SORT
 
-   const requestedPage = Number.parseInt(params.page ?? FIRST_PAGE_QUERY_VALUE, 10)
+   const requestedPage = parsePageParam(params.page)
 
    return {
       q: trim(params.q),
       isActive: statusFilter(params.status),
       hasProducts: productsFilter(params.products),
       sort,
-      page:
-         Number.isFinite(requestedPage) && requestedPage >= 1
-            ? requestedPage
-            : 1,
+      page: requestedPage,
    }
 }
 
@@ -107,6 +105,23 @@ export const hasActiveCategoryFilters = (query: CategoriesQuery): boolean =>
       query.sort !== DEFAULT_CATEGORY_SORT
    )
 
+/**
+ * Search text folded to one spelling: Arabic ي/ك/ة typed on an Arabic
+ * keyboard, ZWNJ present or not, and Persian/Arabic digits must all match
+ * the Persian title the operator stored. Without this the search box looked
+ * broken — the same word in the other spelling matched nothing.
+ */
+export function normalizeCategorySearch(value: string): string {
+   return toLatinDigits(value)
+      .replaceAll('ي', 'ی')
+      .replaceAll('ك', 'ک')
+      .replaceAll('ة', 'ه')
+      .replaceAll('\u200C', '')
+      .replaceAll(/\s+/g, ' ')
+      .trim()
+      .toLocaleLowerCase(PERSIAN_LOCALE)
+}
+
 function nodeMatches(
    node: CategoryNode,
    query: CategoriesQuery,
@@ -114,7 +129,7 @@ function nodeMatches(
 ): boolean {
    if (
       loweredQuery &&
-      !node.title.toLocaleLowerCase(PERSIAN_LOCALE).includes(loweredQuery)
+      !normalizeCategorySearch(node.title).includes(loweredQuery)
    ) {
       return false
    }
@@ -135,12 +150,17 @@ function sortSiblings(
    sort: CategorySort
 ): CategoryNode[] {
    if (sort === TITLE) {
-      nodes.sort((a, b) => a.title.localeCompare(b.title, PERSIAN_LOCALE))
+      nodes.sort(
+         (a, b) =>
+            a.title.localeCompare(b.title, PERSIAN_LOCALE) ||
+            a.id.localeCompare(b.id)
+      )
    } else if (sort === PRODUCTS) {
       nodes.sort(
          (a, b) =>
             b.productCount - a.productCount ||
-            a.title.localeCompare(b.title, PERSIAN_LOCALE)
+            a.title.localeCompare(b.title, PERSIAN_LOCALE) ||
+            a.id.localeCompare(b.id)
       )
    }
    /* 'default' keeps the incoming sortOrder (already applied by buildCategoryTree). */
@@ -152,7 +172,9 @@ export function filterCategoryTree(
    nodes: CategoryNode[],
    query: CategoriesQuery
 ): CategoryNode[] {
-   const loweredQuery = query.q?.toLocaleLowerCase(PERSIAN_LOCALE)
+   const loweredQuery = query.q
+      ? normalizeCategorySearch(query.q) || undefined
+      : undefined
 
    const walk = (node: CategoryNode): CategoryNode | null => {
       const children = node.children

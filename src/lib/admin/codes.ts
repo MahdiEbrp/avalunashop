@@ -1,8 +1,8 @@
 import type { Prisma } from '@/generated/prisma/client'
+import { parsePageParam } from '@/lib/admin/list-query'
 
 const PERCENT_SCALE = 100
 const NEWEST = 'newest' as const
-const FIRST_PAGE_QUERY_VALUE = '1' as const
 const UPCOMING = 'upcoming' as const
 const EXPIRED = 'expired' as const
 const EXHAUSTED = 'exhausted' as const
@@ -76,16 +76,13 @@ export function parseCodesQuery(params: CodesSearchParams): CodesQuery {
          ? (params.sort as CodeSort)
          : NEWEST
 
-   const requestedPage = Number.parseInt(params.page ?? FIRST_PAGE_QUERY_VALUE, 10)
+   const requestedPage = parsePageParam(params.page)
 
    return {
       q: trim(params.q),
       status: statusFilter(params.status),
       sort,
-      page:
-         Number.isFinite(requestedPage) && requestedPage >= 1
-            ? requestedPage
-            : 1,
+      page: requestedPage,
    }
 }
 
@@ -155,11 +152,19 @@ export function getCodeOrderBy(
    sort: CodesQuery['sort']
 ): Prisma.DiscountCodeOrderByWithRelationInput[] {
    if (sort === PERCENT_DESC)
-      return [{ percent: SORT_DESCENDING }, { createdAt: SORT_DESCENDING }]
+      return [
+         { percent: SORT_DESCENDING },
+         { createdAt: SORT_DESCENDING },
+         { id: SORT_ASCENDING },
+      ]
    if (sort === PERCENT_ASC)
-      return [{ percent: SORT_ASCENDING }, { createdAt: SORT_DESCENDING }]
+      return [
+         { percent: SORT_ASCENDING },
+         { createdAt: SORT_DESCENDING },
+         { id: SORT_ASCENDING },
+      ]
 
-   return [{ createdAt: SORT_DESCENDING }]
+   return [{ createdAt: SORT_DESCENDING }, { id: SORT_ASCENDING }]
 }
 
 /** Raw-params page URL helper shared by the page footer links. */

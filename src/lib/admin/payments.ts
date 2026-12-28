@@ -1,12 +1,15 @@
 import type { Prisma } from '@/generated/prisma/client'
-import { toLatinDigits } from '@/lib/digits'
+import {
+   parseInt32Filter,
+   parseInt32Id,
+   parsePageParam,
+} from '@/lib/admin/list-query'
 import { parseTehranIsoDay } from '@/lib/tehran-time'
 
 const PERCENT_SCALE = 100
 const HIGHEST_PAYABLE = 'highest_payable' as const
 const LOWEST_PAYABLE = 'lowest_payable' as const
 const NEWEST = 'newest' as const
-const FIRST_PAGE_QUERY_VALUE = '1' as const
 const SORT_DESCENDING = 'desc' as const
 const SORT_ASCENDING = 'asc' as const
 const INSENSITIVE = 'insensitive' as const
@@ -19,8 +22,8 @@ const INSENSITIVE = 'insensitive' as const
  *   q           user name, contains, case-insensitive
  *   number      exact payment number — Persian (۱۲۳) / Arabic-Indic (١٢٣) digits accepted
  *   status      'Processing' | 'Paid' | 'Failed' | 'Denied'
- *   minAmount   payable ≥ value (any finite number)
- *   maxAmount   payable ≤ value (any finite number)
+ *   minAmount   payable ≥ value (plain Int32 integer; anything else is ignored)
+ *   maxAmount   payable ≤ value (plain Int32 integer; anything else is ignored)
  *   from        createdAt ≥ start of day, YYYY-MM-DD
  *   to          createdAt ≤ end of day, YYYY-MM-DD
  *   sort        'newest' (default) | 'highest_payable' | 'lowest_payable'
@@ -68,20 +71,16 @@ function trim(value: string | undefined): string | undefined {
    return trimmed ? trimmed.slice(0, PERCENT_SCALE) : undefined
 }
 
-function finiteNumber(value: string | undefined): number | undefined {
-   if (!value) return undefined
-   const parsed = Number(toLatinDigits(value.trim()))
-
-   return Number.isFinite(parsed) ? parsed : undefined
+/* `payable` is an Int column: a decimal or out-of-Int32 bound reaching
+   Prisma is a validation 500, so only plain Int32 integers survive and
+   anything else is simply not an active filter. */
+function payableBound(value: string | undefined): number | undefined {
+   return parseInt32Filter(value)
 }
 
 /** Payment numbers are Int — only non-negative base-10 integers survive. */
 function paymentNumber(value: string | undefined): number | undefined {
-   const raw = value ? toLatinDigits(value.trim()) : ''
-   if (!/^\d+$/.test(raw)) return undefined
-   const parsed = Number.parseInt(raw, 10)
-
-   return Number.isSafeInteger(parsed) ? parsed : undefined
+   return parseInt32Id(value)
 }
 
 /* Calendar-day bounds are Tehran days; the shared parser rejects rollover
@@ -113,10 +112,7 @@ export function parsePaymentsQuery(
       params.sort === HIGHEST_PAYABLE || params.sort === LOWEST_PAYABLE
          ? params.sort
          : NEWEST
-   const requestedPage = Number.parseInt(
-      params.page ?? FIRST_PAGE_QUERY_VALUE,
-      10
-   )
+   const requestedPage = parsePageParam(params.page)
    const fromInput = isoDate(params.from, false)
    const toInput = isoDate(params.to, true)
    /* A reversed range (from after to) is swapped instead of matching nothing. */
@@ -130,29 +126,30 @@ export function parsePaymentsQuery(
       q: trim(params.q),
       number: paymentNumber(params.number),
       status: statusFilter(params.status),
-      minAmount: finiteNumber(params.minAmount),
-      maxAmount: finiteNumber(params.maxAmount),
+      minAmount: payableBound(params.minAmount),
+      maxAmount: payableBound(params.maxAmount),
       from,
       to,
       sort,
-      page:
-         Number.isFinite(requestedPage) && requestedPage >= 1
-            ? requestedPage
-            : 1,
+      page: requestedPage,
    }
 }
 
 export function getPaymentBy(
    sort: PaymentsQuery['sort']
-): Prisma.PaymentOrderByWithRelationInput {
-   if (sort === HIGHEST_PAYABLE) return { payable: SORT_DESCENDING }
-   if (sort === LOWEST_PAYABLE) return { payable: SORT_ASCENDING }
+): Prisma.PaymentOrderByWithRelationInput[] {
+   /* `id` last: equal payables/timestamps must not repeat across pages. */
+   if (sort === HIGHEST_PAYABLE)
+      return [{ payable: SORT_DESCENDING }, { id: SORT_ASCENDING }]
+   if (sort === LOWEST_PAYABLE)
+      return [{ payable: SORT_ASCENDING }, { id: SORT_ASCENDING }]
 
-   return { createdAt: SORT_DESCENDING }
+   return [{ createdAt: SORT_DESCENDING }, { id: SORT_ASCENDING }]
 }
 
-function buildPayableFilter(query: PaymentsQuery):
-   Prisma.IntFilter | undefined {
+function buildPayableFilter(
+   query: PaymentsQuery
+): Prisma.IntFilter | undefined {
    const hasMin = query.minAmount !== undefined
    const hasMax = query.maxAmount !== undefined
    if (!hasMin && !hasMax) return undefined

@@ -1,8 +1,8 @@
+import { clampPage } from '@/lib/admin/list-query'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import {
    STAFF_TICKET_ORDER,
-   TICKETS_PAGE_SIZE,
    buildTicketWhere,
    parseTicketQuery,
 } from '@/lib/tickets'
@@ -36,17 +36,19 @@ export async function GET(req: Request) {
          status: url.searchParams.get(STATUS) ?? undefined,
          priority: url.searchParams.get(PRIORITY) ?? undefined,
          page: url.searchParams.get(PAGE) ?? undefined,
+         per: url.searchParams.get('per') ?? undefined,
       })
       const where = buildTicketWhere(query)
 
-      const [total, filtered, tickets] = await Promise.all([
+      const filtered = await prisma.ticket.count({ where })
+      const page = clampPage(query.page, filtered, query.pageSize)
+      const [total, tickets] = await Promise.all([
          prisma.ticket.count(),
-         prisma.ticket.count({ where }),
          prisma.ticket.findMany({
             where,
             orderBy: STAFF_TICKET_ORDER,
-            skip: (query.page - 1) * TICKETS_PAGE_SIZE,
-            take: TICKETS_PAGE_SIZE,
+            skip: (page - 1) * query.pageSize,
+            take: query.pageSize,
             select: {
                id: true,
                number: true,
