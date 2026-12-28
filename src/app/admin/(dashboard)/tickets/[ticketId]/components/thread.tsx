@@ -1,5 +1,4 @@
 'use client'
-
 import { TicketStatusBadge } from '@/app/(store)/(routes)/profile/tickets/components/ticket-status-badge'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
@@ -23,6 +22,7 @@ import {
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import { TEHRAN_TIME_ZONE } from '@/lib/tehran-time'
 import { cn } from '@/lib/utils'
 import hardcodeMessages from '@/message/fa.json'
 import { SendIcon, ShieldCheckIcon } from 'lucide-react'
@@ -81,6 +81,7 @@ const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 const dateTimeFormat = new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE, {
    dateStyle: SHORT,
    timeStyle: SHORT,
+   timeZone: TEHRAN_TIME_ZONE,
 })
 
 export function TicketThread({

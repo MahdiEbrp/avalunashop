@@ -16,7 +16,8 @@ vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
 
-const NOW = new Date(2026, 11, 2, 15, 30, 0)
+/* 2026-12-02 15:30 Tehran. */
+const NOW = new Date('2026-12-02T12:00:00Z')
 const range7d = resolveDashboardRange({ range: '7d' }, NOW)
 const rangeToday = resolveDashboardRange({ range: 'today' }, NOW)
 
@@ -210,6 +211,30 @@ describe('getDashboardKpis', () => {
       expect(kpis.successfulPayments.deltaPct).toBe(0)
       // zero previous baseline ⇒ no fake +100%
       expect(kpis.newCustomers).toEqual({ value: 10, deltaPct: null })
+   })
+
+   it('clips the previous KPI window to the elapsed portion of today', async () => {
+      prismaMock.order.aggregate.mockResolvedValue({ _sum: { payable: 0 } })
+      prismaMock.refund.aggregate.mockResolvedValue({ _sum: { amount: 0 } })
+      prismaMock.order.count.mockResolvedValue(0)
+      prismaMock.order.findMany.mockResolvedValue([])
+      prismaMock.payment.count.mockResolvedValue(0)
+      prismaMock.user.count.mockResolvedValue(0)
+
+      await getDashboardKpis(rangeToday)
+
+      /* Yesterday-so-far ends at 15:30 Tehran yesterday (= 12:00Z), not at
+         Tehran midnight: a partial today is not compared to a full day. */
+      expect(prismaMock.order.aggregate).toHaveBeenCalledWith(
+         expect.objectContaining({
+            where: expect.objectContaining({
+               createdAt: {
+                  gte: rangeToday.previousFrom,
+                  lt: new Date('2026-12-01T12:00:00Z'),
+               },
+            }),
+         })
+      )
    })
 
    it('treats a null aggregate sum as zero', async () => {

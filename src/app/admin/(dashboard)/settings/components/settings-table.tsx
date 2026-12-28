@@ -1,5 +1,4 @@
 'use client'
-
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
@@ -24,6 +23,7 @@ import {
    MESSAGE_NAMESPACE,
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
+import { TEHRAN_TIME_ZONE } from '@/lib/tehran-time'
 import {
    EyeIcon,
    EyeOffIcon,
@@ -116,6 +116,7 @@ function shortDate(value: string | null) {
       year: NUMERIC,
       month: TWO_DIGIT_FORMAT,
       day: TWO_DIGIT_FORMAT,
+      timeZone: TEHRAN_TIME_ZONE,
    }).format(parsed)
 }
 

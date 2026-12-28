@@ -26,7 +26,7 @@ import { hasPermission } from '@/lib/permissions'
 import { requireAdminPageActor } from '@/lib/require-admin-page'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { settle } from '@/lib/settle'
-import { addDays } from 'date-fns-jalali'
+import { addTehranDays } from '@/lib/tehran-time'
 import { getTranslations } from 'next-intl/server'
 
 const DATE_CUSTOM_FORMAT = 'custom' as const
@@ -185,7 +185,7 @@ export default async function DashboardPage({
       range.key === DATE_CUSTOM_FORMAT ? toIsoDate(range.from) : undefined
    const toIso =
       range.key === DATE_CUSTOM_FORMAT
-         ? toIsoDate(addDays(range.to, -1))
+         ? toIsoDate(addTehranDays(range.to, -1))
          : undefined
 
    const attention = canSeeSales ? await settle(getNeedsAttention()) : null

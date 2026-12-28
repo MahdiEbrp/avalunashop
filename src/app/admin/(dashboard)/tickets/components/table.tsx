@@ -1,5 +1,4 @@
 'use client'
-
 import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
@@ -17,6 +16,7 @@ import {
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
+import { TEHRAN_TIME_ZONE } from '@/lib/tehran-time'
 import { cn } from '@/lib/utils'
 import hardcodeMessages from '@/message/fa.json'
 import {
@@ -101,6 +101,7 @@ const PRIORITY_TONE = {
 const nf = new Intl.NumberFormat(PERSIAN_FORMAT_LOCALE)
 const dateFormat = new Intl.DateTimeFormat(PERSIAN_FORMAT_LOCALE, {
    dateStyle: SHORT,
+   timeZone: TEHRAN_TIME_ZONE,
 })
 
 function TicketStatusBadge({ ticket }: Readonly<{ ticket: TicketRow }>) {

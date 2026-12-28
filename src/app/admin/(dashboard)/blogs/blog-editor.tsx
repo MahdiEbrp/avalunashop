@@ -1,5 +1,4 @@
 'use client'
-
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { Badge } from '@/components/admin/ui/badge'
@@ -21,6 +20,7 @@ import {
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
 import { slugify } from '@/lib/slugify'
+import { TEHRAN_TIME_ZONE } from '@/lib/tehran-time'
 import {
    BoldIcon,
    Heading2Icon,
@@ -657,7 +657,11 @@ export function BlogEditor({
                            {t('scheduleJalali', {
                               date: new Intl.DateTimeFormat(
                                  PERSIAN_FORMAT_LOCALE,
-                                 { dateStyle: 'full', timeStyle: 'short' }
+                                 {
+                                    dateStyle: 'full',
+                                    timeStyle: 'short',
+                                    timeZone: TEHRAN_TIME_ZONE,
+                                 }
                               ).format(scheduledDate),
                            })}
                         </p>

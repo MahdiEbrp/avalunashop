@@ -177,7 +177,13 @@ export const getDashboardKpis = async (
    range: DashboardRange
 ): Promise<DashboardKpis> => {
    const currentWindow = { gte: range.from, lt: range.to }
-   const previousWindow = { gte: range.previousFrom, lt: range.previousTo }
+   /* Deltas compare like with like: the previous window is clipped to the
+      portion of the current window that has elapsed, so a partial today
+      is not measured against a complete yesterday. */
+   const previousWindow = {
+      gte: range.previousFrom,
+      lt: range.previousComparableTo,
+   }
 
    const [
       revenueCurrent,
