@@ -43,8 +43,16 @@ describe('lib/prisma', () => {
       expect(GLOBAL_SENSITIVE_OMIT.owner).toMatchObject({
          otpHash: true,
          passwordHash: true,
+         passwordResetHash: true,
       })
-      expect(GLOBAL_SENSITIVE_OMIT.user).toMatchObject({ otpHash: true })
+      expect(GLOBAL_SENSITIVE_OMIT.user).toMatchObject({
+         otpHash: true,
+         emailUnsubscribeToken: true,
+         passwordHash: true,
+         customerPasswordHash: true,
+         passwordResetHash: true,
+         recoveryCodeHashes: true,
+      })
       expect(GLOBAL_SENSITIVE_OMIT.author).toMatchObject({ otpHash: true })
    })
 

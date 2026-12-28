@@ -111,6 +111,50 @@ describe('GET /api/admin/users/export', () => {
       expect(JSON.stringify(args.where.AND[0])).toContain('مریم')
    })
 
+   it('applies the seller boundary to count and rows', async () => {
+      /* The gate reads the actor's roles from the user row; answer as a
+         seller so the export must fold in the same scope as the list. */
+      prismaMock.user.findUnique.mockImplementation((args: unknown) => {
+         const select = (args as { select?: Record<string, unknown> })
+            ?.select
+         if (select && 'roles' in select)
+            return Promise.resolve({
+               id: 'seller-1',
+               isActive: true,
+               isBanned: false,
+               roles: [{ roleId: 'seller' }],
+            })
+         return Promise.resolve(null)
+      })
+
+      const response = await GET(
+         get(
+            { 'X-USER-ID': 'seller-1', 'X-USER-ROLE': 'admin' },
+            'https://localhost/api/admin/users/export'
+         )
+      )
+      expect(response.status).toBe(200)
+
+      const scope = {
+         OR: [
+            { id: 'seller-1' },
+            {
+               roles: {
+                  none: { roleId: { in: ['owner', 'admin', 'seller'] } },
+               },
+            },
+         ],
+      }
+      const countArgs = db.user.count.mock.calls[0]?.[0] as {
+         where: { AND: unknown[] }
+      }
+      const findArgs = db.user.findMany.mock.calls[0]?.[0] as {
+         where: { AND: unknown[] }
+      }
+      expect(countArgs.where.AND).toContainEqual(scope)
+      expect(findArgs.where.AND).toContainEqual(scope)
+   })
+
    it('never selects password or session material', async () => {
       await call()
 

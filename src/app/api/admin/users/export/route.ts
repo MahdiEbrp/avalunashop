@@ -3,6 +3,7 @@ import { createExportRoute } from '@/lib/admin/export'
 import {
    USERS_LIST_SELECT,
    parseUsersQuery,
+   scopedUsersWhere,
    usersListArgs,
 } from '@/lib/admin/users'
 import prisma from '@/lib/prisma'
@@ -47,9 +48,19 @@ export const GET = createExportRoute<ReturnType<typeof parseUsersQuery>, Row>({
    sheetName: runtimeT('sheetNameLine29'),
    sensitive: true,
    parse: parseUsersQuery,
-   count: (query) => prisma.user.count({ where: usersListArgs(query).where }),
-   fetch: (query, take) =>
-      prisma.user.findMany({ ...usersListArgs(query), skip: 0, take }),
+   /* Same seller boundary as the users list: a seller must not export the
+      owner/admin/seller accounts the list hides from them. */
+   count: (query, actor) =>
+      prisma.user.count({
+         where: scopedUsersWhere(usersListArgs(query).where, actor),
+      }),
+   fetch: (query, take, actor) =>
+      prisma.user.findMany({
+         ...usersListArgs(query),
+         where: scopedUsersWhere(usersListArgs(query).where, actor),
+         skip: 0,
+         take,
+      }),
    columns: [
       { header: runtimeT('headerLine36'), value: (row) => row.id, kind: TEXT },
       {

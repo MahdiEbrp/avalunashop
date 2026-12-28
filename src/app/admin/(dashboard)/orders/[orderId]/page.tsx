@@ -481,10 +481,20 @@ export default async function OrderDetailPage({
       include: {
          address: true,
          discountCode: true,
+         /* Minimal customer select: the full row carries credential
+            hashes, and the whole order is handed to a client component. */
          user: {
-            include: { addresses: true, payments: true, orders: true },
+            select: {
+               id: true,
+               name: true,
+               username: true,
+               phone: true,
+               email: true,
+            },
          },
-         payments: { include: { provider: true } },
+         payments: {
+            include: { provider: { select: { id: true, title: true } } },
+         },
          orderItems: {
             include: {
                product: { include: { brand: true, categories: true } },

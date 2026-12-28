@@ -1,7 +1,9 @@
 import type { Prisma } from '@/generated/prisma/client'
+import { SENSITIVE_ROLE_IDS, isPrimaryAdministrator } from '@/lib/permissions'
 
 const PERCENT_SCALE = 100
 const INSENSITIVE = 'insensitive' as const
+const SELLER_ROLE = 'seller' as const
 
 export const USERS_PAGE_SIZE = 12
 export interface UsersSearchParams {
@@ -82,6 +84,42 @@ export function buildUsersWhere(query: {
    const search = userSearchWhere(query.q)
    if (!query.type) return search
    return { AND: [search, SEGMENT_WHERE[query.type]] }
+}
+
+/**
+ * The seller boundary for every user read: customers and non-sensitive
+ * staff, plus the seller themselves — never owner/admin/seller accounts.
+ * The list, its stat cards, the segment tabs and the CSV export must all
+ * apply this same scope; a count or an export without it leaks exactly
+ * the accounts the list hides.
+ */
+export function sellerScopeWhere(actor: {
+   id: string
+   roles: readonly string[]
+}): Prisma.UserWhereInput {
+   const sellerScoped =
+      actor.roles.includes(SELLER_ROLE) &&
+      !isPrimaryAdministrator(actor.roles)
+   if (!sellerScoped) return {}
+   return {
+      OR: [
+         { id: actor.id },
+         {
+            roles: {
+               none: { roleId: { in: [...SENSITIVE_ROLE_IDS] } },
+            },
+         },
+      ],
+   }
+}
+
+/** A list/stats/export `where` with the seller boundary folded in. */
+export function scopedUsersWhere(
+   where: Prisma.UserWhereInput,
+   actor: { id: string; roles: readonly string[] }
+): Prisma.UserWhereInput {
+   const scope = sellerScopeWhere(actor)
+   return Object.keys(scope).length > 0 ? { AND: [where, scope] } : where
 }
 
 /**

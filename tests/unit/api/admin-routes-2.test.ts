@@ -821,6 +821,14 @@ describe('admin payments', () => {
       )
       expect(paymentGETResult2.status).toBe(200)
 
+      /* Card material and the gateway URL never leave through this read. */
+      const args = prismaMock.payment.findUnique.mock.calls[0]?.[0] as {
+         select: Record<string, unknown>
+      }
+      for (const field of ['cardPan', 'cardHash', 'paymentUrl']) {
+         expect(args.select).not.toHaveProperty(field)
+      }
+
       prismaMock.payment.findUnique.mockResolvedValue(null)
       const paymentGETResult3 = await paymentGET(
          get(ADMIN),

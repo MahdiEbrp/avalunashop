@@ -9,14 +9,11 @@ import {
    type UsersSearchParams,
    buildUsersWhere,
    parseUsersQuery,
+   scopedUsersWhere,
    usersListArgs,
    usersPageUrl,
 } from '@/lib/admin/users'
-import {
-   SENSITIVE_ROLE_IDS,
-   hasPermission,
-   isPrimaryAdministrator,
-} from '@/lib/permissions'
+import { hasPermission, isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import {
@@ -56,7 +53,6 @@ const PREVIOUS_TRANSLATION_KEY = 'previous' as const
 const NEXT_TRANSLATION_KEY = 'next' as const
 
 const USERS_SECTION = 'users' as const
-const SELLER_ROLE = 'seller' as const
 
 export const dynamic = 'force-dynamic'
 export default async function UsersPage({
@@ -73,26 +69,9 @@ export default async function UsersPage({
       memory and made `take` a lie: it limited each half, not the page. */
    const baseWhere = buildUsersWhere(query)
    /* A seller sees customers and their own staff, never site-level accounts
-      (owner/admin/seller) — except themselves. */
-   const sellerScoped =
-      actor.roles.includes(SELLER_ROLE) && !isPrimaryAdministrator(actor.roles)
-   const where = sellerScoped
-      ? {
-           AND: [
-              baseWhere,
-              {
-                 OR: [
-                    { id: actor.id },
-                    {
-                       roles: {
-                          none: { roleId: { in: [...SENSITIVE_ROLE_IDS] } },
-                       },
-                    },
-                 ],
-              },
-           ],
-        }
-      : baseWhere
+      (owner/admin/seller) — except themselves. The same scope folds into
+      the stat cards and segment tabs below, not just the list rows. */
+   const where = scopedUsersWhere(baseWhere, actor)
    const listArgs = { ...usersListArgs(query), where }
    const [
       t,
@@ -107,9 +86,15 @@ export default async function UsersPage({
       getTranslations(MESSAGE_NAMESPACE.adminUsers),
       getTranslations(MESSAGE_NAMESPACE.common),
       headers(),
-      prisma.user.count({ where: { roles: { none: {} } } }),
-      prisma.user.count({ where: { roles: { some: {} } } }),
-      prisma.user.count({ where: { isBanned: true } }),
+      prisma.user.count({
+         where: scopedUsersWhere({ roles: { none: {} } }, actor),
+      }),
+      prisma.user.count({
+         where: scopedUsersWhere({ roles: { some: {} } }, actor),
+      }),
+      prisma.user.count({
+         where: scopedUsersWhere({ isBanned: true }, actor),
+      }),
       prisma.user.count({ where }),
       prisma.user.findMany(listArgs),
    ])
@@ -159,7 +144,7 @@ export default async function UsersPage({
                {
                   id: CONTRACT_TOTAL,
                   label: t('statsTotal'),
-                  value: nf.format(Number(totalUsers) + Number(totalAdmins)),
+                  value: nf.format(totalUsers + totalAdmins),
                   icon: UsersIcon,
                },
                {
@@ -200,7 +185,7 @@ export default async function UsersPage({
          <SegmentTabs
             active={query.type ?? CONTRACT_ALL}
             counts={{
-               all: Number(totalUsers) + Number(totalAdmins),
+               all: totalUsers + totalAdmins,
                customers: totalUsers,
                admins: totalAdmins,
                banned,

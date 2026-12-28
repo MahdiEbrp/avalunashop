@@ -88,11 +88,17 @@ async function POSTImpl(request: Request, context: RouteContext) {
          )
       }
 
-      const signed = signCloudinaryUpload({
-         public_id: publicId,
-         overwrite: TRUE_ARIA_VALUE,
-         invalidate: TRUE_ARIA_VALUE,
-      })
+      /* The one caller allowed to sign an overwrite: the public id comes
+         from the asset row looked up above, never from the request. */
+      const signed = signCloudinaryUpload(
+         {
+            public_id: publicId,
+            overwrite: TRUE_ARIA_VALUE,
+            invalidate: TRUE_ARIA_VALUE,
+         },
+         undefined,
+         { scopedOverwrite: true }
+      )
       return NextResponse.json(
          { ...signed, targetPublicId: asset.pathname },
          { headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE } }
