@@ -47,6 +47,16 @@ const CONTRACT_REVENUE = 'revenue' as const
 const PREVIOUS_TRANSLATION_KEY = 'previous' as const
 const NEXT_TRANSLATION_KEY = 'next' as const
 const UNKNOWN_CUSTOMER = '—' as const
+/* Unpaid is not the same as awaiting payment: a cancelled, denied or
+   returned order keeps isPaid=false forever. Only orders still in the
+   fulfilment flow can be waiting on money — including cash-on-delivery
+   orders that are processing, shipped or delivered but not yet paid. */
+const AWAITING_PAYMENT_STATUSES = [
+   'PendingPayment',
+   'Processing',
+   'Shipped',
+   'Delivered',
+] as const
 
 export const dynamic = 'force-dynamic'
 
@@ -74,7 +84,12 @@ export default async function OrdersPage({
    ] = await Promise.all([
       prisma.order.count(),
       prisma.order.count({ where: { isPaid: true } }),
-      prisma.order.count({ where: { isPaid: false } }),
+      prisma.order.count({
+         where: {
+            isPaid: false,
+            status: { in: [...AWAITING_PAYMENT_STATUSES] },
+         },
+      }),
       prisma.order.aggregate({
          _sum: { payable: true },
          where: { isPaid: true },
