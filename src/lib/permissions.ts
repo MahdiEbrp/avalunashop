@@ -46,6 +46,9 @@ export const SECTIONS = [
    /* Stock counts only. Separate from `products` so an انباردار can correct
       inventory without touching prices, names or publication. */
    'inventory',
+   /* Read-only SEO audit across catalogue + content. Its own section so
+      catalogue staff can see scores without gaining blog/settings access. */
+   'seo',
 ] as const
 
 export type Section = (typeof SECTIONS)[number]
@@ -107,6 +110,7 @@ export const ROLE_MATRIX: Readonly<
       'attribute-groups': 'write',
       media: 'write',
       inventory: 'write',
+      seo: 'read',
    },
 
    /* انباردار — stock counts and a read-only view of products/orders to

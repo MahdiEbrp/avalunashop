@@ -19,6 +19,7 @@ import {
    Package,
    Percent,
    Receipt,
+   SearchCheck,
    Settings,
    Shapes,
    ShoppingCart,
@@ -129,6 +130,12 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
             icon: BookOpen,
          },
          { href: '/admin/media', section: 'media', key: 'media', icon: Images },
+         {
+            href: '/admin/seo',
+            section: 'seo',
+            key: 'seo',
+            icon: SearchCheck,
+         },
       ],
    },
    {
@@ -192,6 +199,7 @@ export type AdminNavRouteKey =
    | 'banners'
    | 'blogs'
    | 'media'
+   | 'seo'
    | 'contactInquiries'
    | 'notifications'
    | 'settings'

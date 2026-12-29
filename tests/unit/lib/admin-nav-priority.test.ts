@@ -23,6 +23,7 @@ test('the menu is grouped by intent, with the dashboard standing alone first', (
       'banners',
       'blogs',
       'media',
+      'seo',
       'users',
       'shipping',
       'tax',

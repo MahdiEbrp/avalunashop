@@ -58,6 +58,7 @@ describe('section list', () => {
          'tickets',
          'media',
          'inventory',
+         'seo',
       ])
    })
 
@@ -180,6 +181,7 @@ describe('visibleSections', () => {
          'attribute-groups',
          'media',
          'inventory',
+         'seo',
       ])
    })
 

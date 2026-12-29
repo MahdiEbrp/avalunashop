@@ -62,6 +62,7 @@ const SECTION_LABELS: Record<Section, string> = {
    tickets: 'section_tickets',
    media: 'section_media',
    inventory: 'section_inventory',
+   seo: 'section_seo',
 }
 
 const MAX_CHIPS = 6
