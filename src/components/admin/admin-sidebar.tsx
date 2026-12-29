@@ -31,6 +31,7 @@ const COLLAPSED = 'collapsed' as const
 const EXPANDED = 'expanded' as const
 const PAGE = 'page' as const
 const ADMIN_ORDERS = '/admin/orders' as const
+const ADMIN_SEO = '/admin/seo' as const
 const ESCAPE = 'Escape' as const
 const MOUSEDOWN = 'mousedown' as const
 const KEYDOWN = 'keydown' as const
@@ -52,6 +53,8 @@ const SIDEBAR_DESKTOP_ONLY = 'max-lg:hidden'
 interface AdminSidebarProps {
    /** Pending order count, rendered as a small pill on the orders item. */
    pendingOrders?: number
+   /** Critical SEO alert count, rendered as a pill on the SEO item. */
+   seoCritical?: number
    user?: { name: string | null; email: string | null }
    visibleSections?: string[]
 }
@@ -96,6 +99,7 @@ function useStoredCollapsed(): [boolean, (next: boolean) => void] {
  */
 export function AdminSidebar({
    pendingOrders = 0,
+   seoCritical = 0,
    user,
    visibleSections,
 }: Readonly<AdminSidebarProps>) {
@@ -221,6 +225,17 @@ export function AdminSidebar({
                                           className="ms-auto px-1.5 py-0 tabular-nums"
                                        >
                                           {pendingOrders}
+                                       </Badge>
+                                    ) : null}
+                                    {!collapsed &&
+                                    item.href === ADMIN_SEO &&
+                                    seoCritical > 0 ? (
+                                       <Badge
+                                          tone="danger"
+                                          dot={false}
+                                          className="ms-auto px-1.5 py-0 tabular-nums"
+                                       >
+                                          {seoCritical}
                                        </Badge>
                                     ) : null}
                                  </Link>

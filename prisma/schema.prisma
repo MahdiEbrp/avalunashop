@@ -348,6 +348,10 @@ model Brand {
   title       String  @unique
   description String?
   logo        String?
+  /// Search-result overrides; null falls back to `title` / `description`.
+  /// Columns ship via `prisma/sql/2026-12-29-category-brand-seo.sql`.
+  seoTitle       String?
+  seoDescription String?
 
   products Product[]
 }
@@ -670,6 +674,10 @@ model Category {
   title       String
   description String?
   image       String?
+  /// Search-result overrides; null falls back to `title` / `description`.
+  /// Columns ship via `prisma/sql/2026-12-29-category-brand-seo.sql`.
+  seoTitle       String?
+  seoDescription String?
 
   parentId String?
   parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)

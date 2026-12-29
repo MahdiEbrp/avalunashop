@@ -3,6 +3,7 @@ import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { mediaUrlSchema } from '@/lib/media-url'
 import prisma from '@/lib/prisma'
+import { catalogSeoFields } from '@/lib/product-seo'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
@@ -38,6 +39,7 @@ const categorySchema = z.object({
       .optional()
       .nullable(),
    image: mediaUrlSchema.optional().nullable(),
+   ...catalogSeoFields,
    parentId: z.string().trim().min(1).optional().nullable(),
    isActive: z.boolean().optional(),
    sortOrder: z.number().int().min(0).max(MAX_SORT_ORDER_100000).optional(),
@@ -88,6 +90,8 @@ async function POSTImpl(req: Request) {
                title: input.title,
                description: input.description ?? null,
                image: input.image ?? null,
+               seoTitle: input.seoTitle ?? null,
+               seoDescription: input.seoDescription ?? null,
                parentId: input.parentId ?? null,
                isActive: input.isActive ?? true,
                sortOrder: input.sortOrder ?? 0,
@@ -104,6 +108,8 @@ async function POSTImpl(req: Request) {
                   title: created.title,
                   description: created.description ?? null,
                   image: created.image ?? null,
+                  seoTitle: created.seoTitle ?? null,
+                  seoDescription: created.seoDescription ?? null,
                   parentId: created.parentId ?? null,
                   isActive: created.isActive ?? null,
                   sortOrder: created.sortOrder ?? null,

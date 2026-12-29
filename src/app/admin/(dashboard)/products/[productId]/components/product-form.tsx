@@ -3,7 +3,6 @@
 /* Enter-to-advance is a keyboard shortcut on the fields inside the
    wizard form, not an interactive element of its own. */
 /* eslint-disable jsx-a11y/no-noninteractive-element-interactions -- Enter shortcut for inner fields */
-
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { ProductPreviewCard } from '@/components/admin/shared/product-preview-card'
@@ -46,6 +45,7 @@ import {
 } from 'react-hook-form'
 import { toast } from 'react-hot-toast'
 
+import { ProductSeoScore } from './steps/product-seo-score'
 import { StepBasic } from './steps/step-basic'
 import { StepMedia } from './steps/step-media'
 import { StepOrganization } from './steps/step-organization'
@@ -725,6 +725,9 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                   className="mt-4 grid grid-cols-1 items-start gap-6 px-4 sm:px-6 lg:grid-cols-(--grid-wizard) lg:px-8"
                >
                   <div className="flex min-w-0 flex-col gap-5">
+                     <div className="lg:hidden">
+                        <ProductSeoScore values={values} />
+                     </div>
                      {step === REVIEW ? (
                         <StepReview
                            form={form}
@@ -767,6 +770,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                         }
                         published={Boolean(initialData?.isAvailable)}
                      />
+                     <ProductSeoScore values={values} />
                      <ReadinessChecklist
                         items={readiness}
                         onJump={(stepId) => {

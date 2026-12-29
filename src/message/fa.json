@@ -2455,7 +2455,18 @@
       "pageOf": "صفحه {page} از {totalPages}",
       "previous": "قبلی",
       "next": "بعدی",
-      "kindAverage": "میانگین {kind}: {score}"
+      "kindAverage": "میانگین {kind}: {score}",
+      "metaTitleLabel": "عنوان سئو",
+      "metaTitlePlaceholder": "عنوانی که در نتایج جستجو دیده می‌شود",
+      "metaTitleHint": "اگر خالی بماند، نام همین صفحه در نتایج جستجو نمایش داده می‌شود؛ ۲۰ تا ۶۰ نویسه بهترین است.",
+      "metaDescriptionLabel": "توضیحات سئو",
+      "metaDescriptionPlaceholder": "خلاصه‌ای کوتاه برای نتایج جستجو",
+      "metaDescriptionHint": "۱۲۰ تا ۱۶۰ نویسه بهترین است؛ اگر خالی بماند، توضیحات صفحه نمایش داده می‌شود.",
+      "counter": "{count} از {max} نویسه",
+      "liveScoreTitle": "امتیاز سئوی محصول",
+      "liveScoreHint": "زنده با فرم حساب می‌شود؛ قبل از ذخیره مشکل‌ها را رفع کنید.",
+      "liveAllGood": "همه چک‌های سئو سالم‌اند. 🎉",
+      "navCriticalAria": "{count} هشدار بحرانی سئو"
    },
    "adminSettings": {
       "hubDescription": "بخش‌های فروشگاه را از یکجا مدیریت کنید.",

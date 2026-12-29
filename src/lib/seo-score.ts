@@ -46,6 +46,8 @@ export interface ProductSeoInput {
 
 export interface CategorySeoInput {
    title: string
+   seoTitle?: string | null
+   seoDescription?: string | null
    description?: string | null
    hasImage: boolean
    productCount: number
@@ -63,6 +65,8 @@ export interface BlogSeoInput {
 
 export interface BrandSeoInput {
    title: string
+   seoTitle?: string | null
+   seoDescription?: string | null
    description?: string | null
    hasLogo: boolean
    productCount: number
@@ -132,10 +136,36 @@ function finish(checks: SeoCheck[]): SeoScore {
    return { score, grade, gradeLabel: GRADE_LABELS[grade], checks }
 }
 
+/** Meta title/description checks, identical for every entity kind. */
+function metaChecks(
+   seoTitle: string | null | undefined,
+   seoDescription: string | null | undefined,
+   fallbackTitle: string
+): SeoCheck[] {
+   return [
+      {
+         id: 'meta-title',
+         label: 'عنوان سئو (متا تایتل)',
+         status: seoTitle?.trim()
+            ? lengthStatus(text(seoTitle), 20, 60)
+            : 'warn',
+         weight: 10,
+         hint: `عنوان سئوی اختصاصی ۲۰ تا ۶۰ نویسه‌ای نرخ کلیک را بالا می‌برد؛ خالی باشد «${fallbackTitle}» نمایش داده می‌شود.`,
+         severity: 'warning',
+      },
+      {
+         id: 'meta-description',
+         label: 'توضیحات متا',
+         status: lengthStatus(text(seoDescription), 120, 160),
+         weight: 20,
+         hint: 'توضیحات متای ۱۲۰ تا ۱۶۰ نویسه‌ای بنویسید؛ نبودنش مهم‌ترین هشدار است.',
+         severity: 'critical',
+      },
+   ]
+}
+
 export function scoreProductSeo(input: ProductSeoInput): SeoScore {
    const title = text(input.title)
-   const metaTitle = text(input.seoTitle) || title
-   const metaDescription = text(input.seoDescription)
    const description = text(input.description)
    const slug = text(input.slug)
    return finish([
@@ -147,24 +177,7 @@ export function scoreProductSeo(input: ProductSeoInput): SeoScore {
          hint: 'عنوانی روشن بین ۱۰ تا ۷۰ نویسه بنویسید.',
          severity: 'critical',
       },
-      {
-         id: 'meta-title',
-         label: 'عنوان سئو (متا تایتل)',
-         status: input.seoTitle?.trim()
-            ? lengthStatus(metaTitle, 20, 60)
-            : 'warn',
-         weight: 10,
-         hint: 'عنوان سئوی اختصاصی ۲۰ تا ۶۰ نویسه‌ای نرخ کلیک را بالا می‌برد.',
-         severity: 'warning',
-      },
-      {
-         id: 'meta-description',
-         label: 'توضیحات متا',
-         status: lengthStatus(metaDescription, 120, 160),
-         weight: 20,
-         hint: 'توضیحات متای ۱۲۰ تا ۱۶۰ نویسه‌ای بنویسید؛ نبودنش مهم‌ترین هشدار است.',
-         severity: 'critical',
-      },
+      ...metaChecks(input.seoTitle, input.seoDescription, title),
       {
          id: 'slug',
          label: 'نشانی صفحه (اسلاگ)',
@@ -239,15 +252,16 @@ export function scoreCategorySeo(input: CategorySeoInput): SeoScore {
          id: 'title',
          label: 'نام دسته',
          status: lengthStatus(text(input.title), 3, 60),
-         weight: 20,
+         weight: 15,
          hint: 'نام دسته کوتاه و روشن باشد.',
          severity: 'critical',
       },
+      ...metaChecks(input.seoTitle, input.seoDescription, text(input.title)),
       {
          id: 'description',
          label: 'توضیحات دسته',
          status: tiered(description.length, 200, 60),
-         weight: 35,
+         weight: 20,
          hint: 'توضیحات دست‌کم ۲۰۰ نویسه‌ای برای صفحه دسته بنویسید.',
          severity: 'critical',
       },
@@ -255,7 +269,7 @@ export function scoreCategorySeo(input: CategorySeoInput): SeoScore {
          id: 'image',
          label: 'تصویر دسته',
          status: input.hasImage ? 'pass' : 'fail',
-         weight: 20,
+         weight: 15,
          hint: 'برای دسته تصویر بگذارید تا در اشتراک‌گذاری و جستجو دیده شود.',
          severity: 'warning',
       },
@@ -263,7 +277,7 @@ export function scoreCategorySeo(input: CategorySeoInput): SeoScore {
          id: 'products',
          label: 'محصول در دسته',
          status: tiered(input.productCount, 4, 1),
-         weight: 15,
+         weight: 10,
          hint: 'دسته خالی ارزش سئویی ندارد؛ محصول اضافه کنید یا پنهانش کنید.',
          severity: 'warning',
       },
@@ -352,15 +366,16 @@ export function scoreBrandSeo(input: BrandSeoInput): SeoScore {
          id: 'title',
          label: 'نام برند',
          status: lengthStatus(text(input.title), 2, 60),
-         weight: 25,
+         weight: 15,
          hint: 'نام برند روشن و یکتا باشد.',
          severity: 'critical',
       },
+      ...metaChecks(input.seoTitle, input.seoDescription, text(input.title)),
       {
          id: 'description',
          label: 'توضیحات برند',
          status: tiered(description.length, 150, 50),
-         weight: 35,
+         weight: 20,
          hint: 'توضیحات دست‌کم ۱۵۰ نویسه‌ای درباره برند بنویسید.',
          severity: 'critical',
       },
@@ -368,7 +383,7 @@ export function scoreBrandSeo(input: BrandSeoInput): SeoScore {
          id: 'logo',
          label: 'لوگوی برند',
          status: input.hasLogo ? 'pass' : 'fail',
-         weight: 25,
+         weight: 20,
          hint: 'لوگو برای صفحه برند و اشتراک‌گذاری لازم است.',
          severity: 'warning',
       },

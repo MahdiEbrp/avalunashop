@@ -4,6 +4,7 @@ import { verifyJWT } from '@/lib/jwt'
 import { hasPermission, highestRank, visibleSections } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { adminActorById } from '@/lib/require-permission'
+import { getSeoCriticalCount } from '@/lib/seo-audit'
 import { ADMIN_TOKEN_COOKIE, USER_TOKEN_COOKIE } from '@/lib/session'
 import { isSessionRevoked } from '@/lib/session-store'
 import { cookies, headers } from 'next/headers'
@@ -18,6 +19,7 @@ const CONTRACT_REFRESH = 'refresh' as const
 const ROUTE_ADMIN_LOGIN_PATH = '/admin/login' as const
 const CONTRACT_PENDINGPAYMENT = 'PendingPayment' as const
 const ORDERS = 'orders' as const
+const SEO = 'seo' as const
 const READ = 'read' as const
 
 async function verifyAdminLayoutAccess(): Promise<{
@@ -85,7 +87,7 @@ export default async function DashboardLayout({
 
    /* A profile failure must not blank the panel: the name is decoration and
       the shell is what the operator came for. */
-   const [user, pendingOrders] = await Promise.all([
+   const [user, pendingOrders, seoCritical] = await Promise.all([
       getSessionUserForLayout(access.sub),
       /* The count behind the sidebar pill. It lived in the sidebar's props with
          a `= 0` default and nothing ever passed it, so the badge could not
@@ -98,6 +100,9 @@ export default async function DashboardLayout({
               .count({ where: { status: CONTRACT_PENDINGPAYMENT } })
               .catch(() => 0)
          : Promise.resolve(0),
+      hasPermission(actor.roles, SEO, READ)
+         ? getSeoCriticalCount().catch(() => 0)
+         : Promise.resolve(0),
    ])
 
    return (
@@ -108,6 +113,7 @@ export default async function DashboardLayout({
             <AdminSidebar
                user={user}
                pendingOrders={pendingOrders}
+               seoCritical={seoCritical}
                visibleSections={visibleSections(actor.roles)}
             />
          }

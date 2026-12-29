@@ -47,6 +47,12 @@ export const productSeoFields = {
    seoDescription: optionalSeoText(MAX_SEO_DESCRIPTION_LENGTH),
 }
 
+/** The same overrides without the slug, for categories and brands. */
+export const catalogSeoFields = {
+   seoTitle: optionalSeoText(MAX_SEO_TITLE_LENGTH),
+   seoDescription: optionalSeoText(MAX_SEO_DESCRIPTION_LENGTH),
+}
+
 export type ProductSlugLookup = (
    slug: string
 ) => Promise<{ id: string } | null | undefined>

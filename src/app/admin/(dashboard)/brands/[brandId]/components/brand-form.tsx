@@ -4,6 +4,7 @@ import { AlertModal } from '@/components/admin/modals/alert-modal'
 import { AdminWizard } from '@/components/admin/shared/admin-wizard'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { SeoMetaFields } from '@/components/admin/shared/seo-meta-fields'
 import { Button } from '@/components/admin/ui/button'
 import {
    Form,
@@ -18,6 +19,10 @@ import { Input } from '@/components/admin/ui/input'
 import { Separator } from '@/components/admin/ui/separator'
 import { BrandMark } from '@/components/brand-mark'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
+import {
+   MAX_SEO_DESCRIPTION_LENGTH,
+   MAX_SEO_TITLE_LENGTH,
+} from '@/lib/product-seo'
 import {
    FETCH_CACHE_NO_STORE,
    MESSAGE_NAMESPACE,
@@ -64,6 +69,13 @@ const formSchema = z.object({
       .union([z.url(), z.literal('')])
       .nullable()
       .optional(),
+   seoTitle: z.string().trim().max(MAX_SEO_TITLE_LENGTH).nullable().optional(),
+   seoDescription: z
+      .string()
+      .trim()
+      .max(MAX_SEO_DESCRIPTION_LENGTH)
+      .nullable()
+      .optional(),
 })
 
 type BrandFormValues = z.infer<typeof formSchema>
@@ -73,6 +85,8 @@ interface BrandRecord {
    title: string
    description: string | null
    logo: string | null
+   seoTitle: string | null
+   seoDescription: string | null
 }
 
 interface BrandFormProps {
@@ -99,6 +113,8 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
          title: '',
          description: '',
          logo: '',
+         seoTitle: '',
+         seoDescription: '',
       },
    })
 
@@ -266,6 +282,10 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                                        <FormMessage />
                                     </FormItem>
                                  )}
+                              />
+                              <SeoMetaFields
+                                 control={form.control}
+                                 disabled={loading}
                               />
                            </div>
                         ),
