@@ -2,6 +2,10 @@ import { AdminEmptyState } from '@/components/admin/shared/empty-state'
 import { ExportMenu } from '@/components/admin/shared/export-menu'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import {
+   contactInquiryWhere,
+   parseContactInquiryStatus,
+} from '@/lib/admin/contact-inquiries'
+import {
    clampPage,
    parsePageParam,
    totalPagesFor,
@@ -42,29 +46,35 @@ export const dynamic = 'force-dynamic'
 
 export default async function ContactInquiriesPage({
    searchParams,
-}: Readonly<{ searchParams?: Promise<{ page?: string }> }>) {
+}: Readonly<{ searchParams?: Promise<{ page?: string; status?: string }> }>) {
    await requireAdminPagePermission('contact-inquiries')
 
    const params = (await searchParams) ?? {}
    const requested = parsePageParam(params.page)
+   const status = parseContactInquiryStatus(params)
+   const where = contactInquiryWhere(status)
    const pageSize = 25
    const [t, total] = await Promise.all([
       getTranslations(MESSAGE_NAMESPACE.adminContactInquiries),
-      prisma.contactInquiry.count(),
+      prisma.contactInquiry.count({ where }),
    ])
    const pages = totalPagesFor(total, pageSize)
    const page = clampPage(requested, total, pageSize)
+   const statusSuffix = status ? `&status=${status}` : ''
    const inquiries = await prisma.contactInquiry.findMany({
+      where,
       orderBy: [{ createdAt: SORT_DESCENDING }, { id: SORT_DESCENDING }],
       skip: (page - 1) * pageSize,
       take: pageSize,
    })
    const formatAdminContactInquiriesPageLine135 = () => {
-      const formatted = `/admin/contact-inquiries?page=${page - 1}` as const
+      const formatted =
+         `/admin/contact-inquiries?page=${page - 1}${statusSuffix}` as const
       return formatted
    }
    const formatAdminContactInquiriesPageLine148 = () => {
-      const formatted = `/admin/contact-inquiries?page=${page + 1}` as const
+      const formatted =
+         `/admin/contact-inquiries?page=${page + 1}${statusSuffix}` as const
       return formatted
    }
    return (
@@ -79,10 +89,37 @@ export default async function ContactInquiriesPage({
                   filename="contact-inquiries.csv"
                   label={t('exportCsvCount', { count: String(total) })}
                   formats={[XLSX, CSV_SEMICOLON, STRING_FORMATS_XLSX_CSV_S]}
-                  params={{}}
+                  params={{ status }}
                />
             }
          />
+         <nav className="flex flex-wrap gap-2" aria-label={t('status')}>
+            {(
+               [
+                  [undefined, t('allStatuses')],
+                  ['OPEN', t('open')],
+                  ['IN_PROGRESS', t('inProgress')],
+                  ['CLOSED', t('closed')],
+               ] as const
+            ).map(([value, label]) => (
+               <Link
+                  key={value ?? 'all'}
+                  href={
+                     value
+                        ? `/admin/contact-inquiries?status=${value}`
+                        : '/admin/contact-inquiries'
+                  }
+                  aria-current={status === value ? 'page' : undefined}
+                  className={
+                     status === value
+                        ? 'rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground'
+                        : 'rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-muted'
+                  }
+               >
+                  {label}
+               </Link>
+            ))}
+         </nav>
          {inquiries.length > 0 ? (
             <div className="space-y-4">
                {inquiries.map((inquiry) => {

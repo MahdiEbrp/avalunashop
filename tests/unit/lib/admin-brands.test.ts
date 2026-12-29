@@ -6,6 +6,7 @@ import {
    hasActiveBrandFilters,
    parseBrandsQuery,
 } from '@/lib/admin/brands'
+import { textSearchOr } from '@/lib/admin/search'
 
 describe('parseBrandsQuery', () => {
    it('defaults to no filters, the title sort and page 1', () => {
@@ -80,7 +81,7 @@ describe('buildBrandWhere', () => {
 
    it('matches the title case-insensitively', () => {
       expect(buildBrandWhere(parseBrandsQuery({ q: 'نایک' }))).toEqual({
-         title: { contains: 'نایک', mode: 'insensitive' },
+         OR: textSearchOr(['title'], 'نایک'),
       })
    })
 
@@ -99,7 +100,7 @@ describe('buildBrandWhere', () => {
       expect(
          buildBrandWhere(parseBrandsQuery({ q: 'نایک', products: 'with' }))
       ).toEqual({
-         title: { contains: 'نایک', mode: 'insensitive' },
+         OR: textSearchOr(['title'], 'نایک'),
          products: { some: {} },
       })
    })

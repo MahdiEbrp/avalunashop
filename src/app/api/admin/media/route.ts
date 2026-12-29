@@ -1,3 +1,4 @@
+import { textSearchOr } from '@/lib/admin/search'
 import { autoSyncMediaProviders } from '@/lib/media-auto-sync'
 import {
    type MediaProviderId,
@@ -133,21 +134,7 @@ function whereFor(filters: MediaFilters) {
       ...mimeFilter(filters),
       ...(filters.folder ? { folder: filters.folder } : {}),
       ...(filters.q
-         ? {
-              OR: [
-                 {
-                    name: { contains: filters.q, mode: 'insensitive' as const },
-                 },
-                 { alt: { contains: filters.q, mode: 'insensitive' as const } },
-                 { url: { contains: filters.q, mode: 'insensitive' as const } },
-                 {
-                    pathname: {
-                       contains: filters.q,
-                       mode: 'insensitive' as const,
-                    },
-                 },
-              ],
-           }
+         ? { OR: textSearchOr(['name', 'alt', 'url', 'pathname'], filters.q) }
          : {}),
       ...(filters.from || filters.to
          ? {

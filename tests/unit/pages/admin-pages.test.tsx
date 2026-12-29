@@ -29,6 +29,7 @@ import ProductsPage from '@/app/admin/(dashboard)/products/page'
 import UserPage from '@/app/admin/(dashboard)/users/[userId]/page'
 import UsersLoading from '@/app/admin/(dashboard)/users/loading'
 import UsersPage from '@/app/admin/(dashboard)/users/page'
+import { textSearchOr } from '@/lib/admin/search'
 import { act, render, screen, waitFor } from '@testing-library/react'
 
 import { setCookie } from '../support/cookies'
@@ -688,7 +689,7 @@ describe('admin list pages', () => {
          userId: 'u1',
          isPaid: true,
          number: 42,
-         user: { name: { contains: 'علی', mode: 'insensitive' } },
+         user: { OR: textSearchOr(['name', 'phone'], 'علی') },
       })
       expect(args.where.createdAt.gte).toBeInstanceOf(Date)
       expect(args.where.createdAt.lte).toBeInstanceOf(Date)
@@ -944,7 +945,7 @@ describe('admin list pages', () => {
          status: 'Paid',
          number: 42,
          payable: { gte: 10, lte: 100 },
-         user: { name: { contains: 'علی', mode: 'insensitive' } },
+         user: { OR: textSearchOr(['name', 'phone'], 'علی') },
       })
       expect(args.where.createdAt.gte).toBeInstanceOf(Date)
       expect(args.where.createdAt.lte).toBeInstanceOf(Date)

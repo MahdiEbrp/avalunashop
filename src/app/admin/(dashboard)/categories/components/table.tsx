@@ -190,7 +190,7 @@ function RowActions({
       return formatted
    }
    return (
-      <div className="flex flex-wrap items-center gap-1">
+      <div className="flex flex-nowrap items-center gap-1">
          {showReorder ? (
             <>
                <Button

@@ -92,6 +92,7 @@ function canBeChanged(actions: UserRowAction[]): boolean {
 
 const USER_STATUS_BADGE = {
    active: 'success',
+   inactive: 'neutral',
    unverified: 'warning',
    banned: 'danger',
 } as const
@@ -112,9 +113,16 @@ export function UsersTable({
       had picked forty. */
    const [selected, setSelected] = React.useState<string[]>([])
    const selectable = data.filter((item) => canBeChanged(item.actions))
+   /* Page/filter changes swap `data` under a mounted table (soft
+      navigation), and ids picked on the previous page used to stay selected
+      invisibly — the bulk bar then acted on rows nobody could see. Only
+      ids still on screen count. */
+   const visibleSelected = selected.filter((id) =>
+      selectable.some((item) => item.id === id)
+   )
    const allSelected =
       selectable.length > 0 &&
-      selectable.every((item) => selected.includes(item.id))
+      selectable.every((item) => visibleSelected.includes(item.id))
 
    const toggle = (id: string) => {
       setSelected((current) =>
@@ -206,7 +214,7 @@ export function UsersTable({
                                           item.email ||
                                           item.id,
                                     })}
-                                    checked={selected.includes(item.id)}
+                                    checked={visibleSelected.includes(item.id)}
                                     onChange={() => {
                                        toggle(item.id)
                                     }}
@@ -295,7 +303,7 @@ export function UsersTable({
                                     item.email ||
                                     item.id,
                               })}
-                              checked={selected.includes(item.id)}
+                              checked={visibleSelected.includes(item.id)}
                               onChange={() => {
                                  toggle(item.id)
                               }}
@@ -328,7 +336,7 @@ export function UsersTable({
             })}
          </div>
          <BulkBar
-            selectedIds={selected}
+            selectedIds={visibleSelected}
             onClear={() => {
                setSelected([])
             }}

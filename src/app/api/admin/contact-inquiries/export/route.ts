@@ -1,3 +1,7 @@
+import {
+   contactInquiryWhere,
+   parseContactInquiryStatus,
+} from '@/lib/admin/contact-inquiries'
 import { createExportRoute } from '@/lib/admin/export'
 import prisma from '@/lib/prisma'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
@@ -29,16 +33,23 @@ interface Row {
    status: string
    createdAt: Date
 }
-export const GET = createExportRoute<Record<string, never>, Row>({
+export const GET = createExportRoute<
+   { status: ReturnType<typeof parseContactInquiryStatus> },
+   Row
+>({
    section: CONTACT_INQUIRIES,
    rateKey: CONTACT_INQUIRIES_EXPORT,
    filenameBase: CONTACT_INQUIRIES,
    sheetName: runtimeT('sheetNameLine19'),
    sensitive: true,
-   parse: () => ({}),
-   count: () => prisma.contactInquiry.count(),
-   fetch: (_query, take) =>
+   parse: (params) => ({ status: parseContactInquiryStatus(params) }),
+   count: (query) =>
+      prisma.contactInquiry.count({
+         where: contactInquiryWhere(query.status),
+      }),
+   fetch: (query, take) =>
       prisma.contactInquiry.findMany({
+         where: contactInquiryWhere(query.status),
          select: {
             id: true,
             name: true,

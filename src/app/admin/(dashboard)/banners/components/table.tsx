@@ -548,7 +548,7 @@ function Actions({
       return formatted
    }
    return (
-      <div className="flex flex-wrap items-center gap-1">
+      <div className="flex flex-nowrap items-center gap-1">
          <Button
             type="button"
             size="icon-sm"

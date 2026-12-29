@@ -4,7 +4,11 @@ import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
 import { ControlInput } from '@/components/ui/control-input'
 import { blogPublicationLabel } from '@/lib/admin/blog-schema'
-import { buildBlogWhere, parseBlogsQuery } from '@/lib/admin/blogs'
+import {
+   buildBlogWhere,
+   parseBlogStatus,
+   parseBlogsQuery,
+} from '@/lib/admin/blogs'
 import {
    clampPage,
    parsePageParam,
@@ -46,12 +50,15 @@ export const dynamic = 'force-dynamic'
 
 export default async function BlogsAdminPage({
    searchParams,
-}: Readonly<{ searchParams?: Promise<{ page?: string; q?: string }> }>) {
+}: Readonly<{
+   searchParams?: Promise<{ page?: string; q?: string; status?: string }>
+}>) {
    await requireAdminPagePermission('blogs')
    const params = (await searchParams) ?? {}
    const requestedPage = parsePageParam(params.page)
    const query = parseBlogsQuery(params)
-   const where = buildBlogWhere(query)
+   const status = parseBlogStatus(params)
+   const where = buildBlogWhere(query, status)
    const [t, total] = await Promise.all([
       getTranslations(MESSAGE_NAMESPACE.adminBlogs),
       prisma.blog.count({ where }),
@@ -71,14 +78,15 @@ export default async function BlogsAdminPage({
    })
    const pages = totalPagesFor(total, SKIP_PAGE_25)
    const now = new Date()
+   const statusSuffix = status ? `&status=${status}` : ''
    const formatAdminBlogsPageLine223 = () => {
       const formatted =
-         `/admin/blogs?page=${page - 1}&q=${encodeURIComponent(query)}` as const
+         `/admin/blogs?page=${page - 1}&q=${encodeURIComponent(query)}${statusSuffix}` as const
       return formatted
    }
    const formatAdminBlogsPageLine230 = () => {
       const formatted =
-         `/admin/blogs?page=${page + 1}&q=${encodeURIComponent(query)}` as const
+         `/admin/blogs?page=${page + 1}&q=${encodeURIComponent(query)}${statusSuffix}` as const
       return formatted
    }
    return (
@@ -94,7 +102,7 @@ export default async function BlogsAdminPage({
                      filename="blogs.csv"
                      label={t('exportCsvCount', { count: String(total) })}
                      formats={[XLSX, CSV_SEMICOLON, STRING_FORMATS_XLSX_CSV_S]}
-                     params={{ q: query }}
+                     params={{ q: query, status }}
                   />
                   <Button asChild>
                      <Link href="/admin/blogs/new">{t('newPost')}</Link>
@@ -114,6 +122,32 @@ export default async function BlogsAdminPage({
                {t('search')}
             </Button>
          </form>
+         <nav className="flex flex-wrap gap-2" aria-label={t('status')}>
+            {(
+               [
+                  [undefined, t('allStatuses')],
+                  ['published', t('published')],
+                  ['scheduled', t('scheduled')],
+                  ['draft', t('draft')],
+               ] as const
+            ).map(([value, label]) => (
+               <Link
+                  key={value ?? 'all'}
+                  href={`/admin/blogs?${new URLSearchParams({
+                     ...(query ? { q: query } : {}),
+                     ...(value ? { status: value } : {}),
+                  })}`}
+                  aria-current={status === value ? 'page' : undefined}
+                  className={
+                     status === value
+                        ? 'rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground'
+                        : 'rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-muted'
+                  }
+               >
+                  {label}
+               </Link>
+            ))}
+         </nav>
          {posts.length > 0 ? (
             <div className="space-y-2">
                <div className="hidden max-w-full min-w-0 overflow-x-auto rounded-xl border border-border bg-card md:block">
@@ -148,7 +182,10 @@ export default async function BlogsAdminPage({
                                     >
                                        {post.title}
                                     </Link>
-                                    <div className="text-xs break-all text-muted-foreground">
+                                    <div
+                                       className="truncate text-xs text-muted-foreground"
+                                       dir="ltr"
+                                    >
                                        {runtimeT('textLine99')}
                                        {post.slug}
                                     </div>

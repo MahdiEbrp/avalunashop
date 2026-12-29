@@ -1,4 +1,5 @@
 import { createExportRoute } from '@/lib/admin/export'
+import { textSearchOr } from '@/lib/admin/search'
 import prisma from '@/lib/prisma'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import hardcodeMessages from '@/message/fa.json'
@@ -7,7 +8,6 @@ import { createTranslator as createRuntimeTranslator } from 'next-intl'
 const PERCENT_SCALE = 100
 const ACTIVE = 'active' as const
 const INACTIVE = 'inactive' as const
-const INSENSITIVE = 'insensitive' as const
 const TAX_RATES = 'tax-rates' as const
 const TAX_RATES_EXPORT = 'tax-rates-export' as const
 const SORT_ASCENDING = 'asc' as const
@@ -42,7 +42,7 @@ const parse = (params: Record<string, string>) => ({
          : undefined,
 })
 const where = (query: ReturnType<typeof parse>) => ({
-   ...(query.q ? { title: { contains: query.q, mode: INSENSITIVE } } : {}),
+   ...(query.q ? { OR: textSearchOr(['title'], query.q) } : {}),
    ...(query.status ? { isActive: query.status === ACTIVE } : {}),
 })
 export const GET = createExportRoute<ReturnType<typeof parse>, TaxRow>({

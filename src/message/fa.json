@@ -1112,6 +1112,7 @@
       "emptyFiltered": "مقاله‌ای با این جست‌وجو پیدا نشد.",
       "filterClear": "پاک‌کردن جست‌وجو",
       "search": "جستجوی عنوان یا نشانی",
+      "allStatuses": "همه وضعیت‌ها",
       "titleLabel": "عنوان مقاله",
       "slugLabel": "نشانی مقاله",
       "descriptionLabel": "خلاصه",
@@ -1187,6 +1188,7 @@
    "adminContactInquiries": {
       "exportCsvCount": "خروجی ({count} مورد)",
       "title": "پیام‌های تماس",
+      "allStatuses": "همه وضعیت‌ها",
       "description": "پیگیری درخواست‌های ارسال‌شده از فرم تماس عمومی.",
       "empty": "پیامی ثبت نشده است.",
       "name": "نام",
@@ -2078,6 +2080,7 @@
       "colStatus": "وضعیت",
       "colJoined": "تاریخ عضویت",
       "status_active": "فعال",
+      "status_inactive": "غیرفعال",
       "status_banned": "مسدود",
       "status_unverified": "تأییدنشده",
       "rowMenuLabel": "اقدام‌های این کاربر",
@@ -2707,6 +2710,11 @@
       "mappingsHeading": "نگاشت شهرهای شرکت حمل",
       "mappingsDescription": "کد آماری، کد شرکت حمل نیست. فایل باید کد مستند شرکت را با منبع ارائه کند. نبود نگاشت در روش واقعی خطای صریح دارد. ورود فایل ابتدا فقط اعتبارسنجی می‌شود و داده‌های قبلی را حذف نمی‌کند.",
       "carrierLabel": "شرکت",
+      "carrier_Post": "پست",
+      "carrier_Tipax": "تیپاکس",
+      "carrier_Chapar": "چاپار",
+      "chooseFile": "انتخاب فایل",
+      "noFileChosen": "فایلی انتخاب نشده است",
       "carrierAria": "شرکت حمل",
       "exportFailed": "دریافت فایل ناموفق بود",
       "exportJson": "خروجی JSON",
@@ -3212,7 +3220,8 @@
       "filterAria": "صافی بر اساس کانال",
       "all": "همه",
       "onlySms": "فقط پیامک",
-      "onlyEmail": "فقط ایمیل"
+      "onlyEmail": "فقط ایمیل",
+      "cappedNote": "در این فهرست {shown} پیام تازه‌تر دیده می‌شود؛ در مجموع {total} پیام ثبت شده و خروجی همه را دارد."
    },
    "adminShared": {
       "exportCsvCount": "خروجی ({count} مورد)"

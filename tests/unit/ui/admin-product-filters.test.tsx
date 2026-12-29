@@ -6,6 +6,7 @@ import {
 } from '@/components/admin/shared/pagination-bar'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+
 import { stubLocation } from '../support/location'
 import { routerMock, useSearchParams } from '../support/navigation'
 
@@ -106,7 +107,6 @@ describe('products filter bar', () => {
          expect.stringContaining('category=c1')
       )
    })
-
 })
 
 describe('active filter chips', () => {
@@ -137,9 +137,7 @@ describe('active filter chips', () => {
       const user = userEvent.setup()
       renderFilters('category=c1&brand=b1')
 
-      await user.click(
-         screen.getByRole('button', { name: 'پاک‌سازی: کفش' })
-      )
+      await user.click(screen.getByRole('button', { name: 'پاک‌سازی: کفش' }))
 
       expect(routerMock.push).toHaveBeenCalledWith(
          expect.stringContaining('brand=b1')
@@ -170,7 +168,6 @@ describe('active filter chips', () => {
       expect(screen.getByRole('textbox')).toHaveValue('')
    })
 })
-
 
 describe('every filter row writes its own parameter', () => {
    it.each([
@@ -270,8 +267,6 @@ const PAGE_TEMPLATE = '/admin/products?page={page}'
 const SIZE_TEMPLATE = '/admin/products?per={size}'
 
 describe('pagination bar', () => {
-
-
    it('states the range in Persian digits', () => {
       render(
          <PaginationBar
@@ -283,9 +278,7 @@ describe('pagination bar', () => {
          />
       )
 
-      expect(
-         screen.getByText('نمایش ۲۶ تا ۵۰ از ۱۲۴')
-      ).toBeInTheDocument()
+      expect(screen.getByText('نمایش ۲۶ تا ۵۰ از ۱۲۴')).toBeInTheDocument()
    })
 
    it('says zero to zero for an empty list', () => {
@@ -320,7 +313,7 @@ describe('pagination bar', () => {
       )
    })
 
-   it('disables both arrows on a single page', () => {
+   it('hides the pager on a single page', () => {
       render(
          <PaginationBar
             page={1}
@@ -331,14 +324,9 @@ describe('pagination bar', () => {
          />
       )
 
-      expect(screen.getByLabelText('قبلی')).toHaveAttribute(
-         'aria-disabled',
-         'true'
-      )
-      expect(screen.getByLabelText('بعدی')).toHaveAttribute(
-         'aria-disabled',
-         'true'
-      )
+      expect(screen.queryByLabelText('قبلی')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('بعدی')).not.toBeInTheDocument()
+      expect(screen.getByText('نمایش ۱ تا ۱۰ از ۱۰')).toBeInTheDocument()
    })
 
    it('offers the three page sizes and changes the page', async () => {
@@ -444,9 +432,8 @@ describe('filter chip variants', () => {
 
 describe('page size bounds', () => {
    it('ignores a page size the bar does not offer', async () => {
-      const { parseProductPageSize } = await import(
-         '@/lib/admin/product-filters'
-      )
+      const { parseProductPageSize } =
+         await import('@/lib/admin/product-filters')
 
       expect(parseProductPageSize('1')).toBe(25)
       expect(parseProductPageSize('999')).toBe(25)
@@ -466,9 +453,8 @@ describe('page size bounds', () => {
    })
 
    it('builds a page template with no filters', async () => {
-      const { buildProductPageHrefTemplate } = await import(
-         '@/lib/admin/product-filters'
-      )
+      const { buildProductPageHrefTemplate } =
+         await import('@/lib/admin/product-filters')
 
       expect(buildProductPageHrefTemplate({})).toBe(
          '/admin/products?page=%7Bpage%7D'
@@ -476,9 +462,8 @@ describe('page size bounds', () => {
    })
 
    it('carries the active filters into the page template', async () => {
-      const { buildProductPageHrefTemplate } = await import(
-         '@/lib/admin/product-filters'
-      )
+      const { buildProductPageHrefTemplate } =
+         await import('@/lib/admin/product-filters')
 
       const template = buildProductPageHrefTemplate({
          stock: 'low',
@@ -491,9 +476,8 @@ describe('page size bounds', () => {
    })
 
    it('carries the page size into a page link', async () => {
-      const { buildProductPageHrefTemplate } = await import(
-         '@/lib/admin/product-filters'
-      )
+      const { buildProductPageHrefTemplate } =
+         await import('@/lib/admin/product-filters')
 
       /* Dropping `per` here would silently reset the size on every page
          change; the tests for the page already pin this. */
@@ -501,9 +485,8 @@ describe('page size bounds', () => {
    })
 
    it('pins the size template to page 1 and keeps the filters', async () => {
-      const { buildProductSizeHrefTemplate } = await import(
-         '@/lib/admin/product-filters'
-      )
+      const { buildProductSizeHrefTemplate } =
+         await import('@/lib/admin/product-filters')
 
       const template = buildProductSizeHrefTemplate({
          page: '3',
@@ -529,9 +512,7 @@ describe('url templates', () => {
       /* `URLSearchParams` encodes the braces, so this is the spelling a
          template actually arrives in. Without this arm the href would keep a
          literal `%7Bpage%7D` and every page link would go to page 1. */
-      expect(fillTemplate('/a?page=%7Bpage%7D', { page: 7 })).toBe(
-         '/a?page=7'
-      )
+      expect(fillTemplate('/a?page=%7Bpage%7D', { page: 7 })).toBe('/a?page=7')
    })
 
    it('fills every placeholder in a multi-parameter template', () => {
@@ -565,8 +546,17 @@ it('keeps consecutive choices made before the server navigation finishes', async
    const user = userEvent.setup()
    renderFilters('sort=priceValue&dir=asc&per=50&page=3')
    await user.click(screen.getByRole('button', { name: /فیلترها/ }))
-   await user.click(within(screen.getByRole('group', { name: 'دسته‌بندی' })).getByRole('button', { name: 'کفش' }))
-   await user.click(within(screen.getByRole('group', { name: 'برند' })).getByRole('button', { name: 'آدیداس' }))
+   await user.click(
+      within(screen.getByRole('group', { name: 'دسته‌بندی' })).getByRole(
+         'button',
+         { name: 'کفش' }
+      )
+   )
+   await user.click(
+      within(screen.getByRole('group', { name: 'برند' })).getByRole('button', {
+         name: 'آدیداس',
+      })
+   )
    const last = routerMock.push.mock.calls.at(-1)?.[0] as string
    const params = new URL(last, 'https://example.test').searchParams
    expect(params.get('category')).toBe('c1')
@@ -580,5 +570,9 @@ it('marks the discount choice selected when its URL filter is active', async () 
    const user = userEvent.setup()
    renderFilters('discount=1')
    await user.click(screen.getByRole('button', { name: /فیلترها/ }))
-   expect(within(screen.getByRole('group', { name: 'تخفیف' })).getByRole('button', { name: 'فقط تخفیف‌دار' })).toHaveAttribute('aria-pressed', 'true')
+   expect(
+      within(screen.getByRole('group', { name: 'تخفیف' })).getByRole('button', {
+         name: 'فقط تخفیف‌دار',
+      })
+   ).toHaveAttribute('aria-pressed', 'true')
 })

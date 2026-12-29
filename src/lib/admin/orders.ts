@@ -4,6 +4,7 @@ import {
    parseInt32Id,
    parsePageParam,
 } from '@/lib/admin/list-query'
+import { textSearchOr } from '@/lib/admin/search'
 import { parseTehranIsoDay } from '@/lib/tehran-time'
 
 const PERCENT_SCALE = 100
@@ -14,7 +15,6 @@ const LOWEST_PAYABLE = 'lowest_payable' as const
 const NEWEST = 'newest' as const
 const SORT_DESCENDING = 'desc' as const
 const SORT_ASCENDING = 'asc' as const
-const INSENSITIVE = 'insensitive' as const
 
 /**
  * Shared query contract for the admin orders list — used by the RSC page
@@ -164,7 +164,7 @@ export function buildOrderWhere(query: OrdersQuery): Prisma.OrderWhereInput {
    const where: Prisma.OrderWhereInput = {}
    if (query.userId) where.userId = query.userId
    if (query.q) {
-      where.user = { name: { contains: query.q, mode: INSENSITIVE } }
+      where.user = { OR: textSearchOr(['name', 'phone'], query.q) }
    }
    if (query.number !== undefined) where.number = query.number
    if (query.isPaid !== undefined) where.isPaid = query.isPaid
@@ -184,23 +184,13 @@ export function buildOrderWhere(query: OrdersQuery): Prisma.OrderWhereInput {
             product: {
                ...(query.brand
                   ? {
-                       brand: {
-                          title: {
-                             contains: query.brand,
-                             mode: INSENSITIVE,
-                          },
-                       },
+                       brand: { OR: textSearchOr(['title'], query.brand) },
                     }
                   : {}),
                ...(query.category
                   ? {
                        categories: {
-                          some: {
-                             title: {
-                                contains: query.category,
-                                mode: INSENSITIVE,
-                             },
-                          },
+                          some: { OR: textSearchOr(['title'], query.category) },
                        },
                     }
                   : {}),

@@ -23,6 +23,7 @@ test('parses and normalizes combined users filters', () => {
          { name: { contains: 'ali', mode: 'insensitive' } },
          { email: { contains: 'ali', mode: 'insensitive' } },
          { phone: { contains: 'ali', mode: 'insensitive' } },
+         { username: { contains: 'ali', mode: 'insensitive' } },
       ],
    })
    expect(usersPageUrl({ q: 'ali', type: '', page: '1' }, 2)).toBe(
@@ -48,7 +49,9 @@ test('seller scope hides site-level accounts from stats and exports', () => {
 
    /* Owner and non-seller staff are not narrowed. */
    expect(sellerScopeWhere({ id: 'o1', roles: ['owner'] })).toEqual({})
-   expect(scopedUsersWhere({ isBanned: true }, { id: 'o1', roles: ['owner'] })).toEqual({
+   expect(
+      scopedUsersWhere({ isBanned: true }, { id: 'o1', roles: ['owner'] })
+   ).toEqual({
       isBanned: true,
    })
    expect(sellerScopeWhere({ id: 's1', roles: ['support'] })).toEqual({})

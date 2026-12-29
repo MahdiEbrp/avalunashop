@@ -52,7 +52,7 @@ const LETTER_GROUPS: readonly (readonly string[])[] = [
 const ZWNJ = '\u200C'
 
 /** Keep a pathological query from turning into a Cartesian explosion. */
-export const MAX_SEARCH_VARIANTS = 8
+export const MAX_SEARCH_VARIANTS = 16
 
 /** Normalize digits, tatweel, whitespace and diacritics without dropping words. */
 export function normalizeSearchInput(raw: string): string {
@@ -97,5 +97,15 @@ export function searchVariants(raw: string): string[] {
       if (variants.length >= MAX_SEARCH_VARIANTS) break
    }
 
-   return [...new Set(variants)].slice(0, MAX_SEARCH_VARIANTS)
+   /* Space and ZWNJ are interchangeable on Persian keyboards, so «می رود»
+      must find «می‌رود» and the other way round. Applied after the letter
+      expansion so the letter spellings are never crowded out. */
+   const spaced = variants.flatMap((variant) => [
+      variant,
+      variant.replaceAll(ZWNJ, ' '),
+      variant.replaceAll(' ', ZWNJ),
+      variant.replaceAll(' ', ''),
+   ])
+
+   return [...new Set(spaced)].slice(0, MAX_SEARCH_VARIANTS)
 }

@@ -8,15 +8,15 @@
  * banned-but-unverified account as "unverified" would send them to resend a
  * verification mail that cannot help.
  */
-import { describe, expect, it } from 'vitest'
-
 import {
    userStatusBadgeTone,
    userStatusTone,
 } from '@/components/admin/ui/status-badge'
+import { describe, expect, it } from 'vitest'
 
 const account = (overrides: Partial<Parameters<typeof userStatusTone>[0]>) => ({
    isBanned: false,
+   isActive: true,
    isEmailVerified: true,
    isPhoneVerified: false,
    ...overrides,
@@ -26,7 +26,9 @@ describe('userStatusTone', () => {
    it('is active when either contact is verified', () => {
       expect(userStatusTone(account({}))).toBe('active')
       expect(
-         userStatusTone(account({ isEmailVerified: false, isPhoneVerified: true }))
+         userStatusTone(
+            account({ isEmailVerified: false, isPhoneVerified: true })
+         )
       ).toBe('active')
    })
 
@@ -36,6 +38,17 @@ describe('userStatusTone', () => {
             account({ isEmailVerified: false, isPhoneVerified: false })
          )
       ).toBe('unverified')
+   })
+
+   it('is inactive when soft-disabled, even when verified', () => {
+      expect(userStatusTone(account({ isActive: false }))).toBe('inactive')
+      expect(userStatusBadgeTone(account({ isActive: false }))).toBe('neutral')
+   })
+
+   it('reports banned ahead of inactive', () => {
+      expect(userStatusTone(account({ isBanned: true, isActive: false }))).toBe(
+         'banned'
+      )
    })
 
    it('reports banned ahead of unverified', () => {

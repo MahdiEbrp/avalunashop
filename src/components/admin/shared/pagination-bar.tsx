@@ -175,53 +175,58 @@ export function PaginationBar({
             {actions}
          </div>
 
-         <nav
-            aria-label={commonT(PAGINATION)}
-            className="flex max-w-full flex-wrap items-center gap-1"
-         >
-            {/* In RTL «قبلی» points right and «بعدی» points left, so each
+         {/* One page (or none) needs no pager: «صفحه ۱ از ۱» with both arrows
+            disabled is noise under every small list. The range sentence,
+            size picker and export action above stay. */}
+         {totalPages > 1 ? (
+            <nav
+               aria-label={commonT(PAGINATION)}
+               className="flex max-w-full flex-wrap items-center gap-1"
+            >
+               {/* In RTL «قبلی» points right and «بعدی» points left, so each
                 arrow is the mirrored one. */}
-            <PageLink
-               href={pageHref(page - 1)}
-               disabled={page <= 1}
-               label={commonT(PREVIOUS)}
-            >
-               <ChevronRightIcon className="size-4" aria-hidden />
-            </PageLink>
+               <PageLink
+                  href={pageHref(page - 1)}
+                  disabled={page <= 1}
+                  label={commonT(PREVIOUS)}
+               >
+                  <ChevronRightIcon className="size-4" aria-hidden />
+               </PageLink>
 
-            {pageWindow(page, totalPages).map((entry, index) => {
-               const formatGapLine168 = () => {
-                  const formatted = `gap-${index}` as const
-                  return formatted
-               }
-               return entry === STRING_ENTRY_GAP ? (
-                  <span
-                     key={formatGapLine168()}
-                     aria-hidden
-                     className="text-muted-foreground px-1"
-                  >
-                     {runtimeT('textLine151')}
-                  </span>
-               ) : (
-                  <PageLink
-                     key={entry}
-                     href={pageHref(entry)}
-                     current={entry === page}
-                     label={nf.format(entry)}
-                  >
-                     {nf.format(entry)}
-                  </PageLink>
-               )
-            })}
+               {pageWindow(page, totalPages).map((entry, index) => {
+                  const formatGapLine168 = () => {
+                     const formatted = `gap-${index}` as const
+                     return formatted
+                  }
+                  return entry === STRING_ENTRY_GAP ? (
+                     <span
+                        key={formatGapLine168()}
+                        aria-hidden
+                        className="text-muted-foreground px-1"
+                     >
+                        {runtimeT('textLine151')}
+                     </span>
+                  ) : (
+                     <PageLink
+                        key={entry}
+                        href={pageHref(entry)}
+                        current={entry === page}
+                        label={nf.format(entry)}
+                     >
+                        {nf.format(entry)}
+                     </PageLink>
+                  )
+               })}
 
-            <PageLink
-               href={pageHref(page + 1)}
-               disabled={page >= totalPages}
-               label={commonT(NEXT)}
-            >
-               <ChevronLeftIcon className="size-4" aria-hidden />
-            </PageLink>
-         </nav>
+               <PageLink
+                  href={pageHref(page + 1)}
+                  disabled={page >= totalPages}
+                  label={commonT(NEXT)}
+               >
+                  <ChevronLeftIcon className="size-4" aria-hidden />
+               </PageLink>
+            </nav>
+         ) : null}
       </div>
    )
 }

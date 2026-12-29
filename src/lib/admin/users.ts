@@ -1,9 +1,9 @@
 import type { Prisma } from '@/generated/prisma/client'
 import { parsePageParam } from '@/lib/admin/list-query'
+import { textSearchOr } from '@/lib/admin/search'
 import { SENSITIVE_ROLE_IDS, isPrimaryAdministrator } from '@/lib/permissions'
 
 const PERCENT_SCALE = 100
-const INSENSITIVE = 'insensitive' as const
 const SELLER_ROLE = 'seller' as const
 
 export const USERS_PAGE_SIZE = 12
@@ -42,15 +42,10 @@ export function parseUsersQuery(params: UsersSearchParams) {
    }
 }
 export function userSearchWhere(q?: string): Prisma.UserWhereInput {
+   /* Spelling variants: «۰۹۱۲» must find `0912…`, Arabic ي/ك the Persian
+      name. See textSearchOr. */
    return q
-      ? {
-           OR: [
-              { name: { contains: q, mode: INSENSITIVE } },
-              { email: { contains: q, mode: INSENSITIVE } },
-              { phone: { contains: q, mode: INSENSITIVE } },
-              { username: { contains: q, mode: INSENSITIVE } },
-           ],
-        }
+      ? { OR: textSearchOr(['name', 'email', 'phone', 'username'], q) }
       : {}
 }
 
@@ -137,6 +132,7 @@ export const USERS_LIST_SELECT = {
    username: true,
    createdAt: true,
    isBanned: true,
+   isActive: true,
    isEmailVerified: true,
    isPhoneVerified: true,
    isCustomer: true,
