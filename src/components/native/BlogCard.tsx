@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { excerptOf } from '@/lib/excerpt'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { ArrowLeftIcon, ClockIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -71,7 +72,7 @@ export function BlogPostCard({ post }: Readonly<{ post: BlogPost }>) {
             </h3>
             {description ? (
                <p className="line-clamp-3 text-sm leading-6 text-muted-foreground">
-                  {description}
+                  {excerptOf(description)}
                </p>
             ) : null}
             {tags.length > 0 ? (

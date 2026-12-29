@@ -82,7 +82,9 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
    const overlayInputRef = useRef<HTMLInputElement>(null)
 
    const listVisible = open && query.trim().length >= PAIR_COUNT
-   const optionCount = loading || !listVisible ? 0 : results.products.length + 1
+   const showAllOption = results.isFallback ? 0 : 1
+   const optionCount =
+      loading || !listVisible ? 0 : results.products.length + showAllOption
 
    /* Debounced fetch with cancellation of the previous in-flight request. */
    useEffect(() => {
@@ -113,6 +115,7 @@ export function SearchBar({ className }: Readonly<{ className?: string }>) {
                   suggestions: Array.isArray(body.suggestions)
                      ? body.suggestions
                      : [],
+                  isFallback: body.isFallback === true,
                })
                setActiveIndex(-1)
                setLoading(false)

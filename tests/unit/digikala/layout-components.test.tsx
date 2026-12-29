@@ -1314,7 +1314,7 @@ describe('auth button failure status gap', () => {
 
       expect(container.querySelector('a[href="/cart"]')).toHaveAttribute(
          'aria-label',
-         'سبد خرید، 0 کالا'
+         'سبد خرید، ۰ کالا'
       )
    })
 

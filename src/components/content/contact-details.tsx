@@ -69,16 +69,9 @@ export function ContactDetails({
    ].filter((row) => row !== null)
    return (
       <section aria-label={t('section')} className="space-y-4">
-         {rows.length === 0 ? (
-            <p
-               className={cn(
-                  'text-sm leading-7',
-                  extended && 'rounded-3xl bg-muted/50 p-6 text-base leading-8'
-               )}
-            >
-               {t('empty')}
-            </p>
-         ) : null}
+         {/* No contact rows yet: render nothing. The old placeholder
+             («اطلاعات تماس هنوز تأیید و ثبت نشده است») is an internal
+             note and flashed in the footer before the phone loaded. */}
          <div
             className={cn(
                extended

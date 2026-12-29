@@ -2,6 +2,7 @@ import { BlogPostCard } from '@/components/native/BlogCard'
 import { Button } from '@/components/ui/button'
 import prisma from '@/lib/prisma'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
@@ -10,6 +11,11 @@ const SORT_DESCENDING = 'desc' as const
 const SORT_ASCENDING = 'asc' as const
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata(): Promise<Metadata> {
+   const t = await getTranslations(MESSAGE_NAMESPACE.blog)
+   return { title: t('metaTitle'), description: t('metaDescription') }
+}
 
 export default async function Index({
    searchParams,

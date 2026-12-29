@@ -1,4 +1,4 @@
-import { BlogPostCard, type BlogPost } from '@/components/native/BlogCard'
+import { type BlogPost, BlogPostCard } from '@/components/native/BlogCard'
 import ArticleToc from '@/components/native/mdx/ArticleToc'
 import {
    type ArticleHeading,
@@ -7,7 +7,9 @@ import {
 } from '@/components/native/mdx/MDXComponents'
 import { Separator } from '@/components/native/separator'
 import prisma from '@/lib/prisma'
+import { stripShopBrandSuffix } from '@/lib/product-seo'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
+import type { Metadata } from 'next'
 import { useTranslations } from 'next-intl'
 /* The default next-mdx-remote entry is a client component (it calls
    useState for its lazy mode); rendering it from this server component
@@ -35,6 +37,23 @@ function loadBlog(slug: string) {
 }
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata({
+   params,
+}: Readonly<{ params: Promise<{ slug: string }> }>): Promise<Metadata> {
+   const { slug } = await params
+   const blog = await loadBlog(slug)
+   if (!blog) return {}
+   return {
+      title: stripShopBrandSuffix(blog.title),
+      description: blog.description ?? undefined,
+      openGraph: {
+         title: stripShopBrandSuffix(blog.title),
+         description: blog.description ?? undefined,
+         images: blog.image ? [blog.image] : undefined,
+      },
+   }
+}
 
 export default async function Blog({
    params,

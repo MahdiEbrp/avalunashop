@@ -130,6 +130,28 @@ export async function resolveProductSlugForWrite(input: {
    return { ok: false, code: PRODUCT_SLUG_TAKEN }
 }
 
+/**
+ * Strip a trailing shop-brand suffix from an SEO title. The root layout's
+ * title template already appends «| آوالونا شاپ», so a stored seoTitle that
+ * also ends with the brand rendered «… | آوالوناشاپ | آوالونا شاپ».
+ */
+const SHOP_BRAND_NAMES = ['آوالونا شاپ', 'آوالوناشاپ']
+const TITLE_SEPARATORS = ['|', '-', '–', '—', ':']
+
+export function stripShopBrandSuffix(title: string): string {
+   let result = title.trim()
+   for (;;) {
+      const brand = SHOP_BRAND_NAMES.find((name) => result.endsWith(name))
+      if (!brand) return result
+      const head = result.slice(0, -brand.length).trimEnd()
+      const separator = TITLE_SEPARATORS.find((sep) => head.endsWith(sep))
+      if (!separator) return result
+      const stripped = head.slice(0, -separator.length).trim()
+      if (!stripped) return result
+      result = stripped
+   }
+}
+
 export interface ProductSeoSource {
    id: string
    title: string
@@ -148,7 +170,7 @@ export interface ProductSeoSource {
  * without rendering the PDP.
  */
 export function buildProductMetadata(product: ProductSeoSource): Metadata {
-   const title = product.seoTitle?.trim() || product.title
+   const title = stripShopBrandSuffix(product.seoTitle?.trim() || product.title)
    const description =
       product.seoDescription?.trim() || product.description || undefined
    const canonical = absoluteUrl(

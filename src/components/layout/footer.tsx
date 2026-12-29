@@ -19,6 +19,8 @@ import { NewsletterForm } from './newsletter-form'
  * newsletter and the social row. Server component; interactive islands are
  * client components.
  */
+const PERSIAN_LOCALE = 'fa-IR' as const
+
 export default function Footer() {
    const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.footer)
    const { content } = useStorefrontContent()
@@ -72,7 +74,9 @@ export default function Footer() {
                <ContactDetails />
                <p className="mt-3 text-xs leading-5 text-muted-foreground">
                   {t('copyright', {
-                     year: String(getYear(new Date())),
+                     year: new Intl.NumberFormat(PERSIAN_LOCALE, {
+                        useGrouping: false,
+                     }).format(getYear(new Date())),
                      name: config.name,
                   })}
                </p>

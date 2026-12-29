@@ -518,9 +518,15 @@ describe('storefront numeric range facets', () => {
          searchParams: Promise.resolve({ sort: 'most_expensive' }),
       })
 
-      /* Price descending alone — the default «ویژه، سپس تازه‌ترین» tie-break
-         would make the order dependent on the featured flag. */
+      /* Displayed-price sorting reads the price slice of every match and
+         orders in memory; a Prisma orderBy on the base price column put a
+         210,000 card before a 185,000 one. */
       expect(prismaMock.product.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({
+            select: expect.objectContaining({ variants: expect.anything() }),
+         })
+      )
+      expect(prismaMock.product.findMany).not.toHaveBeenCalledWith(
          expect.objectContaining({ orderBy: { price: 'desc' } })
       )
    })
@@ -533,7 +539,7 @@ describe('storefront numeric range facets', () => {
          searchParams: Promise.resolve({ sort: 'least_expensive' }),
       })
 
-      expect(prismaMock.product.findMany).toHaveBeenCalledWith(
+      expect(prismaMock.product.findMany).not.toHaveBeenCalledWith(
          expect.objectContaining({ orderBy: { price: 'asc' } })
       )
    })

@@ -1,4 +1,5 @@
 import { ButtonBase } from '@/components/ui/button-base'
+import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import {
    QUERY_PLACEHOLDER,
    SEARCH_MIN_QUERY_LENGTH,
@@ -8,6 +9,8 @@ import { cn } from '@/lib/utils'
 import { ArrowLeftIcon, Loader2Icon, SearchIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Image from 'next/image'
+
+const SUGGESTED_TITLE = 'suggestedTitle' as const
 
 export interface SuggestProduct {
    id: string
@@ -19,6 +22,8 @@ export interface SuggestProduct {
 export interface SuggestResults {
    products: SuggestProduct[]
    suggestions: string[]
+   /** True when products are newest-item suggestions, not matches. */
+   isFallback?: boolean
 }
 
 /**
@@ -62,7 +67,8 @@ export function SearchSuggestions({
    anchored?: boolean
 }>) {
    const t = useTranslations(STOREFRONT_MESSAGE_NAMESPACE.storefrontAssets)
-   const { products, suggestions } = results
+   const searchT = useTranslations(MESSAGE_NAMESPACE.searchBar)
+   const { products, suggestions, isFallback } = results
    const showAllIndex = products.length
    const trimmed = query.trim()
 
@@ -91,6 +97,12 @@ export function SearchSuggestions({
          {!loading && products.length === 0 && suggestions.length === 0 ? (
             <p className="p-6 text-center text-xs text-muted-foreground">
                {noResultsLabel}
+            </p>
+         ) : null}
+
+         {!loading && isFallback && products.length > 0 ? (
+            <p className="px-2 pb-1 pt-2 text-2xs font-bold text-muted-foreground">
+               {searchT(SUGGESTED_TITLE)}
             </p>
          ) : null}
 
@@ -166,7 +178,9 @@ export function SearchSuggestions({
             )
          })}
 
-         {!loading && trimmed.length >= SEARCH_MIN_QUERY_LENGTH ? (
+         {!loading &&
+         !isFallback &&
+         trimmed.length >= SEARCH_MIN_QUERY_LENGTH ? (
             <ButtonBase
                onClick={() => {
                   onSelectQuery()

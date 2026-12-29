@@ -20,7 +20,7 @@ import {
    PERSIAN_FORMAT_LOCALE,
 } from '@/lib/runtime-contracts'
 import { useCartContext } from '@/state/Cart'
-import { MinusIcon, PlusIcon, X } from 'lucide-react'
+import { MinusIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -162,11 +162,11 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
             <Button
                variant="outline"
                size="icon"
-               aria-label={t('decreaseQty')}
+               aria-label={count === 1 ? t('removeItem') : t('decreaseQty')}
                onClick={() => void updateCart(-1)}
             >
                {count === 1 ? (
-                  <X className="h-4" />
+                  <Trash2Icon className="h-4" aria-hidden="true" />
                ) : (
                   <MinusIcon className="h-4" />
                )}
@@ -223,7 +223,7 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
                   <h2 className="font-semibold">{title}</h2>
                </Link>
                {product?.description ? (
-                  <p className="text-xs leading-6 text-muted-foreground">
+                  <p className="line-clamp-2 text-xs leading-6 text-muted-foreground">
                      {product.description}
                   </p>
                ) : null}
