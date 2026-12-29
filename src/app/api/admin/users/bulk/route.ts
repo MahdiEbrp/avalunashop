@@ -1,4 +1,4 @@
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { canManageStaffTarget } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
@@ -126,7 +126,7 @@ async function POSTImpl(req: Request) {
          for (const id of changedIds) {
             await recordAudit(tx, {
                actorId: actor.id,
-               actorRole: ADMIN,
+               actorRole: auditActorRole(actor.roles),
                action: config.audit,
                entityType: USER,
                entityId: id,

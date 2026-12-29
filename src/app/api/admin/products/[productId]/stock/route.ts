@@ -1,4 +1,4 @@
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
@@ -98,7 +98,7 @@ async function PATCHImpl(
          }
          await recordAudit(tx, {
             actorId: actor.id,
-            actorRole: 'admin',
+            actorRole: auditActorRole(actor.roles),
             action: 'PRODUCT_UPDATE',
             entityType: 'Product',
             entityId: productId,

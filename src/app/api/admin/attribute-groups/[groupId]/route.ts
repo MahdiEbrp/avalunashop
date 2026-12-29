@@ -1,3 +1,4 @@
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
@@ -26,6 +27,22 @@ const ADMIN_ATTRIBUTE_GROUP_PATCH_2 = '[ADMIN_ATTRIBUTE_GROUP_PATCH]' as const
 const ATTRIBUTE_GROUP_UPDATE_FAILED_2 = 'ATTRIBUTE_GROUP_UPDATE_FAILED' as const
 const ADMIN_ATTRIBUTE_GROUP_DELETE_2 = '[ADMIN_ATTRIBUTE_GROUP_DELETE]' as const
 const ATTRIBUTE_GROUP_DELETE_FAILED_2 = 'ATTRIBUTE_GROUP_DELETE_FAILED' as const
+const ACTION_ATTRIBUTE_UPDATE = 'ATTRIBUTE_UPDATE' as const
+const ACTION_ATTRIBUTE_DELETE = 'ATTRIBUTE_DELETE' as const
+const ENTITY_ATTRIBUTE = 'Attribute' as const
+
+/** The group columns the trail compares. */
+function auditableGroup(row: {
+   name?: string | null
+   sortOrder?: number | null
+   isActive?: boolean | null
+}) {
+   return {
+      name: row.name ?? null,
+      sortOrder: row.sortOrder ?? null,
+      isActive: row.isActive ?? null,
+   }
+}
 
 /**
  * `/api/admin/attribute-groups/[groupId]`
@@ -119,8 +136,8 @@ export async function GET(req: Request, context: RouteContext) {
 }
 
 async function PATCHImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, ATTRIBUTE_GROUPS, WRITE)))
-      return forbidden()
+   const actor = await requirePermission(req, ATTRIBUTE_GROUPS, WRITE)
+   if (!actor) return forbidden()
 
    try {
       const { groupId } = await context.params
@@ -133,10 +150,44 @@ async function PATCHImpl(req: Request, context: RouteContext) {
 
       const input = patchSchema.parse(await req.json())
 
-      const group = await prisma.attributeGroup.update({
-         where: { id: groupId },
-         data: input,
-         select: { id: true, name: true, sortOrder: true, isActive: true },
+      const group = await prisma.$transaction(async (tx) => {
+         /* «Before» inside the transaction; a missing row still surfaces
+            as the update's P2025, mapped to the same 404. */
+         const before = await tx.attributeGroup.findUnique({
+            where: { id: groupId },
+            select: {
+               id: true,
+               name: true,
+               sortOrder: true,
+               isActive: true,
+            },
+         })
+         const updated = await tx.attributeGroup.update({
+            where: { id: groupId },
+            data: input,
+            select: {
+               id: true,
+               name: true,
+               sortOrder: true,
+               isActive: true,
+            },
+         })
+         const changes = diffFields(
+            before ? auditableGroup(before) : null,
+            auditableGroup(updated)
+         )
+         if (changes) {
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: ACTION_ATTRIBUTE_UPDATE,
+               entityType: ENTITY_ATTRIBUTE,
+               entityId: groupId,
+               changes,
+               metadata: { group: { id: groupId } },
+            })
+         }
+         return updated
       })
 
       revalidateTag(CATALOG_TAG, { expire: 0 })
@@ -170,8 +221,8 @@ async function PATCHImpl(req: Request, context: RouteContext) {
 }
 
 async function DELETEImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, ATTRIBUTE_GROUPS, WRITE)))
-      return forbidden()
+   const actor = await requirePermission(req, ATTRIBUTE_GROUPS, WRITE)
+   if (!actor) return forbidden()
 
    try {
       const { groupId } = await context.params
@@ -185,13 +236,43 @@ async function DELETEImpl(req: Request, context: RouteContext) {
       /* Detach first, then delete. The schema already says `onDelete: SetNull`,
          but doing it explicitly means the count below is a real count of the
          attributes this call is about to ungroup, and it stays correct if the
-         relation's action is ever changed. */
-      const detached = await prisma.attributeDefinition.updateMany({
-         where: { groupId },
-         data: { groupId: null },
-      })
+         relation's action is ever changed. All three writes share one
+         transaction now, so a failed delete no longer leaves the section
+         standing with its attributes already ungrouped. */
+      const detached = await prisma.$transaction(async (tx) => {
+         const before = await tx.attributeGroup.findUnique({
+            where: { id: groupId },
+            select: {
+               id: true,
+               name: true,
+               sortOrder: true,
+               isActive: true,
+            },
+         })
+         const ungrouped = await tx.attributeDefinition.updateMany({
+            where: { groupId },
+            data: { groupId: null },
+         })
 
-      await prisma.attributeGroup.delete({ where: { id: groupId } })
+         const deleted = await tx.attributeGroup.delete({
+            where: { id: groupId },
+         })
+
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_ATTRIBUTE_DELETE,
+            entityType: ENTITY_ATTRIBUTE,
+            entityId: groupId,
+            metadata: {
+               group: { id: groupId },
+               before: auditableGroup(before ?? deleted),
+               ungrouped: ungrouped.count,
+            },
+         })
+
+         return ungrouped
+      })
 
       revalidateTag(CATALOG_TAG, { expire: 0 })
 

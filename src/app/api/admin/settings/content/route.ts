@@ -1,4 +1,4 @@
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { contentSchema } from '@/lib/content-schema'
 import { isPrimaryAdministrator } from '@/lib/permissions'
@@ -24,7 +24,6 @@ const UNKNOWN_CATEGORY_2 = 'UNKNOWN_CATEGORY' as const
 const NULL = 'null' as const
 const INITIAL = 'initial' as const
 const CONTENT_CONFLICT_2 = 'CONTENT_CONFLICT' as const
-const OWNER = 'owner' as const
 const CONTENT_UPDATE_2 = 'CONTENT_UPDATE' as const
 const APP_SETTING = 'AppSetting' as const
 const ROOT_PATH = '/' as const
@@ -120,7 +119,7 @@ async function PUTImpl(req: Request) {
             })
          await recordAudit(tx, {
             actorId: actor.id,
-            actorRole: OWNER,
+            actorRole: auditActorRole(actor.roles),
             action: CONTENT_UPDATE_2,
             entityType: APP_SETTING,
             entityId: STOREFRONT_CONTENT_KEY,

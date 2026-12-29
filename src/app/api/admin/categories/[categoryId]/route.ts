@@ -1,3 +1,4 @@
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { wouldCreateCycle } from '@/lib/category-cycle'
@@ -33,6 +34,28 @@ const CATEGORY_HAS_PRODUCTS_2 = 'CATEGORY_HAS_PRODUCTS' as const
 const CATEGORY_SIBLING_CONFLICT_2 = 'CATEGORY_SIBLING_CONFLICT' as const
 const ADMIN_CATEGORY_DELETE_2 = '[ADMIN_CATEGORY_DELETE]' as const
 const CATEGORY_DELETE_FAILED_2 = 'CATEGORY_DELETE_FAILED' as const
+const ACTION_CATEGORY_UPDATE = 'CATEGORY_UPDATE' as const
+const ACTION_CATEGORY_DELETE = 'CATEGORY_DELETE' as const
+const ENTITY_CATEGORY = 'Category' as const
+
+/** The category columns the trail compares; `id` identifies, it does not change. */
+function auditableCategory(row: {
+   title?: string | null
+   description?: string | null
+   image?: string | null
+   parentId?: string | null
+   isActive?: boolean | null
+   sortOrder?: number | null
+}) {
+   return {
+      title: row.title ?? null,
+      description: row.description ?? null,
+      image: row.image ?? null,
+      parentId: row.parentId ?? null,
+      isActive: row.isActive ?? null,
+      sortOrder: row.sortOrder ?? null,
+   }
+}
 
 interface RouteContext {
    params: Promise<{ categoryId: string }>
@@ -88,7 +111,8 @@ export async function GET(req: Request, context: RouteContext) {
 }
 
 async function PATCHImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, CATEGORIES, WRITE))) return forbidden()
+   const actor = await requirePermission(req, CATEGORIES, WRITE)
+   if (!actor) return forbidden()
 
    try {
       const { categoryId } = await context.params
@@ -107,9 +131,31 @@ async function PATCHImpl(req: Request, context: RouteContext) {
             { status: 400 }
          )
       }
-      const category = await prisma.category.update({
-         where: { id: categoryId },
-         data: input,
+      const category = await prisma.$transaction(async (tx) => {
+         /* «Before» is read inside the transaction; a missing row still
+            surfaces as the update's P2025, mapped to the same 404. */
+         const before = await tx.category.findUnique({
+            where: { id: categoryId },
+         })
+         const updated = await tx.category.update({
+            where: { id: categoryId },
+            data: input,
+         })
+         const changes = diffFields(
+            before ? auditableCategory(before) : null,
+            auditableCategory(updated)
+         )
+         if (changes) {
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: ACTION_CATEGORY_UPDATE,
+               entityType: ENTITY_CATEGORY,
+               entityId: categoryId,
+               changes,
+            })
+         }
+         return updated
       })
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json(category)
@@ -151,7 +197,8 @@ async function PATCHImpl(req: Request, context: RouteContext) {
 }
 
 async function DELETEImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, CATEGORIES, WRITE))) return forbidden()
+   const actor = await requirePermission(req, CATEGORIES, WRITE)
+   if (!actor) return forbidden()
 
    try {
       const { categoryId } = await context.params
@@ -162,7 +209,6 @@ async function DELETEImpl(req: Request, context: RouteContext) {
          )
       const existing = await prisma.category.findUnique({
          where: { id: categoryId },
-         select: { id: true },
       })
       if (!existing)
          return NextResponse.json(
@@ -180,7 +226,17 @@ async function DELETEImpl(req: Request, context: RouteContext) {
          )
       }
 
-      await prisma.category.delete({ where: { id: categoryId } })
+      await prisma.$transaction(async (tx) => {
+         await tx.category.delete({ where: { id: categoryId } })
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_CATEGORY_DELETE,
+            entityType: ENTITY_CATEGORY,
+            entityId: categoryId,
+            metadata: { before: auditableCategory(existing) },
+         })
+      })
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json({ deleted: true })
    } catch (error) {

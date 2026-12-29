@@ -1,3 +1,4 @@
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { mediaUrlSchema } from '@/lib/media-url'
@@ -23,6 +24,8 @@ const CONTRACT_P2002 = 'P2002' as const
 const CODE_BRAND_ALREADY_EXISTS = 'BRAND_ALREADY_EXISTS' as const
 const CODE_ADMIN_BRANDS_POST = '[ADMIN_BRANDS_POST]' as const
 const CODE_BRAND_CREATE_FAILED = 'BRAND_CREATE_FAILED' as const
+const ACTION_BRAND_CREATE = 'BRAND_CREATE' as const
+const ENTITY_BRAND = 'Brand' as const
 
 const brandSchema = z.object({
    title: z.string().trim().min(MIN_TITLE_2).max(MAX_TITLE_100),
@@ -57,12 +60,31 @@ export async function GET(req: Request) {
 }
 
 async function POSTImpl(req: Request) {
-   if (!(await requirePermission(req, CONTRACT_BRANDS, WRITE_ACCESS)))
-      return forbidden()
+   const actor = await requirePermission(req, CONTRACT_BRANDS, WRITE_ACCESS)
+   if (!actor) return forbidden()
 
    try {
       const input = brandSchema.parse(await req.json())
-      const brand = await prisma.brand.create({ data: input })
+      /* The audit row joins the create's transaction: a trail entry that
+         could fail on its own is a trail with silent holes. */
+      const brand = await prisma.$transaction(async (tx) => {
+         const created = await tx.brand.create({ data: input })
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_BRAND_CREATE,
+            entityType: ENTITY_BRAND,
+            entityId: created.id,
+            metadata: {
+               after: {
+                  title: created.title,
+                  description: created.description ?? null,
+                  logo: created.logo ?? null,
+               },
+            },
+         })
+         return created
+      })
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json(brand, { status: 201 })
    } catch (error) {

@@ -1,4 +1,4 @@
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -31,7 +31,6 @@ const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
 const WRITE = 'write' as const
 const HTTP_BAD_REQUEST_STATUS = 400
 const EMPTY_REPLY_2 = 'EMPTY_REPLY' as const
-const ADMIN = 'admin' as const
 const TICKET_REPLY_2 = 'TICKET_REPLY' as const
 const TICKET = 'Ticket' as const
 const INVALID_TICKET_REPLY_2 = 'INVALID_TICKET_REPLY' as const
@@ -159,7 +158,7 @@ async function POSTImpl(req: Request, { params }: Params) {
 
          await recordAudit(tx, {
             actorId: actor.id,
-            actorRole: ADMIN,
+            actorRole: auditActorRole(actor.roles),
             action: TICKET_REPLY_2,
             entityType: TICKET,
             entityId: ticketId,
@@ -225,7 +224,7 @@ async function PATCHImpl(req: Request, { params }: Params) {
 
             await recordAudit(tx, {
                actorId: actor.id,
-               actorRole: ADMIN,
+               actorRole: auditActorRole(actor.roles),
                action: TICKET_STATUS_CHANGE_2,
                entityType: TICKET,
                entityId: ticketId,
@@ -255,7 +254,7 @@ async function PATCHImpl(req: Request, { params }: Params) {
 
          await recordAudit(tx, {
             actorId: actor.id,
-            actorRole: ADMIN,
+            actorRole: auditActorRole(actor.roles),
             action: TICKET_PRIORITY_CHANGE_2,
             entityType: TICKET,
             entityId: ticketId,

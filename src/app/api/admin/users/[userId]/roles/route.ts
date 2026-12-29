@@ -1,4 +1,4 @@
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { verifyPassword } from '@/lib/password'
 import {
@@ -257,7 +257,7 @@ async function PATCHImpl(
             must not create one. */
          await recordAudit(tx, {
             actorId: actor.id,
-            actorRole: ADMIN,
+            actorRole: auditActorRole(actor.roles),
             action: ROLE_CHANGE_2,
             entityType: USER_2,
             entityId: account.id,

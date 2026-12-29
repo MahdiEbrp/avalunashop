@@ -439,6 +439,10 @@ describe('admin categories', () => {
       expect(categoriesPOSTResult.status).toBe(403)
       const categoriesPOSTResult2 = await categoriesPOST(json({}, ADMIN))
       expect(categoriesPOSTResult2.status).toBe(400)
+      prismaMock.category.create.mockResolvedValue({
+         id: 'cat-shoes',
+         title: 'Shoes',
+      })
       const categoriesPOSTResult3 = await categoriesPOST(
          json({ title: 'Shoes' }, ADMIN)
       )
@@ -643,14 +647,25 @@ it('rejects deleting a parent when SET NULL would create duplicate root titles',
    prismaMock.category.findUnique.mockResolvedValue({ id: 'parent' })
    prismaMock.product.count.mockResolvedValue(0)
    prismaMock.category.delete.mockRejectedValue({ code: 'P2002' })
-   const response = await categoryDEL(get(ADMIN), call({ categoryId: 'parent' }))
+   const response = await categoryDEL(
+      get(ADMIN),
+      call({ categoryId: 'parent' })
+   )
    expect(response.status).toBe(409)
-   expect(await response.json()).toEqual({ message: 'CATEGORY_SIBLING_CONFLICT' })
+   expect(await response.json()).toEqual({
+      message: 'CATEGORY_SIBLING_CONFLICT',
+   })
 })
 
 it('rejects a parent cycle when moving a category', async () => {
-   prismaMock.category.findUnique.mockResolvedValue({ id: 'child', parentId: null })
-   const response = await categoryPATCH(json({ parentId: 'child' }, ADMIN), call({ categoryId: 'child' }))
+   prismaMock.category.findUnique.mockResolvedValue({
+      id: 'child',
+      parentId: null,
+   })
+   const response = await categoryPATCH(
+      json({ parentId: 'child' }, ADMIN),
+      call({ categoryId: 'child' })
+   )
    expect(response.status).toBe(400)
    expect(await response.json()).toEqual({ message: 'CATEGORY_CYCLE' })
    expect(prismaMock.category.update).not.toHaveBeenCalled()
@@ -658,7 +673,13 @@ it('rejects a parent cycle when moving a category', async () => {
 
 it('moves a category back to the root with an explicit null parent', async () => {
    prismaMock.category.update.mockResolvedValue({ id: 'child', parentId: null })
-   const response = await categoryPATCH(json({ parentId: null }, ADMIN), call({ categoryId: 'child' }))
+   const response = await categoryPATCH(
+      json({ parentId: null }, ADMIN),
+      call({ categoryId: 'child' })
+   )
    expect(response.status).toBe(200)
-   expect(prismaMock.category.update).toHaveBeenCalledWith({ where: { id: 'child' }, data: { parentId: null } })
+   expect(prismaMock.category.update).toHaveBeenCalledWith({
+      where: { id: 'child' },
+      data: { parentId: null },
+   })
 })

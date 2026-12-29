@@ -1,3 +1,4 @@
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { HOME_SHORTCUTS_KEY } from '@/lib/home-shortcut-settings'
 import { shortcutSettingsSchema } from '@/lib/home-shortcuts'
@@ -19,6 +20,9 @@ const ADMIN_SETTINGS_SHORTCUTS = '/admin/settings/shortcuts' as const
 const INVALID_SHORTCUT_SETTINGS_2 = 'INVALID_SHORTCUT_SETTINGS' as const
 const HTTP_INTERNAL_ERROR_STATUS = 500
 const SHORTCUT_SETTINGS_SAVE_FAILED_2 = 'SHORTCUT_SETTINGS_SAVE_FAILED' as const
+
+const SETTING_UPDATE = 'SETTING_UPDATE' as const
+const APP_SETTING = 'AppSetting' as const
 
 const RUNTIME_MESSAGE_NAMESPACE =
    'hardcodeMigration.app_api_admin_settings_shortcuts_route' as const
@@ -58,10 +62,39 @@ async function PUTImpl(req: Request) {
          valueUpdatedAt: new Date(),
          updatedBy: actor.id,
       }
-      await prisma.appSetting.upsert({
-         where: { key: HOME_SHORTCUTS_KEY },
-         create: { key: HOME_SHORTCUTS_KEY, ...data },
-         update: data,
+      /* Mutation and audit row commit together; the previous value is read
+         inside the transaction so the diff describes the state this save
+         actually replaced. An unchanged save writes no audit row. */
+      await prisma.$transaction(async (tx) => {
+         const previous = await tx.appSetting.findUnique({
+            where: { key: HOME_SHORTCUTS_KEY },
+            select: { value: true },
+         })
+         await tx.appSetting.upsert({
+            where: { key: HOME_SHORTCUTS_KEY },
+            create: { key: HOME_SHORTCUTS_KEY, ...data },
+            update: data,
+         })
+         let previousEntries: unknown = null
+         try {
+            previousEntries = previous?.value
+               ? JSON.parse(previous.value)
+               : null
+         } catch {
+            /* A stored value that no longer parses is recorded as absent;
+               the save itself must not fail over the trail's diff. */
+            previousEntries = null
+         }
+         const changes = diffFields({ entries: previousEntries }, { entries })
+         if (changes)
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: SETTING_UPDATE,
+               entityType: APP_SETTING,
+               entityId: HOME_SHORTCUTS_KEY,
+               changes,
+            })
       })
       revalidatePath(ROOT_PATH)
       revalidatePath(ADMIN_SETTINGS_CATEGORY_MENU)

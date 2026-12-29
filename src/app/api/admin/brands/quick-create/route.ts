@@ -1,3 +1,4 @@
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { mediaUrlSchema } from '@/lib/media-url'
@@ -18,6 +19,8 @@ const CONTRACT_CODE = 'code' as const
 const CONTRACT_P2002 = 'P2002' as const
 const CODE_ADMIN_BRANDS_QUICK_CREATE = '[ADMIN_BRANDS_QUICK_CREATE]' as const
 const CODE_BRAND_CREATE_FAILED = 'BRAND_CREATE_FAILED' as const
+const ACTION_BRAND_CREATE = 'BRAND_CREATE' as const
+const ENTITY_BRAND = 'Brand' as const
 
 /**
  * `POST /api/admin/brands/quick-create`
@@ -42,8 +45,8 @@ const quickCreateSchema = z.object({
 })
 
 async function POSTImpl(req: Request) {
-   if (!(await requirePermission(req, CONTRACT_BRANDS, WRITE_ACCESS)))
-      return forbidden()
+   const actor = await requirePermission(req, CONTRACT_BRANDS, WRITE_ACCESS)
+   if (!actor) return forbidden()
 
    /* Declared outside the try so the P2002 race handler can re-read by the
       same title the request asked for. */
@@ -60,12 +63,33 @@ async function POSTImpl(req: Request) {
          return NextResponse.json({ ...existing, created: false })
       }
 
-      const brand = await prisma.brand.create({
-         data: {
-            title: input.title,
-            description: input.description ?? null,
-            logo: input.logo ?? null,
-         },
+      /* Only the create branch is audited: returning an existing brand
+         (`created: false` above, or the P2002 race loser below) changed
+         nothing, so it leaves no row. */
+      const brand = await prisma.$transaction(async (tx) => {
+         const created = await tx.brand.create({
+            data: {
+               title: input.title,
+               description: input.description ?? null,
+               logo: input.logo ?? null,
+            },
+         })
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_BRAND_CREATE,
+            entityType: ENTITY_BRAND,
+            entityId: created.id,
+            metadata: {
+               after: {
+                  title: created.title,
+                  description: created.description ?? null,
+                  logo: created.logo ?? null,
+               },
+               quickCreate: true,
+            },
+         })
+         return created
       })
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json({ ...brand, created: true }, { status: 201 })

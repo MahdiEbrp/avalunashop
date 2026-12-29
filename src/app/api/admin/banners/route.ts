@@ -1,3 +1,4 @@
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { BANNER_PLACEMENTS } from '@/lib/banners'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { mediaUrlSchema } from '@/lib/media-url'
@@ -25,6 +26,8 @@ const CATEGORY_NOT_FOUND_2 = 'CATEGORY_NOT_FOUND' as const
 const ROOT_PATH = '/' as const
 const INVALID_BANNER = 'INVALID BANNER' as const
 const BANNERS_POST_2 = '[BANNERS_POST]' as const
+const ACTION_BANNER_CREATE = 'BANNER_CREATE' as const
+const ENTITY_BANNER = 'Banner' as const
 
 /**
  * Banners are the storefront hero strip. They are not part of the catalogue
@@ -75,7 +78,8 @@ export async function GET(req: Request) {
 }
 
 async function POSTImpl(req: Request) {
-   if (!(await requirePermission(req, BANNERS, WRITE))) return forbidden()
+   const actor = await requirePermission(req, BANNERS, WRITE)
+   if (!actor) return forbidden()
 
    try {
       const { categoryIds, ...data } = bannerBody.parse(await req.json())
@@ -91,14 +95,51 @@ async function POSTImpl(req: Request) {
             )
          }
       }
-      const banner = await prisma.banner.create({
-         data: {
-            ...data,
-            ...(categoryIds
-               ? { categories: { connect: categoryIds.map((id) => ({ id })) } }
-               : {}),
-         },
-         include: { categories: true },
+      const banner = await prisma.$transaction(async (tx) => {
+         const created = await tx.banner.create({
+            data: {
+               ...data,
+               ...(categoryIds
+                  ? {
+                       categories: {
+                          connect: categoryIds.map((id) => ({ id })),
+                       },
+                    }
+                  : {}),
+            },
+            include: { categories: true },
+         })
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_BANNER_CREATE,
+            entityType: ENTITY_BANNER,
+            entityId: created.id,
+            metadata: {
+               after: {
+                  label: created.label,
+                  subtitle: created.subtitle ?? null,
+                  ctaLabel: created.ctaLabel ?? null,
+                  altText: created.altText ?? null,
+                  image: created.image,
+                  mobileImage: created.mobileImage ?? null,
+                  linkUrl: created.linkUrl ?? null,
+                  placement: created.placement ?? null,
+                  startsAt:
+                     created.startsAt instanceof Date
+                        ? created.startsAt.toISOString()
+                        : (created.startsAt ?? null),
+                  endsAt:
+                     created.endsAt instanceof Date
+                        ? created.endsAt.toISOString()
+                        : (created.endsAt ?? null),
+                  isActive: created.isActive ?? null,
+                  sortOrder: created.sortOrder ?? null,
+                  categoryIds: categoryIds ?? [],
+               },
+            },
+         })
+         return created
       })
 
       revalidatePath(ROOT_PATH)

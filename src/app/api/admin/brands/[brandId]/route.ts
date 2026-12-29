@@ -1,3 +1,4 @@
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { mediaUrlSchema } from '@/lib/media-url'
@@ -29,6 +30,22 @@ const BRAND_UPDATE_FAILED_2 = 'BRAND_UPDATE_FAILED' as const
 const BRAND_HAS_PRODUCTS_2 = 'BRAND_HAS_PRODUCTS' as const
 const ADMIN_BRAND_DELETE_2 = '[ADMIN_BRAND_DELETE]' as const
 const BRAND_DELETE_FAILED_2 = 'BRAND_DELETE_FAILED' as const
+const ACTION_BRAND_UPDATE = 'BRAND_UPDATE' as const
+const ACTION_BRAND_DELETE = 'BRAND_DELETE' as const
+const ENTITY_BRAND = 'Brand' as const
+
+/** The brand columns the trail compares; `id` identifies, it does not change. */
+function auditableBrand(row: {
+   title?: string | null
+   description?: string | null
+   logo?: string | null
+}) {
+   return {
+      title: row.title ?? null,
+      description: row.description ?? null,
+      logo: row.logo ?? null,
+   }
+}
 
 interface RouteContext {
    params: Promise<{ brandId: string }>
@@ -81,7 +98,8 @@ export async function GET(req: Request, context: RouteContext) {
 }
 
 async function PATCHImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, BRANDS, WRITE))) return forbidden()
+   const actor = await requirePermission(req, BRANDS, WRITE)
+   if (!actor) return forbidden()
 
    try {
       const { brandId } = await context.params
@@ -91,9 +109,35 @@ async function PATCHImpl(req: Request, context: RouteContext) {
             { status: 400 }
          )
       const input = brandPatchSchema.parse(await req.json())
-      const brand = await prisma.brand.update({
-         where: { id: brandId },
-         data: input,
+      const brand = await prisma.$transaction(async (tx) => {
+         /* Read inside the transaction so the diff's «before» is the row
+            this write actually replaced. A missing row is not answered
+            here: the update below still raises P2025, which the catch
+            maps to the same 404 as before. */
+         const before = await tx.brand.findUnique({
+            where: { id: brandId },
+         })
+         const updated = await tx.brand.update({
+            where: { id: brandId },
+            data: input,
+         })
+         const changes = diffFields(
+            before ? auditableBrand(before) : null,
+            auditableBrand(updated)
+         )
+         /* A patch that sets every field to its stored value changed
+            nothing, so it leaves no row. */
+         if (changes) {
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: ACTION_BRAND_UPDATE,
+               entityType: ENTITY_BRAND,
+               entityId: brandId,
+               changes,
+            })
+         }
+         return updated
       })
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json(brand)
@@ -132,7 +176,8 @@ async function PATCHImpl(req: Request, context: RouteContext) {
 }
 
 async function DELETEImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, BRANDS, WRITE))) return forbidden()
+   const actor = await requirePermission(req, BRANDS, WRITE)
+   if (!actor) return forbidden()
 
    try {
       const { brandId } = await context.params
@@ -143,7 +188,6 @@ async function DELETEImpl(req: Request, context: RouteContext) {
          )
       const existing = await prisma.brand.findUnique({
          where: { id: brandId },
-         select: { id: true },
       })
       if (!existing)
          return NextResponse.json(
@@ -159,7 +203,18 @@ async function DELETEImpl(req: Request, context: RouteContext) {
          )
       }
 
-      await prisma.brand.delete({ where: { id: brandId } })
+      await prisma.$transaction(async (tx) => {
+         await tx.brand.delete({ where: { id: brandId } })
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_BRAND_DELETE,
+            entityType: ENTITY_BRAND,
+            entityId: brandId,
+            /* The row is gone after this, so its snapshot is the record. */
+            metadata: { before: auditableBrand(existing) },
+         })
+      })
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json({ deleted: true })
    } catch (error) {

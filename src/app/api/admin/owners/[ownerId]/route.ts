@@ -1,4 +1,5 @@
 import { adminOnly } from '@/lib/admin-scope'
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -26,6 +27,8 @@ const EMAIL_OR_PHONE_ALREADY_IN_USE = 'EMAIL OR PHONE ALREADY IN USE' as const
 const OWNER_UPDATE_2 = '[OWNER_UPDATE]' as const
 const HTTP_INTERNAL_ERROR_STATUS = 500
 const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+const USER_UPDATE = 'USER_UPDATE' as const
+const USER = 'User' as const
 
 const schema = z
    .object({
@@ -49,7 +52,7 @@ async function PATCHImpl(
          the filter a customer id would be accepted here and rewritten. */
       const current = await prisma.user.findFirst({
          where: { id: ownerId, ...adminOnly() },
-         select: { email: true, phone: true },
+         select: { name: true, email: true, phone: true },
       })
       if (!current)
          return getErrorResponse(HTTP_NOT_FOUND_STATUS, OWNER_NOT_FOUND)
@@ -57,23 +60,48 @@ async function PATCHImpl(
       const phone = input.phone || null
       if (email !== current.email || phone !== current.phone)
          await revokeSubjectSessions(ADMIN, ownerId)
-      const owner = await prisma.user.update({
-         where: { id: ownerId },
-         data: {
-            name: input.name || null,
-            email,
-            phone,
-            ...(email === current.email
-               ? {}
-               : {
-                    passwordResetHash: null,
-                    passwordResetExpiresAt: null,
-                    otpHash: null,
-                    otpExpiresAt: null,
-                    otpAttempts: 0,
-                 }),
-         },
-         select: { id: true, name: true, email: true, phone: true },
+      /* The profile write and its audit row commit together. Session
+         revocation stays outside: it writes to the session backend, which
+         cannot join a Prisma transaction, and its before/after placement
+         around the write is deliberate. Roles and active state are not
+         editable through this route, so this is always a USER_UPDATE. */
+      const owner = await prisma.$transaction(async (tx) => {
+         const updated = await tx.user.update({
+            where: { id: ownerId },
+            data: {
+               name: input.name || null,
+               email,
+               phone,
+               ...(email === current.email
+                  ? {}
+                  : {
+                       passwordResetHash: null,
+                       passwordResetExpiresAt: null,
+                       otpHash: null,
+                       otpExpiresAt: null,
+                       otpAttempts: 0,
+                    }),
+            },
+            select: { id: true, name: true, email: true, phone: true },
+         })
+         const changes = diffFields(
+            {
+               name: current.name ?? null,
+               email: current.email,
+               phone: current.phone,
+            },
+            { name: input.name || null, email, phone }
+         )
+         if (changes)
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: USER_UPDATE,
+               entityType: USER,
+               entityId: ownerId,
+               changes,
+            })
+         return updated
       })
       if (email !== current.email || phone !== current.phone)
          await revokeSubjectSessions(ADMIN, ownerId)

@@ -1,4 +1,4 @@
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { notifyOrderShipped } from '@/lib/notifications'
 import {
@@ -38,7 +38,6 @@ const HTTP_BAD_REQUEST_STATUS = 400
 const TRACKING_NUMBER_REQUIRED = 'TRACKING NUMBER REQUIRED' as const
 const ADMIN_ORDER_SHIPPED_NOTIFY_2 = '[ADMIN_ORDER_SHIPPED_NOTIFY]' as const
 const WRITE = 'write' as const
-const ADMIN = 'admin' as const
 const ORDER_STATUS_CHANGE_2 = 'ORDER_STATUS_CHANGE' as const
 const ORDER_2 = 'Order' as const
 const ORDER_STATE_CONFLICT = 'ORDER STATE CONFLICT' as const
@@ -182,6 +181,7 @@ async function sendShippingNotification(orderId: string) {
 
 async function cancelOrderByAdmin(
    adminId: string,
+   adminRoles: readonly string[],
    orderId: string,
    existing: ExistingOrderState & { number: number; userId: string },
    cancelReason: string | undefined
@@ -220,7 +220,7 @@ async function cancelOrderByAdmin(
       })
       await recordAudit(tx, {
          actorId: adminId,
-         actorRole: ADMIN,
+         actorRole: auditActorRole(adminRoles),
          action: ORDER_STATUS_CHANGE_2,
          entityType: ORDER_2,
          entityId: orderId,
@@ -280,6 +280,7 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
       if (data.status === 'Cancelled' && existing.status !== 'Cancelled')
          return await cancelOrderByAdmin(
             admin.id,
+            admin.roles,
             orderId,
             existing,
             data.cancelReason
@@ -323,7 +324,7 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
 
             await recordAudit(tx, {
                actorId: admin.id,
-               actorRole: ADMIN,
+               actorRole: auditActorRole(admin.roles),
                action: ORDER_STATUS_CHANGE_2,
                entityType: ORDER_2,
                entityId: orderId,
@@ -389,7 +390,7 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
          })
          await recordAudit(tx, {
             actorId: admin.id,
-            actorRole: ADMIN,
+            actorRole: auditActorRole(admin.roles),
             action: ORDER_UPDATE_2,
             entityType: ORDER_2,
             entityId: orderId,

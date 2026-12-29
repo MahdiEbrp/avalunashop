@@ -1,3 +1,4 @@
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { carrierMappingSchema } from '@/lib/carrier-city-mapping'
 import prisma from '@/lib/prisma'
@@ -21,6 +22,8 @@ const CODE_CODE_ALREADY_ASSIGNED = 'CODE_ALREADY_ASSIGNED' as const
 const APPLY_HEADER = 'apply' as const
 const TRUE_ARIA_VALUE = 'true' as const
 const CODE_MAPPING_IMPORT_CONFLICT = 'MAPPING_IMPORT_CONFLICT' as const
+const AUDIT_ACTION_CITY_MAPPING_UPDATE = 'SHIPPING_CITY_MAPPING_UPDATE' as const
+const AUDIT_ENTITY_CITY_MAPPING = 'ShippingCityMapping' as const
 
 export async function GET(req: Request) {
    if (!(await requirePermission(req, CONTRACT_SHIPPING_METHODS, READ_ACCESS)))
@@ -45,8 +48,12 @@ export async function GET(req: Request) {
 }
 /** Additive/upsert import. Empty imports never erase operational mappings. Dry run is default. */
 async function POSTImpl(req: Request) {
-   if (!(await requirePermission(req, CONTRACT_SHIPPING_METHODS, WRITE_ACCESS)))
-      return forbidden()
+   const actor = await requirePermission(
+      req,
+      CONTRACT_SHIPPING_METHODS,
+      WRITE_ACCESS
+   )
+   if (!actor) return forbidden()
    let body: unknown
    try {
       body = await req.json()
@@ -74,10 +81,21 @@ async function POSTImpl(req: Request) {
    const apply =
       new URL(req.url).searchParams.get(APPLY_HEADER) === TRUE_ARIA_VALUE
    if (apply) {
+      /* One summarizing audit row for the whole import, judged against the
+         rows as read above: an import that re-states every mapping exactly
+         as stored is a no-op and writes nothing. The upserts move into an
+         interactive transaction so the audit row commits with them — a
+         mapping change without its record is the hole the trail exists to
+         prevent. */
+      const existingByCityId = new Map(existing.map((row) => [row.cityId, row]))
+      const changed = input.mappings.filter((row) => {
+         const old = existingByCityId.get(row.cityId)
+         return old?.code !== row.code || old?.source !== row.source
+      })
       try {
-         await prisma.$transaction(
-            input.mappings.map((row) =>
-               prisma.carrierCityMapping.upsert({
+         await prisma.$transaction(async (tx) => {
+            for (const row of input.mappings) {
+               await tx.carrierCityMapping.upsert({
                   where: {
                      carrierCode_cityId: {
                         carrierCode: input.carrierCode,
@@ -87,8 +105,28 @@ async function POSTImpl(req: Request) {
                   create: { ...row, carrierCode: input.carrierCode },
                   update: { code: row.code, source: row.source },
                })
-            )
-         )
+            }
+            if (changed.length > 0) {
+               await recordAudit(tx, {
+                  actorId: actor.id,
+                  actorRole: auditActorRole(actor.roles),
+                  action: AUDIT_ACTION_CITY_MAPPING_UPDATE,
+                  entityType: AUDIT_ENTITY_CITY_MAPPING,
+                  entityId: input.carrierCode,
+                  metadata: {
+                     carrierCode: input.carrierCode,
+                     count: input.mappings.length,
+                     changedCount: changed.length,
+                     createdCount: changed.filter(
+                        (row) => !existingByCityId.has(row.cityId)
+                     ).length,
+                     updatedCount: changed.filter((row) =>
+                        existingByCityId.has(row.cityId)
+                     ).length,
+                  },
+               })
+            }
+         })
       } catch {
          return NextResponse.json(
             { message: CODE_MAPPING_IMPORT_CONFLICT },

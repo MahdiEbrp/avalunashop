@@ -4,6 +4,7 @@ import {
    toBlogWriteData,
 } from '@/lib/admin/blog-schema'
 import { isUniqueConflict, revalidateBlogPaths } from '@/lib/admin/blog-utils'
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -18,6 +19,45 @@ const CODE_INVALID_BLOG = 'INVALID_BLOG' as const
 const CODE_BLOG_SLUG_TAKEN = 'BLOG_SLUG_TAKEN' as const
 const CODE_BLOG_SAVE_FAILED = 'BLOG_SAVE_FAILED' as const
 const CODE_BLOG_DELETE_FAILED = 'BLOG_DELETE_FAILED' as const
+const ACTION_BLOG_POST_UPDATE = 'BLOG_POST_UPDATE' as const
+const ACTION_BLOG_POST_DELETE = 'BLOG_POST_DELETE' as const
+const ENTITY_BLOG_POST = 'BlogPost' as const
+
+interface AuditableBlogRow {
+   slug?: string | null
+   title?: string | null
+   image?: string | null
+   description?: string | null
+   content?: string | null
+   isPublished?: boolean | null
+   publishedAt?: Date | string | null
+   categories?: string[] | null
+   keywords?: string[] | null
+   authorId?: string | null
+}
+
+/**
+ * The post columns the trail compares. `content` is included on purpose:
+ * a body-only edit is the commonest blog change there is, and excluding it
+ * would make that edit a «no-op» with no row.
+ */
+function auditableBlog(row: AuditableBlogRow) {
+   return {
+      slug: row.slug ?? null,
+      title: row.title ?? null,
+      image: row.image ?? null,
+      description: row.description ?? null,
+      content: row.content ?? null,
+      isPublished: row.isPublished ?? null,
+      publishedAt:
+         row.publishedAt instanceof Date
+            ? row.publishedAt.toISOString()
+            : (row.publishedAt ?? null),
+      categories: row.categories ?? [],
+      keywords: row.keywords ?? [],
+      authorId: row.authorId ?? null,
+   }
+}
 
 type RouteContext = Readonly<{ params: Promise<{ slug: string }> }>
 
@@ -32,8 +72,8 @@ export async function GET(req: Request, { params }: RouteContext) {
 }
 
 async function PATCHImpl(req: Request, { params }: RouteContext) {
-   if (!(await requirePermission(req, CONTRACT_BLOGS, WRITE_ACCESS)))
-      return forbidden()
+   const actor = await requirePermission(req, CONTRACT_BLOGS, WRITE_ACCESS)
+   if (!actor) return forbidden()
    const { slug } = await params
    try {
       const input = blogPatchSchema.parse(await req.json())
@@ -52,9 +92,28 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
             { message: CODE_INVALID_BLOG },
             { status: 400 }
          )
-      const updated = await prisma.blog.update({
-         where: { slug },
-         data: toBlogWriteData(input),
+      const updated = await prisma.$transaction(async (tx) => {
+         const saved = await tx.blog.update({
+            where: { slug },
+            data: toBlogWriteData(input),
+         })
+         const changes = diffFields(
+            auditableBlog(existing),
+            auditableBlog(saved)
+         )
+         if (changes) {
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: ACTION_BLOG_POST_UPDATE,
+               entityType: ENTITY_BLOG_POST,
+               /* Keyed by the resulting slug: that is the post's id after
+                  this write, and the old slug is in the diff. */
+               entityId: saved.slug,
+               changes,
+            })
+         }
+         return saved
       })
       revalidateBlogPaths(slug)
       if (updated.slug !== slug) revalidateBlogPaths(updated.slug)
@@ -78,8 +137,8 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
 }
 
 async function DELETEImpl(req: Request, { params }: RouteContext) {
-   if (!(await requirePermission(req, CONTRACT_BLOGS, WRITE_ACCESS)))
-      return forbidden()
+   const actor = await requirePermission(req, CONTRACT_BLOGS, WRITE_ACCESS)
+   if (!actor) return forbidden()
    const { slug } = await params
    const existing = await prisma.blog.findUnique({ where: { slug } })
    if (!existing)
@@ -88,7 +147,18 @@ async function DELETEImpl(req: Request, { params }: RouteContext) {
          { status: 404 }
       )
    try {
-      const deleted = await prisma.blog.delete({ where: { slug } })
+      const deleted = await prisma.$transaction(async (tx) => {
+         const removed = await tx.blog.delete({ where: { slug } })
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_BLOG_POST_DELETE,
+            entityType: ENTITY_BLOG_POST,
+            entityId: slug,
+            metadata: { before: auditableBlog(existing) },
+         })
+         return removed
+      })
       revalidateBlogPaths(slug)
       return NextResponse.json({ deleted: true, slug: deleted.slug })
    } catch {

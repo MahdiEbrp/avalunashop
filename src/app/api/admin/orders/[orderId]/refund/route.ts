@@ -1,10 +1,7 @@
-import {
-   ORDER_ACTOR_LABELS,
-   recordOrderEvent,
-} from '@/lib/order-events'
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { notifyRefundDecision } from '@/lib/notifications'
+import { ORDER_ACTOR_LABELS, recordOrderEvent } from '@/lib/order-events'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { getErrorResponse } from '@/lib/utils'
@@ -28,7 +25,6 @@ const REFUND_COMPLETED = 'RefundCompleted' as const
 const COMPLETED_2 = 'COMPLETED' as const
 const DENIED_2 = 'DENIED' as const
 const REFUND_STATE_CONFLICT_2 = 'REFUND_STATE_CONFLICT' as const
-const ADMIN = 'admin' as const
 const REFUND_COMPLETE_2 = 'REFUND_COMPLETE' as const
 const REFUND_DENY_2 = 'REFUND_DENY' as const
 const REFUND_2 = 'Refund' as const
@@ -176,7 +172,7 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
             and is the part an investigation needs most. */
          await recordAudit(tx, {
             actorId: admin.id,
-            actorRole: ADMIN,
+            actorRole: auditActorRole(admin.roles),
             action:
                decision.action === COMPLETE ? REFUND_COMPLETE_2 : REFUND_DENY_2,
             entityType: REFUND_2,

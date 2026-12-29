@@ -139,3 +139,18 @@ export async function requireAdminSelf(
    if (!actor) return null
    return highestRank(actor.roles) > 0 ? actor : null
 }
+
+/**
+ * Role ids for an audit row when the caller may only carry an actor id:
+ * the known roles when supplied, otherwise a live lookup by id. Library
+ * helpers (media sync, email/SMS settings, custom icons) use this so the
+ * trail records real roles instead of a constant.
+ */
+export async function actorRolesOf(
+   actorId: string,
+   known?: readonly string[]
+): Promise<readonly string[]> {
+   if (known) return known
+   const actor = await adminActorById(actorId)
+   return actor?.roles ?? []
+}

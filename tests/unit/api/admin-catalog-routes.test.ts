@@ -1,12 +1,32 @@
-import { GET as attributeDetailGET, PATCH as attributeDetailPATCH, DELETE as attributeDetailDELETE } from '@/app/api/admin/attributes/[attributeId]/route'
-import { PATCH as optionPATCH, DELETE as optionDELETE } from '@/app/api/admin/attributes/[attributeId]/options/[optionId]/route'
+import {
+   DELETE as optionDELETE,
+   PATCH as optionPATCH,
+} from '@/app/api/admin/attributes/[attributeId]/options/[optionId]/route'
 import { POST as optionPOST } from '@/app/api/admin/attributes/[attributeId]/options/route'
-import { GET as attributesGET, POST as attributesPOST } from '@/app/api/admin/attributes/route'
+import {
+   DELETE as attributeDetailDELETE,
+   GET as attributeDetailGET,
+   PATCH as attributeDetailPATCH,
+} from '@/app/api/admin/attributes/[attributeId]/route'
+import {
+   GET as attributesGET,
+   POST as attributesPOST,
+} from '@/app/api/admin/attributes/route'
 import { POST as brandsQuickCreatePOST } from '@/app/api/admin/brands/quick-create/route'
-import { GET as categoryAttributesGET, POST as categoryAttributesPOST, DELETE as categoryAttributesDELETE } from '@/app/api/admin/categories/[categoryId]/attributes/route'
+import {
+   DELETE as categoryAttributesDELETE,
+   GET as categoryAttributesGET,
+   POST as categoryAttributesPOST,
+} from '@/app/api/admin/categories/[categoryId]/attributes/route'
 import { POST as categoriesQuickCreatePOST } from '@/app/api/admin/categories/quick-create/route'
-import { PATCH as variantPATCH, DELETE as variantDELETE } from '@/app/api/admin/products/[productId]/variants/[variantId]/route'
-import { GET as variantsGET, POST as variantsPOST } from '@/app/api/admin/products/[productId]/variants/route'
+import {
+   DELETE as variantDELETE,
+   PATCH as variantPATCH,
+} from '@/app/api/admin/products/[productId]/variants/[variantId]/route'
+import {
+   GET as variantsGET,
+   POST as variantsPOST,
+} from '@/app/api/admin/products/[productId]/variants/route'
 
 import {
    ADMIN,
@@ -23,8 +43,7 @@ vi.mock('@/lib/prisma', () =>
 )
 vi.mock('next/cache', () => import('../support/cache'))
 
-const attrContext = (attributeId = 'attr-1') =>
-   call({ attributeId })
+const attrContext = (attributeId = 'attr-1') => call({ attributeId })
 const optionContext = (optionId = 'opt-1') =>
    call({ attributeId: 'attr-1', optionId })
 const categoryContext = (categoryId = 'cat-1') => call({ categoryId })
@@ -41,7 +60,9 @@ beforeEach(() => {
 describe('/api/admin/attributes', () => {
    it('requires an admin session', async () => {
       const listRes = await attributesGET(get())
-      const createRes = await attributesPOST(json({ name: 'رنگ', type: 'COLOR' }))
+      const createRes = await attributesPOST(
+         json({ name: 'رنگ', type: 'COLOR' })
+      )
       expect(listRes.status).toBe(403)
       expect(createRes.status).toBe(403)
    })
@@ -147,7 +168,9 @@ describe('/api/admin/attributes', () => {
          { id: 'c1' },
          { id: 'c2' },
       ])
-      prismaMock.attributeDefinition.findMany.mockResolvedValue([{ key: 'rom' }])
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([
+         { key: 'rom' },
+      ])
       prismaMock.attributeDefinition.create.mockResolvedValue({ id: 'attr-1' })
 
       const response = await attributesPOST(
@@ -177,10 +200,7 @@ describe('/api/admin/attributes', () => {
                   ],
                },
                categories: {
-                  create: [
-                     { categoryId: 'c1' },
-                     { categoryId: 'c2' },
-                  ],
+                  create: [{ categoryId: 'c1' }, { categoryId: 'c2' }],
                },
             }),
          })
@@ -219,7 +239,9 @@ describe('/api/admin/attributes', () => {
    })
 
    it('500s on database failures', async () => {
-      prismaMock.attributeDefinition.findMany.mockRejectedValue(new Error('down'))
+      prismaMock.attributeDefinition.findMany.mockRejectedValue(
+         new Error('down')
+      )
       const listRes = await attributesGET(get(ADMIN))
       const createRes = await attributesPOST(
          json({ name: 'رنگ', type: 'TEXT' }, ADMIN)
@@ -231,7 +253,9 @@ describe('/api/admin/attributes', () => {
 
 describe('/api/admin/attributes/:id', () => {
    it('returns one attribute or 404', async () => {
-      prismaMock.attributeDefinition.findUnique.mockResolvedValueOnce({ id: 'attr-1' })
+      prismaMock.attributeDefinition.findUnique.mockResolvedValueOnce({
+         id: 'attr-1',
+      })
       const found = await attributeDetailGET(get(ADMIN), attrContext())
       expect(found.status).toBe(200)
 
@@ -328,7 +352,9 @@ describe('/api/admin/attributes/:id', () => {
       )
 
       expect(response.status).toBe(409)
-      expect(await response.json()).toEqual({ message: 'ATTRIBUTE_TYPE_IN_USE' })
+      expect(await response.json()).toEqual({
+         message: 'ATTRIBUTE_TYPE_IN_USE',
+      })
    })
 
    it('PATCH allows retype when no values exist yet', async () => {
@@ -512,7 +538,10 @@ describe('/api/admin/attributes/:id/options', () => {
 
 describe('/api/admin/brands/quick-create', () => {
    it('finds an existing brand case-insensitively without creating', async () => {
-      prismaMock.brand.findFirst.mockResolvedValue({ id: 'brand-1', title: 'Apple' })
+      prismaMock.brand.findFirst.mockResolvedValue({
+         id: 'brand-1',
+         title: 'Apple',
+      })
 
       const response = await brandsQuickCreatePOST(
          json({ title: 'apple' }, ADMIN)
@@ -529,7 +558,10 @@ describe('/api/admin/brands/quick-create', () => {
 
    it('creates a new brand and flags created=true', async () => {
       prismaMock.brand.findFirst.mockResolvedValue(null)
-      prismaMock.brand.create.mockResolvedValue({ id: 'brand-2', title: 'سامسونگ' })
+      prismaMock.brand.create.mockResolvedValue({
+         id: 'brand-2',
+         title: 'سامسونگ',
+      })
 
       const response = await brandsQuickCreatePOST(
          json({ title: 'سامسونگ', description: ' الکترونیک ' }, ADMIN)
@@ -579,14 +611,26 @@ describe('/api/admin/categories/quick-create', () => {
    it('scopes root lookup explicitly and returns conflict for a concurrent sibling insert', async () => {
       prismaMock.category.findFirst.mockResolvedValue(null)
       prismaMock.category.create.mockRejectedValue({ code: 'P2002' })
-      const response = await categoriesQuickCreatePOST(json({ title: 'موبایل' }, ADMIN))
-      expect(prismaMock.category.findFirst).toHaveBeenCalledWith({ where: { parentId: null, title: { equals: 'موبایل', mode: 'insensitive' } } })
+      const response = await categoriesQuickCreatePOST(
+         json({ title: 'موبایل' }, ADMIN)
+      )
+      expect(prismaMock.category.findFirst).toHaveBeenCalledWith({
+         where: {
+            parentId: null,
+            title: { equals: 'موبایل', mode: 'insensitive' },
+         },
+      })
       expect(response.status).toBe(409)
-      expect(await response.json()).toEqual({ message: 'CATEGORY_SIBLING_CONFLICT' })
+      expect(await response.json()).toEqual({
+         message: 'CATEGORY_SIBLING_CONFLICT',
+      })
    })
 
    it('finds an existing category without creating', async () => {
-      prismaMock.category.findFirst.mockResolvedValue({ id: 'cat-1', title: 'موبایل' })
+      prismaMock.category.findFirst.mockResolvedValue({
+         id: 'cat-1',
+         title: 'موبایل',
+      })
 
       const response = await categoriesQuickCreatePOST(
          json({ title: 'موبایل' }, ADMIN)
@@ -601,14 +645,22 @@ describe('/api/admin/categories/quick-create', () => {
       prismaMock.category.findFirst.mockResolvedValue(null)
       prismaMock.category.findUnique.mockResolvedValue({ id: 'parent-1' })
       prismaMock.category.count.mockResolvedValue(4)
-      prismaMock.category.create.mockResolvedValue({ id: 'cat-2', title: 'گوشی' })
+      prismaMock.category.create.mockResolvedValue({
+         id: 'cat-2',
+         title: 'گوشی',
+      })
 
       const response = await categoriesQuickCreatePOST(
          json({ title: 'گوشی', parentId: 'parent-1' }, ADMIN)
       )
 
       expect(response.status).toBe(201)
-      expect(prismaMock.category.findFirst).toHaveBeenCalledWith({ where: { parentId: 'parent-1', title: { equals: 'گوشی', mode: 'insensitive' } } })
+      expect(prismaMock.category.findFirst).toHaveBeenCalledWith({
+         where: {
+            parentId: 'parent-1',
+            title: { equals: 'گوشی', mode: 'insensitive' },
+         },
+      })
       expect(prismaMock.category.create).toHaveBeenCalledWith({
          data: expect.objectContaining({
             title: 'گوشی',
@@ -654,7 +706,9 @@ describe('/api/admin/categories/:id/attributes', () => {
 
    it('POST links an attribute once', async () => {
       prismaMock.category.findUnique.mockResolvedValue({ id: 'cat-1' })
-      prismaMock.attributeDefinition.findUnique.mockResolvedValue({ id: 'attr-1' })
+      prismaMock.attributeDefinition.findUnique.mockResolvedValue({
+         id: 'attr-1',
+      })
       prismaMock.categoryAttribute.findUnique.mockResolvedValue(null)
       prismaMock.categoryAttribute.create.mockResolvedValue({ id: 'link-1' })
 
@@ -683,8 +737,12 @@ describe('/api/admin/categories/:id/attributes', () => {
       expect(missing.status).toBe(404)
 
       prismaMock.category.findUnique.mockResolvedValue({ id: 'cat-1' })
-      prismaMock.attributeDefinition.findUnique.mockResolvedValue({ id: 'attr-1' })
-      prismaMock.categoryAttribute.findUnique.mockResolvedValue({ categoryId: 'cat-1' })
+      prismaMock.attributeDefinition.findUnique.mockResolvedValue({
+         id: 'attr-1',
+      })
+      prismaMock.categoryAttribute.findUnique.mockResolvedValue({
+         categoryId: 'cat-1',
+      })
       const duplicate = await categoryAttributesPOST(
          json({ attributeId: 'attr-1' }, ADMIN),
          categoryContext()
@@ -693,12 +751,16 @@ describe('/api/admin/categories/:id/attributes', () => {
    })
 
    it('DELETE unlinks via the query string', async () => {
+      prismaMock.categoryAttribute.deleteMany.mockResolvedValue({ count: 1 })
       const request = new Request(
          'http://localhost/api/admin/categories/cat-1/attributes?attributeId=attr-1',
          { method: 'DELETE', headers: ADMIN }
       )
 
-      const response = await categoryAttributesDELETE(request, categoryContext())
+      const response = await categoryAttributesDELETE(
+         request,
+         categoryContext()
+      )
 
       expect(response.status).toBe(200)
       expect(prismaMock.categoryAttribute.deleteMany).toHaveBeenCalledWith({
@@ -718,7 +780,10 @@ describe('/api/admin/categories/:id/attributes', () => {
 
 describe('/api/admin/products/:id/variants', () => {
    it('GET returns the variant matrix of a product', async () => {
-      prismaMock.product.findUnique.mockResolvedValue({ id: 'prod-1', options: [] })
+      prismaMock.product.findUnique.mockResolvedValue({
+         id: 'prod-1',
+         options: [],
+      })
 
       const response = await variantsGET(get(ADMIN), productContext())
 
@@ -728,7 +793,9 @@ describe('/api/admin/products/:id/variants', () => {
 
    it('GET 404s for unknown products', async () => {
       prismaMock.product.findUnique.mockResolvedValue(null)
-      expect(await statusOf(variantsGET(get(ADMIN), productContext()))).toBe(404)
+      expect(await statusOf(variantsGET(get(ADMIN), productContext()))).toBe(
+         404
+      )
    })
 
    it('POST requires options before variants', async () => {
@@ -761,7 +828,9 @@ describe('/api/admin/products/:id/variants', () => {
          id: 'opt-1',
          title: 'رنگ',
          sortOrder: 0,
-         values: [{ id: 'val-1', value: 'مشکی', colorCode: null, sortOrder: 0 }],
+         values: [
+            { id: 'val-1', value: 'مشکی', colorCode: null, sortOrder: 0 },
+         ],
       }
       prismaMock.product.findUnique.mockResolvedValue({ id: 'prod-1' })
       prismaMock.productOption.findMany.mockResolvedValue([option])
@@ -801,7 +870,9 @@ describe('/api/admin/products/:id/variants', () => {
          id: 'opt-1',
          title: 'رنگ',
          sortOrder: 0,
-         values: [{ id: 'val-1', value: 'مشکی', colorCode: null, sortOrder: 0 }],
+         values: [
+            { id: 'val-1', value: 'مشکی', colorCode: null, sortOrder: 0 },
+         ],
       }
       prismaMock.product.findUnique.mockResolvedValue({ id: 'prod-1' })
       prismaMock.productOption.findMany.mockResolvedValue([option])
@@ -919,7 +990,9 @@ describe('/api/admin/products/:id/variants/:variantId', () => {
       )
 
       expect(response.status).toBe(400)
-      expect(await response.json()).toEqual({ message: 'DISCOUNT_EXCEEDS_PRICE' })
+      expect(await response.json()).toEqual({
+         message: 'DISCOUNT_EXCEEDS_PRICE',
+      })
       expect(prismaMock.productVariant.update).not.toHaveBeenCalled()
    })
 
@@ -945,7 +1018,9 @@ describe('/api/admin/products/:id/variants/:variantId', () => {
       )
 
       expect(response.status).toBe(400)
-      expect(await response.json()).toEqual({ message: 'DISCOUNT_EXCEEDS_PRICE' })
+      expect(await response.json()).toEqual({
+         message: 'DISCOUNT_EXCEEDS_PRICE',
+      })
       expect(prismaMock.productVariant.update).not.toHaveBeenCalled()
    })
 
@@ -968,7 +1043,10 @@ describe('/api/admin/products/:id/variants/:variantId', () => {
 
    it('PATCH 404s for foreign or missing variants and SKU races', async () => {
       prismaMock.productVariant.findFirst.mockResolvedValue(null)
-      const unknown = await variantPATCH(json({ stock: 1 }, ADMIN), variantContext())
+      const unknown = await variantPATCH(
+         json({ stock: 1 }, ADMIN),
+         variantContext()
+      )
       expect(unknown.status).toBe(404)
 
       prismaMock.productVariant.findFirst.mockResolvedValue({
@@ -978,16 +1056,16 @@ describe('/api/admin/products/:id/variants/:variantId', () => {
          product: { price: 1000 },
       })
       prismaMock.productVariant.update.mockRejectedValue({ code: 'P2002' })
-      const race = await variantPATCH(json({ sku: 'dup' }, ADMIN), variantContext())
+      const race = await variantPATCH(
+         json({ sku: 'dup' }, ADMIN),
+         variantContext()
+      )
       expect(race.status).toBe(409)
    })
 
    it('PATCH needs at least one field and auth', async () => {
       const empty = await variantPATCH(json({}, ADMIN), variantContext())
-      const anonymous = await variantPATCH(
-         json({ stock: 1 }),
-         variantContext()
-      )
+      const anonymous = await variantPATCH(json({ stock: 1 }), variantContext())
       expect(empty.status).toBe(400)
       expect(anonymous.status).toBe(403)
    })
@@ -1077,16 +1155,23 @@ describe('admin catalog routes — guards and failures', () => {
 
    it.each([
       ['GET', () => attributeDetailGET(get(ADMIN), emptyAttr)],
-      ['PATCH', () => attributeDetailPATCH(json({ name: 'رنگ' }, ADMIN), emptyAttr)],
+      [
+         'PATCH',
+         () => attributeDetailPATCH(json({ name: 'رنگ' }, ADMIN), emptyAttr),
+      ],
       ['DELETE', () => attributeDetailDELETE(get(ADMIN), emptyAttr)],
    ])('%s 400s without an attribute id', async (_label, invoke) => {
       const response = await invoke()
       expect(response.status).toBe(400)
-      expect(await response.json()).toEqual({ message: 'ATTRIBUTE_ID_REQUIRED' })
+      expect(await response.json()).toEqual({
+         message: 'ATTRIBUTE_ID_REQUIRED',
+      })
    })
 
    it('attribute GET 500s when the database fails', async () => {
-      prismaMock.attributeDefinition.findUnique.mockRejectedValue(new Error('down'))
+      prismaMock.attributeDefinition.findUnique.mockRejectedValue(
+         new Error('down')
+      )
       const response = await attributeDetailGET(get(ADMIN), attrContext())
       expect(response.status).toBe(500)
    })
@@ -1149,7 +1234,9 @@ describe('admin catalog routes — guards and failures', () => {
       expect(empty.status).toBe(400)
       expect(await empty.json()).toEqual({ message: 'INVALID_ATTRIBUTE' })
 
-      prismaMock.attributeDefinition.findUnique.mockRejectedValue(new Error('down'))
+      prismaMock.attributeDefinition.findUnique.mockRejectedValue(
+         new Error('down')
+      )
       const down = await attributeDetailPATCH(
          json({ name: 'رنگ' }, ADMIN),
          attrContext()
@@ -1172,7 +1259,9 @@ describe('admin catalog routes — guards and failures', () => {
    })
 
    it('attribute DELETE 500s on generic failures', async () => {
-      prismaMock.productAttributeValue.count.mockRejectedValue(new Error('down'))
+      prismaMock.productAttributeValue.count.mockRejectedValue(
+         new Error('down')
+      )
       const response = await attributeDetailDELETE(get(ADMIN), attrContext())
       expect(response.status).toBe(500)
    })
@@ -1187,13 +1276,22 @@ describe('admin catalog routes — guards and failures', () => {
    })
 
    it.each([
-      ['POST', () => optionPOST(json({ label: 'a', value: 'a' }, ADMIN), emptyAttr)],
-      ['PATCH', () => optionPATCH(json({ label: 'a', value: 'a' }, ADMIN), emptyOption)],
+      [
+         'POST',
+         () => optionPOST(json({ label: 'a', value: 'a' }, ADMIN), emptyAttr),
+      ],
+      [
+         'PATCH',
+         () =>
+            optionPATCH(json({ label: 'a', value: 'a' }, ADMIN), emptyOption),
+      ],
       ['DELETE', () => optionDELETE(get(ADMIN), emptyOption)],
    ])('option %s 400s without ids', async (_label, invoke) => {
       const response = await invoke()
       expect(response.status).toBe(400)
-      expect(await response.json()).toEqual({ message: 'ATTRIBUTE_ID_REQUIRED' })
+      expect(await response.json()).toEqual({
+         message: 'ATTRIBUTE_ID_REQUIRED',
+      })
    })
 
    it('option POST 400s malformed values and 500s on failures', async () => {
@@ -1202,12 +1300,20 @@ describe('admin catalog routes — guards and failures', () => {
          type: 'COLOR',
          isActive: true,
       })
-      const malformed = await optionPOST(json({ label: 'فقط لیبل' }, ADMIN), attrContext())
+      const malformed = await optionPOST(
+         json({ label: 'فقط لیبل' }, ADMIN),
+         attrContext()
+      )
       expect(malformed.status).toBe(400)
       expect(await malformed.json()).toEqual({ message: 'INVALID_OPTION' })
 
-      prismaMock.attributeDefinition.findUnique.mockRejectedValue(new Error('down'))
-      const down = await optionPOST(json({ label: 'a', value: 'a' }, ADMIN), attrContext())
+      prismaMock.attributeDefinition.findUnique.mockRejectedValue(
+         new Error('down')
+      )
+      const down = await optionPOST(
+         json({ label: 'a', value: 'a' }, ADMIN),
+         attrContext()
+      )
       expect(down.status).toBe(500)
    })
 
@@ -1225,7 +1331,10 @@ describe('admin catalog routes — guards and failures', () => {
          })
       )
 
-      const malformed = await optionPATCH(json({ label: '' }, ADMIN), optionContext())
+      const malformed = await optionPATCH(
+         json({ label: '' }, ADMIN),
+         optionContext()
+      )
       expect(malformed.status).toBe(400)
 
       prismaMock.attributeOption.findFirst.mockRejectedValue(new Error('down'))
@@ -1244,22 +1353,27 @@ describe('admin catalog routes — guards and failures', () => {
 
    it('brand quick-create 500s and invalid bodies never reach the race handler', async () => {
       prismaMock.brand.findFirst.mockRejectedValue(new Error('down'))
-      const down = await brandsQuickCreatePOST(json({ title: 'سامسونگ' }, ADMIN))
+      const down = await brandsQuickCreatePOST(
+         json({ title: 'سامسونگ' }, ADMIN)
+      )
       expect(down.status).toBe(500)
 
       /* A body that fails before the title is known must not enter the
          P2002 re-read path (title is still empty). */
-      const brokenBody = new Request('http://localhost/api/admin/brands/quick-create', {
-         method: 'POST',
-         headers: { 'content-type': 'application/json', ...ADMIN },
-         body: new ReadableStream({
-            start(controller) {
-               controller.error(new Error('stream down'))
-            },
-         }),
-         // @ts-expect-error — duplex is required by the fetch spec for streams.
-         duplex: 'half',
-      })
+      const brokenBody = new Request(
+         'http://localhost/api/admin/brands/quick-create',
+         {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', ...ADMIN },
+            body: new ReadableStream({
+               start(controller) {
+                  controller.error(new Error('stream down'))
+               },
+            }),
+            // @ts-expect-error — duplex is required by the fetch spec for streams.
+            duplex: 'half',
+         }
+      )
       const broken = await brandsQuickCreatePOST(brokenBody)
       expect(broken.status).toBe(500)
       expect(await broken.json()).toEqual({ message: 'BRAND_CREATE_FAILED' })
@@ -1279,16 +1393,23 @@ describe('admin catalog routes — guards and failures', () => {
    })
 
    it('category quick-create requires auth, validates and 500s', async () => {
-      const anonymous = await categoriesQuickCreatePOST(json({ title: 'موبایل' }))
+      const anonymous = await categoriesQuickCreatePOST(
+         json({ title: 'موبایل' })
+      )
       expect(anonymous.status).toBe(403)
 
-      const malformed = await categoriesQuickCreatePOST(json({ title: 'x' }, ADMIN))
+      const malformed = await categoriesQuickCreatePOST(
+         json({ title: 'x' }, ADMIN)
+      )
       expect(malformed.status).toBe(400)
       expect(await malformed.json()).toEqual({ message: 'INVALID_CATEGORY' })
 
       prismaMock.category.findFirst.mockResolvedValue(null)
       prismaMock.category.count.mockResolvedValue(0)
-      prismaMock.category.create.mockResolvedValue({ id: 'cat-3', title: 'لپ‌تاپ' })
+      prismaMock.category.create.mockResolvedValue({
+         id: 'cat-3',
+         title: 'لپ‌تاپ',
+      })
       const created = await categoriesQuickCreatePOST(
          json({ title: 'لپ‌تاپ' }, ADMIN)
       )
@@ -1310,31 +1431,58 @@ describe('admin catalog routes — guards and failures', () => {
 
    it.each([
       ['GET', () => categoryAttributesGET(get(), emptyCategory)],
-      ['POST', () => categoryAttributesPOST(json({ attributeId: 'a' }), emptyCategory)],
-   ])('category attributes %s requires an admin session', async (_label, invoke) => {
-      const response = await invoke()
-      expect(response.status).toBe(403)
-   })
+      [
+         'POST',
+         () =>
+            categoryAttributesPOST(json({ attributeId: 'a' }), emptyCategory),
+      ],
+   ])(
+      'category attributes %s requires an admin session',
+      async (_label, invoke) => {
+         const response = await invoke()
+         expect(response.status).toBe(403)
+      }
+   )
 
    it.each([
       ['GET', () => categoryAttributesGET(get(ADMIN), emptyCategory)],
-      ['POST', () => categoryAttributesPOST(json({ attributeId: 'a' }, ADMIN), emptyCategory)],
-   ])('category attributes %s 400s without a category id', async (_label, invoke) => {
-      const response = await invoke()
-      expect(response.status).toBe(400)
-      expect(await response.json()).toEqual({ message: 'CATEGORY_ID_REQUIRED' })
-   })
+      [
+         'POST',
+         () =>
+            categoryAttributesPOST(
+               json({ attributeId: 'a' }, ADMIN),
+               emptyCategory
+            ),
+      ],
+   ])(
+      'category attributes %s 400s without a category id',
+      async (_label, invoke) => {
+         const response = await invoke()
+         expect(response.status).toBe(400)
+         expect(await response.json()).toEqual({
+            message: 'CATEGORY_ID_REQUIRED',
+         })
+      }
+   )
 
    it('category attributes GET 500s when the database fails', async () => {
       prismaMock.categoryAttribute.findMany.mockRejectedValue(new Error('down'))
-      const response = await categoryAttributesGET(get(ADMIN), categoryContext())
+      const response = await categoryAttributesGET(
+         get(ADMIN),
+         categoryContext()
+      )
       expect(response.status).toBe(500)
    })
 
    it('category attributes POST 400s empty links, 409s races, 500s failures', async () => {
       prismaMock.category.findUnique.mockResolvedValue({ id: 'cat-1' })
-      prismaMock.attributeDefinition.findUnique.mockResolvedValue({ id: 'attr-1' })
-      const malformed = await categoryAttributesPOST(json({}, ADMIN), categoryContext())
+      prismaMock.attributeDefinition.findUnique.mockResolvedValue({
+         id: 'attr-1',
+      })
+      const malformed = await categoryAttributesPOST(
+         json({}, ADMIN),
+         categoryContext()
+      )
       expect(malformed.status).toBe(400)
       expect(await malformed.json()).toEqual({ message: 'INVALID_LINK' })
 
@@ -1357,7 +1505,9 @@ describe('admin catalog routes — guards and failures', () => {
 
    it('category attributes POST defaults isRequired and sortOrder', async () => {
       prismaMock.category.findUnique.mockResolvedValue({ id: 'cat-1' })
-      prismaMock.attributeDefinition.findUnique.mockResolvedValue({ id: 'attr-1' })
+      prismaMock.attributeDefinition.findUnique.mockResolvedValue({
+         id: 'attr-1',
+      })
       prismaMock.categoryAttribute.findUnique.mockResolvedValue(null)
       prismaMock.categoryAttribute.create.mockResolvedValue({ id: 'link-2' })
 
@@ -1379,7 +1529,10 @@ describe('admin catalog routes — guards and failures', () => {
 
    it('category attributes DELETE requires auth, an id pair, and 500s cleanly', async () => {
       const anonymous = await categoryAttributesDELETE(
-         get({}, 'http://localhost/api/admin/categories/cat-1/attributes?attributeId=attr-1'),
+         get(
+            {},
+            'http://localhost/api/admin/categories/cat-1/attributes?attributeId=attr-1'
+         ),
          categoryContext()
       )
       expect(anonymous.status).toBe(403)
@@ -1391,14 +1544,22 @@ describe('admin catalog routes — guards and failures', () => {
       expect(missingQuery.status).toBe(400)
 
       const blankCategory = await categoryAttributesDELETE(
-         get(ADMIN, 'http://localhost/api/admin/categories//attributes?attributeId=attr-1'),
+         get(
+            ADMIN,
+            'http://localhost/api/admin/categories//attributes?attributeId=attr-1'
+         ),
          emptyCategory
       )
       expect(blankCategory.status).toBe(400)
 
-      prismaMock.categoryAttribute.deleteMany.mockRejectedValue(new Error('down'))
+      prismaMock.categoryAttribute.deleteMany.mockRejectedValue(
+         new Error('down')
+      )
       const down = await categoryAttributesDELETE(
-         get(ADMIN, 'http://localhost/api/admin/categories/cat-1/attributes?attributeId=attr-1'),
+         get(
+            ADMIN,
+            'http://localhost/api/admin/categories/cat-1/attributes?attributeId=attr-1'
+         ),
          categoryContext()
       )
       expect(down.status).toBe(500)
@@ -1411,7 +1572,10 @@ describe('admin catalog routes — guards and failures', () => {
          json({ variants: [] }),
          productContext()
       )
-      const singlePatch = await variantPATCH(json({ stock: 1 }), variantContext())
+      const singlePatch = await variantPATCH(
+         json({ stock: 1 }),
+         variantContext()
+      )
       const singleDelete = await variantDELETE(get(), variantContext())
       expect(matrixGet.status).toBe(403)
       expect(matrixPost.status).toBe(403)
@@ -1423,25 +1587,37 @@ describe('admin catalog routes — guards and failures', () => {
       const emptyProduct = call({ productId: '' })
       const noIdGet = await variantsGET(get(ADMIN), emptyProduct)
       expect(noIdGet.status).toBe(400)
-      const noIdPost = await variantsPOST(json({ variants: [] }, ADMIN), emptyProduct)
+      const noIdPost = await variantsPOST(
+         json({ variants: [] }, ADMIN),
+         emptyProduct
+      )
       expect(noIdPost.status).toBe(400)
 
       prismaMock.product.findUnique.mockRejectedValue(new Error('down'))
       const downGet = await variantsGET(get(ADMIN), productContext())
       expect(downGet.status).toBe(500)
-      const downPost = await variantsPOST(json({ variants: [] }, ADMIN), productContext())
+      const downPost = await variantsPOST(
+         json({ variants: [] }, ADMIN),
+         productContext()
+      )
       expect(downPost.status).toBe(500)
    })
 
    it('single variant PATCH/DELETE 400s without ids and 500s on failures', async () => {
       const emptyVariant = call({ productId: '', variantId: '' })
-      const noIdPatch = await variantPATCH(json({ stock: 1 }, ADMIN), emptyVariant)
+      const noIdPatch = await variantPATCH(
+         json({ stock: 1 }, ADMIN),
+         emptyVariant
+      )
       expect(noIdPatch.status).toBe(400)
       const noIdDelete = await variantDELETE(get(ADMIN), emptyVariant)
       expect(noIdDelete.status).toBe(400)
 
       prismaMock.productVariant.findFirst.mockRejectedValue(new Error('down'))
-      const downPatch = await variantPATCH(json({ stock: 1 }, ADMIN), variantContext())
+      const downPatch = await variantPATCH(
+         json({ stock: 1 }, ADMIN),
+         variantContext()
+      )
       expect(downPatch.status).toBe(500)
    })
 
@@ -1460,7 +1636,10 @@ describe('admin catalog routes — guards and failures', () => {
       expect(await malformed.json()).toEqual({ message: 'INVALID_VARIANT' })
 
       prismaMock.productVariant.update.mockRejectedValue({ code: 'P2025' })
-      const race = await variantPATCH(json({ stock: 1 }, ADMIN), variantContext())
+      const race = await variantPATCH(
+         json({ stock: 1 }, ADMIN),
+         variantContext()
+      )
       expect(race.status).toBe(404)
       expect(await race.json()).toEqual({ message: 'VARIANT_NOT_FOUND' })
    })

@@ -1,4 +1,4 @@
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
@@ -15,7 +15,6 @@ const PUBLISH = 'publish' as const
 const UNPUBLISH = 'unpublish' as const
 const PRODUCTS = 'products' as const
 const WRITE = 'write' as const
-const ADMIN = 'admin' as const
 const PRODUCT_PUBLISH_2 = 'PRODUCT_PUBLISH' as const
 const PRODUCT_UNPUBLISH_2 = 'PRODUCT_UNPUBLISH' as const
 const PRODUCT = 'Product' as const
@@ -122,7 +121,7 @@ async function POSTImpl(req: Request) {
       for (const row of changing) {
          await recordAudit(tx, {
             actorId: admin.id,
-            actorRole: ADMIN,
+            actorRole: auditActorRole(admin.roles),
             action: nextAvailable ? PRODUCT_PUBLISH_2 : PRODUCT_UNPUBLISH_2,
             entityType: PRODUCT,
             entityId: row.id,

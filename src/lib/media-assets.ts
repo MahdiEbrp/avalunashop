@@ -1,8 +1,8 @@
-import { diffFields, recordAudit } from '@/lib/audit'
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import type { ProviderMediaAsset } from '@/lib/media-provider'
 import prisma from '@/lib/prisma'
+import { actorRolesOf } from '@/lib/require-permission'
 
-const ADMIN_ROLE = 'admin' as const
 const CODE_MEDIA_UPDATE = 'MEDIA_UPDATE' as const
 const CODE_MEDIA_UPLOAD = 'MEDIA_UPLOAD' as const
 const CONTRACT_MEDIAASSET = 'MediaAsset' as const
@@ -14,7 +14,11 @@ export interface PersistMediaAsset extends ProviderMediaAsset {
    uploadedBy: string | null
 }
 
-export function saveMediaAsset(input: PersistMediaAsset, actorId: string) {
+export function saveMediaAsset(
+   input: PersistMediaAsset,
+   actorId: string,
+   actorRoles?: readonly string[]
+) {
    return prisma.$transaction(async (tx) => {
       const existing = await tx.mediaAsset.findUnique({
          where: { url: input.url },
@@ -84,9 +88,14 @@ export function saveMediaAsset(input: PersistMediaAsset, actorId: string) {
       }
       const changes = diffFields(before, after)
       if (changes) {
+         /* Callers that already hold the actor pass its roles; the rest
+            (blob callback, auto-sync) only carry an id, so read the real
+            roles back rather than recording a constant. Only on a change,
+            so an unchanged sync page costs no extra query. */
+         const roles = await actorRolesOf(actorId, actorRoles)
          await recordAudit(tx, {
             actorId,
-            actorRole: ADMIN_ROLE,
+            actorRole: auditActorRole(roles),
             action: existing ? CODE_MEDIA_UPDATE : CODE_MEDIA_UPLOAD,
             entityType: CONTRACT_MEDIAASSET,
             entityId: asset.id,

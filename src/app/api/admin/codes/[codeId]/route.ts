@@ -1,3 +1,4 @@
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { MAX_TOMAN } from '@/lib/money'
 import prisma from '@/lib/prisma'
@@ -27,6 +28,55 @@ const CONTRACT_DELETED = 'deleted' as const
 const CODE_DISCOUNT_CODE_IN_USE = 'DISCOUNT_CODE_IN_USE' as const
 const CODE_ADMIN_DISCOUNT_CODE_DELETE = '[ADMIN_DISCOUNT_CODE_DELETE]' as const
 const CODE_DISCOUNT_CODE_DELETE_FAILED = 'DISCOUNT_CODE_DELETE_FAILED' as const
+const ACTION_DISCOUNT_CODE_UPDATE = 'DISCOUNT_CODE_UPDATE' as const
+const ACTION_DISCOUNT_CODE_DELETE = 'DISCOUNT_CODE_DELETE' as const
+const ENTITY_DISCOUNT_CODE = 'DiscountCode' as const
+
+/** Every discount-code column this route can change, in one select so the
+ *  before/after diff and the delete snapshot read the same shape. */
+const CODE_SELECT = {
+   id: true,
+   code: true,
+   description: true,
+   percent: true,
+   stock: true,
+   maxDiscountAmount: true,
+   minOrderAmount: true,
+   maxUsesPerUser: true,
+   startDate: true,
+   endDate: true,
+} as const
+
+interface CodeRow {
+   code?: string
+   description?: string | null
+   percent?: number
+   stock?: number
+   maxDiscountAmount?: number
+   minOrderAmount?: number
+   maxUsesPerUser?: number
+   startDate?: Date
+   endDate?: Date
+}
+
+/**
+ * Project a code row onto the auditable fields. Dates become ISO strings so
+ * `diffFields` compares instants rather than object identity, and missing
+ * fields read as `null` on both sides instead of phantom-diffing.
+ */
+function auditableCode(row: CodeRow) {
+   return {
+      code: row.code ?? null,
+      description: row.description ?? null,
+      percent: row.percent ?? null,
+      stock: row.stock ?? null,
+      maxDiscountAmount: row.maxDiscountAmount ?? null,
+      minOrderAmount: row.minOrderAmount ?? null,
+      maxUsesPerUser: row.maxUsesPerUser ?? null,
+      startDate: row.startDate?.toISOString() ?? null,
+      endDate: row.endDate?.toISOString() ?? null,
+   }
+}
 
 const apiT = createTranslator({
    locale: PERSIAN_LANGUAGE,
@@ -69,12 +119,9 @@ const patchSchema = z
       message: apiT(CONTRACT_DISCOUNTCODEMINFIELD),
    })
 
-async function authorized(req: Request) {
-   return Boolean(await requirePermission(req, CONTRACT_CODES, WRITE_ACCESS))
-}
-
 async function PATCHImpl(req: Request, context: RouteContext) {
-   if (!(await authorized(req))) {
+   const actor = await requirePermission(req, CONTRACT_CODES, WRITE_ACCESS)
+   if (!actor) {
       return forbidden()
    }
 
@@ -83,7 +130,7 @@ async function PATCHImpl(req: Request, context: RouteContext) {
       const input = patchSchema.parse(await req.json())
       const current = await prisma.discountCode.findUnique({
          where: { id: codeId },
-         select: { id: true, startDate: true, endDate: true },
+         select: CODE_SELECT,
       })
 
       if (!current) {
@@ -102,22 +149,40 @@ async function PATCHImpl(req: Request, context: RouteContext) {
          )
       }
 
-      const updated = await prisma.discountCode.update({
-         where: { id: codeId },
-         data: input,
-         select: {
-            id: true,
-            code: true,
-            description: true,
-            percent: true,
-            stock: true,
-            maxDiscountAmount: true,
-            minOrderAmount: true,
-            maxUsesPerUser: true,
-            startDate: true,
-            endDate: true,
-            createdAt: true,
-         },
+      /* Update and audit commit together, and only the fields that actually
+         moved are recorded — a save that changes nothing writes no row. */
+      const updated = await prisma.$transaction(async (tx) => {
+         const row = await tx.discountCode.update({
+            where: { id: codeId },
+            data: input,
+            select: {
+               id: true,
+               code: true,
+               description: true,
+               percent: true,
+               stock: true,
+               maxDiscountAmount: true,
+               minOrderAmount: true,
+               maxUsesPerUser: true,
+               startDate: true,
+               endDate: true,
+               createdAt: true,
+            },
+         })
+
+         const changes = diffFields(auditableCode(current), auditableCode(row))
+         if (changes) {
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: ACTION_DISCOUNT_CODE_UPDATE,
+               entityType: ENTITY_DISCOUNT_CODE,
+               entityId: codeId,
+               changes,
+            })
+         }
+
+         return row
       })
 
       return NextResponse.json(updated)
@@ -137,7 +202,8 @@ async function PATCHImpl(req: Request, context: RouteContext) {
 }
 
 async function DELETEImpl(req: Request, context: RouteContext) {
-   if (!(await authorized(req))) {
+   const actor = await requirePermission(req, CONTRACT_CODES, WRITE_ACCESS)
+   if (!actor) {
       return forbidden()
    }
 
@@ -146,7 +212,7 @@ async function DELETEImpl(req: Request, context: RouteContext) {
       const deleted = await prisma.$transaction(async (tx) => {
          const existing = await tx.discountCode.findUnique({
             where: { id: codeId },
-            select: { id: true },
+            select: CODE_SELECT,
          })
 
          if (!existing) return STATUS_MISSING
@@ -158,6 +224,19 @@ async function DELETEImpl(req: Request, context: RouteContext) {
          if (usedByOrders > 0) return CONTRACT_IN_USE
 
          await tx.discountCode.delete({ where: { id: codeId } })
+
+         /* The row is gone after this, so the snapshot is the only record of
+            what terms were withdrawn. Written only on the path that actually
+            deletes — a missing or in-use code changed nothing. */
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_DISCOUNT_CODE_DELETE,
+            entityType: ENTITY_DISCOUNT_CODE,
+            entityId: codeId,
+            metadata: { before: auditableCode(existing) },
+         })
+
          return CONTRACT_DELETED
       })
 

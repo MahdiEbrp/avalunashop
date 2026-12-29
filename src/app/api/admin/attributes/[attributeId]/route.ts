@@ -1,4 +1,5 @@
 import { verifyGroupExists } from '@/lib/attribute-groups'
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { attributeDefinitionPatchSchema } from '@/lib/catalog-schemas'
@@ -25,6 +26,44 @@ const CODE_ADMIN_ATTRIBUTE_PATCH = '[ADMIN_ATTRIBUTE_PATCH]' as const
 const CODE_ATTRIBUTE_UPDATE_FAILED = 'ATTRIBUTE_UPDATE_FAILED' as const
 const CODE_ADMIN_ATTRIBUTE_DELETE = '[ADMIN_ATTRIBUTE_DELETE]' as const
 const CODE_ATTRIBUTE_DELETE_FAILED = 'ATTRIBUTE_DELETE_FAILED' as const
+const ACTION_ATTRIBUTE_UPDATE = 'ATTRIBUTE_UPDATE' as const
+const ACTION_ATTRIBUTE_DELETE = 'ATTRIBUTE_DELETE' as const
+const ENTITY_ATTRIBUTE = 'Attribute' as const
+
+interface AuditableAttributeRow {
+   name?: string | null
+   key?: string | null
+   type?: string | null
+   unit?: string | null
+   isFilterable?: boolean | null
+   isRequired?: boolean | null
+   isActive?: boolean | null
+   showOnProductPage?: boolean | null
+   isGlobal?: boolean | null
+   groupId?: string | null
+   categories?: { categoryId: string }[] | null
+}
+
+/** The definition columns (plus category links) the trail compares. */
+function auditableAttribute(row: AuditableAttributeRow) {
+   return {
+      name: row.name ?? null,
+      key: row.key ?? null,
+      type: row.type ?? null,
+      unit: row.unit ?? null,
+      isFilterable: row.isFilterable ?? null,
+      isRequired: row.isRequired ?? null,
+      isActive: row.isActive ?? null,
+      showOnProductPage: row.showOnProductPage ?? null,
+      isGlobal: row.isGlobal ?? null,
+      groupId: row.groupId ?? null,
+      /* Sorted: link order is not stored, so an unsorted comparison would
+         report a phantom change whenever the database reorders rows. */
+      categoryIds: (row.categories ?? [])
+         .map((link) => link.categoryId)
+         .toSorted((a, b) => a.localeCompare(b)),
+   }
+}
 
 interface RouteContext {
    params: Promise<{ attributeId: string }>
@@ -153,8 +192,8 @@ async function verifyCategoriesExist(
 }
 
 async function PATCHImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)))
-      return forbidden()
+   const actor = await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)
+   if (!actor) return forbidden()
 
    try {
       const { attributeId } = await context.params
@@ -168,7 +207,7 @@ async function PATCHImpl(req: Request, context: RouteContext) {
 
       const existing = await prisma.attributeDefinition.findUnique({
          where: { id: attributeId },
-         select: { id: true, type: true },
+         include: { categories: { select: { categoryId: true } } },
       })
       if (!existing) {
          return NextResponse.json(
@@ -187,10 +226,27 @@ async function PATCHImpl(req: Request, context: RouteContext) {
       const groupError = await verifyGroupExists(input.groupId)
       if (groupError) return groupError
 
-      const attribute = await prisma.attributeDefinition.update({
-         where: { id: attributeId },
-         data: buildAttributeUpdateData(input, categoryIds),
-         include,
+      const attribute = await prisma.$transaction(async (tx) => {
+         const updated = await tx.attributeDefinition.update({
+            where: { id: attributeId },
+            data: buildAttributeUpdateData(input, categoryIds),
+            include,
+         })
+         const changes = diffFields(
+            auditableAttribute(existing),
+            auditableAttribute(updated)
+         )
+         if (changes) {
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: ACTION_ATTRIBUTE_UPDATE,
+               entityType: ENTITY_ATTRIBUTE,
+               entityId: attributeId,
+               changes,
+            })
+         }
+         return updated
       })
 
       revalidateTag(CATALOG_TAG, { expire: 0 })
@@ -222,8 +278,8 @@ async function PATCHImpl(req: Request, context: RouteContext) {
 }
 
 async function DELETEImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)))
-      return forbidden()
+   const actor = await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)
+   if (!actor) return forbidden()
 
    try {
       const { attributeId } = await context.params
@@ -236,20 +292,69 @@ async function DELETEImpl(req: Request, context: RouteContext) {
       const used = await prisma.productAttributeValue.count({
          where: { definitionId: attributeId },
       })
+      /* Snapshot for the trail. Not a gate: a missing row still surfaces
+         as the write's P2025, mapped to the same 404 as before. */
+      const existing = await prisma.attributeDefinition.findUnique({
+         where: { id: attributeId },
+         include: { categories: { select: { categoryId: true } } },
+      })
 
       if (used > 0) {
          /* Products (and possibly orders' spec history) reference it: retire
             instead of deleting, so nothing silently loses its specs. */
-         const attribute = await prisma.attributeDefinition.update({
-            where: { id: attributeId },
-            data: { isActive: false },
-            select: { id: true, isActive: true },
+         const attribute = await prisma.$transaction(async (tx) => {
+            const retired = await tx.attributeDefinition.update({
+               where: { id: attributeId },
+               data: { isActive: false },
+               select: { id: true, isActive: true },
+            })
+            /* Retiring an already-retired definition changed nothing. */
+            if (existing?.isActive !== false) {
+               await recordAudit(tx, {
+                  actorId: actor.id,
+                  actorRole: auditActorRole(actor.roles),
+                  action: ACTION_ATTRIBUTE_DELETE,
+                  entityType: ENTITY_ATTRIBUTE,
+                  entityId: attributeId,
+                  changes: {
+                     isActive: {
+                        from: existing?.isActive ?? null,
+                        to: false,
+                     },
+                  },
+                  metadata: {
+                     before: existing
+                        ? auditableAttribute(existing)
+                        : { id: attributeId },
+                     archived: true,
+                     usedValues: used,
+                  },
+               })
+            }
+            return retired
          })
          revalidateTag(CATALOG_TAG, { expire: 0 })
          return NextResponse.json({ ...attribute, archived: true })
       }
 
-      await prisma.attributeDefinition.delete({ where: { id: attributeId } })
+      await prisma.$transaction(async (tx) => {
+         await tx.attributeDefinition.delete({
+            where: { id: attributeId },
+         })
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_ATTRIBUTE_DELETE,
+            entityType: ENTITY_ATTRIBUTE,
+            entityId: attributeId,
+            metadata: {
+               before: existing
+                  ? auditableAttribute(existing)
+                  : { id: attributeId },
+               archived: false,
+            },
+         })
+      })
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json({ deleted: true })
    } catch (error) {

@@ -197,7 +197,8 @@ async function POSTImpl(request: Request) {
             createdAt,
             uploadedBy: actor.id,
          },
-         actor.id
+         actor.id,
+         actor.roles
       )
       return NextResponse.json(asset, {
          headers: { 'Cache-Control': RESPONSE_CACHE_NO_STORE },

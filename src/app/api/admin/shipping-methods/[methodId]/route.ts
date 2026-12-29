@@ -1,3 +1,4 @@
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { cities, provinces } from '@/lib/geography'
 import { MAX_TOMAN } from '@/lib/money'
@@ -105,8 +106,36 @@ interface Context {
    params: Promise<{ methodId: string }>
 }
 
-async function isAdmin(req: Request) {
-   return Boolean(await requirePermission(req, SHIPPING_METHODS, WRITE))
+/* Returns the actor (not just a boolean) so mutations can name who made
+   them in the audit trail. */
+async function adminActor(req: Request) {
+   return requirePermission(req, SHIPPING_METHODS, WRITE)
+}
+
+/* The shipping-method columns the audit trail records — amount and
+   freeAbove first among equals, since they decide what delivery costs. */
+const AUDITABLE_SHIPPING_METHOD_FIELDS = [
+   'code',
+   'title',
+   'description',
+   'type',
+   'amount',
+   'freeAbove',
+   'isActive',
+   'sortOrder',
+   'allowedCities',
+   'allowedProvinceIds',
+   'allowedCityIds',
+   'carrierId',
+] as const
+
+function shippingMethodSnapshot(
+   row: Record<string, unknown>
+): Record<string, unknown> {
+   const picked: Record<string, unknown> = {}
+   for (const field of AUDITABLE_SHIPPING_METHOD_FIELDS)
+      picked[field] = row[field] ?? null
+   return picked
 }
 
 type PatchInput = z.infer<typeof patchSchema>
@@ -147,7 +176,8 @@ function patchData(input: PatchInput) {
 }
 
 async function PATCHImpl(req: Request, { params }: Context) {
-   if (!(await isAdmin(req))) return forbidden()
+   const actor = await adminActor(req)
+   if (!actor) return forbidden()
    const { methodId } = await params
 
    try {
@@ -166,9 +196,30 @@ async function PATCHImpl(req: Request, { params }: Context) {
          return NextResponse.json({ message: thresholdError }, { status: 400 })
       }
 
-      const method = await prisma.shippingMethod.update({
-         where: { id: methodId },
-         data: patchData(input),
+      /* Diff against the row as read plus exactly the fields being written
+         (including the derived amount/freeAbove resets in `patchData`); a
+         save that changes nothing writes no audit row. A duplicate code
+         (P2002) still propagates out of the transaction to the handler
+         below. */
+      const data = patchData(input)
+      const before = shippingMethodSnapshot(current)
+      const changes = diffFields(before, { ...before, ...data })
+      const method = await prisma.$transaction(async (tx) => {
+         const updated = await tx.shippingMethod.update({
+            where: { id: methodId },
+            data,
+         })
+         if (changes) {
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: 'SHIPPING_METHOD_UPDATE',
+               entityType: 'ShippingMethod',
+               entityId: methodId,
+               changes,
+            })
+         }
+         return updated
       })
       return NextResponse.json(method)
    } catch (error) {
@@ -198,7 +249,8 @@ async function PATCHImpl(req: Request, { params }: Context) {
 }
 
 async function DELETEImpl(req: Request, { params }: Context) {
-   if (!(await isAdmin(req))) return forbidden()
+   const actor = await adminActor(req)
+   if (!actor) return forbidden()
    const { methodId } = await params
 
    try {
@@ -211,10 +263,28 @@ async function DELETEImpl(req: Request, { params }: Context) {
             { status: 404 }
          )
 
-      // Keep historical order relations intact; deletion is a soft disable.
-      const method = await prisma.shippingMethod.update({
-         where: { id: methodId },
-         data: { isActive: false },
+      /* Keep historical order relations intact; deletion is a soft disable.
+         Disabling an already-disabled method is a no-op and writes no audit
+         row; otherwise the snapshot records what was switched off. */
+      const method = await prisma.$transaction(async (tx) => {
+         const updated = await tx.shippingMethod.update({
+            where: { id: methodId },
+            data: { isActive: false },
+         })
+         if (existing.isActive) {
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: 'SHIPPING_METHOD_DELETE',
+               entityType: 'ShippingMethod',
+               entityId: methodId,
+               metadata: {
+                  softDelete: true,
+                  before: shippingMethodSnapshot(existing),
+               },
+            })
+         }
+         return updated
       })
       return NextResponse.json({ deleted: true, method })
    } catch (error) {

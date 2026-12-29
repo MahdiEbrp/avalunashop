@@ -2,12 +2,14 @@ import {
    PENDING_PAYMENT_WINDOW_MS,
    PROVIDER_SELECT,
    PendingPaymentsError,
+   type ProviderRow,
    credentialRejection,
    credentialsReadable,
    sealMerchantKey,
    serializeProvider,
    withSandbox,
 } from '@/lib/admin/payment-providers'
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { paymentProviderConfigError } from '@/lib/providers/payment'
@@ -40,6 +42,9 @@ const CODE_ADMIN_PAYMENT_PROVIDER_DELETE =
    '[ADMIN_PAYMENT_PROVIDER_DELETE]' as const
 const CODE_PAYMENT_PROVIDER_DELETE_FAILED =
    'PAYMENT_PROVIDER_DELETE_FAILED' as const
+const ACTION_PAYMENT_PROVIDER_UPDATE = 'PAYMENT_PROVIDER_UPDATE' as const
+const ACTION_PAYMENT_PROVIDER_DELETE = 'PAYMENT_PROVIDER_DELETE' as const
+const ENTITY_PAYMENT_PROVIDER = 'PaymentProvider' as const
 
 const patchSchema = z
    .object({
@@ -63,10 +68,25 @@ interface Context {
    params: Promise<{ providerId: string }>
 }
 
-async function isAdmin(req: Request) {
-   return Boolean(
-      await requirePermission(req, CONTRACT_PAYMENT_PROVIDERS, WRITE_ACCESS)
-   )
+/**
+ * The provider fields the audit trail compares, projected off a
+ * `PROVIDER_SELECT` row.
+ *
+ * `merchantKey` carries the sealed blob purely so `diffFields` can tell a
+ * rotated key from an untouched one; `recordAudit` redacts the value by field
+ * name, so the trail shows that the key changed and never what it changed to.
+ * `sandbox` is read through the serializer because it lives inside the
+ * free-form `settings` JSON, whose other keys are not this route's to diff.
+ */
+function auditableProvider(row: ProviderRow) {
+   return {
+      title: row.title,
+      description: row.description,
+      websiteUrl: row.websiteUrl,
+      isActive: row.isActive,
+      sandbox: serializeProvider(row).sandbox,
+      merchantKey: row.credentialsEncrypted,
+   }
 }
 
 /**
@@ -111,7 +131,12 @@ function activationRefusal(
 }
 
 async function PATCHImpl(req: Request, { params }: Context) {
-   if (!(await isAdmin(req))) return forbidden()
+   const actor = await requirePermission(
+      req,
+      CONTRACT_PAYMENT_PROVIDERS,
+      WRITE_ACCESS
+   )
+   if (!actor) return forbidden()
    const { providerId } = await params
 
    try {
@@ -183,7 +208,7 @@ async function PATCHImpl(req: Request, { params }: Context) {
             ...(input.merchantKey ? { credentialsUpdatedAt: new Date() } : {}),
          }
 
-         return tx.paymentProvider.update({
+         const updated = await tx.paymentProvider.update({
             where: { id: providerId },
             data,
             select: {
@@ -191,6 +216,26 @@ async function PATCHImpl(req: Request, { params }: Context) {
                _count: { select: { orders: true } },
             },
          })
+
+         /* Only the fields that actually moved; a save that changes nothing
+            writes no trail row, so the log stays a record of edits rather
+            than of button presses. */
+         const changes = diffFields(
+            auditableProvider(existing),
+            auditableProvider(updated)
+         )
+         if (changes) {
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: ACTION_PAYMENT_PROVIDER_UPDATE,
+               entityType: ENTITY_PAYMENT_PROVIDER,
+               entityId: providerId,
+               changes,
+            })
+         }
+
+         return updated
       })
 
       return NextResponse.json(serializeProvider(provider))
@@ -227,13 +272,18 @@ async function PATCHImpl(req: Request, { params }: Context) {
 }
 
 async function DELETEImpl(req: Request, { params }: Context) {
-   if (!(await isAdmin(req))) return forbidden()
+   const actor = await requirePermission(
+      req,
+      CONTRACT_PAYMENT_PROVIDERS,
+      WRITE_ACCESS
+   )
+   if (!actor) return forbidden()
    const { providerId } = await params
 
    try {
       const existing = await prisma.paymentProvider.findUnique({
          where: { id: providerId },
-         select: { id: true },
+         select: PROVIDER_SELECT,
       })
       if (!existing)
          return NextResponse.json(
@@ -242,11 +292,46 @@ async function DELETEImpl(req: Request, { params }: Context) {
          )
 
       /* Soft disable: `Payment` rows point here, and deleting the row would
-         orphan every historical charge. */
-      const provider = await prisma.paymentProvider.update({
-         where: { id: providerId },
-         data: { isActive: false },
-         select: { ...PROVIDER_SELECT, _count: { select: { orders: true } } },
+         orphan every historical charge. The audit row commits with the
+         disable and keeps the pre-delete snapshot (minus the credential),
+         because after this the row reads as merely inactive and the trail
+         is what says a human retired it. Recorded even when the row was
+         already inactive: the delete itself is the event. */
+      const provider = await prisma.$transaction(async (tx) => {
+         const disabled = await tx.paymentProvider.update({
+            where: { id: providerId },
+            data: { isActive: false },
+            select: {
+               ...PROVIDER_SELECT,
+               _count: { select: { orders: true } },
+            },
+         })
+
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_PAYMENT_PROVIDER_DELETE,
+            entityType: ENTITY_PAYMENT_PROVIDER,
+            entityId: providerId,
+            changes: diffFields(auditableProvider(existing), {
+               ...auditableProvider(existing),
+               isActive: false,
+            }),
+            metadata: {
+               before: {
+                  title: existing.title,
+                  description: existing.description,
+                  websiteUrl: existing.websiteUrl,
+                  isActive: existing.isActive,
+                  code: existing.code,
+                  mode: existing.mode,
+                  sandbox: serializeProvider(existing).sandbox,
+                  credentialsConfigured: Boolean(existing.credentialsEncrypted),
+               },
+            },
+         })
+
+         return disabled
       })
       return NextResponse.json({
          deleted: true,

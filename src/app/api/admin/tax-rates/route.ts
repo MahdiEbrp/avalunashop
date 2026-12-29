@@ -1,3 +1,4 @@
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -16,6 +17,8 @@ const CODE_TAX_RATES_READ_FAILED = 'TAX_RATES_READ_FAILED' as const
 const CODE_INVALID_TAX_RATE = 'INVALID_TAX_RATE' as const
 const CODE_ADMIN_TAX_RATES_POST = '[ADMIN_TAX_RATES_POST]' as const
 const CODE_TAX_RATE_SAVE_FAILED = 'TAX_RATE_SAVE_FAILED' as const
+const AUDIT_ACTION_TAX_RATE_CREATE = 'TAX_RATE_CREATE' as const
+const AUDIT_ENTITY_TAX_RATE = 'TaxRate' as const
 
 /* `rate` is a fraction, not a percentage: 0.15 is 15%. Bounded at 1 so a
    mistyped `15` cannot become a 1500% tax. */
@@ -27,14 +30,14 @@ const taxRateSchema = z.object({
    priority: z.number().int().min(0).max(MAX_PRIORITY_10000).default(0),
 })
 
-async function isAdmin(req: Request) {
-   return Boolean(
-      await requirePermission(req, CONTRACT_TAX_RATES, WRITE_ACCESS)
-   )
+/* Returns the actor (not just a boolean) so mutations can name who made
+   them in the audit trail; read-only callers just test it for truthiness. */
+async function adminActor(req: Request) {
+   return requirePermission(req, CONTRACT_TAX_RATES, WRITE_ACCESS)
 }
 
 export async function GET(req: Request) {
-   if (!(await isAdmin(req))) return forbidden()
+   if (!(await adminActor(req))) return forbidden()
 
    try {
       const rates = await prisma.taxRate.findMany({
@@ -53,11 +56,34 @@ export async function GET(req: Request) {
 }
 
 async function POSTImpl(req: Request) {
-   if (!(await isAdmin(req))) return forbidden()
+   const actor = await adminActor(req)
+   if (!actor) return forbidden()
 
    try {
       const input = taxRateSchema.parse(await req.json())
-      const rate = await prisma.taxRate.create({ data: input })
+      /* A tax rate changes what every customer pays, so the row and its
+         audit entry commit in one transaction. */
+      const rate = await prisma.$transaction(async (tx) => {
+         const created = await tx.taxRate.create({ data: input })
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: AUDIT_ACTION_TAX_RATE_CREATE,
+            entityType: AUDIT_ENTITY_TAX_RATE,
+            entityId: created.id,
+            metadata: {
+               after: {
+                  title: created.title ?? input.title,
+                  rate: created.rate ?? input.rate,
+                  appliesToShipping:
+                     created.appliesToShipping ?? input.appliesToShipping,
+                  isActive: created.isActive ?? input.isActive,
+                  priority: created.priority ?? input.priority,
+               },
+            },
+         })
+         return created
+      })
       return NextResponse.json(rate, { status: 201 })
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {

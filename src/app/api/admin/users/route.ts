@@ -1,5 +1,5 @@
 import { contactSchema } from '@/lib/admin/user-contact'
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { PASSWORD_PROBLEM } from '@/lib/customer-auth'
 import { hashPassword } from '@/lib/password'
@@ -30,7 +30,6 @@ const USERS = 'users' as const
 const WRITE = 'write' as const
 const ADMIN_USERS_CREATE = 'admin-users-create' as const
 const HTTP_CONFLICT_STATUS = 409
-const ADMIN = 'admin' as const
 const USER_CREATE_2 = 'USER_CREATE' as const
 const USER_2 = 'User' as const
 const HTTP_BAD_REQUEST_STATUS = 400
@@ -239,7 +238,7 @@ async function POSTImpl(req: Request) {
             a user that was rolled back would be worse than none. */
          await recordAudit(tx, {
             actorId: actor.id,
-            actorRole: ADMIN,
+            actorRole: auditActorRole(actor.roles),
             action: USER_CREATE_2,
             entityType: USER_2,
             entityId: user.id,

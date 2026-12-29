@@ -1,12 +1,18 @@
-import { PATCH as orderPATCH } from '@/app/api/admin/orders/[orderId]/route'
 import { PATCH as refundPATCH } from '@/app/api/admin/orders/[orderId]/refund/route'
+import { PATCH as orderPATCH } from '@/app/api/admin/orders/[orderId]/route'
 import {
    DELETE as productDELETE,
    PATCH as productPATCH,
 } from '@/app/api/admin/products/[productId]/route'
 import { POST as productsPOST } from '@/app/api/admin/products/route'
 
-import { mockUserReads, ADMIN, json, prismaMock, silenceConsole  } from './helpers'
+import {
+   ADMIN,
+   json,
+   mockUserReads,
+   prismaMock,
+   silenceConsole,
+} from './helpers'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -78,7 +84,7 @@ describe('product create', () => {
          entityType: 'Product',
          entityId: 'p-new',
          actorId: ADMIN['X-USER-ID'],
-         actorRole: 'admin',
+         actorRole: 'owner',
       })
    })
 
@@ -379,12 +385,14 @@ const stubRefund = () => {
 }
 
 describe('refund decision', () => {
-
    it('records REFUND_COMPLETE with the operator note and the amount', async () => {
       stubRefund()
 
       const response = await refundPATCH(
-         json({ action: 'complete', manualConfirmation: true, note: 'تایید شد' }, ADMIN),
+         json(
+            { action: 'complete', manualConfirmation: true, note: 'تایید شد' },
+            ADMIN
+         ),
          params('o1')
       )
 
@@ -418,7 +426,10 @@ describe('refund decision', () => {
       prismaMock.order.updateMany.mockResolvedValue({ count: 0 })
 
       const response = await refundPATCH(
-         json({ action: 'complete', manualConfirmation: true, note: 'تایید' }, ADMIN),
+         json(
+            { action: 'complete', manualConfirmation: true, note: 'تایید' },
+            ADMIN
+         ),
          params('o1')
       )
 

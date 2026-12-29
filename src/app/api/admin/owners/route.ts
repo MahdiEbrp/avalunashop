@@ -1,6 +1,6 @@
 import config from '@/config/site'
 import { contactSchema } from '@/lib/admin/user-contact'
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { sendMail } from '@/lib/mail'
 import { hashPassword } from '@/lib/password'
@@ -49,7 +49,6 @@ const ALREADY_ADMIN_2 = 'ALREADY_ADMIN' as const
 const CONST_TOKEN_INPUT_PASSWOR_32 = 32
 const STRING_CONST_TOKEN_INPUT_PASS = 'hex' as const
 const SHA256 = 'sha256' as const
-const ADMIN = 'admin' as const
 const USER_CREATE_2 = 'USER_CREATE' as const
 const USER_INVITE_2 = 'USER_INVITE' as const
 const USER = 'User' as const
@@ -324,7 +323,7 @@ async function POSTImpl(req: Request) {
 
          await recordAudit(tx, {
             actorId: actor.id,
-            actorRole: ADMIN,
+            actorRole: auditActorRole(actor.roles),
             action: passwordHash ? USER_CREATE_2 : USER_INVITE_2,
             entityType: USER,
             entityId: user.id,

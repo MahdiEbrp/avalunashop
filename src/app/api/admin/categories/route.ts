@@ -1,3 +1,4 @@
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { mediaUrlSchema } from '@/lib/media-url'
@@ -25,6 +26,8 @@ const CONTRACT_P2002 = 'P2002' as const
 const CODE_CATEGORY_ALREADY_EXISTS = 'CATEGORY_ALREADY_EXISTS' as const
 const CODE_ADMIN_CATEGORIES_POST = '[ADMIN_CATEGORIES_POST]' as const
 const CODE_CATEGORY_CREATE_FAILED = 'CATEGORY_CREATE_FAILED' as const
+const ACTION_CATEGORY_CREATE = 'CATEGORY_CREATE' as const
+const ENTITY_CATEGORY = 'Category' as const
 
 const categorySchema = z.object({
    title: z.string().trim().min(MIN_TITLE_2).max(MAX_TITLE_100),
@@ -62,8 +65,8 @@ export async function GET(req: Request) {
 }
 
 async function POSTImpl(req: Request) {
-   if (!(await requirePermission(req, CONTRACT_CATEGORIES, WRITE_ACCESS)))
-      return forbidden()
+   const actor = await requirePermission(req, CONTRACT_CATEGORIES, WRITE_ACCESS)
+   if (!actor) return forbidden()
 
    try {
       const input = categorySchema.parse(await req.json())
@@ -79,15 +82,35 @@ async function POSTImpl(req: Request) {
             )
          }
       }
-      const category = await prisma.category.create({
-         data: {
-            title: input.title,
-            description: input.description ?? null,
-            image: input.image ?? null,
-            parentId: input.parentId ?? null,
-            isActive: input.isActive ?? true,
-            sortOrder: input.sortOrder ?? 0,
-         },
+      const category = await prisma.$transaction(async (tx) => {
+         const created = await tx.category.create({
+            data: {
+               title: input.title,
+               description: input.description ?? null,
+               image: input.image ?? null,
+               parentId: input.parentId ?? null,
+               isActive: input.isActive ?? true,
+               sortOrder: input.sortOrder ?? 0,
+            },
+         })
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_CATEGORY_CREATE,
+            entityType: ENTITY_CATEGORY,
+            entityId: created.id,
+            metadata: {
+               after: {
+                  title: created.title,
+                  description: created.description ?? null,
+                  image: created.image ?? null,
+                  parentId: created.parentId ?? null,
+                  isActive: created.isActive ?? null,
+                  sortOrder: created.sortOrder ?? null,
+               },
+            },
+         })
+         return created
       })
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json(category, { status: 201 })
