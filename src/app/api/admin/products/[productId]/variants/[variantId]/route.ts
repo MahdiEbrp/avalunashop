@@ -2,6 +2,7 @@ import {
    isUniqueConstraintViolation,
    skuConflictResponse,
 } from '@/lib/admin-product-responses'
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { mediaUrlSchema } from '@/lib/media-url'
@@ -58,6 +59,27 @@ const variantPatchSchema = z
       error: AT_LEAST_ONE_FIELD_IS_REQUIRED,
    })
 
+/* The variant columns the audit trail records — price, discount and stock
+   first among equals, since they decide what a customer pays. */
+const AUDITABLE_VARIANT_FIELDS = [
+   'sku',
+   'price',
+   'discount',
+   'stock',
+   'image',
+   'isAvailable',
+   'sortOrder',
+] as const
+
+function variantSnapshot(
+   row: Record<string, unknown>
+): Record<string, unknown> {
+   const picked: Record<string, unknown> = {}
+   for (const field of AUDITABLE_VARIANT_FIELDS)
+      picked[field] = row[field] ?? null
+   return picked
+}
+
 /** Spread-safe update payload: only fields the client actually sent. */
 function buildVariantUpdateData(input: z.infer<typeof variantPatchSchema>) {
    const data: Record<string, unknown> = {}
@@ -71,7 +93,8 @@ function buildVariantUpdateData(input: z.infer<typeof variantPatchSchema>) {
 }
 
 async function PATCHImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, PRODUCTS, WRITE))) return forbidden()
+   const actor = await requirePermission(req, PRODUCTS, WRITE)
+   if (!actor) return forbidden()
 
    try {
       const { productId, variantId } = await context.params
@@ -89,8 +112,13 @@ async function PATCHImpl(req: Request, context: RouteContext) {
             to come back with the variant. */
          select: {
             id: true,
+            sku: true,
             price: true,
             discount: true,
+            stock: true,
+            image: true,
+            isAvailable: true,
+            sortOrder: true,
             product: { select: { price: true } },
          },
       })
@@ -121,14 +149,35 @@ async function PATCHImpl(req: Request, context: RouteContext) {
          )
       }
 
-      const variant = await prisma.productVariant.update({
-         where: { id: variantId },
-         data: buildVariantUpdateData(input),
-         include: {
-            optionValues: {
-               include: { optionValue: { include: { option: true } } },
+      const data = buildVariantUpdateData(input)
+      /* The diff is judged against the row as read above plus exactly the
+         fields being written, so a save that changes nothing writes no
+         audit row. Update and audit commit together; a SKU race (P2002)
+         still propagates out of the transaction to the handler below. */
+      const before = variantSnapshot(existing)
+      const changes = diffFields(before, { ...before, ...data })
+      const variant = await prisma.$transaction(async (tx) => {
+         const updated = await tx.productVariant.update({
+            where: { id: variantId },
+            data,
+            include: {
+               optionValues: {
+                  include: { optionValue: { include: { option: true } } },
+               },
             },
-         },
+         })
+         if (changes) {
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: 'PRODUCT_VARIANT_UPDATE',
+               entityType: 'ProductVariant',
+               entityId: variantId,
+               changes,
+               metadata: { productId },
+            })
+         }
+         return updated
       })
 
       revalidateTag(CATALOG_TAG, { expire: 0 })
@@ -161,7 +210,8 @@ async function PATCHImpl(req: Request, context: RouteContext) {
 }
 
 async function DELETEImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, PRODUCTS, WRITE))) return forbidden()
+   const actor = await requirePermission(req, PRODUCTS, WRITE)
+   if (!actor) return forbidden()
 
    try {
       const { productId, variantId } = await context.params
@@ -173,7 +223,16 @@ async function DELETEImpl(req: Request, context: RouteContext) {
       }
       const existing = await prisma.productVariant.findFirst({
          where: { id: variantId, productId },
-         select: { id: true },
+         select: {
+            id: true,
+            sku: true,
+            price: true,
+            discount: true,
+            stock: true,
+            image: true,
+            isAvailable: true,
+            sortOrder: true,
+         },
       })
       if (!existing) {
          return NextResponse.json(
@@ -192,7 +251,19 @@ async function DELETEImpl(req: Request, context: RouteContext) {
          )
       }
 
-      await prisma.productVariant.delete({ where: { id: variantId } })
+      /* Delete and its audit row commit together; the snapshot is the only
+         record of what the combination cost once the row is gone. */
+      await prisma.$transaction(async (tx) => {
+         await tx.productVariant.delete({ where: { id: variantId } })
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: 'PRODUCT_VARIANT_DELETE',
+            entityType: 'ProductVariant',
+            entityId: variantId,
+            metadata: { productId, before: variantSnapshot(existing) },
+         })
+      })
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json({ deleted: true })
    } catch (error) {

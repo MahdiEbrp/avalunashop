@@ -1,4 +1,4 @@
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { findMediaUsageForAssets } from '@/lib/media-usage'
 import prisma from '@/lib/prisma'
@@ -22,7 +22,6 @@ const CONTRACT_MEDIA = 'media' as const
 const WRITE_ACCESS = 'write' as const
 const CODE_MEDIA_NOT_FOUND = 'MEDIA_NOT_FOUND' as const
 const CODE_MEDIA_IN_USE = 'MEDIA_IN_USE' as const
-const ADMIN_ROLE = 'admin' as const
 const CODE_MEDIA_UPDATE = 'MEDIA_UPDATE' as const
 const CONTRACT_MEDIAASSET = 'MediaAsset' as const
 const CODE_MEDIA_DELETE = 'MEDIA_DELETE' as const
@@ -102,7 +101,7 @@ async function POSTImpl(request: Request) {
                })
                await recordAudit(tx, {
                   actorId: actor.id,
-                  actorRole: ADMIN_ROLE,
+                  actorRole: auditActorRole(actor.roles),
                   action: CODE_MEDIA_UPDATE,
                   entityType: CONTRACT_MEDIAASSET,
                   entityId: asset.id,
@@ -117,7 +116,7 @@ async function POSTImpl(request: Request) {
                })
                await recordAudit(tx, {
                   actorId: actor.id,
-                  actorRole: ADMIN_ROLE,
+                  actorRole: auditActorRole(actor.roles),
                   action: CODE_MEDIA_DELETE,
                   entityType: CONTRACT_MEDIAASSET,
                   entityId: asset.id,

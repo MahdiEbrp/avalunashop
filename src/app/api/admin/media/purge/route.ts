@@ -1,4 +1,4 @@
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { deleteProviderMedia } from '@/lib/media-provider'
 import prisma from '@/lib/prisma'
@@ -17,7 +17,6 @@ const CODE_INVALID_PURGE_REQUEST = 'INVALID_PURGE_REQUEST' as const
 const SORT_ASCENDING = 'asc' as const
 const CONTRACT_BLOB = 'Blob' as const
 const CONTRACT_CLOUDINARY = 'Cloudinary' as const
-const ADMIN_ROLE = 'admin' as const
 const CODE_MEDIA_PURGE = 'MEDIA_PURGE' as const
 const CONTRACT_MEDIAASSET = 'MediaAsset' as const
 const CONTRACT_PRESENT = 'present' as const
@@ -80,7 +79,7 @@ async function POSTImpl(request: Request) {
                await tx.mediaAsset.delete({ where: { id: asset.id } })
                await recordAudit(tx, {
                   actorId: actor.id,
-                  actorRole: ADMIN_ROLE,
+                  actorRole: auditActorRole(actor.roles),
                   action: CODE_MEDIA_PURGE,
                   entityType: CONTRACT_MEDIAASSET,
                   entityId: asset.id,

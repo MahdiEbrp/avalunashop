@@ -12,13 +12,17 @@ import { POST } from '@/app/api/admin/users/bulk/route'
 import { ADMIN, json, prismaMock, silenceConsole } from './helpers'
 
 const revoke = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 vi.mock('@/lib/session-store', () => ({ revokeSubjectSessions: revoke }))
 
 const tx = { user: { updateMany: vi.fn() }, auditLog: { create: vi.fn() } }
 
 /** Rows the route will see. Each is a flag the action may flip. */
-const rows = (rows: { id: string; isBanned?: boolean; isEmailVerified?: boolean }[]) => {
+const rows = (
+   rows: { id: string; isBanned?: boolean; isEmailVerified?: boolean }[]
+) => {
    prismaMock.user.findUnique.mockResolvedValue({
       id: 'owner-1',
       isActive: true,
@@ -28,6 +32,7 @@ const rows = (rows: { id: string; isBanned?: boolean; isEmailVerified?: boolean 
       rows.map((row) => ({
          isBanned: false,
          isEmailVerified: false,
+         roles: [],
          ...row,
       }))
    )
@@ -57,7 +62,9 @@ describe('bulk actions', () => {
 
    it('refuses an action the route does not offer', async () => {
       /* There is no bulk delete, and the enum is where that decision lives. */
-      const response = await POST(json({ ids: ['u1'], action: 'delete' }, ADMIN))
+      const response = await POST(
+         json({ ids: ['u1'], action: 'delete' }, ADMIN)
+      )
       expect(response.status).toBe(400)
    })
 
@@ -100,9 +107,13 @@ describe('bulk actions', () => {
 
       expect(tx.auditLog.create).toHaveBeenCalledTimes(2)
       const entries: string[] = tx.auditLog.create.mock.calls.map(
-         (call: unknown[]) => (call[0] as { data: { entityId: string } }).data.entityId
+         (call: unknown[]) =>
+            (call[0] as { data: { entityId: string } }).data.entityId
       )
-      expect(entries.toSorted((a, b) => a.localeCompare(b))).toEqual(['u1', 'u2'])
+      expect(entries.toSorted((a, b) => a.localeCompare(b))).toEqual([
+         'u1',
+         'u2',
+      ])
    })
 
    it('drops duplicate ids before counting', async () => {

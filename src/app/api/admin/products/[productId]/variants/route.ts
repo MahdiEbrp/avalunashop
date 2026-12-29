@@ -1,3 +1,4 @@
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { productVariantsSchema } from '@/lib/catalog-schemas'
@@ -51,6 +52,52 @@ interface RouteContext {
 
 const postSchema = z.object({ variants: productVariantsSchema })
 
+/* The variant columns the audit trail records. Price, discount and stock are
+   the point of the exercise — they decide what a customer pays and whether
+   the combination can be bought — but sku, image and availability move in
+   the same sync, so they ride along. `updatedAt` is excluded: it differs on
+   every save and would make a no-op matrix look like an edit. */
+const variantAuditSelect = {
+   id: true,
+   sku: true,
+   price: true,
+   discount: true,
+   stock: true,
+   image: true,
+   isAvailable: true,
+   sortOrder: true,
+   optionValues: { select: { optionValueId: true } },
+} as const
+
+interface VariantAuditRow {
+   id: string
+   sku: string | null
+   price: number | null
+   discount: number | null
+   stock: number
+   image: string | null
+   isAvailable: boolean
+   sortOrder: number
+   optionValues: { optionValueId: string }[]
+}
+
+function variantSnapshot(row: VariantAuditRow): Record<string, unknown> {
+   return {
+      sku: row.sku ?? null,
+      price: row.price ?? null,
+      discount: row.discount ?? null,
+      stock: row.stock ?? null,
+      image: row.image ?? null,
+      isAvailable: row.isAvailable ?? null,
+      sortOrder: row.sortOrder ?? null,
+      /* The combination itself, as a sorted id list so a relinked variant
+         diffs even when every scalar stayed put. */
+      optionValueIds: (row.optionValues ?? [])
+         .map((link) => link.optionValueId)
+         .toSorted((a, b) => a.localeCompare(b)),
+   }
+}
+
 export async function GET(req: Request, context: RouteContext) {
    if (!(await requirePermission(req, CONTRACT_PRODUCTS, READ_ACCESS)))
       return forbidden()
@@ -100,8 +147,8 @@ export async function GET(req: Request, context: RouteContext) {
 }
 
 async function POSTImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, CONTRACT_PRODUCTS, WRITE_ACCESS)))
-      return forbidden()
+   const actor = await requirePermission(req, CONTRACT_PRODUCTS, WRITE_ACCESS)
+   if (!actor) return forbidden()
 
    try {
       const { productId } = await context.params
@@ -148,8 +195,17 @@ async function POSTImpl(req: Request, context: RouteContext) {
          )
       }
 
-      await prisma.$transaction((tx) =>
-         syncProductVariants(tx, productId, {
+      /* The sync is a matrix replace, so the trail is derived from the rows
+         themselves: snapshot before, sync, snapshot after, then one audit
+         row per created / changed / removed variant — all inside the same
+         transaction, so a variant price can never move without its record.
+         A matrix that comes back identical writes nothing. */
+      await prisma.$transaction(async (tx) => {
+         const before = await tx.productVariant.findMany({
+            where: { productId },
+            select: variantAuditSelect,
+         })
+         await syncProductVariants(tx, productId, {
             options,
             variants: input.variants.map((variant) => ({
                id: variant.id ?? null,
@@ -162,7 +218,56 @@ async function POSTImpl(req: Request, context: RouteContext) {
                isAvailable: variant.isAvailable ?? true,
             })),
          })
-      )
+         const after = await tx.productVariant.findMany({
+            where: { productId },
+            select: variantAuditSelect,
+         })
+
+         const actorRole = auditActorRole(actor.roles)
+         const beforeById = new Map(
+            before.map((row) => [row.id, variantSnapshot(row)])
+         )
+         const afterIds = new Set<string>()
+         for (const row of after) {
+            afterIds.add(row.id)
+            const afterSnapshot = variantSnapshot(row)
+            const beforeSnapshot = beforeById.get(row.id)
+            if (!beforeSnapshot) {
+               await recordAudit(tx, {
+                  actorId: actor.id,
+                  actorRole,
+                  action: 'PRODUCT_VARIANT_CREATE',
+                  entityType: 'ProductVariant',
+                  entityId: row.id,
+                  metadata: { productId, after: afterSnapshot },
+               })
+               continue
+            }
+            const changes = diffFields(beforeSnapshot, afterSnapshot)
+            if (changes) {
+               await recordAudit(tx, {
+                  actorId: actor.id,
+                  actorRole,
+                  action: 'PRODUCT_VARIANT_UPDATE',
+                  entityType: 'ProductVariant',
+                  entityId: row.id,
+                  changes,
+                  metadata: { productId },
+               })
+            }
+         }
+         for (const [variantId, beforeSnapshot] of beforeById) {
+            if (afterIds.has(variantId)) continue
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole,
+               action: 'PRODUCT_VARIANT_DELETE',
+               entityType: 'ProductVariant',
+               entityId: variantId,
+               metadata: { productId, before: beforeSnapshot },
+            })
+         }
+      })
 
       revalidateTag(CATALOG_TAG, { expire: 0 })
       const fresh = await prisma.product.findUnique({

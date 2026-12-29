@@ -24,7 +24,7 @@ import {
    sealValue,
    secretDefinition,
 } from '@/lib/app-secrets'
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import {
    type MailDeliveryResult,
    deliverTestMail,
@@ -46,6 +46,7 @@ import {
    sendSmsText,
    verifySmsConnection,
 } from '@/lib/providers/sms'
+import { actorRolesOf } from '@/lib/require-permission'
 
 export const SMS_PROVIDER = 'sms.ir' as const
 
@@ -55,7 +56,6 @@ const MAIL_FROM_ADDRESS_KEY = 'mail-from-address' as const
 const SMS_API_KEY_KEY = 'sms-api-key' as const
 const SMS_PROVIDER_KEY = 'sms-provider' as const
 const SMS_SENDER_KEY = 'sms-sender' as const
-const ADMIN_ROLE = 'admin' as const
 const SECRET_SET_ACTION = 'SECRET_SET' as const
 const APP_SETTING_ENTITY = 'AppSetting' as const
 
@@ -210,8 +210,10 @@ async function writeSetting(
  */
 export async function saveEmailConfig(
    input: EmailConfigInput,
-   actorId: string
+   actorId: string,
+   actorRoles?: readonly string[]
 ): Promise<void> {
+   const roles = await actorRolesOf(actorId, actorRoles)
    const password = input.password?.trim() ? input.password : undefined
 
    await prisma.$transaction(async (tx) => {
@@ -253,7 +255,7 @@ export async function saveEmailConfig(
       )
       await recordAudit(tx, {
          actorId,
-         actorRole: ADMIN_ROLE,
+         actorRole: auditActorRole(roles),
          action: SECRET_SET_ACTION,
          entityType: APP_SETTING_ENTITY,
          entityId: SMTP_PASSWORD_KEY,
@@ -270,8 +272,10 @@ export async function saveEmailConfig(
 /** Saves the SMS configuration; a blank API key keeps the stored secret. */
 export async function saveSmsConfig(
    input: SmsConfigInput,
-   actorId: string
+   actorId: string,
+   actorRoles?: readonly string[]
 ): Promise<void> {
+   const roles = await actorRolesOf(actorId, actorRoles)
    const apiKey = input.apiKey?.trim() ? input.apiKey.trim() : undefined
 
    await prisma.$transaction(async (tx) => {
@@ -282,7 +286,7 @@ export async function saveSmsConfig(
       }
       await recordAudit(tx, {
          actorId,
-         actorRole: ADMIN_ROLE,
+         actorRole: auditActorRole(roles),
          action: SECRET_SET_ACTION,
          entityType: APP_SETTING_ENTITY,
          entityId: SMS_API_KEY_KEY,

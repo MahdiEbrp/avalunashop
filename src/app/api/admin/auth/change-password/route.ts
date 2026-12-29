@@ -1,4 +1,4 @@
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { hashPassword, verifyPassword } from '@/lib/password'
 import {
@@ -172,7 +172,7 @@ async function POSTImpl(req: Request) {
 
          await recordAudit(tx, {
             actorId: actor.id,
-            actorRole: ADMIN,
+            actorRole: auditActorRole(actor.roles),
             action: USER_UPDATE_2,
             entityType: USER_2,
             entityId: account.id,

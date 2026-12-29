@@ -1,4 +1,4 @@
-import { diffFields, recordAudit } from '@/lib/audit'
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import {
    MAX_UPLOAD_FILE_BYTES,
@@ -38,7 +38,6 @@ const ROOT_PATH = '/' as const
 const BASE64 = 'base64' as const
 const LIMIT_8000 = 8000
 const CLOUDINARY_LOOKUP_FAILED_2 = 'CLOUDINARY_LOOKUP_FAILED' as const
-const ADMIN = 'admin' as const
 const MEDIA_REPLACE_2 = 'MEDIA_REPLACE' as const
 const MEDIA_ASSET = 'MediaAsset' as const
 const MEDIA_CHANGED_DURING_REPLACEMENT_2 =
@@ -224,7 +223,7 @@ async function POSTImpl(request: Request, context: RouteContext) {
          if (changes) Object.assign(auditChanges, changes)
          await recordAudit(tx, {
             actorId: actor.id,
-            actorRole: ADMIN,
+            actorRole: auditActorRole(actor.roles),
             action: MEDIA_REPLACE_2,
             entityType: MEDIA_ASSET,
             entityId: id,

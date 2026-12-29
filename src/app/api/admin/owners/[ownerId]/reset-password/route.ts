@@ -1,5 +1,6 @@
 import config from '@/config/site'
 import { adminOnly } from '@/lib/admin-scope'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { sendMail } from '@/lib/mail'
 import prisma from '@/lib/prisma'
@@ -40,6 +41,9 @@ const OWNER_RESET_CLEANUP_2 = '[OWNER_RESET_CLEANUP]' as const
 const OWNER_RESET_SEND_2 = '[OWNER_RESET_SEND]' as const
 const HTTP_INTERNAL_ERROR_STATUS = 500
 const RESET_DELIVERY_FAILED = 'RESET DELIVERY FAILED' as const
+const USER_PASSWORD_RESET = 'USER_PASSWORD_RESET' as const
+const USER = 'User' as const
+const EMAIL = 'email' as const
 
 const HTML_LINK_URL_PLACEHOLDER = '{value0}' as const
 
@@ -93,15 +97,32 @@ async function POSTImpl(
       digest = createHash(SHA256)
          .update(token)
          .digest(STRING_CONST_TOKEN_RANDOM_BYTE)
-      const challenge = await prisma.user.updateMany({
-         where: { id: actorId, email: owner.email },
-         data: {
-            passwordResetHash: digest,
-            passwordResetExpiresAt: new Date(
-               Date.now() +
-                  PASSWORD_RESET_EXPIRES_AT_30 * PASSWORD_RESET_EXPIRES_AT_60000
-            ),
-         },
+      /* The reset challenge and its audit row commit together; the mail
+         cannot join the transaction, so it is sent after commit and the
+         cleanup below still invalidates the link if delivery fails. The
+         trail records only that a reset was issued, never the token. */
+      const challenge = await prisma.$transaction(async (tx) => {
+         const updated = await tx.user.updateMany({
+            where: { id: actorId, email: owner.email },
+            data: {
+               passwordResetHash: digest,
+               passwordResetExpiresAt: new Date(
+                  Date.now() +
+                     PASSWORD_RESET_EXPIRES_AT_30 *
+                        PASSWORD_RESET_EXPIRES_AT_60000
+               ),
+            },
+         })
+         if (updated.count === 1)
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: USER_PASSWORD_RESET,
+               entityType: USER,
+               entityId: ownerId,
+               metadata: { delivery: EMAIL },
+            })
+         return updated
       })
       if (challenge.count !== 1)
          return getErrorResponse(HTTP_CONFLICT_STATUS, OWNER_CHANGED)

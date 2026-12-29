@@ -11,8 +11,8 @@ import {
    POST as optionsPOST,
    PUT as optionsPUT,
 } from '@/app/api/admin/attributes/[attributeId]/options/route'
-import { PUT as categoryAttributesPUT } from '@/app/api/admin/categories/[categoryId]/attributes/route'
 import { POST as attributesPOST } from '@/app/api/admin/attributes/route'
+import { PUT as categoryAttributesPUT } from '@/app/api/admin/categories/[categoryId]/attributes/route'
 
 import {
    ADMIN,
@@ -49,7 +49,12 @@ describe('GET /api/admin/attribute-groups', () => {
 
    it('lists the sections in render order with their counts', async () => {
       prismaMock.attributeGroup.findMany.mockResolvedValue([
-         { id: 'g1', name: 'مشخصات کلی', sortOrder: 0, _count: { definitions: 3 } },
+         {
+            id: 'g1',
+            name: 'مشخصات کلی',
+            sortOrder: 0,
+            _count: { definitions: 3 },
+         },
       ])
 
       const response = await groupsGET(get(ADMIN))
@@ -61,7 +66,12 @@ describe('GET /api/admin/attribute-groups', () => {
          })
       )
       expect(await response.json()).toEqual([
-         { id: 'g1', name: 'مشخصات کلی', sortOrder: 0, _count: { definitions: 3 } },
+         {
+            id: 'g1',
+            name: 'مشخصات کلی',
+            sortOrder: 0,
+            _count: { definitions: 3 },
+         },
       ])
    })
 
@@ -89,9 +99,7 @@ describe('POST /api/admin/attribute-groups', () => {
          isActive: true,
       })
 
-      const response = await groupsPOST(
-         json({ name: 'صفحه‌نمایش' }, ADMIN)
-      )
+      const response = await groupsPOST(json({ name: 'صفحه‌نمایش' }, ADMIN))
 
       expect(response.status).toBe(201)
       /* Appending beats inserting at 0: a new section should not silently
@@ -144,7 +152,9 @@ describe('POST /api/admin/attribute-groups', () => {
       })
       prismaMock.attributeGroup.create.mockRejectedValue(uniqueViolation())
 
-      expect(await statusOf(groupsPOST(json({ name: 'نمایش' }, ADMIN)))).toBe(409)
+      expect(await statusOf(groupsPOST(json({ name: 'نمایش' }, ADMIN)))).toBe(
+         409
+      )
    })
 
    it('answers 422 for a too-short name', async () => {
@@ -168,7 +178,7 @@ describe('POST /api/admin/attribute-groups', () => {
       /* Placing the section is a caller decision: no aggregate is asked for,
          so the number is not silently overwritten with "last". */
       expect(prismaMock.attributeGroup.aggregate).not.toHaveBeenCalled()
-    })
+   })
 
    it('answers 500 when the insert fails for an unexpected reason', async () => {
       prismaMock.attributeGroup.findUnique.mockResolvedValue(null)
@@ -177,7 +187,9 @@ describe('POST /api/admin/attribute-groups', () => {
       })
       prismaMock.attributeGroup.create.mockRejectedValue(new Error('disk full'))
 
-      expect(await statusOf(groupsPOST(json({ name: 'نمایش' }, ADMIN)))).toBe(500)
+      expect(await statusOf(groupsPOST(json({ name: 'نمایش' }, ADMIN)))).toBe(
+         500
+      )
    })
 })
 
@@ -234,16 +246,18 @@ describe('/api/admin/attribute-groups/[groupId]', () => {
    })
 
    it('rejects an empty patch', async () => {
-      expect(
-         await statusOf(groupPATCH(json({}, ADMIN), groupContext()))
-      ).toBe(422)
+      expect(await statusOf(groupPATCH(json({}, ADMIN), groupContext()))).toBe(
+         422
+      )
    })
 
    it('answers 409 when renaming onto an existing name', async () => {
       prismaMock.attributeGroup.update.mockRejectedValue(uniqueViolation())
 
       expect(
-         await statusOf(groupPATCH(json({ name: 'تکراری' }, ADMIN), groupContext()))
+         await statusOf(
+            groupPATCH(json({ name: 'تکراری' }, ADMIN), groupContext())
+         )
       ).toBe(409)
    })
 
@@ -257,7 +271,9 @@ describe('/api/admin/attribute-groups/[groupId]', () => {
       prismaMock.attributeGroup.update.mockRejectedValue(notFound())
 
       expect(
-         await statusOf(groupPATCH(json({ name: 'جدید' }, ADMIN), groupContext()))
+         await statusOf(
+            groupPATCH(json({ name: 'جدید' }, ADMIN), groupContext())
+         )
       ).toBe(404)
    })
 
@@ -290,7 +306,9 @@ describe('/api/admin/attribute-groups/[groupId]', () => {
 
       prismaMock.attributeGroup.update.mockRejectedValue(new Error('boom'))
       expect(
-         await statusOf(groupPATCH(json({ name: 'نمایش' }, ADMIN), groupContext()))
+         await statusOf(
+            groupPATCH(json({ name: 'نمایش' }, ADMIN), groupContext())
+         )
       ).toBe(500)
 
       prismaMock.attributeDefinition.updateMany.mockRejectedValue(
@@ -347,7 +365,10 @@ describe('POST /api/admin/attributes/:id/options', () => {
    it('requires an admin and an id', async () => {
       expect(
          await statusOf(
-            optionsPOST(json({ label: 'مشکی', value: 'black' }), attributeContext())
+            optionsPOST(
+               json({ label: 'مشکی', value: 'black' }),
+               attributeContext()
+            )
          )
       ).toBe(403)
       expect(
@@ -422,7 +443,10 @@ describe('POST /api/admin/attributes/:id/options', () => {
 
       expect(
          await statusOf(
-            optionsPOST(json({ label: 'مشکی', value: 'black' }, ADMIN), attributeContext())
+            optionsPOST(
+               json({ label: 'مشکی', value: 'black' }, ADMIN),
+               attributeContext()
+            )
          )
       ).toBe(404)
    })
@@ -430,7 +454,10 @@ describe('POST /api/admin/attributes/:id/options', () => {
    it('answers 400 for a malformed body', async () => {
       expect(
          await statusOf(
-            optionsPOST(json({ label: '', value: '' }, ADMIN), attributeContext())
+            optionsPOST(
+               json({ label: '', value: '' }, ADMIN),
+               attributeContext()
+            )
          )
       ).toBe(400)
    })
@@ -447,7 +474,10 @@ describe('POST /api/admin/attributes/:id/options', () => {
 
       expect(
          await statusOf(
-            optionsPOST(json({ label: 'مشکی', value: 'black' }, ADMIN), attributeContext())
+            optionsPOST(
+               json({ label: 'مشکی', value: 'black' }, ADMIN),
+               attributeContext()
+            )
          )
       ).toBe(409)
    })
@@ -460,11 +490,16 @@ describe('POST /api/admin/attributes/:id/options', () => {
       })
       prismaMock.attributeOption.findUnique.mockResolvedValue(null)
       prismaMock.attributeOption.count.mockResolvedValue(0)
-      prismaMock.attributeOption.create.mockRejectedValue(new Error('disk full'))
+      prismaMock.attributeOption.create.mockRejectedValue(
+         new Error('disk full')
+      )
 
       expect(
          await statusOf(
-            optionsPOST(json({ label: 'مشکی', value: 'black' }, ADMIN), attributeContext())
+            optionsPOST(
+               json({ label: 'مشکی', value: 'black' }, ADMIN),
+               attributeContext()
+            )
          )
       ).toBe(500)
    })
@@ -476,7 +511,9 @@ describe('PUT /api/admin/attributes/:id/options', () => {
          await statusOf(optionsPUT(json({ options: [] }), attributeContext()))
       ).toBe(403)
       expect(
-         await statusOf(optionsPUT(json({ options: [] }, ADMIN), attributeContext('')))
+         await statusOf(
+            optionsPUT(json({ options: [] }, ADMIN), attributeContext(''))
+         )
       ).toBe(400)
    })
 
@@ -538,6 +575,7 @@ describe('PUT /api/admin/attributes/:id/options', () => {
          (callback: (tx: unknown) => Promise<unknown>) =>
             callback({
                attributeOption: prismaMock.attributeOption,
+               auditLog: prismaMock.auditLog,
             })
       )
 
@@ -632,7 +670,10 @@ describe('PUT /api/admin/categories/:id/attributes', () => {
 
       expect(
          await statusOf(
-            categoryAttributesPUT(json({ attributes: 'nope' }, ADMIN), categoryContext())
+            categoryAttributesPUT(
+               json({ attributes: 'nope' }, ADMIN),
+               categoryContext()
+            )
          )
       ).toBe(422)
    })
@@ -687,10 +728,7 @@ describe('PUT /api/admin/categories/:id/attributes', () => {
    it('requires an admin', async () => {
       expect(
          await statusOf(
-            categoryAttributesPUT(
-               json({ attributes: [] }),
-               categoryContext()
-            )
+            categoryAttributesPUT(json({ attributes: [] }), categoryContext())
          )
       ).toBe(403)
    })
@@ -703,7 +741,10 @@ describe('PUT /api/admin/categories/:id/attributes', () => {
       prismaMock.categoryAttribute.findMany.mockResolvedValue([])
       prismaMock.$transaction.mockImplementation(
          (callback: (tx: unknown) => Promise<unknown>) =>
-            callback({ categoryAttribute: prismaMock.categoryAttribute })
+            callback({
+               categoryAttribute: prismaMock.categoryAttribute,
+               auditLog: prismaMock.auditLog,
+            })
       )
 
       const response = await categoryAttributesPUT(
@@ -743,7 +784,10 @@ describe('PUT /api/admin/categories/:id/attributes', () => {
       prismaMock.categoryAttribute.findMany.mockResolvedValue([])
       prismaMock.$transaction.mockImplementation(
          (callback: (tx: unknown) => Promise<unknown>) =>
-            callback({ categoryAttribute: prismaMock.categoryAttribute })
+            callback({
+               categoryAttribute: prismaMock.categoryAttribute,
+               auditLog: prismaMock.auditLog,
+            })
       )
 
       await categoryAttributesPUT(
@@ -765,10 +809,7 @@ describe('PUT /api/admin/categories/:id/attributes', () => {
             categoryAttributesPUT(
                json(
                   {
-                     attributes: [
-                        { attributeId: 'a1' },
-                        { attributeId: 'a1' },
-                     ],
+                     attributes: [{ attributeId: 'a1' }, { attributeId: 'a1' }],
                   },
                   ADMIN
                ),
@@ -783,7 +824,10 @@ describe('PUT /api/admin/categories/:id/attributes', () => {
       prismaMock.attributeDefinition.findMany.mockResolvedValue([{ id: 'a1' }])
 
       const response = await categoryAttributesPUT(
-         json({ attributes: [{ attributeId: 'a1' }, { attributeId: 'ghost' }] }, ADMIN),
+         json(
+            { attributes: [{ attributeId: 'a1' }, { attributeId: 'ghost' }] },
+            ADMIN
+         ),
          categoryContext()
       )
 

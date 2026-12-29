@@ -1,3 +1,4 @@
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { categoryAttributeLinkSchema } from '@/lib/catalog-schemas'
@@ -37,6 +38,8 @@ const ATTRIBUTE_NOT_FOUND_2 = 'ATTRIBUTE_NOT_FOUND' as const
 const ADMIN_CATEGORY_ATTRIBUTES_PUT_2 =
    '[ADMIN_CATEGORY_ATTRIBUTES_PUT]' as const
 const ATTRIBUTE_UPDATE_FAILED_2 = 'ATTRIBUTE_UPDATE_FAILED' as const
+const ACTION_CATEGORY_UPDATE = 'CATEGORY_UPDATE' as const
+const ENTITY_CATEGORY = 'Category' as const
 
 interface RouteContext {
    params: Promise<{ categoryId: string }>
@@ -98,7 +101,8 @@ export async function GET(req: Request, context: RouteContext) {
 }
 
 async function POSTImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, CATEGORIES, WRITE))) return forbidden()
+   const actor = await requirePermission(req, CATEGORIES, WRITE)
+   if (!actor) return forbidden()
 
    try {
       const { categoryId } = await context.params
@@ -140,13 +144,32 @@ async function POSTImpl(req: Request, context: RouteContext) {
          )
       }
 
-      const link = await prisma.categoryAttribute.create({
-         data: {
-            categoryId,
-            attributeId: input.attributeId,
-            isRequired: input.isRequired ?? false,
-            sortOrder: input.sortOrder ?? 0,
-         },
+      const link = await prisma.$transaction(async (tx) => {
+         const created = await tx.categoryAttribute.create({
+            data: {
+               categoryId,
+               attributeId: input.attributeId,
+               isRequired: input.isRequired ?? false,
+               sortOrder: input.sortOrder ?? 0,
+            },
+         })
+         /* Assignment is a category change, not an attribute edit: the
+            definition itself is untouched, this category's form gained a
+            field. */
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_CATEGORY_UPDATE,
+            entityType: ENTITY_CATEGORY,
+            entityId: categoryId,
+            metadata: {
+               attributeAssignment: 'link',
+               attributeId: input.attributeId,
+               isRequired: input.isRequired ?? false,
+               sortOrder: input.sortOrder ?? 0,
+            },
+         })
+         return created
       })
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json(link, { status: 201 })
@@ -174,7 +197,8 @@ async function POSTImpl(req: Request, context: RouteContext) {
 }
 
 async function DELETEImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, CATEGORIES, WRITE))) return forbidden()
+   const actor = await requirePermission(req, CATEGORIES, WRITE)
+   if (!actor) return forbidden()
 
    try {
       const { categoryId } = await context.params
@@ -187,8 +211,35 @@ async function DELETEImpl(req: Request, context: RouteContext) {
          )
       }
 
-      await prisma.categoryAttribute.deleteMany({
-         where: { categoryId, attributeId },
+      await prisma.$transaction(async (tx) => {
+         const before = await tx.categoryAttribute.findUnique({
+            where: {
+               categoryId_attributeId: { categoryId, attributeId },
+            },
+            select: {
+               attributeId: true,
+               isRequired: true,
+               sortOrder: true,
+            },
+         })
+         const removed = await tx.categoryAttribute.deleteMany({
+            where: { categoryId, attributeId },
+         })
+         /* Unlinking a link that was not there changed nothing. */
+         if (removed.count > 0) {
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: ACTION_CATEGORY_UPDATE,
+               entityType: ENTITY_CATEGORY,
+               entityId: categoryId,
+               metadata: {
+                  attributeAssignment: 'unlink',
+                  attributeId,
+                  before: before ?? { attributeId },
+               },
+            })
+         }
       })
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json({ unlinked: true })
@@ -226,7 +277,8 @@ const replaceSchema = z.object({
  * in this category's form. T7 cleans those up explicitly, with a notice.
  */
 async function PUTImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, CATEGORIES, WRITE))) return forbidden()
+   const actor = await requirePermission(req, CATEGORIES, WRITE)
+   if (!actor) return forbidden()
 
    try {
       const { categoryId } = await context.params
@@ -268,16 +320,48 @@ async function PUTImpl(req: Request, context: RouteContext) {
          )
       }
 
+      const before = await prisma.categoryAttribute.findMany({
+         where: { categoryId },
+         select: { attributeId: true, isRequired: true, sortOrder: true },
+         orderBy: [{ sortOrder: SORT_ASCENDING }],
+      })
+      const after = input.attributes.map((link, index) => ({
+         attributeId: link.attributeId,
+         isRequired: link.isRequired ?? false,
+         sortOrder: link.sortOrder ?? index,
+      }))
+
       await prisma.$transaction(async (tx) => {
          await tx.categoryAttribute.deleteMany({ where: { categoryId } })
 
-         for (const [index, link] of input.attributes.entries()) {
+         for (const link of after) {
             await tx.categoryAttribute.create({
                data: {
                   categoryId,
                   attributeId: link.attributeId,
-                  isRequired: link.isRequired ?? false,
-                  sortOrder: link.sortOrder ?? index,
+                  isRequired: link.isRequired,
+                  sortOrder: link.sortOrder,
+               },
+            })
+         }
+
+         const changes = diffFields(
+            { attributes: before },
+            { attributes: after }
+         )
+         /* Saving the list exactly as stored is a no-op. */
+         if (changes) {
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: ACTION_CATEGORY_UPDATE,
+               entityType: ENTITY_CATEGORY,
+               entityId: categoryId,
+               changes,
+               metadata: {
+                  attributeAssignment: 'replace',
+                  before,
+                  after,
                },
             })
          }

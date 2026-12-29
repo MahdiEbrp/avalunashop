@@ -5,6 +5,7 @@ import {
    sealMerchantKey,
    serializeProvider,
 } from '@/lib/admin/payment-providers'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import {
@@ -39,6 +40,8 @@ const CODE_ADMIN_PAYMENT_PROVIDERS_POST =
    '[ADMIN_PAYMENT_PROVIDERS_POST]' as const
 const CODE_PAYMENT_PROVIDER_SAVE_FAILED =
    'PAYMENT_PROVIDER_SAVE_FAILED' as const
+const ACTION_PAYMENT_PROVIDER_CREATE = 'PAYMENT_PROVIDER_CREATE' as const
+const ENTITY_PAYMENT_PROVIDER = 'PaymentProvider' as const
 
 const providerSchema = z.object({
    title: z.string().trim().min(MIN_TITLE_2).max(MAX_TITLE_80),
@@ -95,7 +98,12 @@ export async function GET(req: Request) {
 }
 
 async function POSTImpl(req: Request) {
-   if (!(await isAdmin(req))) return forbidden()
+   const actor = await requirePermission(
+      req,
+      CONTRACT_PAYMENT_PROVIDERS,
+      WRITE_ACCESS
+   )
+   if (!actor) return forbidden()
 
    try {
       const input = providerSchema.parse(await req.json())
@@ -131,19 +139,54 @@ async function POSTImpl(req: Request) {
          question produced an unreachable branch, and an active *fake* row (which
          has no key by design) must not be refused by it. */
 
-      const provider = await prisma.paymentProvider.create({
-         data: {
-            title: input.title,
-            description: input.description ?? null,
-            websiteUrl: input.websiteUrl ?? null,
-            isActive: input.isActive,
-            code: input.code,
-            mode: input.mode,
-            settings: { sandbox: input.sandbox },
-            credentialsEncrypted,
-            ...(input.merchantKey ? { credentialsUpdatedAt: new Date() } : {}),
-         },
-         select: { ...PROVIDER_SELECT, _count: { select: { orders: true } } },
+      /* Create and audit commit together: a gateway row without its trail
+         entry (or the reverse) is exactly the hole the audit log exists to
+         prevent. A duplicate title still surfaces as P2002 from inside the
+         transaction, so the 409 mapping below is unchanged. */
+      const provider = await prisma.$transaction(async (tx) => {
+         const created = await tx.paymentProvider.create({
+            data: {
+               title: input.title,
+               description: input.description ?? null,
+               websiteUrl: input.websiteUrl ?? null,
+               isActive: input.isActive,
+               code: input.code,
+               mode: input.mode,
+               settings: { sandbox: input.sandbox },
+               credentialsEncrypted,
+               ...(input.merchantKey
+                  ? { credentialsUpdatedAt: new Date() }
+                  : {}),
+            },
+            select: {
+               ...PROVIDER_SELECT,
+               _count: { select: { orders: true } },
+            },
+         })
+
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_PAYMENT_PROVIDER_CREATE,
+            entityType: ENTITY_PAYMENT_PROVIDER,
+            entityId: created.id,
+            /* Snapshot of what was added, minus the credential itself: the
+               trail records that a key was configured, never the key. */
+            metadata: {
+               after: {
+                  title: created.title,
+                  description: created.description,
+                  websiteUrl: created.websiteUrl,
+                  isActive: created.isActive,
+                  code: created.code,
+                  mode: created.mode,
+                  sandbox: input.sandbox,
+                  credentialsConfigured: Boolean(input.merchantKey),
+               },
+            },
+         })
+
+         return created
       })
       return NextResponse.json(serializeProvider(provider), { status: 201 })
    } catch (error) {

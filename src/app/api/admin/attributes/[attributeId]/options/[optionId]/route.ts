@@ -1,3 +1,4 @@
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { attributeOptionInputSchema } from '@/lib/catalog-schemas'
@@ -19,6 +20,9 @@ const CODE_OPTION_IN_USE = 'OPTION_IN_USE' as const
 const CODE_ADMIN_ATTRIBUTE_OPTION_DELETE =
    '[ADMIN_ATTRIBUTE_OPTION_DELETE]' as const
 const CODE_OPTION_DELETE_FAILED = 'OPTION_DELETE_FAILED' as const
+const ACTION_ATTRIBUTE_UPDATE = 'ATTRIBUTE_UPDATE' as const
+const ACTION_ATTRIBUTE_DELETE = 'ATTRIBUTE_DELETE' as const
+const ENTITY_ATTRIBUTE = 'Attribute' as const
 
 interface RouteContext {
    params: Promise<{ attributeId: string; optionId: string }>
@@ -34,8 +38,8 @@ interface RouteContext {
  */
 
 async function PATCHImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)))
-      return forbidden()
+   const actor = await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)
+   if (!actor) return forbidden()
 
    try {
       const { attributeId, optionId } = await context.params
@@ -49,7 +53,6 @@ async function PATCHImpl(req: Request, context: RouteContext) {
 
       const option = await prisma.attributeOption.findFirst({
          where: { id: optionId, definitionId: attributeId },
-         select: { id: true },
       })
       if (!option) {
          return NextResponse.json(
@@ -58,14 +61,38 @@ async function PATCHImpl(req: Request, context: RouteContext) {
          )
       }
 
-      const updated = await prisma.attributeOption.update({
-         where: { id: optionId },
-         data: {
-            label: input.label,
-            ...(input.colorCode === undefined
-               ? {}
-               : { colorCode: input.colorCode }),
-         },
+      const updated = await prisma.$transaction(async (tx) => {
+         const saved = await tx.attributeOption.update({
+            where: { id: optionId },
+            data: {
+               label: input.label,
+               ...(input.colorCode === undefined
+                  ? {}
+                  : { colorCode: input.colorCode }),
+            },
+         })
+         const changes = diffFields(
+            {
+               label: option.label ?? null,
+               colorCode: option.colorCode ?? null,
+            },
+            {
+               label: saved.label ?? null,
+               colorCode: saved.colorCode ?? null,
+            }
+         )
+         if (changes) {
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: ACTION_ATTRIBUTE_UPDATE,
+               entityType: ENTITY_ATTRIBUTE,
+               entityId: attributeId,
+               changes,
+               metadata: { optionId, value: option.value ?? null },
+            })
+         }
+         return saved
       })
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json(updated)
@@ -85,8 +112,8 @@ async function PATCHImpl(req: Request, context: RouteContext) {
 }
 
 async function DELETEImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)))
-      return forbidden()
+   const actor = await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)
+   if (!actor) return forbidden()
 
    try {
       const { attributeId, optionId } = await context.params
@@ -98,7 +125,6 @@ async function DELETEImpl(req: Request, context: RouteContext) {
       }
       const option = await prisma.attributeOption.findFirst({
          where: { id: optionId, definitionId: attributeId },
-         select: { id: true },
       })
       if (!option) {
          return NextResponse.json(
@@ -117,7 +143,26 @@ async function DELETEImpl(req: Request, context: RouteContext) {
          )
       }
 
-      await prisma.attributeOption.delete({ where: { id: optionId } })
+      await prisma.$transaction(async (tx) => {
+         await tx.attributeOption.delete({ where: { id: optionId } })
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_ATTRIBUTE_DELETE,
+            entityType: ENTITY_ATTRIBUTE,
+            entityId: attributeId,
+            metadata: {
+               optionId,
+               before: {
+                  id: option.id,
+                  label: option.label ?? null,
+                  value: option.value ?? null,
+                  colorCode: option.colorCode ?? null,
+                  sortOrder: option.sortOrder ?? null,
+               },
+            },
+         })
+      })
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json({ deleted: true })
    } catch (error) {

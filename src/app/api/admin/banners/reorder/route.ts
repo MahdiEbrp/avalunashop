@@ -1,3 +1,4 @@
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -18,6 +19,12 @@ const ROOT_PATH = '/' as const
 const INVALID_REORDER = 'INVALID REORDER' as const
 const BANNERS_REORDER_2 = '[BANNERS_REORDER]' as const
 const INTERNAL_ERROR_MESSAGE = 'Internal error' as const
+const ACTION_BANNER_UPDATE = 'BANNER_UPDATE' as const
+const ENTITY_BANNER = 'Banner' as const
+/* Sequential updates plus one audit row per moved banner can outlast
+   Prisma's 5s interactive-transaction default on a full batch. */
+const TX_MAX_WAIT_MS = 10_000
+const TX_TIMEOUT_MS = 30_000
 
 const reorderSchema = z.object({
    items: z
@@ -33,7 +40,8 @@ const reorderSchema = z.object({
 
 /** Persists banner ordering in one transaction. */
 async function PATCHImpl(req: Request) {
-   if (!(await requirePermission(req, BANNERS, WRITE))) return forbidden()
+   const actor = await requirePermission(req, BANNERS, WRITE)
+   if (!actor) return forbidden()
 
    try {
       const { items } = reorderSchema.parse(await req.json())
@@ -48,13 +56,38 @@ async function PATCHImpl(req: Request) {
          return getErrorResponse(HTTP_NOT_FOUND_STATUS, BANNER_NOT_FOUND)
       }
 
+      /* The stored order, for the diff: an item resent at its current
+         position is a no-op and leaves no row. */
+      const existing = await prisma.banner.findMany({
+         where: { id: { in: ids } },
+         select: { id: true, sortOrder: true },
+      })
+      const beforeById = new Map(existing.map((row) => [row.id, row]))
       await prisma.$transaction(
-         items.map((item) =>
-            prisma.banner.update({
-               where: { id: item.id },
-               data: { sortOrder: item.sortOrder },
-            })
-         )
+         async (tx) => {
+            for (const item of items) {
+               await tx.banner.update({
+                  where: { id: item.id },
+                  data: { sortOrder: item.sortOrder },
+               })
+               const changes = diffFields(
+                  { sortOrder: beforeById.get(item.id)?.sortOrder ?? null },
+                  { sortOrder: item.sortOrder }
+               )
+               if (changes) {
+                  await recordAudit(tx, {
+                     actorId: actor.id,
+                     actorRole: auditActorRole(actor.roles),
+                     action: ACTION_BANNER_UPDATE,
+                     entityType: ENTITY_BANNER,
+                     entityId: item.id,
+                     changes,
+                     metadata: { reorder: true, batchSize: items.length },
+                  })
+               }
+            }
+         },
+         { maxWait: TX_MAX_WAIT_MS, timeout: TX_TIMEOUT_MS }
       )
 
       revalidatePath(ROOT_PATH)

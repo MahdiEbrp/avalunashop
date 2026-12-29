@@ -1,3 +1,4 @@
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { cities, provinces } from '@/lib/geography'
 import { MAX_TOMAN } from '@/lib/money'
@@ -133,12 +134,40 @@ const methodSchema = z
       }
    })
 
-async function isAdmin(req: Request) {
-   return Boolean(await requirePermission(req, SHIPPING_METHODS, WRITE))
+/* Returns the actor (not just a boolean) so mutations can name who made
+   them in the audit trail; read-only callers just test it for truthiness. */
+async function adminActor(req: Request) {
+   return requirePermission(req, SHIPPING_METHODS, WRITE)
+}
+
+/* The shipping-method columns the audit trail records — amount and
+   freeAbove first among equals, since they decide what delivery costs. */
+const AUDITABLE_SHIPPING_METHOD_FIELDS = [
+   'code',
+   'title',
+   'description',
+   'type',
+   'amount',
+   'freeAbove',
+   'isActive',
+   'sortOrder',
+   'allowedCities',
+   'allowedProvinceIds',
+   'allowedCityIds',
+   'carrierId',
+] as const
+
+function shippingMethodSnapshot(
+   row: Record<string, unknown>
+): Record<string, unknown> {
+   const picked: Record<string, unknown> = {}
+   for (const field of AUDITABLE_SHIPPING_METHOD_FIELDS)
+      picked[field] = row[field] ?? null
+   return picked
 }
 
 export async function GET(req: Request) {
-   if (!(await isAdmin(req))) return forbidden()
+   if (!(await adminActor(req))) return forbidden()
 
    try {
       const methods = await prisma.shippingMethod.findMany({
@@ -172,7 +201,8 @@ export async function GET(req: Request) {
 }
 
 async function POSTImpl(req: Request) {
-   if (!(await isAdmin(req))) return forbidden()
+   const actor = await adminActor(req)
+   if (!actor) return forbidden()
 
    try {
       const input = methodSchema.parse(await req.json())
@@ -186,26 +216,40 @@ async function POSTImpl(req: Request) {
       /* A carrier method's price is whatever the adapter quotes at checkout;
          the stored `amount` is ignored for that type and is written as zero so
          nobody reading the row mistakes it for a quote. */
-      const method = await prisma.shippingMethod.create({
-         data: {
-            ...input,
-            carrierId:
-               input.type === CARRIER_CALCULATED ? input.carrierId : null,
-            amount:
-               input.type === FREE || input.type === CARRIER_CALCULATED
-                  ? 0
-                  : input.amount,
-            /* Absent, `null` and a blank string all mean "this method has no
-               description", and the column stores `null` for that rather than an
-               empty string. */
-            description: input.description || null,
-            freeAbove: input.type === FREE_ABOVE ? input.freeAbove : null,
-            allowedCities: [
-               ...new Set(
-                  input.allowedCities.map((city) => city.trim()).filter(Boolean)
-               ),
-            ],
-         },
+      const data = {
+         ...input,
+         carrierId: input.type === CARRIER_CALCULATED ? input.carrierId : null,
+         amount:
+            input.type === FREE || input.type === CARRIER_CALCULATED
+               ? 0
+               : input.amount,
+         /* Absent, `null` and a blank string all mean "this method has no
+            description", and the column stores `null` for that rather than an
+            empty string. */
+         description: input.description || null,
+         freeAbove: input.type === FREE_ABOVE ? input.freeAbove : null,
+         allowedCities: [
+            ...new Set(
+               input.allowedCities.map((city) => city.trim()).filter(Boolean)
+            ),
+         ],
+      }
+      /* A shipping fee changes what every customer pays, so the row and its
+         audit entry commit in one transaction. A duplicate code (P2002)
+         still propagates out of the transaction to the handler below. */
+      const method = await prisma.$transaction(async (tx) => {
+         const created = await tx.shippingMethod.create({ data })
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: 'SHIPPING_METHOD_CREATE',
+            entityType: 'ShippingMethod',
+            entityId: created.id,
+            metadata: {
+               after: shippingMethodSnapshot({ ...data, ...created }),
+            },
+         })
+         return created
       })
       return NextResponse.json(method, { status: 201 })
    } catch (error) {

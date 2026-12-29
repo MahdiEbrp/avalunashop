@@ -1,3 +1,4 @@
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
@@ -13,6 +14,9 @@ const CODE_SETTINGS_READ_FAILED = 'SETTINGS_READ_FAILED' as const
 const CODE_INVALID_SETTINGS = 'INVALID_SETTINGS' as const
 const CODE_ADMIN_SETTINGS_PUT = '[ADMIN_SETTINGS_PUT]' as const
 const CODE_SETTINGS_SAVE_FAILED = 'SETTINGS_SAVE_FAILED' as const
+const SETTING_UPDATE = 'SETTING_UPDATE' as const
+const APP_SETTING = 'AppSetting' as const
+const SETTINGS_SECTION = 'settings' as const
 
 /* Tax lives in `/admin/tax` and the gateway in `/admin/gateways`. What is
    left here is the store-level identity: the currency every amount is
@@ -41,13 +45,13 @@ const updateSchema = z.object({
  * `'settings', 'write'` check would pass for any administrator, so the roles
  * are examined against the matrix instead.
  */
-async function isAdminRequest(req: Request) {
+async function adminRequestActor(req: Request) {
    const actor = await adminActor(req)
-   return actor !== null && isPrimaryAdministrator(actor.roles)
+   return actor !== null && isPrimaryAdministrator(actor.roles) ? actor : null
 }
 
 export async function GET(req: Request) {
-   if (!(await isAdminRequest(req))) {
+   if (!(await adminRequestActor(req))) {
       return forbidden()
    }
 
@@ -89,17 +93,52 @@ export async function GET(req: Request) {
 }
 
 async function PUTImpl(req: Request) {
-   if (!(await isAdminRequest(req))) {
+   const actor = await adminRequestActor(req)
+   if (!actor) {
       return forbidden()
    }
 
    try {
       const input = updateSchema.parse(await req.json())
 
-      await prisma.storeSetting.upsert({
-         where: { id: DEFAULT_VARIANT },
-         create: { id: DEFAULT_VARIANT, ...input },
-         update: input,
+      /* Mutation and audit row commit together, and the previous row is read
+         inside the same transaction so the diff cannot describe a state a
+         concurrent save already replaced. Only the fields the caller sent
+         are diffed: defaults the upsert materialises on create are not a
+         change anyone made. A save that changes nothing writes no row. */
+      await prisma.$transaction(async (tx) => {
+         const previous = await tx.storeSetting.findUnique({
+            where: { id: DEFAULT_VARIANT },
+            select: {
+               currency: true,
+               loginEnabled: true,
+               signupEnabled: true,
+               emailLoginEnabled: true,
+               phoneLoginEnabled: true,
+               usernameLoginEnabled: true,
+               authBlockedMessage: true,
+            },
+         })
+         await tx.storeSetting.upsert({
+            where: { id: DEFAULT_VARIANT },
+            create: { id: DEFAULT_VARIANT, ...input },
+            update: input,
+         })
+         const previousRow = (previous ?? {}) as Record<string, unknown>
+         const before: Record<string, unknown> = {}
+         for (const key of Object.keys(input))
+            before[key] = previousRow[key] ?? null
+         const changes = diffFields(before, { ...input })
+         if (changes)
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: SETTING_UPDATE,
+               entityType: APP_SETTING,
+               entityId: DEFAULT_VARIANT,
+               changes,
+               metadata: { section: SETTINGS_SECTION },
+            })
       })
 
       return NextResponse.json({ saved: true })

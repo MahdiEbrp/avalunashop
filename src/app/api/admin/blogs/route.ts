@@ -1,6 +1,7 @@
 import { ensureBlogAuthorForActor } from '@/lib/admin/blog-author'
 import { blogInputSchema, toBlogWriteData } from '@/lib/admin/blog-schema'
 import { isUniqueConflict, revalidateBlogPaths } from '@/lib/admin/blog-utils'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
 import { forbidden, requirePermission } from '@/lib/require-permission'
@@ -19,6 +20,8 @@ const WRITE_ACCESS = 'write' as const
 const CODE_INVALID_BLOG = 'INVALID_BLOG' as const
 const CODE_BLOG_SLUG_TAKEN = 'BLOG_SLUG_TAKEN' as const
 const CODE_BLOG_SAVE_FAILED = 'BLOG_SAVE_FAILED' as const
+const ACTION_BLOG_POST_CREATE = 'BLOG_POST_CREATE' as const
+const ENTITY_BLOG_POST = 'BlogPost' as const
 
 const PAGE_SIZE = 25
 
@@ -67,11 +70,40 @@ export async function GET(req: Request) {
 }
 
 async function POSTImpl(req: Request) {
-   if (!(await requirePermission(req, CONTRACT_BLOGS, WRITE_ACCESS)))
-      return forbidden()
+   const actor = await requirePermission(req, CONTRACT_BLOGS, WRITE_ACCESS)
+   if (!actor) return forbidden()
    try {
       const input = blogInputSchema.parse(await req.json())
-      const post = await prisma.blog.create({ data: toBlogWriteData(input) })
+      const post = await prisma.$transaction(async (tx) => {
+         const created = await tx.blog.create({
+            data: toBlogWriteData(input),
+         })
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_BLOG_POST_CREATE,
+            entityType: ENTITY_BLOG_POST,
+            entityId: created.slug,
+            metadata: {
+               after: {
+                  slug: created.slug,
+                  title: created.title,
+                  image: created.image ?? null,
+                  description: created.description ?? null,
+                  content: created.content ?? null,
+                  isPublished: created.isPublished ?? null,
+                  publishedAt:
+                     created.publishedAt instanceof Date
+                        ? created.publishedAt.toISOString()
+                        : (created.publishedAt ?? null),
+                  categories: created.categories ?? [],
+                  keywords: created.keywords ?? [],
+                  authorId: created.authorId ?? null,
+               },
+            },
+         })
+         return created
+      })
       revalidateBlogPaths(post.slug)
       return NextResponse.json(post, { status: 201 })
    } catch (error) {

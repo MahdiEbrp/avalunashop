@@ -1,5 +1,5 @@
 import { type AccessChange, accessRefusal } from '@/lib/admin/access-rules'
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { hashPassword } from '@/lib/password'
 import { validateNewPassword } from '@/lib/password-policy'
@@ -267,6 +267,7 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
 
       const user = await applyUserPatch({
          actorId: actor.id,
+         actorRoles: actor.roles,
          userId,
          data,
          before,
@@ -415,6 +416,7 @@ function patchErrorResponse(error: unknown): Response {
  */
 async function applyUserPatch(input: {
    actorId: string
+   actorRoles?: readonly string[]
    userId: string
    data: z.infer<typeof userPatch>
    before: {
@@ -431,6 +433,7 @@ async function applyUserPatch(input: {
 }) {
    const {
       actorId,
+      actorRoles,
       userId,
       data,
       before,
@@ -463,7 +466,7 @@ async function applyUserPatch(input: {
 
       await recordAudit(tx, {
          actorId,
-         actorRole: ADMIN,
+         actorRole: auditActorRole(actorRoles ?? []),
          action,
          entityType: USER_2,
          entityId: userId,
@@ -684,7 +687,7 @@ async function DELETEImpl(req: Request, { params }: RouteContext) {
             administrator did. */
          await recordAudit(tx, {
             actorId: actor.id,
-            actorRole: ADMIN,
+            actorRole: auditActorRole(actor.roles),
             action: USER_DELETE_2,
             entityType: USER_2,
             entityId: userId,

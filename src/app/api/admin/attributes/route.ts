@@ -1,5 +1,6 @@
 import { verifyGroupExists } from '@/lib/attribute-groups'
 import { normalizeAttributeKey } from '@/lib/attributes'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { attributeDefinitionCreateSchema } from '@/lib/catalog-schemas'
@@ -31,6 +32,8 @@ const CONTRACT_P2002 = 'P2002' as const
 const CODE_ATTRIBUTE_KEY_EXISTS = 'ATTRIBUTE_KEY_EXISTS' as const
 const CODE_ADMIN_ATTRIBUTES_POST = '[ADMIN_ATTRIBUTES_POST]' as const
 const CODE_ATTRIBUTE_CREATE_FAILED = 'ATTRIBUTE_CREATE_FAILED' as const
+const ACTION_ATTRIBUTE_CREATE = 'ATTRIBUTE_CREATE' as const
+const ENTITY_ATTRIBUTE = 'Attribute' as const
 
 /**
  * `/api/admin/attributes`
@@ -189,8 +192,8 @@ export async function GET(req: Request) {
 }
 
 async function POSTImpl(req: Request) {
-   if (!(await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)))
-      return forbidden()
+   const actor = await requirePermission(req, CONTRACT_ATTRIBUTES, WRITE_ACCESS)
+   if (!actor) return forbidden()
 
    try {
       const input = attributeDefinitionCreateSchema.parse(await req.json())
@@ -222,49 +225,81 @@ async function POSTImpl(req: Request) {
             taken.map((row) => row.key)
          )
 
-      const attribute = await prisma.attributeDefinition.create({
-         data: {
-            name: input.name,
-            key,
-            type: input.type,
-            unit: input.type === CONTRACT_NUMBER ? (input.unit ?? null) : null,
-            isFilterable: input.isFilterable ?? false,
-            isRequired: input.isRequired ?? false,
-            showOnProductPage: input.showOnProductPage ?? true,
-            groupId: input.groupId ?? null,
-            isGlobal: input.isGlobal ?? false,
-            ...(input.options && input.options.length > 0
-               ? {
-                    options: {
-                       create: input.options.map((option, index) => ({
-                          label: option.label,
-                          value: option.value,
-                          colorCode: option.colorCode ?? null,
-                          sortOrder: index,
-                       })),
-                    },
-                 }
-               : {}),
-            ...(categoryIds.length > 0
-               ? {
-                    categories: {
-                       create: categoryIds.map((categoryId) => ({
-                          categoryId,
-                       })),
-                    },
-                 }
-               : {}),
-         },
-         include: {
-            options: {
-               orderBy: [
-                  { sortOrder: SORT_ASCENDING },
-                  { label: SORT_ASCENDING },
-               ],
+      const attribute = await prisma.$transaction(async (tx) => {
+         const created = await tx.attributeDefinition.create({
+            data: {
+               name: input.name,
+               key,
+               type: input.type,
+               unit:
+                  input.type === CONTRACT_NUMBER ? (input.unit ?? null) : null,
+               isFilterable: input.isFilterable ?? false,
+               isRequired: input.isRequired ?? false,
+               showOnProductPage: input.showOnProductPage ?? true,
+               groupId: input.groupId ?? null,
+               isGlobal: input.isGlobal ?? false,
+               ...(input.options && input.options.length > 0
+                  ? {
+                       options: {
+                          create: input.options.map((option, index) => ({
+                             label: option.label,
+                             value: option.value,
+                             colorCode: option.colorCode ?? null,
+                             sortOrder: index,
+                          })),
+                       },
+                    }
+                  : {}),
+               ...(categoryIds.length > 0
+                  ? {
+                       categories: {
+                          create: categoryIds.map((categoryId) => ({
+                             categoryId,
+                          })),
+                       },
+                    }
+                  : {}),
             },
-            categories: { select: { categoryId: true, isRequired: true } },
-            group: { select: { id: true, name: true, sortOrder: true } },
-         },
+            include: {
+               options: {
+                  orderBy: [
+                     { sortOrder: SORT_ASCENDING },
+                     { label: SORT_ASCENDING },
+                  ],
+               },
+               categories: { select: { categoryId: true, isRequired: true } },
+               group: { select: { id: true, name: true, sortOrder: true } },
+            },
+         })
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_ATTRIBUTE_CREATE,
+            entityType: ENTITY_ATTRIBUTE,
+            entityId: created.id,
+            metadata: {
+               after: {
+                  name: created.name,
+                  key: created.key,
+                  type: created.type,
+                  unit: created.unit ?? null,
+                  isFilterable: created.isFilterable ?? null,
+                  isRequired: created.isRequired ?? null,
+                  isActive: created.isActive ?? null,
+                  showOnProductPage: created.showOnProductPage ?? null,
+                  isGlobal: created.isGlobal ?? null,
+                  groupId: created.groupId ?? null,
+                  options: (input.options ?? []).map((option, index) => ({
+                     label: option.label,
+                     value: option.value,
+                     colorCode: option.colorCode ?? null,
+                     sortOrder: index,
+                  })),
+                  categoryIds,
+               },
+            },
+         })
+         return created
       })
 
       revalidateTag(CATALOG_TAG, { expire: 0 })

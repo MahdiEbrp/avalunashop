@@ -7,7 +7,7 @@ import {
    skuConflictResponse,
    slugConflictResponse,
 } from '@/lib/admin-product-responses'
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import {
@@ -69,7 +69,6 @@ const PRODUCTS_READ_FAILED_2 = 'PRODUCTS_READ_FAILED' as const
 const WRITE = 'write' as const
 const BRAND_OR_CATEGORY_NOT_FOUND_2 = 'BRAND_OR_CATEGORY_NOT_FOUND' as const
 const PUBLISHED_2 = 'PUBLISHED' as const
-const ADMIN = 'admin' as const
 const PRODUCT_CREATE_2 = 'PRODUCT_CREATE' as const
 const PRODUCT = 'Product' as const
 const ADMIN_PRODUCTS_POST_2 = '[ADMIN_PRODUCTS_POST]' as const
@@ -318,7 +317,7 @@ async function POSTImpl(req: Request) {
             join to a row that may since have changed. */
          await recordAudit(tx, {
             actorId: admin.id,
-            actorRole: ADMIN,
+            actorRole: auditActorRole(admin.roles),
             action: PRODUCT_CREATE_2,
             entityType: PRODUCT,
             entityId: created.id,

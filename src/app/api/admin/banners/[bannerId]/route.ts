@@ -1,3 +1,4 @@
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { BANNER_PLACEMENTS } from '@/lib/banners'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { mediaUrlSchema } from '@/lib/media-url'
@@ -27,6 +28,50 @@ const ROOT_PATH = '/' as const
 const INVALID_BANNER = 'INVALID BANNER' as const
 const BANNER_PATCH_2 = '[BANNER_PATCH]' as const
 const BANNER_DELETE_2 = '[BANNER_DELETE]' as const
+const ACTION_BANNER_UPDATE = 'BANNER_UPDATE' as const
+const ACTION_BANNER_DELETE = 'BANNER_DELETE' as const
+const ENTITY_BANNER = 'Banner' as const
+
+interface AuditableBannerRow {
+   label?: string | null
+   subtitle?: string | null
+   ctaLabel?: string | null
+   altText?: string | null
+   image?: string | null
+   mobileImage?: string | null
+   linkUrl?: string | null
+   placement?: string | null
+   startsAt?: Date | string | null
+   endsAt?: Date | string | null
+   isActive?: boolean | null
+   sortOrder?: number | null
+   categories?: { id: string }[] | null
+}
+
+/** The banner columns (plus its category links) the trail compares. */
+function auditableBanner(row: AuditableBannerRow) {
+   return {
+      label: row.label ?? null,
+      subtitle: row.subtitle ?? null,
+      ctaLabel: row.ctaLabel ?? null,
+      altText: row.altText ?? null,
+      image: row.image ?? null,
+      mobileImage: row.mobileImage ?? null,
+      linkUrl: row.linkUrl ?? null,
+      placement: row.placement ?? null,
+      startsAt:
+         row.startsAt instanceof Date
+            ? row.startsAt.toISOString()
+            : (row.startsAt ?? null),
+      endsAt:
+         row.endsAt instanceof Date
+            ? row.endsAt.toISOString()
+            : (row.endsAt ?? null),
+      isActive: row.isActive ?? null,
+      sortOrder: row.sortOrder ?? null,
+      categoryIds: (row.categories ?? []).map((category) => category.id),
+   }
+}
 
 const bannerPatch = z
    .object({
@@ -76,7 +121,8 @@ export async function GET(req: Request, { params }: RouteContext) {
 }
 
 async function PATCHImpl(req: Request, { params }: RouteContext) {
-   if (!(await requirePermission(req, BANNERS, WRITE))) return forbidden()
+   const actor = await requirePermission(req, BANNERS, WRITE)
+   if (!actor) return forbidden()
 
    const { bannerId } = await params
 
@@ -85,7 +131,7 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
 
       const existing = await prisma.banner.findUnique({
          where: { id: bannerId },
-         select: { id: true, startsAt: true, endsAt: true },
+         include: { categories: { select: { id: true } } },
       })
 
       if (!existing)
@@ -113,15 +159,36 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
          }
       }
 
-      const banner = await prisma.banner.update({
-         where: { id: bannerId },
-         data: {
-            ...data,
-            ...(categoryIds
-               ? { categories: { set: categoryIds.map((id) => ({ id })) } }
-               : {}),
-         },
-         include: { categories: true },
+      const banner = await prisma.$transaction(async (tx) => {
+         const updated = await tx.banner.update({
+            where: { id: bannerId },
+            data: {
+               ...data,
+               ...(categoryIds
+                  ? {
+                       categories: {
+                          set: categoryIds.map((id) => ({ id })),
+                       },
+                    }
+                  : {}),
+            },
+            include: { categories: true },
+         })
+         const changes = diffFields(
+            auditableBanner(existing),
+            auditableBanner(updated)
+         )
+         if (changes) {
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: ACTION_BANNER_UPDATE,
+               entityType: ENTITY_BANNER,
+               entityId: bannerId,
+               changes,
+            })
+         }
+         return updated
       })
 
       revalidatePath(ROOT_PATH)
@@ -142,27 +209,43 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
 }
 
 async function DELETEImpl(req: Request, { params }: RouteContext) {
-   if (!(await requirePermission(req, BANNERS, WRITE))) return forbidden()
+   const actor = await requirePermission(req, BANNERS, WRITE)
+   if (!actor) return forbidden()
 
    const { bannerId } = await params
 
    try {
       const existing = await prisma.banner.findUnique({
          where: { id: bannerId },
-         select: { id: true },
+         include: { categories: { select: { id: true } } },
       })
 
       if (!existing)
          return getErrorResponse(HTTP_NOT_FOUND_STATUS, BANNER_NOT_FOUND)
 
       /* A banner can be attached to categories, so detach before deleting —
-         otherwise the foreign key answers with a 500. */
-      await prisma.banner.update({
-         where: { id: bannerId },
-         data: { categories: { set: [] } },
-      })
+         otherwise the foreign key answers with a 500. Detach, delete and
+         the audit row share one transaction, so a failed delete no longer
+         leaves a live banner silently detached. */
+      const banner = await prisma.$transaction(async (tx) => {
+         await tx.banner.update({
+            where: { id: bannerId },
+            data: { categories: { set: [] } },
+         })
 
-      const banner = await prisma.banner.delete({ where: { id: bannerId } })
+         const deleted = await tx.banner.delete({ where: { id: bannerId } })
+
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_BANNER_DELETE,
+            entityType: ENTITY_BANNER,
+            entityId: bannerId,
+            metadata: { before: auditableBanner(existing) },
+         })
+
+         return deleted
+      })
 
       revalidatePath(ROOT_PATH)
       revalidatePath('/products')

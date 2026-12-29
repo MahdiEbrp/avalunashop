@@ -1,3 +1,4 @@
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
@@ -24,6 +25,8 @@ const CODE_ADMIN_ATTRIBUTE_GROUPS_POST =
    '[ADMIN_ATTRIBUTE_GROUPS_POST]' as const
 const CODE_ATTRIBUTE_GROUP_CREATE_FAILED =
    'ATTRIBUTE_GROUP_CREATE_FAILED' as const
+const ACTION_ATTRIBUTE_CREATE = 'ATTRIBUTE_CREATE' as const
+const ENTITY_ATTRIBUTE = 'Attribute' as const
 
 /**
  * `/api/admin/attribute-groups`
@@ -73,8 +76,12 @@ export async function GET(req: Request) {
 }
 
 async function POSTImpl(req: Request) {
-   if (!(await requirePermission(req, CONTRACT_ATTRIBUTE_GROUPS, WRITE_ACCESS)))
-      return forbidden()
+   const actor = await requirePermission(
+      req,
+      CONTRACT_ATTRIBUTE_GROUPS,
+      WRITE_ACCESS
+   )
+   if (!actor) return forbidden()
 
    try {
       const input = createSchema.parse(await req.json())
@@ -97,16 +104,42 @@ async function POSTImpl(req: Request) {
          const highest = await prisma.attributeGroup.aggregate({
             _max: { sortOrder: true },
          })
-         sortOrder = Number(highest._max.sortOrder ?? -1) + 1
+         sortOrder = (highest._max.sortOrder ?? -1) + 1
       }
 
-      const group = await prisma.attributeGroup.create({
-         data: {
-            name: input.name,
-            sortOrder,
-            isActive: input.isActive ?? true,
-         },
-         select: { id: true, name: true, sortOrder: true, isActive: true },
+      const group = await prisma.$transaction(async (tx) => {
+         const created = await tx.attributeGroup.create({
+            data: {
+               name: input.name,
+               sortOrder,
+               isActive: input.isActive ?? true,
+            },
+            select: {
+               id: true,
+               name: true,
+               sortOrder: true,
+               isActive: true,
+            },
+         })
+         /* Groups share the attribute actions: a section is part of how
+            attributes are presented, and `metadata.group` says which
+            kind of row this was. */
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_ATTRIBUTE_CREATE,
+            entityType: ENTITY_ATTRIBUTE,
+            entityId: created.id,
+            metadata: {
+               group: {
+                  id: created.id,
+                  name: created.name,
+                  sortOrder: created.sortOrder ?? null,
+                  isActive: created.isActive ?? null,
+               },
+            },
+         })
+         return created
       })
 
       revalidateTag(CATALOG_TAG, { expire: 0 })

@@ -1,3 +1,4 @@
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { attributeOptionInputSchema } from '@/lib/catalog-schemas'
@@ -23,6 +24,9 @@ const OPTION_IN_USE_2 = 'OPTION_IN_USE' as const
 const SORT_ASCENDING = 'asc' as const
 const ADMIN_ATTRIBUTE_OPTIONS_PUT_2 = '[ADMIN_ATTRIBUTE_OPTIONS_PUT]' as const
 const OPTION_UPDATE_FAILED_2 = 'OPTION_UPDATE_FAILED' as const
+const ACTION_ATTRIBUTE_CREATE = 'ATTRIBUTE_CREATE' as const
+const ACTION_ATTRIBUTE_UPDATE = 'ATTRIBUTE_UPDATE' as const
+const ENTITY_ATTRIBUTE = 'Attribute' as const
 
 interface RouteContext {
    params: Promise<{ attributeId: string }>
@@ -47,7 +51,8 @@ interface RouteContext {
  */
 
 async function POSTImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, ATTRIBUTES, WRITE))) return forbidden()
+   const actor = await requirePermission(req, ATTRIBUTES, WRITE)
+   if (!actor) return forbidden()
 
    try {
       const { attributeId } = await context.params
@@ -85,14 +90,36 @@ async function POSTImpl(req: Request, context: RouteContext) {
       const count = await prisma.attributeOption.count({
          where: { definitionId: attributeId },
       })
-      const option = await prisma.attributeOption.create({
-         data: {
-            definitionId: attributeId,
-            label: input.label,
-            value: input.value,
-            colorCode: input.colorCode ?? null,
-            sortOrder: count,
-         },
+      /* A duplicate value returned above (`200`) created nothing and
+         leaves no row; only a real insert is audited, against the
+         definition it belongs to. */
+      const option = await prisma.$transaction(async (tx) => {
+         const created = await tx.attributeOption.create({
+            data: {
+               definitionId: attributeId,
+               label: input.label,
+               value: input.value,
+               colorCode: input.colorCode ?? null,
+               sortOrder: count,
+            },
+         })
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
+            action: ACTION_ATTRIBUTE_CREATE,
+            entityType: ENTITY_ATTRIBUTE,
+            entityId: attributeId,
+            metadata: {
+               option: {
+                  id: created.id,
+                  label: created.label,
+                  value: created.value,
+                  colorCode: created.colorCode ?? null,
+                  sortOrder: created.sortOrder ?? count,
+               },
+            },
+         })
+         return created
       })
 
       revalidateTag(CATALOG_TAG, { expire: 0 })
@@ -136,7 +163,8 @@ const reorderSchema = z.object({
 })
 
 async function PUTImpl(req: Request, context: RouteContext) {
-   if (!(await requirePermission(req, ATTRIBUTES, WRITE))) return forbidden()
+   const actor = await requirePermission(req, ATTRIBUTES, WRITE)
+   if (!actor) return forbidden()
 
    try {
       const { attributeId } = await context.params
@@ -161,7 +189,15 @@ async function PUTImpl(req: Request, context: RouteContext) {
 
       const current = await prisma.attributeOption.findMany({
          where: { definitionId: attributeId },
-         select: { id: true, _count: { select: { values: true } } },
+         select: {
+            id: true,
+            label: true,
+            value: true,
+            colorCode: true,
+            sortOrder: true,
+            _count: { select: { values: true } },
+         },
+         orderBy: [{ sortOrder: SORT_ASCENDING }, { label: SORT_ASCENDING }],
       })
       const keptIds = new Set(
          input.options
@@ -174,6 +210,21 @@ async function PUTImpl(req: Request, context: RouteContext) {
       if (droppedInUse.length > 0) {
          return NextResponse.json({ message: OPTION_IN_USE_2 }, { status: 409 })
       }
+
+      const before = current.map((option) => ({
+         id: option.id,
+         label: option.label ?? null,
+         value: option.value ?? null,
+         colorCode: option.colorCode ?? null,
+         sortOrder: option.sortOrder ?? null,
+      }))
+      const after = input.options.map((option, index) => ({
+         id: option.id ?? null,
+         label: option.label,
+         value: option.value,
+         colorCode: option.colorCode ?? null,
+         sortOrder: index,
+      }))
 
       /* One transaction: a half-applied reorder would leave the list with
          duplicate `sortOrder` values and no way to tell the intended order. */
@@ -197,6 +248,27 @@ async function PUTImpl(req: Request, context: RouteContext) {
                : tx.attributeOption.create({
                     data: { definitionId: attributeId, ...data },
                  }))
+         }
+
+         const changes = diffFields({ options: before }, { options: after })
+         /* Saving the stored list unchanged is a no-op. One row covers
+            the whole replace — creates, edits, drops and the reorder —
+            because that is the one decision the editor made. */
+         if (changes) {
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: ACTION_ATTRIBUTE_UPDATE,
+               entityType: ENTITY_ATTRIBUTE,
+               entityId: attributeId,
+               changes,
+               metadata: {
+                  optionsReplace: true,
+                  before,
+                  after,
+                  droppedOptionIds: dropped.map((option) => option.id),
+               },
+            })
          }
       })
 

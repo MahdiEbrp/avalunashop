@@ -6,7 +6,12 @@ import {
    skuConflictResponse,
    slugConflictResponse,
 } from '@/lib/admin-product-responses'
-import { diffFields, recordAudit, scanAuditableFields } from '@/lib/audit'
+import {
+   auditActorRole,
+   diffFields,
+   recordAudit,
+   scanAuditableFields,
+} from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import {
@@ -60,7 +65,6 @@ const ADMIN_PRODUCT_GET_2 = '[ADMIN_PRODUCT_GET]' as const
 const PRODUCT_READ_FAILED_2 = 'PRODUCT_READ_FAILED' as const
 const ATTRIBUTE_VALUES = 'attributeValues' as const
 const VARIANTS = 'variants' as const
-const ADMIN = 'admin' as const
 const PRODUCT_UPDATE_2 = 'PRODUCT_UPDATE' as const
 const PRODUCT = 'Product' as const
 const INVALID_PRODUCT_2 = 'INVALID_PRODUCT' as const
@@ -405,6 +409,7 @@ async function applyProductPatch(
    input: ProductPatchInput,
    existing: { status: string },
    admin: string,
+   adminRoles: readonly string[],
    stock: number
 ) {
    if (input.attributeValues !== undefined) {
@@ -451,7 +456,7 @@ async function applyProductPatch(
    if (changes || relationsTouched.length > 0) {
       await recordAudit(tx, {
          actorId: admin,
-         actorRole: ADMIN,
+         actorRole: auditActorRole(adminRoles),
          action: PRODUCT_UPDATE_2,
          entityType: PRODUCT,
          entityId: productId,
@@ -616,6 +621,7 @@ async function PATCHImpl(req: Request, context: RouteContext) {
             input,
             existing,
             admin.id,
+            admin.roles,
             stock
          )
       })
@@ -698,7 +704,7 @@ async function DELETEImpl(req: Request, context: RouteContext) {
                rather than a hard delete. */
             await recordAudit(tx, {
                actorId: admin.id,
-               actorRole: ADMIN,
+               actorRole: auditActorRole(admin.roles),
                action: PRODUCT_ARCHIVE_2,
                entityType: PRODUCT,
                entityId: productId,
@@ -747,7 +753,7 @@ async function DELETEImpl(req: Request, context: RouteContext) {
          await tx.product.delete({ where: { id: productId } })
          await recordAudit(tx, {
             actorId: admin.id,
-            actorRole: ADMIN,
+            actorRole: auditActorRole(admin.roles),
             action: PRODUCT_DELETE_2,
             entityType: PRODUCT,
             entityId: productId,

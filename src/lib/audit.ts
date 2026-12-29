@@ -71,6 +71,42 @@ export type AuditAction =
    | 'CUSTOM_ICON_UPLOAD'
    | 'CUSTOM_ICON_DELETE'
    | 'EXPORT'
+   /* Money and catalogue configuration. A gateway merchant key, a discount
+      code, a variant price, a tax rate or a shipping fee changes what
+      customers pay, so each leaves the same trail a product edit does. */
+   | 'PAYMENT_PROVIDER_CREATE'
+   | 'PAYMENT_PROVIDER_UPDATE'
+   | 'PAYMENT_PROVIDER_DELETE'
+   | 'DISCOUNT_CODE_CREATE'
+   | 'DISCOUNT_CODE_UPDATE'
+   | 'DISCOUNT_CODE_DELETE'
+   | 'PRODUCT_VARIANT_CREATE'
+   | 'PRODUCT_VARIANT_UPDATE'
+   | 'PRODUCT_VARIANT_DELETE'
+   | 'TAX_RATE_CREATE'
+   | 'TAX_RATE_UPDATE'
+   | 'TAX_RATE_DELETE'
+   | 'SHIPPING_METHOD_CREATE'
+   | 'SHIPPING_METHOD_UPDATE'
+   | 'SHIPPING_METHOD_DELETE'
+   | 'SHIPPING_CITY_MAPPING_UPDATE'
+   | 'SETTING_UPDATE'
+   | 'USER_PASSWORD_RESET'
+   | 'ATTRIBUTE_CREATE'
+   | 'ATTRIBUTE_UPDATE'
+   | 'ATTRIBUTE_DELETE'
+   | 'BRAND_CREATE'
+   | 'BRAND_UPDATE'
+   | 'BRAND_DELETE'
+   | 'CATEGORY_CREATE'
+   | 'CATEGORY_UPDATE'
+   | 'CATEGORY_DELETE'
+   | 'BANNER_CREATE'
+   | 'BANNER_UPDATE'
+   | 'BANNER_DELETE'
+   | 'BLOG_POST_CREATE'
+   | 'BLOG_POST_UPDATE'
+   | 'BLOG_POST_DELETE'
 
 /** The entity an action applies to. */
 export type AuditEntityType =
@@ -84,6 +120,17 @@ export type AuditEntityType =
    | 'MediaAsset'
    | 'CustomIcon'
    | 'Export'
+   | 'PaymentProvider'
+   | 'DiscountCode'
+   | 'ProductVariant'
+   | 'TaxRate'
+   | 'ShippingMethod'
+   | 'ShippingCityMapping'
+   | 'Attribute'
+   | 'Brand'
+   | 'Category'
+   | 'Banner'
+   | 'BlogPost'
 
 /**
  * Field names that must never reach the trail, lowercased for comparison.
@@ -95,7 +142,20 @@ export type AuditEntityType =
  * a reader can see that a field changed without seeing its value.
  */
 const SECRET_FIELD_PATTERN =
-   /pass(word)?|hash|token|secret|salt|otp|api[-_]?key|private[-_]?key|credential/i
+   /pass(word)?|hash|token|secret|salt|otp|api[-_]?key|private[-_]?key|merchant[-_]?key|credential/i
+
+/**
+ * The actorRole value for an authenticated admin: their real role ids,
+ * comma-joined, never the constant 'admin' the trail used to store for
+ * everyone. An actor with no roles (should not pass a permission gate)
+ * records 'unknown' rather than an empty string.
+ */
+const ROLE_SEPARATOR = ',' as const
+const UNKNOWN_ROLE = 'unknown' as const
+
+export function auditActorRole(roles: readonly string[]): string {
+   return roles.length > 0 ? roles.join(ROLE_SEPARATOR) : UNKNOWN_ROLE
+}
 
 const REDACTED = '[redacted]' as const
 

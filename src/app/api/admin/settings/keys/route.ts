@@ -4,7 +4,7 @@ import {
    sealValue,
    secretDefinition,
 } from '@/lib/app-secrets'
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
@@ -19,15 +19,12 @@ const LIMIT_40 = 40
 const SETTING = 'setting' as const
 const SECRET = 'secret' as const
 const LIMIT_4096 = 4096
-const X_USER_ID = 'X-USER-ID' as const
 const GENERAL = 'general' as const
 const SECRET_2 = 'Secret' as const
 const SETTING_2 = 'Setting' as const
 const INVALID_SETTING_2 = 'INVALID_SETTING' as const
 const SYSTEM_KEY_EXISTS_2 = 'SYSTEM_KEY_EXISTS' as const
 const KEY_EXISTS_2 = 'KEY_EXISTS' as const
-const SYSTEM = 'system' as const
-const ADMIN = 'admin' as const
 const SECRET_SET_2 = 'SECRET_SET' as const
 const APP_SETTING = 'AppSetting' as const
 const ADMIN_SETTINGS_POST_2 = '[ADMIN_SETTINGS_POST]' as const
@@ -85,10 +82,6 @@ const updateSchema = z.object({
 const deleteSchema = z.object({ key: keySchema })
 
 type UpdateInput = z.infer<typeof updateSchema>
-
-function actorIdOf(req: Request): string | null {
-   return req.headers.get(X_USER_ID)
-}
 
 /** What an update of an existing row writes.
  *
@@ -191,34 +184,38 @@ async function POSTImpl(req: Request) {
       }
 
       const isSecret = input.kind === SECRET
-      const row = await prisma.appSetting.create({
-         data: {
-            key: input.key,
-            label: input.label || null,
-            group: input.group || GENERAL,
-            kind: isSecret ? SECRET_2 : SETTING_2,
-            /* A secret goes only into the sealed column and a setting only
+      /* Mutation and audit row commit together: a secret written without
+         its trail entry is exactly the silent hole the trail exists to
+         prevent, so both live in one transaction. */
+      const row = await prisma.$transaction(async (tx) => {
+         const created = await tx.appSetting.create({
+            data: {
+               key: input.key,
+               label: input.label || null,
+               group: input.group || GENERAL,
+               kind: isSecret ? SECRET_2 : SETTING_2,
+               /* A secret goes only into the sealed column and a setting only
                into the readable one; the migration's CHECK enforces the same
                rule in the database. */
-            value: isSecret ? null : input.value,
-            valueEncrypted: isSecret ? sealValue(input.key, input.value) : null,
-            isActive: input.isActive ?? true,
-            updatedBy: actorIdOf(req),
-         },
-         select: { key: true, kind: true },
-      })
-
-      await prisma.$transaction((tx) =>
-         recordAudit(tx, {
-            /* v8 ignore next 1 -- the gate above already refused a request with no id */
-            actorId: actorIdOf(req) ?? SYSTEM,
-            actorRole: ADMIN,
+               value: isSecret ? null : input.value,
+               valueEncrypted: isSecret
+                  ? sealValue(input.key, input.value)
+                  : null,
+               isActive: input.isActive ?? true,
+               updatedBy: actor.id,
+            },
+            select: { key: true, kind: true },
+         })
+         await recordAudit(tx, {
+            actorId: actor.id,
+            actorRole: auditActorRole(actor.roles),
             action: SECRET_SET_2,
             entityType: APP_SETTING,
-            entityId: row.key,
-            metadata: { key: row.key, kind: input.kind, created: true },
+            entityId: created.key,
+            metadata: { key: created.key, kind: input.kind, created: true },
          })
-      )
+         return created
+      })
 
       return NextResponse.json({ created: true, key: row.key }, { status: 201 })
    } catch (error) {
@@ -243,10 +240,31 @@ async function PATCHImpl(req: Request) {
          screen never offers a line it did not read from here. */
       const definition = secretDefinition(input.key)
 
+      /* Write and audit commit together (see POST). */
+      const writeAndAudit = async (
+         write: (
+            tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]
+         ) => Promise<void>
+      ) => {
+         await prisma.$transaction(async (tx) => {
+            await write(tx)
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
+               action: SECRET_SET_2,
+               entityType: APP_SETTING,
+               entityId: input.key,
+               metadata: { key: input.key, isActive: input.isActive },
+            })
+         })
+      }
+
       if (current) {
-         await prisma.appSetting.update({
-            where: { key: input.key },
-            data: updateData(input, current.kind === SECRET_2, actorIdOf(req)),
+         await writeAndAudit(async (tx) => {
+            await tx.appSetting.update({
+               where: { key: input.key },
+               data: updateData(input, current.kind === SECRET_2, actor.id),
+            })
          })
       } else {
          /* Reaching here without a definition is the 404 case; the guard is
@@ -265,22 +283,13 @@ async function PATCHImpl(req: Request) {
             )
          }
 
-         await prisma.appSetting.create({
-            data: createData(input, definition, input.value, actorIdOf(req)),
+         const value = input.value
+         await writeAndAudit(async (tx) => {
+            await tx.appSetting.create({
+               data: createData(input, definition, value, actor.id),
+            })
          })
       }
-
-      await prisma.$transaction((tx) =>
-         recordAudit(tx, {
-            /* v8 ignore next 1 -- the gate above already refused a request with no id */
-            actorId: actorIdOf(req) ?? SYSTEM,
-            actorRole: ADMIN,
-            action: SECRET_SET_2,
-            entityType: APP_SETTING,
-            entityId: input.key,
-            metadata: { key: input.key, isActive: input.isActive },
-         })
-      )
 
       return NextResponse.json({ saved: true, key: input.key })
    } catch (error) {
@@ -307,23 +316,22 @@ async function DELETEImpl(req: Request) {
 
       /* `deleteMany` rather than `delete`: removing a key that has no row is
          what the operator asked for, not a 500. */
-      const removed = await prisma.appSetting.deleteMany({
-         where: { key: input.key, isSystem: false },
-      })
-
-      if (removed.count > 0) {
-         await prisma.$transaction((tx) =>
-            recordAudit(tx, {
-               /* v8 ignore next 1 -- the gate above already refused a request with no id */
-               actorId: actorIdOf(req) ?? SYSTEM,
-               actorRole: ADMIN,
+      const removed = await prisma.$transaction(async (tx) => {
+         const result = await tx.appSetting.deleteMany({
+            where: { key: input.key, isSystem: false },
+         })
+         if (result.count > 0) {
+            await recordAudit(tx, {
+               actorId: actor.id,
+               actorRole: auditActorRole(actor.roles),
                action: SECRET_DELETE_2,
                entityType: APP_SETTING,
                entityId: input.key,
                metadata: { key: input.key },
             })
-         )
-      }
+         }
+         return result
+      })
 
       return NextResponse.json({ removed: removed.count })
    } catch (error) {

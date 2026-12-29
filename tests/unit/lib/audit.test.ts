@@ -1,4 +1,5 @@
 import {
+   auditActorRole,
    auditTrailFor,
    diffFields,
    recordAudit,
@@ -116,7 +117,9 @@ describe('diffFields', () => {
    it('compares arrays by value, not by reference', () => {
       /* An equal-but-newly-built array is not a change; otherwise every save
          would report `images` as modified. */
-      expect(diffFields({ images: ['a', 'b'] }, { images: ['a', 'b'] })).toBeNull()
+      expect(
+         diffFields({ images: ['a', 'b'] }, { images: ['a', 'b'] })
+      ).toBeNull()
       expect(diffFields({ images: ['a'] }, { images: ['a', 'b'] })).toEqual({
          images: { from: ['a'], to: ['a', 'b'] },
       })
@@ -231,6 +234,28 @@ describe('auditTrailFor', () => {
          where: { entityType: 'Order', entityId: 'o1' },
          orderBy: { createdAt: 'desc' },
          take: 100,
+      })
+   })
+})
+
+describe('auditActorRole', () => {
+   it('records the real role ids, not a constant', () => {
+      expect(auditActorRole(['owner'])).toBe('owner')
+      expect(auditActorRole(['admin', 'seller'])).toBe('admin,seller')
+      expect(auditActorRole([])).toBe('unknown')
+   })
+})
+
+describe('redactSecrets gateway keys', () => {
+   it('redacts merchant keys at any depth', () => {
+      expect(
+         redactSecrets({
+            merchantKey: 'mk-1',
+            nested: { merchant_key: 'mk-2' },
+         })
+      ).toEqual({
+         merchantKey: '[redacted]',
+         nested: { merchant_key: '[redacted]' },
       })
    })
 })

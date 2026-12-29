@@ -55,7 +55,11 @@ async function POSTImpl(request: Request) {
       const page = await listProviderMedia(provider, parsed.data.cursor)
       let imported = 0
       for (const asset of page.assets) {
-         await saveMediaAsset({ ...asset, uploadedBy: actor.id }, actor.id)
+         await saveMediaAsset(
+            { ...asset, uploadedBy: actor.id },
+            actor.id,
+            actor.roles
+         )
          imported += 1
       }
       return NextResponse.json(

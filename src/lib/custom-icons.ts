@@ -1,7 +1,8 @@
 import { readSecret } from '@/lib/app-secrets'
-import { recordAudit } from '@/lib/audit'
+import { auditActorRole, recordAudit } from '@/lib/audit'
 import { saveMediaAsset } from '@/lib/media-assets'
 import prisma from '@/lib/prisma'
+import { actorRolesOf } from '@/lib/require-permission'
 import { sanitizeSvg } from '@/lib/svg-sanitize'
 import { put } from '@vercel/blob'
 
@@ -42,7 +43,9 @@ export async function createCustomIcon(input: {
    name: string
    svg: string
    actorId: string
+   actorRoles?: readonly string[]
 }): Promise<CustomIconSummary> {
+   const actorRoles = await actorRolesOf(input.actorId, input.actorRoles)
    const sanitized = sanitizeSvg(input.svg)
    const name = input.name.trim().slice(0, 80) || 'icon'
    const icon = await prisma.$transaction(async (tx) => {
@@ -57,7 +60,7 @@ export async function createCustomIcon(input: {
       })
       await recordAudit(tx, {
          actorId: input.actorId,
-         actorRole: 'admin',
+         actorRole: auditActorRole(actorRoles),
          action: 'CUSTOM_ICON_UPLOAD',
          entityType: 'CustomIcon',
          entityId: created.id,
@@ -70,7 +73,8 @@ export async function createCustomIcon(input: {
       icon.id,
       name,
       sanitized.svg,
-      input.actorId
+      input.actorId,
+      actorRoles
    )
    if (mediaAssetId) {
       await prisma.customIcon
@@ -91,7 +95,8 @@ async function mirrorToBlob(
    iconId: string,
    name: string,
    svg: string,
-   actorId: string
+   actorId: string,
+   actorRoles: readonly string[]
 ): Promise<string | null> {
    try {
       const token =
@@ -119,7 +124,8 @@ async function mirrorToBlob(
             createdAt: new Date(),
             uploadedBy: actorId,
          },
-         actorId
+         actorId,
+         actorRoles
       )
       await prisma.mediaAsset
          .update({ where: { id: asset.id }, data: { folder: 'content' } })
@@ -130,14 +136,19 @@ async function mirrorToBlob(
    }
 }
 
-export async function deleteCustomIcon(id: string, actorId: string) {
+export async function deleteCustomIcon(
+   id: string,
+   actorId: string,
+   actorRoles?: readonly string[]
+) {
+   const roles = await actorRolesOf(actorId, actorRoles)
    return prisma.$transaction(async (tx) => {
       const existing = await tx.customIcon.findUnique({ where: { id } })
       if (!existing) return false
       await tx.customIcon.delete({ where: { id } })
       await recordAudit(tx, {
          actorId,
-         actorRole: 'admin',
+         actorRole: auditActorRole(roles),
          action: 'CUSTOM_ICON_DELETE',
          entityType: 'CustomIcon',
          entityId: id,

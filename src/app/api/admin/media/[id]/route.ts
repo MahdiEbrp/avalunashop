@@ -1,4 +1,4 @@
-import { diffFields, recordAudit } from '@/lib/audit'
+import { auditActorRole, diffFields, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { deleteProviderMedia } from '@/lib/media-provider'
 import { findMediaUsage } from '@/lib/media-usage'
@@ -29,7 +29,6 @@ const DELETE_2 = 'delete' as const
 const FORCE = 'force' as const
 const TRUE = 'true' as const
 const MEDIA_IN_USE_2 = 'MEDIA_IN_USE' as const
-const ADMIN = 'admin' as const
 const MEDIA_DELETE_2 = 'MEDIA_DELETE' as const
 const MEDIA_ASSET = 'MediaAsset' as const
 const ADMIN_MEDIA_DETAIL_DELETE_2 = '[ADMIN_MEDIA_DETAIL_DELETE]' as const
@@ -101,7 +100,12 @@ export async function GET(request: Request, context: RouteContext) {
  * operator with an undeletable row; any other provider failure aborts and
  * keeps the record so the delete can be retried.
  */
-async function hardDelete(actorId: string, id: string, confirmInUse: boolean) {
+async function hardDelete(
+   actorId: string,
+   actorRoles: readonly string[],
+   id: string,
+   confirmInUse: boolean
+) {
    const asset = await prisma.mediaAsset.findFirst({ where: { id } })
    if (!asset) return getErrorResponse(HTTP_NOT_FOUND_STATUS, MEDIA_NOT_FOUND_2)
    const usage = await findMediaUsage(asset)
@@ -139,7 +143,7 @@ async function hardDelete(actorId: string, id: string, confirmInUse: boolean) {
       await tx.mediaAsset.delete({ where: { id } })
       await recordAudit(tx, {
          actorId,
-         actorRole: ADMIN,
+         actorRole: auditActorRole(actorRoles),
          action: 'MEDIA_HARD_DELETE',
          entityType: MEDIA_ASSET,
          entityId: id,
@@ -172,6 +176,7 @@ async function DELETEImpl(request: Request, context: RouteContext) {
       if (params.get('mode') === 'hard') {
          return await hardDelete(
             actor.id,
+            actor.roles,
             id,
             params.get('confirmInUse') === '1'
          )
@@ -193,7 +198,7 @@ async function DELETEImpl(request: Request, context: RouteContext) {
          await tx.mediaAsset.update({ where: { id }, data: { deletedAt } })
          await recordAudit(tx, {
             actorId: actor.id,
-            actorRole: ADMIN,
+            actorRole: auditActorRole(actor.roles),
             action: MEDIA_DELETE_2,
             entityType: MEDIA_ASSET,
             entityId: id,
@@ -231,7 +236,7 @@ async function PATCHImpl(request: Request, context: RouteContext) {
          if (changes) {
             await recordAudit(tx, {
                actorId: actor.id,
-               actorRole: ADMIN,
+               actorRole: auditActorRole(actor.roles),
                action: MEDIA_UPDATE_2,
                entityType: MEDIA_ASSET,
                entityId: id,
