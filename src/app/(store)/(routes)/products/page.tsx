@@ -1140,7 +1140,7 @@ export default async function Products({
                      maxLength={80}
                      defaultValue={query}
                      placeholder={t('searchPlaceholder')}
-                     className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                     className="h-11 min-w-0 flex-1 rounded-none border-0 bg-transparent text-sm shadow-none outline-none placeholder:text-muted-foreground focus-visible:ring-0"
                   />
                </div>
                {sort ? (
