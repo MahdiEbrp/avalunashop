@@ -52,9 +52,10 @@ interface PaletteItem {
 /**
  * ⌘K / Ctrl+K quick navigation.
  *
- * Client-side and local on purpose: it jumps to pages, and to an order by id
- * when the query is a bare number. It never fetches, so it opens instantly and
- * cannot block a keystroke on the network.
+ * Pages and a bare order number resolve locally and instantly; product and
+ * order records come from /api/admin/search (debounced, permission-gated
+ * server-side), because the placeholder promises them and a local list
+ * cannot know the catalogue.
  */
 export function CommandPalette({
    open,
@@ -63,6 +64,10 @@ export function CommandPalette({
    const t = useTranslations(MESSAGE_NAMESPACE.adminNav)
    const router = useRouter()
    const [query, setQuery] = React.useState('')
+   const [remoteResult, setRemoteResult] = React.useState<{
+      query: string
+      items: PaletteItem[]
+   }>({ query: '', items: [] })
    const [active, setActive] = React.useState(0)
    const inputRef = React.useRef<HTMLInputElement>(null)
 
@@ -78,6 +83,52 @@ export function CommandPalette({
          cancelAnimationFrame(frame)
       }
    }, [open])
+
+   React.useEffect(() => {
+      const trimmed = query.trim()
+      if (!open || trimmed.length < 2) return
+      let cancelled = false
+      const timeout = setTimeout(() => {
+         void fetch(`/api/admin/search?q=${encodeURIComponent(trimmed)}`, {
+            cache: 'no-store',
+         })
+            .then((response) => (response.ok ? response.json() : null))
+            .then(
+               (
+                  result: {
+                     products?: { id: string; label: string; href: string }[]
+                     orders?: { id: string; label: string; href: string }[]
+                  } | null
+               ) => {
+                  if (cancelled || !result) return
+                  setRemoteResult({
+                     query: trimmed,
+                     items: [
+                        ...(result.products ?? []).map((item) => ({
+                           id: `product-${item.id}`,
+                           label: item.label,
+                           href: item.href,
+                           hint: t('commandProducts'),
+                        })),
+                        ...(result.orders ?? []).map((item) => ({
+                           id: `order-record-${item.id}`,
+                           label: item.label,
+                           href: item.href,
+                           hint: t('commandOrders'),
+                        })),
+                     ],
+                  })
+               }
+            )
+            .catch(() => {
+               if (!cancelled) setRemoteResult({ query: trimmed, items: [] })
+            })
+      }, 200)
+      return () => {
+         cancelled = true
+         clearTimeout(timeout)
+      }
+   }, [open, query, t])
 
    const items = React.useMemo<PaletteItem[]>(() => {
       const pages: PaletteItem[] = ADMIN_NAV_ROUTES.map((route) => ({
@@ -117,8 +168,14 @@ export function CommandPalette({
          })
       }
 
-      return matches
-   }, [query, t])
+      /* Record hits first: a product name typed into the palette means the
+         product, not the products page. The bare-number order shortcut is
+         dropped when the same order came back as a real record. */
+      const remote =
+         remoteResult.query === query.trim() ? remoteResult.items : []
+      const seen = new Set(remote.map((item) => item.href))
+      return [...remote, ...matches.filter((item) => !seen.has(item.href))]
+   }, [query, remoteResult, t])
 
    const go = React.useCallback(
       (item: PaletteItem | undefined) => {

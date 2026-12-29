@@ -32,6 +32,7 @@ import {
    ORDER_STATUS_LABELS,
    type OrderStatus,
    getNextOrderStatuses,
+   isTerminalOrderStatus,
 } from '@/lib/order-status'
 import { isCodOrder } from '@/lib/payment-methods'
 import {
@@ -116,6 +117,9 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
       initialData?.isPaid || isCodOrder(initialData ?? {})
          ? getNextOrderStatuses(currentStatus)
          : []
+
+   /* Cancelled/refunded/returned orders are closed: no tracking edits. */
+   const shipmentClosed = isTerminalOrderStatus(currentStatus)
 
    const cancellable =
       initialData != null &&
@@ -228,7 +232,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
                      <FormLabel>{t('trackingLabel')}</FormLabel>
                      <FormControl>
                         <Input
-                           disabled={loading}
+                           disabled={loading || shipmentClosed}
                            placeholder={t('trackingPlaceholder')}
                            value={field.value}
                            onChange={field.onChange}
@@ -252,7 +256,11 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
                      لغو سفارش
                   </Button>
                ) : null}
-               <Button disabled={loading} className="ms-auto" type="submit">
+               <Button
+                  disabled={loading || shipmentClosed}
+                  className="ms-auto"
+                  type="submit"
+               >
                   {commonT(SAVE_CHANGES)}
                </Button>
             </div>

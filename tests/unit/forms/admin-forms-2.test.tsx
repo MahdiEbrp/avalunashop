@@ -124,6 +124,27 @@ describe('admin OrderForm', () => {
       vi.unstubAllGlobals()
    })
 
+   it('closes shipment editing on a cancelled order', () => {
+      render(
+         <AdminOrderForm
+            initialData={
+               {
+                  ...orderData,
+                  status: 'Cancelled',
+                  shippingTrackingNumber: 'TRK-1',
+               } as never
+            }
+         />
+      )
+
+      expect(
+         screen.getByPlaceholderText('کد رهگیری را وارد کنید')
+      ).toBeDisabled()
+      expect(
+         screen.getByRole('button', { name: 'ذخیره تغییرات' })
+      ).toBeDisabled()
+   })
+
    it('starts from a pending-payment order without editable payment controls', () => {
       render(<AdminOrderForm initialData={null} />)
 

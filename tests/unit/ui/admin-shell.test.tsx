@@ -539,6 +539,40 @@ describe('command palette', () => {
       expect(within(dialog).queryByText('محصولات')).not.toBeInTheDocument()
    })
 
+   it('finds products through the admin search endpoint', async () => {
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(
+            Response.json({
+               products: [
+                  {
+                     id: 'p1',
+                     label: 'جوراب آوالونا',
+                     href: '/admin/products/p1',
+                  },
+               ],
+               orders: [],
+            })
+         )
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      const user = userEvent.setup()
+      render(<CommandPalette open onOpenChange={vi.fn()} />)
+
+      await user.type(
+         within(screen.getByRole('dialog')).getByRole('textbox'),
+         'جوراب'
+      )
+
+      expect(
+         await within(screen.getByRole('dialog')).findByText('جوراب آوالونا')
+      ).toBeInTheDocument()
+      expect(fetchMock).toHaveBeenCalledWith(
+         expect.stringContaining('/api/admin/search?q='),
+         expect.anything()
+      )
+      vi.unstubAllGlobals()
+   })
+
    it('says so when nothing matches', async () => {
       const user = userEvent.setup()
       render(<CommandPalette open onOpenChange={vi.fn()} />)

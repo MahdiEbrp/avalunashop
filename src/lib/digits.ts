@@ -28,3 +28,18 @@ export function digitsOf(value: unknown): string {
 
    return ''
 }
+
+/**
+ * Parse an integer typed on a Persian keyboard: Persian/Arabic digits and
+ * thousand separators (`,` `٬` spaces) are accepted. Returns null for empty
+ * or invalid input so callers show a validation error instead of silently
+ * treating `Number('') === 0` or `Number('۵۰۰٬۰۰۰') === NaN` as a value.
+ */
+export function parseLocalizedInteger(input: string): number | null {
+   const cleaned = toLatinDigits(input)
+      .replaceAll(/[,٬\s]/g, '')
+      .trim()
+   if (!/^\d+$/.test(cleaned)) return null
+   const value = Number(cleaned)
+   return Number.isSafeInteger(value) ? value : null
+}

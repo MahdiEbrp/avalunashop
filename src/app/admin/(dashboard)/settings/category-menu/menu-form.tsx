@@ -108,7 +108,7 @@ export function CategoryMenuForm({
             event.preventDefault()
             void save()
          }}
-         className="space-y-4"
+         className="scroll-pb-24 space-y-4 pb-24"
       >
          <AdminWizard
             editMode
@@ -222,7 +222,7 @@ export function CategoryMenuForm({
          )}
          {/* Reset edits the entries, so it stays reachable on the editing
             step instead of hiding behind the review. */}
-         <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border bg-background/95 p-3 backdrop-blur">
+         <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-lg border bg-background/95 p-3 backdrop-blur">
             <Button
                type="button"
                variant="outline"

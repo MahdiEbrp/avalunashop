@@ -208,7 +208,7 @@ export function AuthPolicyForm() {
                },
             ]}
          />
-         <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border bg-background/95 p-3 backdrop-blur">
+         <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-lg border bg-background/95 p-3 backdrop-blur">
             {dirty ? (
                <span className="text-xs text-muted-foreground">
                   {runtimeT('unsavedLine103')}

@@ -4,6 +4,7 @@ import { JalaliDateRangeField } from '@/components/admin/shared/jalali-date-rang
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Input } from '@/components/admin/ui/input'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
+import { parseLocalizedInteger } from '@/lib/digits'
 import { PERSIAN_FORMAT_LOCALE } from '@/lib/runtime-contracts'
 import { TEHRAN_TIME_ZONE } from '@/lib/tehran-time'
 import { cn } from '@/lib/utils'
@@ -148,6 +149,67 @@ const initialForm = {
    maxUsesPerUser: '1',
 }
 
+type CodeFormNumbers = ReturnType<typeof parseCodeFormNumbers>
+
+/* Persian digits and thousand separators parse properly; empty or invalid
+   input is a validation error, never a silent 0. The one exception is
+   minOrderAmount: empty means «no minimum», which the schema stores as 0. */
+function parseCodeFormNumbers(form: typeof initialForm) {
+   return {
+      percent: parseLocalizedInteger(form.percent),
+      stock: parseLocalizedInteger(form.stock),
+      maxDiscountAmount: parseLocalizedInteger(form.maxDiscountAmount),
+      minOrderAmount:
+         form.minOrderAmount.trim() === ''
+            ? 0
+            : parseLocalizedInteger(form.minOrderAmount),
+      maxUsesPerUser: parseLocalizedInteger(form.maxUsesPerUser),
+   }
+}
+
+function codeFormValidity(form: typeof initialForm, parsed: CodeFormNumbers) {
+   const percentValid =
+      parsed.percent !== null && parsed.percent >= 1 && parsed.percent <= 100
+   const maxAmountValid =
+      parsed.maxDiscountAmount !== null && parsed.maxDiscountAmount >= 1
+   return {
+      percentValid,
+      maxAmountValid,
+      pricingValid:
+         form.code.trim().length >= 3 &&
+         percentValid &&
+         maxAmountValid &&
+         parsed.minOrderAmount !== null,
+   }
+}
+
+/* Field-level Persian reasons, shown after «ادامه» is refused — never a
+   silent gate. */
+function codeFormErrors(
+   form: typeof initialForm,
+   parsed: CodeFormNumbers,
+   percentValid: boolean,
+   maxAmountValid: boolean,
+   from: string,
+   to: string
+) {
+   const pricingErrors = {
+      code:
+         form.code.trim().length >= 3 ? undefined : codesT('errCodeRequired'),
+      percent: percentValid ? undefined : codesT('errPercentRange'),
+      maxDiscountAmount: maxAmountValid ? undefined : codesT('errMaxAmount'),
+      minOrderAmount:
+         parsed.minOrderAmount === null ? codesT('errMinOrder') : undefined,
+   }
+   const validityErrors = {
+      stock: parsed.stock === null ? codesT('errStock') : undefined,
+      maxUsesPerUser:
+         parsed.maxUsesPerUser === null ? codesT('errMaxUses') : undefined,
+      validity: from && to ? undefined : codesT('errValidityRequired'),
+   }
+   return { pricingErrors, validityErrors }
+}
+
 export function CodeForm() {
    const router = useRouter()
    const [saving, setSaving] = useState(false)
@@ -161,39 +223,23 @@ export function CodeForm() {
       Boolean(from || to)
    useUnsavedChangesGuard(isDirty && !saving, commonT('unsavedChanges'))
 
-   const pricingValid =
-      form.code.trim().length >= 3 &&
-      Number(form.percent) >= 1 &&
-      Number(form.percent) <= 100 &&
-      Number(form.maxDiscountAmount) >= 1 &&
-      Number(form.minOrderAmount) >= 0
+   const parsed = parseCodeFormNumbers(form)
+   const { percentValid, maxAmountValid, pricingValid } = codeFormValidity(
+      form,
+      parsed
+   )
    const validityValid =
       Boolean(from && to) &&
-      Number(form.stock) >= 0 &&
-      Number(form.maxUsesPerUser) >= 0
-
-   /* Field-level Persian reasons, shown after «ادامه» is refused — never a
-      silent gate. */
-   const pricingErrors = {
-      code:
-         form.code.trim().length >= 3 ? undefined : codesT('errCodeRequired'),
-      percent:
-         Number(form.percent) >= 1 && Number(form.percent) <= 100
-            ? undefined
-            : codesT('errPercentRange'),
-      maxDiscountAmount:
-         Number(form.maxDiscountAmount) >= 1
-            ? undefined
-            : codesT('errMaxAmount'),
-      minOrderAmount:
-         Number(form.minOrderAmount) >= 0 ? undefined : codesT('errMinOrder'),
-   }
-   const validityErrors = {
-      stock: Number(form.stock) >= 0 ? undefined : codesT('errStock'),
-      maxUsesPerUser:
-         Number(form.maxUsesPerUser) >= 0 ? undefined : codesT('errMaxUses'),
-      validity: from && to ? undefined : codesT('errValidityRequired'),
-   }
+      parsed.stock !== null &&
+      parsed.maxUsesPerUser !== null
+   const { pricingErrors, validityErrors } = codeFormErrors(
+      form,
+      parsed,
+      percentValid,
+      maxAmountValid,
+      from,
+      to
+   )
    const attempt = (id: string, valid: boolean) => {
       setAttempted((previous) => new Set(previous).add(id))
       return valid
@@ -214,11 +260,11 @@ export function CodeForm() {
                ...form,
                code: form.code.trim().toUpperCase(),
                description: form.description.trim() || null,
-               percent: Number(form.percent),
-               stock: Number(form.stock),
-               maxDiscountAmount: Number(form.maxDiscountAmount),
-               minOrderAmount: Number(form.minOrderAmount),
-               maxUsesPerUser: Number(form.maxUsesPerUser),
+               percent: parsed.percent,
+               stock: parsed.stock,
+               maxDiscountAmount: parsed.maxDiscountAmount,
+               minOrderAmount: parsed.minOrderAmount,
+               maxUsesPerUser: parsed.maxUsesPerUser,
                startDate: new Date(`${from}${TEHRAN_START}`).toISOString(),
                endDate: new Date(`${to}${TEHRAN_END}`).toISOString(),
             }),
@@ -462,25 +508,25 @@ export function CodeForm() {
                               />
                               <ReviewRow
                                  label={codesT(PERCENT_LABEL)}
-                                 value={nf.format(Number(form.percent))}
+                                 value={nf.format(parsed.percent ?? 0)}
                               />
                               <ReviewRow
                                  label={codesT(MAX_AMOUNT_LABEL)}
                                  value={nf.format(
-                                    Number(form.maxDiscountAmount)
+                                    parsed.maxDiscountAmount ?? 0
                                  )}
                               />
                               <ReviewRow
                                  label={codesT(MIN_ORDER_AMOUNT_LABEL)}
-                                 value={nf.format(Number(form.minOrderAmount))}
+                                 value={nf.format(parsed.minOrderAmount ?? 0)}
                               />
                               <ReviewRow
                                  label={codesT(STOCK_LABEL)}
-                                 value={nf.format(Number(form.stock))}
+                                 value={nf.format(parsed.stock ?? 0)}
                               />
                               <ReviewRow
                                  label={codesT(MAX_USES_PER_USER_LABEL)}
-                                 value={nf.format(Number(form.maxUsesPerUser))}
+                                 value={nf.format(parsed.maxUsesPerUser ?? 0)}
                               />
                               <ReviewRow
                                  label={codesT(VALIDITY_LABEL)}

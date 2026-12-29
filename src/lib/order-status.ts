@@ -72,3 +72,15 @@ export function canTransitionOrderStatus(
 ): boolean {
    return getNextOrderStatuses(current).includes(next)
 }
+
+/** Statuses after which fulfilment is over; shipment editing is closed. */
+export const TERMINAL_ORDER_STATUSES: readonly OrderStatus[] = [
+   CONTRACT_CANCELLED,
+   CONTRACT_REFUNDCOMPLETED,
+   CONTRACT_RETURNCOMPLETED,
+   CONTRACT_DENIED,
+]
+
+export function isTerminalOrderStatus(status: string): boolean {
+   return (TERMINAL_ORDER_STATUSES as readonly string[]).includes(status)
+}

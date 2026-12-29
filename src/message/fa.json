@@ -2010,7 +2010,19 @@
       "paymentsFreshDescription": "وقتی اولین پرداخت از درگاه تأیید شود، جزئیات آن اینجا نمایش داده می‌شود.",
       "detailTitle": "جزئیات پرداخت",
       "notFoundDesc": "این تراکنش پرداخت پیدا نشد.",
-      "detailDesc": "اطلاعات تراکنش و وضعیت تسویه پرداخت."
+      "detailDesc": "اطلاعات تراکنش و وضعیت تسویه پرداخت.",
+      "detailNumber": "شماره پرداخت",
+      "detailStatus": "وضعیت",
+      "detailAmount": "مبلغ (تومان)",
+      "detailFee": "کارمزد (تومان)",
+      "detailRefId": "کد پیگیری درگاه",
+      "detailProvider": "درگاه",
+      "detailOrder": "سفارش",
+      "detailCustomer": "مشتری",
+      "detailCreatedAt": "تاریخ ثبت",
+      "detailUpdatedAt": "آخرین به‌روزرسانی",
+      "detailSuccessful": "موفق",
+      "detailUnsuccessful": "ناموفق"
    },
    "adminUsers": {
       "pageTitle": "کاربران ({count})",
