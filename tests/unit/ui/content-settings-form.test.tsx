@@ -78,7 +78,8 @@ describe('owner content settings editing workflow', () => {
       expect(
          screen.queryByRole('button', { name: 'اطلاعیه' })
       ).not.toBeInTheDocument()
-      await user.click(contactTab)
+      /* No click needed: searching jumps straight to the matching section. */
+      expect(contactTab).toHaveAttribute('aria-current', 'page')
       expect(screen.getByLabelText('ایمیل')).toBeInTheDocument()
    })
 

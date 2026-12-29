@@ -1,4 +1,4 @@
-import { digitsOf, toLatinDigits } from '@/lib/digits'
+import { digitsOf, parseLocalizedInteger, toLatinDigits } from '@/lib/digits'
 
 describe('toLatinDigits', () => {
    it('maps Persian digits to ASCII', () => {
@@ -28,5 +28,21 @@ describe('digitsOf', () => {
       expect(digitsOf(missing)).toBe('')
       expect(digitsOf(null)).toBe('')
       expect(digitsOf({ otp: '123456' })).toBe('')
+   })
+})
+
+describe('parseLocalizedInteger', () => {
+   it('parses Persian digits with thousand separators', () => {
+      expect(parseLocalizedInteger('۵۰۰٬۰۰۰')).toBe(500_000)
+      expect(parseLocalizedInteger('500,000')).toBe(500_000)
+      expect(parseLocalizedInteger(' ۱۲۳ ')).toBe(123)
+   })
+
+   it('returns null for empty or invalid input instead of silent zero', () => {
+      expect(parseLocalizedInteger('')).toBeNull()
+      expect(parseLocalizedInteger(' '.repeat(3))).toBeNull()
+      expect(parseLocalizedInteger('abc')).toBeNull()
+      expect(parseLocalizedInteger('12.5')).toBeNull()
+      expect(parseLocalizedInteger('-5')).toBeNull()
    })
 })

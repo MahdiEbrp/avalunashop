@@ -55,6 +55,9 @@ const schema = z.object({
    source: z.enum([BLOB, CLOUDINARY]).optional(),
    provider: z.enum([BLOB, CLOUDINARY]).optional(),
    unused: z.enum([VALUE_0, VALUE_1]).optional(),
+   usage: z.enum(['used', 'unused']).optional(),
+   type: z.enum(['image', 'video', 'other']).optional(),
+   deleted: z.enum(['exclude', 'include', 'only']).optional(),
    sort: z.enum([NEWEST, OLDEST, LARGEST, SMALLEST, NAME]).optional(),
    q: z.string().trim().max(HTTP_OK_STATUS).optional(),
    folder: z
@@ -100,10 +103,29 @@ const fields = {
    height: true,
    createdAt: true,
 } as const
+function deletedFilter(filters: Filters): Prisma.MediaAssetWhereInput {
+   if (filters.deleted === 'only') return { deletedAt: { not: null } }
+   if (filters.deleted === 'include') return {}
+   return { deletedAt: null }
+}
+function mimeFilter(filters: Filters): Prisma.MediaAssetWhereInput {
+   if (filters.type === 'image') return { mime: { startsWith: 'image/' } }
+   if (filters.type === 'video') return { mime: { startsWith: 'video/' } }
+   if (filters.type === 'other') {
+      return {
+         NOT: [
+            { mime: { startsWith: 'image/' } },
+            { mime: { startsWith: 'video/' } },
+         ],
+      }
+   }
+   return {}
+}
 function where(filters: Filters): Prisma.MediaAssetWhereInput {
    const provider = filters.source ?? filters.provider
    return {
-      deletedAt: null,
+      ...deletedFilter(filters),
+      ...mimeFilter(filters),
       ...(provider
          ? { provider: provider === BLOB ? BLOB_2 : CLOUDINARY_2 }
          : {}),
@@ -114,6 +136,7 @@ function where(filters: Filters): Prisma.MediaAssetWhereInput {
                  { name: { contains: filters.q, mode: INSENSITIVE } },
                  { alt: { contains: filters.q, mode: INSENSITIVE } },
                  { url: { contains: filters.q, mode: INSENSITIVE } },
+                 { pathname: { contains: filters.q, mode: INSENSITIVE } },
               ],
            }
          : {}),
@@ -151,16 +174,21 @@ function orderBy(sort: Filters['sort']) {
 }
 interface Query {
    filters: Filters
-   unusedRows?: Promise<Row[]>
+   usageRows?: Promise<Row[]>
 }
 const parse = (params: Record<string, string>): Query => {
    const filters = schema.parse(params)
+   const wanted =
+      filters.usage ?? (filters.unused === VALUE_1 ? 'unused' : undefined)
    return {
       filters,
-      unusedRows: filters.unused === VALUE_1 ? unusedMedia(filters) : undefined,
+      usageRows: wanted ? usageMedia(filters, wanted) : undefined,
    }
 }
-async function unusedMedia(filters: Filters): Promise<Row[]> {
+async function usageMedia(
+   filters: Filters,
+   wanted: 'used' | 'unused'
+): Promise<Row[]> {
    const total = await prisma.mediaAsset.count({ where: where(filters) })
    if (total > IF_TOTAL_THROW_NEW_ERROR__10000)
       throw new Error(MEDIA_EXPORT_UNUSED_SET_TOO_LARGE_2)
@@ -171,7 +199,10 @@ async function unusedMedia(filters: Filters): Promise<Row[]> {
       take: 10_000,
    })
    const usage = await findMediaUsageForAssets(assets)
-   return assets.filter((asset) => (usage.get(asset.id)?.length ?? 0) === 0)
+   return assets.filter((asset) => {
+      const used = (usage.get(asset.id)?.length ?? 0) > 0
+      return wanted === 'used' ? used : !used
+   })
 }
 const handler = createExportRoute<Query, Row>({
    section: MEDIA,
@@ -179,16 +210,16 @@ const handler = createExportRoute<Query, Row>({
    filenameBase: MEDIA_LIBRARY,
    sheetName: runtimeT('sheetNameLine137'),
    parse,
-   count: async ({ filters, unusedRows }) => {
-      if (unusedRows) {
-         const rows = await unusedRows
+   count: async ({ filters, usageRows }) => {
+      if (usageRows) {
+         const rows = await usageRows
          return rows.length
       }
       return prisma.mediaAsset.count({ where: where(filters) })
    },
-   fetch: async ({ filters, unusedRows }, take) => {
-      if (unusedRows) {
-         const rows = await unusedRows
+   fetch: async ({ filters, usageRows }, take) => {
+      if (usageRows) {
+         const rows = await usageRows
          return rows.slice(0, take)
       }
       return prisma.mediaAsset.findMany({

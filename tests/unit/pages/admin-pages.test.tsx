@@ -1214,16 +1214,15 @@ describe('admin detail pages', () => {
       expect(screen.getAllByText(/پرداخت/).length).toBeGreaterThan(0)
    })
 
-   it('payment detail for a missing payment', async () => {
+   it('payment detail for a missing payment answers 404', async () => {
       prismaMock.payment.findUnique.mockResolvedValue(null)
+      notFound.mockClear()
 
-      render(
-         await PaymentPage({ params: Promise.resolve({ paymentId: 'gone' }) })
-      )
+      await expect(
+         PaymentPage({ params: Promise.resolve({ paymentId: 'gone' }) })
+      ).rejects.toThrow()
 
-      expect(
-         screen.getByText('این تراکنش پرداخت پیدا نشد.')
-      ).toBeInTheDocument()
+      expect(notFound).toHaveBeenCalled()
    })
 })
 

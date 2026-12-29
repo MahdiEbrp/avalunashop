@@ -247,23 +247,35 @@ describe('getDashboardKpis', () => {
 })
 
 describe('getNeedsAttention', () => {
-   it('splits fresh vs delayed processing and counts the other chips', async () => {
-      prismaMock.order.count.mockImplementation(
-         (args?: { where?: { createdAt?: { gte?: Date; lt?: Date } } }) => {
-            const where = args?.where
-            if (where?.createdAt?.gte) return Promise.resolve(2)
-            if (where?.createdAt?.lt) return Promise.resolve(5)
-            return Promise.resolve(0)
-         }
-      )
+   it('measures delay from processing entry, paid orders only', async () => {
+      const hour = 3_600_000
+      prismaMock.order.findMany.mockResolvedValue([
+         /* Created long ago, entered Processing an hour ago: fresh. */
+         {
+            createdAt: new Date(NOW.getTime() - 200 * hour),
+            events: [{ createdAt: new Date(NOW.getTime() - hour) }],
+         },
+         /* Entered Processing 100 hours ago: delayed. */
+         {
+            createdAt: new Date(NOW.getTime() - 200 * hour),
+            events: [{ createdAt: new Date(NOW.getTime() - 100 * hour) }],
+         },
+         /* Legacy row without the event falls back to createdAt. */
+         { createdAt: new Date(NOW.getTime() - hour), events: [] },
+      ])
       prismaMock.payment.count.mockResolvedValue(7)
       prismaMock.product.count.mockResolvedValue(3)
 
       const attention = await getNeedsAttention(NOW)
 
+      expect(prismaMock.order.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({
+            where: { status: 'Processing', isPaid: true },
+         })
+      )
       expect(attention).toEqual({
          pendingProcessing: 2,
-         delayedShipments: 5,
+         delayedShipments: 1,
          failedPayments: 7,
          lowStockProducts: 3,
       })

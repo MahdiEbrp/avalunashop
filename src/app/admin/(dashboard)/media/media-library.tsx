@@ -48,7 +48,6 @@ const ALL = '__all__'
 const NONE = '__none__'
 const VIDEO = 'video/' as const
 const SOURCE = 'source' as const
-const VALUE_1 = '1' as const
 const STRING_IF_QUERY_VALUE_SET_Q = 'q' as const
 const FOLDER = 'folder' as const
 const MIN_BYTES = 'minBytes' as const
@@ -982,17 +981,27 @@ export function MediaLibrary({
    const resetFilterPage = () => {
       setCursor(null)
       setSelected([])
+      /* The old filter's total must not sit under the new filter while the
+         first page loads (or forever, when the usage scan cannot know an
+         exact total and reports null). */
+      setTotal(null)
+      setNextCursor(null)
    }
 
+   /* Every active filter reaches the export, and the label counts the
+      filtered total, not just the rows loaded so far. */
    const exportParams = {
       source: source === 'all' ? undefined : source,
       q: query || undefined,
       folder: folder || undefined,
-      unused: usageFilter === 'unused' ? VALUE_1 : undefined,
+      type: typeFilter || undefined,
+      usage: usageFilter || undefined,
+      deleted: showDeleted ? 'include' : undefined,
       minBytes: large
          ? String(BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE)
          : undefined,
    }
+   const exportCount = total ?? assets.length
 
    const confirmation = confirmationFor(confirmAction, selected.length)
 
@@ -1004,12 +1013,12 @@ export function MediaLibrary({
             actions={
                <div className="flex flex-wrap gap-2">
                   <ExportMenu
-                     count={assets.length}
+                     count={exportCount}
                      params={exportParams}
                      endpoint="/api/admin/media/export"
                      filename="media-library.csv"
                      formats={[XLSX, CSV_SEMICOLON, STRING_FORMATS_XLSX_CSV_S]}
-                     label={t('exportCount', { count: String(assets.length) })}
+                     label={t('exportCount', { count: String(exportCount) })}
                   />
                   {canDelete && (
                      <Button

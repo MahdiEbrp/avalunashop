@@ -323,18 +323,25 @@ export const getNeedsAttention = async (
             MILLISECONDS_PER_SECOND
    )
 
-   const [
-      pendingProcessing,
-      delayedShipments,
-      failedPayments,
-      lowStockProducts,
-   ] = await Promise.all([
-      prisma.order.count({
-         where: { status: PROCESSING, createdAt: { gte: delayedBefore } },
-      }),
-      prisma.order.count({
-         where: { status: PROCESSING, createdAt: { lt: delayedBefore } },
-      }),
+   /* Paid orders only: COD sits in Processing unpaid by design and must not
+      read as a late shipment. The clock starts when the order entered
+      Processing (latest OrderEvent into that status), not at checkout —
+      an order paid days after creation is not instantly overdue. Legacy
+      rows without the event fall back to createdAt. */
+   const processingOrders = prisma.order.findMany({
+      where: { status: PROCESSING, isPaid: true },
+      select: {
+         createdAt: true,
+         events: {
+            where: { toStatus: PROCESSING },
+            orderBy: { createdAt: SORT_DESCENDING },
+            take: 1,
+            select: { createdAt: true },
+         },
+      },
+   })
+   const [processing, failedPayments, lowStockProducts] = await Promise.all([
+      processingOrders,
       prisma.payment.count({
          where: {
             status: { in: [FAILED, DENIED] },
@@ -350,9 +357,16 @@ export const getNeedsAttention = async (
       }),
    ])
 
+   const enteredProcessingAt = processing.map(
+      (order) => order.events[0]?.createdAt ?? order.createdAt
+   )
    return {
-      pendingProcessing,
-      delayedShipments,
+      pendingProcessing: enteredProcessingAt.filter(
+         (enteredAt) => enteredAt >= delayedBefore
+      ).length,
+      delayedShipments: enteredProcessingAt.filter(
+         (enteredAt) => enteredAt < delayedBefore
+      ).length,
       failedPayments,
       lowStockProducts,
    }

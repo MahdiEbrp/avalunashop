@@ -192,6 +192,7 @@ async function collectPage(
    const collected: MediaRow[] = []
    const usageById = new Map<string, MediaUsage[]>()
    let cursor = filters.cursor
+   let lastScannedId: string | null = null
    let scanned = 0
    let hasMore = false
 
@@ -204,6 +205,7 @@ async function collectPage(
          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       })
       scanned += rows.length
+      lastScannedId = rows.at(-1)?.id ?? lastScannedId
       const batchUsage = await findMediaUsageForAssets(rows)
       for (const [id, usage] of batchUsage) usageById.set(id, usage)
       collected.push(
@@ -219,24 +221,52 @@ async function collectPage(
       if (!cursor) break
    }
 
+   return pageResult(
+      collected,
+      usageById,
+      hasMore,
+      lastScannedId,
+      Boolean(filters.cursor)
+   )
+}
+
+function pageResult(
+   collected: MediaRow[],
+   usageById: Map<string, MediaUsage[]>,
+   hasMore: boolean,
+   lastScannedId: string | null,
+   resumed: boolean
+) {
    const page = collected.slice(0, PAGE_SIZE)
-   /* When the page filled from a scan batch, resume after the last row
-      actually shown so no matching file is skipped or repeated. */
-   const nextCursor = hasMore ? (page.at(-1)?.id ?? cursor ?? null) : null
-   /* Exact matching total only when the scan reached the end; a full page
-      found early cannot know how many more match beyond it. */
-   const matchingTotal = hasMore ? null : collected.length
+   /* Two resume points, and mixing them up repeats rows: when the page
+         filled with matches to spare, resume after the last row shown so the
+         spare matches are re-collected; when the scan budget ran out before
+         the page filled, resume after the last row *scanned* — resuming after
+         the last shown match would re-scan (and re-show) everything between
+         it and the scan frontier. */
+   let nextCursor: string | null = null
+   if (hasMore) {
+      nextCursor =
+         collected.length > PAGE_SIZE
+            ? (page.at(-1)?.id ?? lastScannedId)
+            : lastScannedId
+   }
+   /* Exact matching total only for a from-the-start scan that reached the
+         end; a resumed page cannot know what earlier pages collected, and a
+         full page found early cannot know how many more match beyond it. */
+   const matchingTotal = hasMore || resumed ? null : collected.length
    return { page, usageById, nextCursor, matchingTotal }
 }
 
 async function listAssets(filters: MediaFilters) {
    const where = whereFor(filters)
    const wanted = usageFilter(filters)
-   const [dbTotal, sources, { page, usageById, nextCursor, matchingTotal }] = await Promise.all([
-      prisma.mediaAsset.count({ where }),
-      configuredMediaProviders(),
-      collectPage(filters, where, wanted),
-   ])
+   const [dbTotal, sources, { page, usageById, nextCursor, matchingTotal }] =
+      await Promise.all([
+         prisma.mediaAsset.count({ where }),
+         configuredMediaProviders(),
+         collectPage(filters, where, wanted),
+      ])
 
    return {
       source: filters.source ?? 'all',

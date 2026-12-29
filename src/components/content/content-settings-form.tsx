@@ -224,14 +224,17 @@ export function ContentSettingsForm({
    const dirtyForTab =
       JSON.stringify(mergeTabDocument(saved, document, tab)) !==
       JSON.stringify(saved)
-   const normalizedSearch = search.trim().toLocaleLowerCase('fa')
-   const visibleTabs = CONTENT_TABS.filter((candidate) => {
-      if (!normalizedSearch) return true
-      const searchable = [t(tabNames[candidate]), ...tabSearchTerms[candidate]]
-         .join(' ')
-         .toLocaleLowerCase('fa')
-      return searchable.includes(normalizedSearch)
-   })
+   const tabsMatching = (raw: string): ContentTab[] => {
+      const normalized = raw.trim().toLocaleLowerCase('fa')
+      if (!normalized) return [...CONTENT_TABS]
+      return CONTENT_TABS.filter((candidate) =>
+         [t(tabNames[candidate]), ...tabSearchTerms[candidate]]
+            .join(' ')
+            .toLocaleLowerCase('fa')
+            .includes(normalized)
+      )
+   }
+   const visibleTabs = tabsMatching(search)
    useEffect(() => {
       const onBack = () => {
          setTab(
@@ -253,6 +256,13 @@ export function ContentSettingsForm({
       url.searchParams.set(STRING_NEW_URLSEARCH_PARAMS_GLOB, next)
       globalThis.history.pushState(null, '', url)
       setTab(next)
+   }
+   /* Searching jumps to the matching section instead of only filtering the
+      chips while the form below stays on the previous tab. */
+   const onSearchChange = (value: string) => {
+      setSearch(value)
+      const matches = tabsMatching(value)
+      if (matches.length > 0 && !matches.includes(tab)) selectTab(matches[0])
    }
    const [busy, setBusy] = useState(false)
    const [notice, setNotice] = useState('')
@@ -375,7 +385,7 @@ export function ContentSettingsForm({
    }
    const c = document.content
    return (
-      <div className="space-y-6">
+      <div className="scroll-pb-24 space-y-6 pb-24">
          <div className="relative block max-w-xl">
             <label htmlFor="content-section-search" className="sr-only">
                {t('contentSearchLabel')}
@@ -389,7 +399,7 @@ export function ContentSettingsForm({
                type="search"
                value={search}
                onChange={(event) => {
-                  setSearch(event.target.value)
+                  onSearchChange(event.target.value)
                }}
                placeholder={t('contentSearchPlaceholder')}
                className="pe-9"
@@ -408,7 +418,11 @@ export function ContentSettingsForm({
                   onClick={() => {
                      selectTab(next)
                   }}
-                  className="shrink-0"
+                  className={
+                     search.trim()
+                        ? 'shrink-0 ring-2 ring-primary/40'
+                        : 'shrink-0'
+                  }
                >
                   {t(tabNames[next])}
                   {JSON.stringify(mergeTabDocument(saved, document, next)) ===
@@ -986,7 +1000,7 @@ export function ContentSettingsForm({
                }}
             />
          )}
-         <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-background/95 p-3 shadow backdrop-blur">
+         <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-background/95 p-3 shadow backdrop-blur">
             <Button
                type="button"
                disabled={busy || !dirtyForTab}

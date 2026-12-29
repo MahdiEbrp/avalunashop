@@ -6,7 +6,11 @@ import {
    ORDER_EVENT_NOTES,
    recordOrderEvent,
 } from '@/lib/order-events'
-import { ORDER_STATUSES, canTransitionOrderStatus } from '@/lib/order-status'
+import {
+   ORDER_STATUSES,
+   canTransitionOrderStatus,
+   isTerminalOrderStatus,
+} from '@/lib/order-status'
 import { isCodOrder } from '@/lib/payment-methods'
 import { restoreCancelledOrderStock } from '@/lib/payments/order-lifecycle'
 import prisma from '@/lib/prisma'
@@ -118,6 +122,16 @@ function validateOrderFulfilmentPatch(
       if (!existing.isPaid && !isCodOrder(existing)) {
          return getErrorResponse(HTTP_CONFLICT_STATUS, ORDER_NOT_PAID)
       }
+   }
+
+   /* Terminal orders are closed records: their tracking number is history,
+      not an editable field. */
+   if (
+      isTerminalOrderStatus(existing.status) &&
+      data.shippingTrackingNumber !== undefined &&
+      data.shippingTrackingNumber !== existing.shippingTrackingNumber
+   ) {
+      return getErrorResponse(HTTP_CONFLICT_STATUS, 'ORDER_CLOSED')
    }
 
    const targetStatus = data.status ?? existing.status
