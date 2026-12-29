@@ -36,6 +36,7 @@ export interface SeoEntityRow {
 }
 
 export interface SeoAlertGroup {
+   kind: SeoEntityKind
    checkId: string
    label: string
    severity: SeoSeverity
@@ -172,6 +173,7 @@ function collectAlerts(rows: SeoEntityRow[]): {
          alertCounts[severity] += 1
          const key = `${row.kind}:${issue.id}`
          const group = alertMap.get(key) ?? {
+            kind: row.kind,
             checkId: issue.id,
             label: issue.label,
             severity,
