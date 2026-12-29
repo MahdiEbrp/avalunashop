@@ -29,6 +29,7 @@ export const MESSAGE_NAMESPACE = {
    adminOrders: 'adminOrders',
    adminPayments: 'adminPayments',
    adminProducts: 'adminProducts',
+   adminSeo: 'adminSeo',
    adminSettings: 'adminSettings',
    adminShipping: 'adminShipping',
    adminShortcuts: 'adminShortcuts',
