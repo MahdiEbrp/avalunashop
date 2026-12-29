@@ -1168,6 +1168,26 @@ model Banner {
   updatedAt DateTime @updatedAt
 }
 
+/// Instagram-style story ring on the home page: a portrait image with a
+/// caption and an optional link, shown while active and inside its display
+/// window (see `src/lib/stories.ts`). No relations — the image is a media URL
+/// like `Banner.image`, and deleting a story touches nothing else.
+model Story {
+  id String @id @default(cuid())
+
+  caption   String
+  image     String
+  linkUrl   String?
+  linkLabel String?
+  sortOrder Int       @default(0)
+  isActive  Boolean   @default(true)
+  startsAt  DateTime?
+  endsAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 /// Metadata for an image whose bytes live in Blob or Cloudinary. `url` remains
 /// the stable reference used by existing catalog/content rows; usage is resolved
 /// from those URL fields rather than through a foreign key. `uploadedBy` is a

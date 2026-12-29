@@ -31,6 +31,9 @@ export const SECTIONS = [
    'attributes',
    'attribute-groups',
    'banners',
+   /* Home stories: their own section beside banners, so catalogue staff can
+      be given a read-only view without banner write access. */
+   'stories',
    'blogs',
    'contact-inquiries',
    'users',
@@ -111,6 +114,7 @@ export const ROLE_MATRIX: Readonly<
       media: 'write',
       inventory: 'write',
       seo: 'read',
+      stories: 'read',
    },
 
    /* انباردار — stock counts and a read-only view of products/orders to

@@ -52,6 +52,7 @@ const SECTION_LABELS: Record<Section, string> = {
    attributes: 'section_attributes',
    'attribute-groups': 'section_attributeGroups',
    banners: 'section_banners',
+   stories: 'section_stories',
    blogs: 'section_blogs',
    'contact-inquiries': 'section_contactInquiries',
    users: 'section_users',

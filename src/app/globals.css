@@ -213,6 +213,8 @@
    --aspect-wide: 16 / 10;
    --aspect-ultrawide: 21 / 9;
    --aspect-superwide: 24 / 9;
+   /* Portrait phone frame for home stories. */
+   --aspect-story: 9 / 16;
 
    /* Elevation. One soft shadow for a resting card and a slightly larger one
       on hover; the 1px border does the separation work, not the shadow. */

@@ -38,6 +38,7 @@ export interface PrismaMock {
    payment: TableMock
    address: TableMock
    banner: TableMock
+   story: TableMock
    brand: TableMock
    category: TableMock
    blog: TableMock
@@ -96,6 +97,7 @@ const TABLES = [
    'payment',
    'address',
    'banner',
+   'story',
    'brand',
    'category',
    'blog',

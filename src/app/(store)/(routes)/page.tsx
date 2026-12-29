@@ -8,6 +8,8 @@ import { PromoBannerGrid } from '@/components/home/promo-banner-grid'
 import { SeoTextBlock } from '@/components/home/seo-text-block'
 import { ShortcutIcons } from '@/components/home/shortcut-icons'
 import { TrustBenefits } from '@/components/home/trust-benefits'
+import { HomeStoriesSkeleton } from '@/components/store/home-stories'
+import { HomeStoriesSection } from '@/components/store/home-stories-section'
 import { buildAmazingOffers } from '@/lib/amazing-offers'
 import { bannerHref } from '@/lib/banner-link'
 import { bannerLiveWhere } from '@/lib/banners'
@@ -39,7 +41,7 @@ import type {
 import { ArrowLeftIcon } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { type ReactNode, Suspense } from 'react'
 
 const PUBLISHED_2 = 'PUBLISHED' as const
 const SORT_DESCENDING = 'desc' as const
@@ -449,6 +451,12 @@ export default async function Index() {
          className="flex flex-col gap-9 pb-10 md:gap-12 md:pb-14 lg:gap-14"
          dir="rtl"
       >
+         {/* Story ring first, Instagram-style, above the hero. Its own
+             Suspense boundary: the skeleton shows while live stories
+             load, and the section renders nothing when none are live. */}
+         <Suspense fallback={<HomeStoriesSkeleton />}>
+            <HomeStoriesSection />
+         </Suspense>
          {orderedHomeSections}
       </div>
    )

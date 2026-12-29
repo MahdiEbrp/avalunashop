@@ -28,10 +28,10 @@ describe('ddl from schema', () => {
 
       /* A regression here would silently drop a table from the local database
          rather than fail loudly, so the counts are pinned to the schema. */
-      /* 51 models and 12 enums including ContactInquiry and its status plus
-         CarrierCityMapping and support tickets. Pinned so a parser regression
-         drops a table loudly instead of silently. */
-      expect(models.size).toBe(51)
+      /* 52 models and 12 enums including ContactInquiry and its status plus
+         CarrierCityMapping, support tickets and home stories. Pinned so a
+         parser regression drops a table loudly instead of silently. */
+      expect(models.size).toBe(52)
       expect(enums.size).toBe(12)
    })
 
