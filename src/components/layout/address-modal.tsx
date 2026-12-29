@@ -49,7 +49,7 @@ export function AddressModal({
          description={t('description')}
          className={className}
       >
-         <div className="relative mb-3 flex h-11 items-center rounded-xl border border-border bg-secondary/60 focus-within:border-digikala">
+         <div className="relative mb-3 flex h-11 items-center rounded-xl bg-secondary/60 transition-colors focus-within:bg-accent">
             <SearchIcon
                className="ms-3 h-4 w-4 shrink-0 text-muted-foreground"
                aria-hidden="true"
@@ -62,7 +62,7 @@ export function AddressModal({
                }}
                placeholder={t('searchPlaceholder')}
                aria-label={t('searchPlaceholder')}
-               className="h-full w-full bg-transparent px-2 text-sm outline-none placeholder:text-muted-foreground"
+               className="h-full w-full rounded-none border-0 bg-transparent px-2 text-sm shadow-none outline-none placeholder:text-muted-foreground focus-visible:ring-0"
             />
          </div>
          <div

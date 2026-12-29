@@ -53,6 +53,19 @@ it('portals mobile search out of sticky header, traps focus and restores the tri
    expect(trigger).toHaveFocus()
 })
 
+it('renders one borderless search field without a stacked red border and ring', () => {
+   render(<SearchBar />)
+   const input = screen.getByRole('combobox')
+   const wrapper = input.parentElement
+   expect(wrapper).toHaveClass('bg-secondary', 'focus-within:bg-accent')
+   expect(wrapper?.className).not.toMatch(/\bborder\b|ring|digikala/)
+   expect(input).toHaveClass(
+      'border-0',
+      'shadow-none',
+      'focus-visible:ring-0'
+   )
+})
+
 it('clears from the keyboard and returns focus to the desktop input', async () => {
    const user = userEvent.setup()
    render(<SearchBar />)
