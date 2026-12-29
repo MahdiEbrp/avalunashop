@@ -131,10 +131,16 @@ function ChipInput({
    const [draft, setDraft] = useState('')
 
    function commit(raw: string) {
-      const item = raw.trim().slice(0, MAX_CHIP_LENGTH)
       setDraft('')
-      if (!item || values.includes(item) || values.length >= maxItems) return
-      onChange([...values, item])
+      /* A pasted list («الف، ب، ج») commits as separate chips, not one
+         keyword containing Persian commas. */
+      const items = raw
+         .split(/[,،؛;\n\r]+/)
+         .map((part) => part.trim().slice(0, MAX_CHIP_LENGTH))
+         .filter((item) => item && !values.includes(item))
+      const next = [...values, ...items].slice(0, maxItems)
+      if (next.length === values.length) return
+      onChange(next)
    }
 
    function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {

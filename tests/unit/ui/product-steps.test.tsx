@@ -69,6 +69,19 @@ describe('splitKeywords', () => {
       expect(splitKeywords()).toEqual([])
       expect(splitKeywords('کفش,  ورزش ,, کفش ,')).toEqual(['کفش', 'ورزش'])
    })
+
+   it('counts Persian-comma lists as separate keywords', () => {
+      expect(
+         splitKeywords('جوراب، جوراب زنانه، جوراب فانتزی، جوراب ساق‌دار، جوراب نخی')
+      ).toHaveLength(5)
+      expect(splitKeywords('الف؛ ب; ج\nد،، ه')).toEqual([
+         'الف',
+         'ب',
+         'ج',
+         'د',
+         'ه',
+      ])
+   })
 })
 
 describe('buildPayload', () => {
