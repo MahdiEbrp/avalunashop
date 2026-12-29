@@ -12,12 +12,12 @@ import type {
    TicketStatus,
 } from '@/generated/prisma/client'
 import { parseInt32Id, parsePageParam } from '@/lib/admin/list-query'
+import { textSearchOr } from '@/lib/admin/search'
 
 const CLOSED_2 = 'CLOSED' as const
 const OPEN_2 = 'OPEN' as const
 const PENDING_2 = 'PENDING' as const
 const PERCENT_SCALE = 100
-const INSENSITIVE = 'insensitive' as const
 const PAGE = 'page' as const
 const PAGE_2 = '{page}' as const
 const PER_IF_VALUE_KEY_P = 'per' as const
@@ -150,7 +150,7 @@ export function buildTicketWhere(
          "my order never arrived", and the words are in a message, not in the
          subject. */
       where.OR = [
-         { subject: { contains: query.q, mode: INSENSITIVE } },
+         ...textSearchOr(['subject'], query.q),
          /* Plain integers only: `Number('1e3')` is 1000, so searching the
             text «1e3» used to surface ticket #1000. Persian digits count. */
          ...(parseInt32Id(query.q) === undefined
@@ -158,7 +158,7 @@ export function buildTicketWhere(
             : [{ number: parseInt32Id(query.q) }]),
          {
             messages: {
-               some: { body: { contains: query.q, mode: INSENSITIVE } },
+               some: { OR: textSearchOr(['body'], query.q) },
             },
          },
       ]

@@ -6,6 +6,7 @@ import {
    hasActivePaymentFilters,
    parsePaymentsQuery,
 } from '@/lib/admin/payments'
+import { textSearchOr } from '@/lib/admin/search'
 
 describe('parsePaymentsQuery', () => {
    it('defaults to the newest sort, page 1 and no filters', () => {
@@ -158,7 +159,7 @@ describe('buildPaymentWhere', () => {
          number: 42,
          status: 'Paid',
          payable: { gte: 10, lte: 100 },
-         user: { name: { contains: 'علی', mode: 'insensitive' } },
+         user: { OR: textSearchOr(['name', 'phone'], 'علی') },
       })
       const createdAt = where.createdAt as { gte?: Date; lte?: Date }
 

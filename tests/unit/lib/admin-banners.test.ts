@@ -3,6 +3,7 @@ import {
    buildBannerWhere,
    parseBannerQuery,
 } from '@/lib/admin/banners'
+import { textSearchOr } from '@/lib/admin/search'
 
 describe('banner query', () => {
    it('normalizes filters and builds a Prisma query', () => {
@@ -21,7 +22,7 @@ describe('banner query', () => {
       const now = new Date('2026-12-28T12:00:00.000Z')
       /* «فعال» means live on the storefront: on AND inside the window. */
       expect(buildBannerWhere(query, now)).toEqual({
-         label: { contains: 'sale', mode: 'insensitive' },
+         OR: textSearchOr(['label'], 'sale'),
          isActive: true,
          AND: [
             { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },

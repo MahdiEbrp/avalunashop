@@ -1,3 +1,4 @@
+import { textSearchOr } from '@/lib/admin/search'
 import {
    ACTIVE_TICKET_STATUSES,
    CUSTOMER_TICKET_ORDER,
@@ -165,11 +166,11 @@ describe('buildTicketWhere', () => {
       })
 
       expect(where.OR).toEqual([
-         { subject: { contains: '42', mode: 'insensitive' } },
+         ...textSearchOr(['subject'], '42'),
          { number: 42 },
          {
             messages: {
-               some: { body: { contains: '42', mode: 'insensitive' } },
+               some: { OR: textSearchOr(['body'], '42') },
             },
          },
       ])
@@ -185,10 +186,10 @@ describe('buildTicketWhere', () => {
       })
 
       expect(where.OR).toEqual([
-         { subject: { contains: 'ارسال', mode: 'insensitive' } },
+         ...textSearchOr(['subject'], 'ارسال'),
          {
             messages: {
-               some: { body: { contains: 'ارسال', mode: 'insensitive' } },
+               some: { OR: textSearchOr(['body'], 'ارسال') },
             },
          },
       ])

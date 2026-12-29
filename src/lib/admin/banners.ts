@@ -1,11 +1,11 @@
 import type { Prisma } from '@/generated/prisma/client'
 import { parsePageParam } from '@/lib/admin/list-query'
+import { textSearchOr } from '@/lib/admin/search'
 import { bannerLiveWhere } from '@/lib/banners'
 
 const PERCENT_SCALE = 100
 const ACTIVE = 'active' as const
 const INACTIVE = 'inactive' as const
-const INSENSITIVE = 'insensitive' as const
 
 export const BANNERS_PAGE_SIZE = 12
 export interface BannerSearchParams {
@@ -33,7 +33,7 @@ export function buildBannerWhere(
    now: Date = new Date()
 ): Prisma.BannerWhereInput {
    const where: Prisma.BannerWhereInput = {}
-   if (query.q) where.label = { contains: query.q, mode: INSENSITIVE }
+   if (query.q) where.OR = textSearchOr(['label'], query.q)
    /* «فعال» in the panel must mean what the storefront shows: switched on
       AND inside the display window. A scheduled or ended banner counted as
       active here while no customer could see it. «غیرفعال» is the exact

@@ -4,6 +4,7 @@ import {
    parseInt32Id,
    parsePageParam,
 } from '@/lib/admin/list-query'
+import { textSearchOr } from '@/lib/admin/search'
 import { parseTehranIsoDay } from '@/lib/tehran-time'
 
 const PERCENT_SCALE = 100
@@ -12,7 +13,6 @@ const LOWEST_PAYABLE = 'lowest_payable' as const
 const NEWEST = 'newest' as const
 const SORT_DESCENDING = 'desc' as const
 const SORT_ASCENDING = 'asc' as const
-const INSENSITIVE = 'insensitive' as const
 
 /**
  * Shared query contract for the admin payments list — used by the RSC page
@@ -165,7 +165,7 @@ export function buildPaymentWhere(
 ): Prisma.PaymentWhereInput {
    const where: Prisma.PaymentWhereInput = {}
    if (query.q) {
-      where.user = { name: { contains: query.q, mode: INSENSITIVE } }
+      where.user = { OR: textSearchOr(['name', 'phone'], query.q) }
    }
    if (query.number !== undefined) where.number = query.number
    if (query.status) where.status = query.status

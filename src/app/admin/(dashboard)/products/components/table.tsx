@@ -699,9 +699,6 @@ export function ProductsTable({
                                        {item.title.trim() ||
                                           runtimeT('messageLine565')}
                                     </span>
-                                    <span className="text-muted-foreground block truncate font-mono text-xs">
-                                       {item.id}
-                                    </span>
                                  </div>
                               </div>
                            </td>

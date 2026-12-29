@@ -1,5 +1,6 @@
 import type { Prisma } from '@/generated/prisma/client'
 import { createExportRoute } from '@/lib/admin/export'
+import { textSearchOr } from '@/lib/admin/search'
 import { findMediaUsageForAssets } from '@/lib/media-usage'
 import prisma from '@/lib/prisma'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
@@ -28,7 +29,6 @@ const OTHER = 'other' as const
 const MIN_BYTES_Z_COERCE_NUMBER_100000000 = 100_000_000
 const BLOB_2 = 'Blob' as const
 const CLOUDINARY_2 = 'Cloudinary' as const
-const INSENSITIVE = 'insensitive' as const
 const SORT_ASCENDING = 'asc' as const
 const SORT_DESCENDING = 'desc' as const
 const IF_TOTAL_THROW_NEW_ERROR__10000 = 10_000
@@ -131,14 +131,7 @@ function where(filters: Filters): Prisma.MediaAssetWhereInput {
          : {}),
       ...(filters.folder ? { folder: filters.folder } : {}),
       ...(filters.q
-         ? {
-              OR: [
-                 { name: { contains: filters.q, mode: INSENSITIVE } },
-                 { alt: { contains: filters.q, mode: INSENSITIVE } },
-                 { url: { contains: filters.q, mode: INSENSITIVE } },
-                 { pathname: { contains: filters.q, mode: INSENSITIVE } },
-              ],
-           }
+         ? { OR: textSearchOr(['name', 'alt', 'url', 'pathname'], filters.q) }
          : {}),
       ...(filters.from || filters.to
          ? {

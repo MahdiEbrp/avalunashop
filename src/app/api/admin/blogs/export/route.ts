@@ -1,4 +1,8 @@
-import { buildBlogWhere, parseBlogsQuery } from '@/lib/admin/blogs'
+import {
+   buildBlogWhere,
+   parseBlogStatus,
+   parseBlogsQuery,
+} from '@/lib/admin/blogs'
 import { createExportRoute } from '@/lib/admin/export'
 import prisma from '@/lib/prisma'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
@@ -29,17 +33,21 @@ interface Row {
    publishedAt: Date | null
    author: { name: string | null }
 }
-const parse = (params: Record<string, string>) => parseBlogsQuery(params)
-export const GET = createExportRoute<string, Row>({
+const parse = (params: Record<string, string>) => ({
+   q: parseBlogsQuery(params),
+   status: parseBlogStatus(params),
+})
+export const GET = createExportRoute<ReturnType<typeof parse>, Row>({
    section: BLOGS,
    rateKey: BLOGS_EXPORT,
    filenameBase: BLOGS,
    sheetName: runtimeT('sheetNameLine19'),
    parse,
-   count: (query) => prisma.blog.count({ where: buildBlogWhere(query) }),
+   count: (query) =>
+      prisma.blog.count({ where: buildBlogWhere(query.q, query.status) }),
    fetch: (query, take) =>
       prisma.blog.findMany({
-         where: buildBlogWhere(query),
+         where: buildBlogWhere(query.q, query.status),
          select: {
             slug: true,
             title: true,

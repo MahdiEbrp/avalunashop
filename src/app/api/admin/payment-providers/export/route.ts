@@ -1,4 +1,5 @@
 import { createExportRoute } from '@/lib/admin/export'
+import { textSearchOr } from '@/lib/admin/search'
 import prisma from '@/lib/prisma'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
 import hardcodeMessages from '@/message/fa.json'
@@ -7,7 +8,6 @@ import { createTranslator as createRuntimeTranslator } from 'next-intl'
 const PERCENT_SCALE = 100
 const ACTIVE = 'active' as const
 const INACTIVE = 'inactive' as const
-const INSENSITIVE = 'insensitive' as const
 const PAYMENT_PROVIDERS = 'payment-providers' as const
 const PAYMENT_PROVIDERS_EXPORT = 'payment-providers-export' as const
 const SORT_DESCENDING = 'desc' as const
@@ -40,10 +40,7 @@ const parse = (params: Record<string, string>) => ({
 const where = (query: ReturnType<typeof parse>) => ({
    ...(query.q
       ? {
-           OR: [
-              { title: { contains: query.q, mode: INSENSITIVE } },
-              { code: { contains: query.q, mode: INSENSITIVE } },
-           ],
+           OR: textSearchOr(['title', 'code'], query.q),
         }
       : {}),
    ...(query.status ? { isActive: query.status === ACTIVE } : {}),

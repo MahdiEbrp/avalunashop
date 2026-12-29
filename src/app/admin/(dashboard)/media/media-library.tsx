@@ -17,6 +17,7 @@ import {
 import { ButtonBase } from '@/components/ui/button-base'
 import { ControlInput } from '@/components/ui/control-input'
 import { replaceCloudinaryImage } from '@/lib/cloudinary-replace'
+import { toFaDigits } from '@/lib/dashboard-range'
 import { isSafeMediaUrl } from '@/lib/media-url'
 import {
    FETCH_CACHE_NO_STORE,
@@ -191,15 +192,19 @@ function usageKindLabel(kind: string) {
    return USAGE_KIND_LABELS[kind] ?? kind
 }
 
+/* One formatter, Persian digits like the rest of the panel — sizes used
+   to render Latin digits next to Persian labels. */
 function formatBytes(bytes: number) {
    if (bytes < BYTES_PER_KIBIBYTE)
-      return runtimeT('formatLine111', { value0: bytes })
+      return runtimeT('formatLine111', { value0: toFaDigits(bytes) })
    if (bytes < BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE)
       return runtimeT('formatLine112', {
-         value0: (bytes / BYTES_PER_KIBIBYTE).toFixed(0),
+         value0: toFaDigits(Math.round(bytes / BYTES_PER_KIBIBYTE)),
       })
    return runtimeT('formatLine113', {
-      value0: (bytes / (BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE)).toFixed(1),
+      value0: toFaDigits(
+         (bytes / (BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE)).toFixed(1)
+      ),
    })
 }
 

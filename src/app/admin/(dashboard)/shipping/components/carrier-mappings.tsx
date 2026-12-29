@@ -11,7 +11,7 @@ import { ControlInput } from '@/components/ui/control-input'
 import { ControlTextarea } from '@/components/ui/control-textarea'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 const MAPPING_JSON_EXAMPLE_KEY = 'mappingJsonExample'
 const MAPPING_APPLIED_KEY = 'mappingApplied'
@@ -33,6 +33,8 @@ export function CarrierMappings() {
    const [validated, setValidated] = useState(false)
    const [message, setMessage] = useState('')
    const [busy, setBusy] = useState(false)
+   const [fileName, setFileName] = useState<string | null>(null)
+   const fileInputRef = useRef<HTMLInputElement>(null)
    async function send(apply: boolean) {
       setBusy(true)
       try {
@@ -94,7 +96,10 @@ export function CarrierMappings() {
                <SelectContent>
                   {[POST_2, TIPAX, CHAPAR].map((entry) => (
                      <SelectItem key={entry} value={entry}>
-                        {entry}
+                        {/* Persian name for the eye; the Latin code stays
+                            visible because the JSON's carrierCode must
+                            match it exactly. */}
+                        {t(`carrier_${entry}`)} ({entry})
                      </SelectItem>
                   ))}
                </SelectContent>
@@ -144,26 +149,47 @@ export function CarrierMappings() {
          >
             {t('exportJson')}
          </Button>
-         <label className="grid gap-2">
-            {t('importJson')}
+         <div className="grid gap-2">
+            <span>{t('importJson')}</span>
+            {/* Native file box speaks the browser's language («No file
+                chosen»); hide it behind a Persian button, same pattern as
+                the product video field. */}
             <ControlInput
+               ref={fileInputRef}
                type="file"
                accept=".json,application/json"
+               className="hidden"
+               aria-label={t('importJson')}
                disabled={busy}
                onChange={(event) => {
                   void (async () => {
                      const file = event.target.files?.[0]
+                     event.target.value = ''
                      if (!file) return
                      if (file.size > IF_FILE_SIZE_1000000) {
                         setMessage(t('importTooLarge'))
                         return
                      }
+                     setFileName(file.name)
                      setText(await file.text())
                      setValidated(false)
                   })()
                }}
             />
-         </label>
+            <div className="flex items-center gap-3">
+               <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => fileInputRef.current?.click()}
+               >
+                  {t('chooseFile')}
+               </Button>
+               <span className="text-sm text-muted-foreground">
+                  {fileName ?? t('noFileChosen')}
+               </span>
+            </div>
+         </div>
          <label className="grid gap-2">
             {t('mappingContent')}
             <ControlTextarea

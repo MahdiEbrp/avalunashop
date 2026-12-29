@@ -1,5 +1,6 @@
 import type { Prisma } from '@/generated/prisma/client'
 import { parsePageParam } from '@/lib/admin/list-query'
+import { textSearchOr } from '@/lib/admin/search'
 
 const PERCENT_SCALE = 100
 const NEWEST = 'newest' as const
@@ -7,7 +8,6 @@ const UPCOMING = 'upcoming' as const
 const EXPIRED = 'expired' as const
 const EXHAUSTED = 'exhausted' as const
 const ACTIVE = 'active' as const
-const INSENSITIVE = 'insensitive' as const
 const PERCENT_DESC = 'percent_desc' as const
 const SORT_DESCENDING = 'desc' as const
 const PERCENT_ASC = 'percent_asc' as const
@@ -136,10 +136,7 @@ export function buildCodeWhere(
 ): Prisma.DiscountCodeWhereInput {
    const where: Prisma.DiscountCodeWhereInput = {}
    if (query.q) {
-      where.OR = [
-         { code: { contains: query.q, mode: INSENSITIVE } },
-         { description: { contains: query.q, mode: INSENSITIVE } },
-      ]
+      where.OR = textSearchOr(['code', 'description'], query.q)
    }
    if (query.status) {
       Object.assign(where, statusWhere(query.status, now))

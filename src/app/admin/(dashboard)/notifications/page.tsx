@@ -6,6 +6,7 @@ import { rolesOf } from '@/lib/admin-scope'
 import { toFaDigits } from '@/lib/dashboard-range'
 import { readCapturedEmail, resolveEmailProvider } from '@/lib/mail'
 import { hasPermission } from '@/lib/permissions'
+import prisma from '@/lib/prisma'
 import { requireAdminPagePermission } from '@/lib/require-admin-page'
 import { readCapturedSms, resolveSmsProvider } from '@/lib/sms'
 import { PERSIAN_SEGMENTER_LOCALE } from '@/lib/storefront-constants'
@@ -99,6 +100,30 @@ function plainText(body: string) {
    return text.split(/\s+/).filter(Boolean).join(' ')
 }
 
+/**
+ * The list shows the newest 50 per channel; the export carries all of them.
+ * The count on the export button must be the export's number, not the
+ * capped list's, and the cap itself is stated on screen.
+ */
+function channelTotals(
+   shown: string | null,
+   counts: {
+      smsTotal: number
+      emailTotal: number
+      smsShown: number
+      emailShown: number
+   }
+) {
+   const { smsTotal, emailTotal, smsShown, emailShown } = counts
+   let exportTotal = smsTotal + emailTotal
+   if (shown === STRING_CONST_SHOWN_CHANNEL) exportTotal = smsTotal
+   if (shown === EMAIL) exportTotal = emailTotal
+   const capped =
+      (shown !== EMAIL && smsTotal > smsShown) ||
+      (shown !== STRING_CONST_SHOWN_CHANNEL && emailTotal > emailShown)
+   return { exportTotal, capped }
+}
+
 interface AdminNotificationsPageProps {
    readonly searchParams: Promise<{ channel?: string }>
 }
@@ -117,12 +142,23 @@ export default async function AdminNotificationsPage({
          ? channel
          : null
 
-   const [smsProvider, emailProvider, sms, email] = await Promise.all([
-      resolveSmsProvider(),
-      resolveEmailProvider(),
-      readCapturedSms(READ_CAPTURED_SMS_50),
-      readCapturedEmail(READ_CAPTURED_SMS_50),
-   ])
+   const [smsProvider, emailProvider, sms, email, smsTotal, emailTotal] =
+      await Promise.all([
+         resolveSmsProvider(),
+         resolveEmailProvider(),
+         readCapturedSms(READ_CAPTURED_SMS_50),
+         readCapturedEmail(READ_CAPTURED_SMS_50),
+         prisma.capturedMessage.count({
+            where: { channel: STRING_CONST_SHOWN_CHANNEL },
+         }),
+         prisma.capturedMessage.count({ where: { channel: EMAIL } }),
+      ])
+   const { exportTotal, capped } = channelTotals(shown, {
+      smsTotal,
+      emailTotal,
+      smsShown: sms.length,
+      emailShown: email.length,
+   })
 
    const messagesAll = [
       /* `subject` is normalised to null on the SMS side: the union below is read
@@ -148,11 +184,11 @@ export default async function AdminNotificationsPage({
             actions={
                canExport ? (
                   <ExportMenu
-                     count={messagesAll.length}
+                     count={exportTotal}
                      endpoint="/api/admin/notifications/export"
                      filename="notifications.csv"
                      label={t('exportCsvCount', {
-                        count: String(messagesAll.length),
+                        count: String(exportTotal),
                      })}
                      formats={[XLSX, CSV_SEMICOLON, STRING_FORMATS_XLSX_CSV_S]}
                      params={{ channel: shown ?? undefined }}
@@ -182,6 +218,14 @@ export default async function AdminNotificationsPage({
             ) : (
                <p className="text-muted-foreground mt-3">{t('liveNote')}</p>
             )}
+            {capped ? (
+               <p className="text-muted-foreground mt-2">
+                  {t('cappedNote', {
+                     shown: String(messagesAll.length),
+                     total: String(exportTotal),
+                  })}
+               </p>
+            ) : null}
          </div>
 
          {/* Two channels, one list until it outgrew a screen: a shop that has

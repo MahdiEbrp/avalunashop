@@ -1,10 +1,10 @@
 import type { Prisma } from '@/generated/prisma/client'
 import { parsePageParam } from '@/lib/admin/list-query'
+import { textSearchOr } from '@/lib/admin/search'
 
 const PERCENT_SCALE = 100
 const ALL_STATUS_STATUSES_HAS_STA = 'all' as const
 const ORDER = 'order' as const
-const INSENSITIVE = 'insensitive' as const
 const ACTIVE = 'active' as const
 const ARCHIVED = 'archived' as const
 const REQUIRED = 'required' as const
@@ -138,10 +138,7 @@ export function buildAttributeWhere(
    if (query.q) {
       /* `mode: 'insensitive'` matters for the Latin key next to Persian
          names; Persian itself has no case. */
-      where.OR = [
-         { name: { contains: query.q, mode: INSENSITIVE } },
-         { key: { contains: query.q, mode: INSENSITIVE } },
-      ]
+      where.OR = textSearchOr(['name', 'key'], query.q)
    }
 
    if (query.type) where.type = query.type as never

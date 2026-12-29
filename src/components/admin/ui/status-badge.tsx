@@ -5,6 +5,7 @@ const NEUTRAL_TONE = 'neutral' as const
 const CONTRACT_BANNED = 'banned' as const
 const CONTRACT_UNVERIFIED = 'unverified' as const
 const CONTRACT_ACTIVE = 'active' as const
+const CONTRACT_INACTIVE = 'inactive' as const
 
 /**
  * The five states a thing can be in, rendered the same way everywhere.
@@ -107,14 +108,18 @@ export function paymentStatusTone(status: string): Status {
  * `isActive` is folded in for the same reason: an account soft-disabled by an
  * administrator is not active even though it is not banned.
  */
-export type UserStatus = 'banned' | 'unverified' | 'active'
+export type UserStatus = 'banned' | 'inactive' | 'unverified' | 'active'
 
 export function userStatusTone(user: {
    isBanned: boolean
+   isActive: boolean
    isEmailVerified: boolean
    isPhoneVerified: boolean
 }): UserStatus {
    if (user.isBanned) return CONTRACT_BANNED
+   /* A soft-disabled account used to render green «فعال»: the flag was
+      documented here but never actually read. */
+   if (!user.isActive) return CONTRACT_INACTIVE
    if (!user.isEmailVerified && !user.isPhoneVerified)
       return CONTRACT_UNVERIFIED
    return CONTRACT_ACTIVE
@@ -122,12 +127,14 @@ export function userStatusTone(user: {
 
 const USER_STATUS_TONE: Record<UserStatus, Status> = {
    active: 'success',
+   inactive: 'neutral',
    unverified: 'warning',
    banned: 'danger',
 }
 
 export function userStatusBadgeTone(user: {
    isBanned: boolean
+   isActive: boolean
    isEmailVerified: boolean
    isPhoneVerified: boolean
 }): Status {

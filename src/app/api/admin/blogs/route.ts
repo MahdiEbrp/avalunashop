@@ -1,6 +1,7 @@
 import { ensureBlogAuthorForActor } from '@/lib/admin/blog-author'
 import { blogInputSchema, toBlogWriteData } from '@/lib/admin/blog-schema'
 import { isUniqueConflict, revalidateBlogPaths } from '@/lib/admin/blog-utils'
+import { buildBlogWhere } from '@/lib/admin/blogs'
 import { auditActorRole, recordAudit } from '@/lib/audit'
 import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import prisma from '@/lib/prisma'
@@ -13,7 +14,6 @@ const READ_ACCESS = 'read' as const
 const CURRENT_PAGE_ARIA = 'page' as const
 const Q_HEADER = 'q' as const
 const MAX_BLOG_SEARCH_LENGTH = 120
-const CASE_INSENSITIVE = 'insensitive' as const
 const SORT_DESCENDING = 'desc' as const
 const SORT_ASCENDING = 'asc' as const
 const WRITE_ACCESS = 'write' as const
@@ -38,14 +38,7 @@ export async function GET(req: Request) {
    const query =
       url.searchParams.get(Q_HEADER)?.trim().slice(0, MAX_BLOG_SEARCH_LENGTH) ??
       ''
-   const where = query
-      ? {
-           OR: [
-              { title: { contains: query, mode: CASE_INSENSITIVE } },
-              { slug: { contains: query, mode: CASE_INSENSITIVE } },
-           ],
-        }
-      : {}
+   const where = buildBlogWhere(query)
    const [total, posts, authors] = await Promise.all([
       prisma.blog.count({ where }),
       prisma.blog.findMany({

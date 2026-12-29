@@ -1,9 +1,9 @@
 import { LOW_STOCK_THRESHOLD } from '@/app/admin/(dashboard)/products/components/constants'
 import type { Prisma } from '@/generated/prisma/client'
 import { parsePageParam } from '@/lib/admin/list-query'
+import { textSearchOr } from '@/lib/admin/search'
 import { collectSubtreeIds } from '@/lib/category-tree'
 
-const INSENSITIVE = 'insensitive' as const
 const AVAILABLE = 'available' as const
 const UNAVAILABLE = 'unavailable' as const
 const DISCOUNT_ENABLED_QUERY_VALUE = '1' as const
@@ -71,8 +71,9 @@ export function buildProductWhere(
    const q = params.q?.trim()
    if (q) {
       where.OR = [
-         { title: { contains: q, mode: INSENSITIVE } },
+         ...textSearchOr(['title'], q),
          { id: { equals: q } },
+         { variants: { some: { OR: textSearchOr(['sku'], q) } } },
       ]
    }
 

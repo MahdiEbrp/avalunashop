@@ -1,10 +1,10 @@
 import type { Prisma } from '@/generated/prisma/client'
 import { parsePageParam } from '@/lib/admin/list-query'
+import { textSearchOr } from '@/lib/admin/search'
 
 const PERCENT_SCALE = 100
 const WITH = 'with' as const
 const WITHOUT = 'without' as const
-const INSENSITIVE = 'insensitive' as const
 const PRODUCTS = 'products' as const
 const SORT_DESCENDING = 'desc' as const
 const SORT_ASCENDING = 'asc' as const
@@ -82,7 +82,7 @@ export const hasActiveBrandFilters = (query: BrandsQuery): boolean =>
 export function buildBrandWhere(query: BrandsQuery): Prisma.BrandWhereInput {
    const where: Prisma.BrandWhereInput = {}
    if (query.q) {
-      where.title = { contains: query.q, mode: INSENSITIVE }
+      where.OR = textSearchOr(['title'], query.q)
    }
    if (query.hasProducts === true) {
       where.products = { some: {} }

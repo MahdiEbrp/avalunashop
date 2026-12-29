@@ -54,6 +54,7 @@ export const dynamic = 'force-dynamic'
 
 const STATUS_BADGE = {
    active: 'success',
+   inactive: 'neutral',
    unverified: 'warning',
    banned: 'danger',
 } as const
