@@ -104,6 +104,9 @@ export type AuditAction =
    | 'BANNER_CREATE'
    | 'BANNER_UPDATE'
    | 'BANNER_DELETE'
+   | 'STORY_CREATE'
+   | 'STORY_UPDATE'
+   | 'STORY_DELETE'
    | 'BLOG_POST_CREATE'
    | 'BLOG_POST_UPDATE'
    | 'BLOG_POST_DELETE'
@@ -130,6 +133,7 @@ export type AuditEntityType =
    | 'Brand'
    | 'Category'
    | 'Banner'
+   | 'Story'
    | 'BlogPost'
 
 /**

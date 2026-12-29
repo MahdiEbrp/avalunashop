@@ -7,6 +7,7 @@ export type MediaUsageKind =
    | 'category'
    | 'brand'
    | 'banner'
+   | 'story'
    | 'blog'
    | 'author'
    | 'owner'
@@ -142,6 +143,10 @@ async function loadUsageRows(urls: string[]) {
          },
          select: { id: true, label: true, image: true, mobileImage: true },
       }),
+      prisma.story.findMany({
+         where: { image: { in: urls } },
+         select: { id: true, caption: true, image: true },
+      }),
       prisma.blog.findMany({
          where: {
             OR: [
@@ -202,6 +207,7 @@ function appendUsageRows(index: UsageIndex, rows: UsageRows) {
       categories,
       brands,
       banners,
+      stories,
       blogs,
       authors,
       owners,
@@ -253,6 +259,14 @@ function appendUsageRows(index: UsageIndex, rows: UsageRows) {
       }
       appendExact(index, row.image, usage)
       appendExact(index, row.mobileImage, usage)
+   }
+   for (const row of stories) {
+      appendExact(index, row.image, {
+         kind: 'story',
+         id: row.id,
+         label: row.caption,
+         href: `/admin/stories/${encodeURIComponent(row.id)}`,
+      })
    }
    for (const row of blogs) {
       const usage: MediaUsage = {

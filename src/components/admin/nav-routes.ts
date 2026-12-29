@@ -8,6 +8,7 @@
  */
 import {
    BookOpen,
+   CirclePlay,
    CreditCard,
    FolderTree,
    Image,
@@ -124,6 +125,12 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
             icon: Image,
          },
          {
+            href: '/admin/stories',
+            section: 'stories',
+            key: 'stories',
+            icon: CirclePlay,
+         },
+         {
             href: '/admin/blogs',
             section: 'blogs',
             key: 'blogs',
@@ -197,6 +204,7 @@ export type AdminNavRouteKey =
    | 'tax'
    | 'gateways'
    | 'banners'
+   | 'stories'
    | 'blogs'
    | 'media'
    | 'seo'

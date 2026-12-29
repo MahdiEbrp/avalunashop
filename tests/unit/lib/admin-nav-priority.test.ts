@@ -21,6 +21,7 @@ test('the menu is grouped by intent, with the dashboard standing alone first', (
       'attributes',
       'codes',
       'banners',
+      'stories',
       'blogs',
       'media',
       'seo',
