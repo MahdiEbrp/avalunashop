@@ -228,15 +228,25 @@ describe('sorting is not filtering', () => {
 })
 
 describe('buildProductWhere — text and facet filters', () => {
-   it('searches the title case-insensitively and the id exactly', () => {
-      /* Both in one OR: an admin pastes a cuid as often as they type a name,
-         and a `contains` on the id would match unrelated rows. */
-      expect(buildProductWhere({ q: '  کفش  ' })).toEqual({
-         OR: [
+   it('searches title and variant sku case-insensitively and id exactly', () => {
+      /* All in one OR: an admin pastes a cuid as often as they type a name,
+         and a `contains` on the id would match unrelated rows. The term
+         also expands to its Persian/Arabic spelling variants. */
+      expect(buildProductWhere({ q: '  کفش  ' }).OR).toEqual(
+         expect.arrayContaining([
             { title: { contains: 'کفش', mode: 'insensitive' } },
             { id: { equals: 'کفش' } },
-         ],
-      })
+            {
+               variants: {
+                  some: {
+                     OR: expect.arrayContaining([
+                        { sku: { contains: 'کفش', mode: 'insensitive' } },
+                     ]),
+                  },
+               },
+            },
+         ])
+      )
    })
 
    it('ignores a search that is only whitespace', () => {

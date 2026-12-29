@@ -39,6 +39,12 @@ const user = () => userEvent.setup({ pointerEventsCheck: 0 })
 
 describe('admin product form image list', () => {
    it('appends an upload and removes it again', async () => {
+      /* Stub before rendering: the uploader probes its storage sources on
+         mount, and a probe that fails settles as «no storage configured»,
+         unmounting the widget and leaving only its stale callback behind. */
+      stubSignedImageUpload(
+         'https://res.cloudinary.com/demo/image/upload/v1/first.png'
+      )
       render(
          <ProductForm
             categories={[{ id: 'c1', title: 'Shoes' }]}
@@ -83,9 +89,6 @@ describe('admin product form image list', () => {
 
       await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[1])
 
-      const register = stubSignedImageUpload(
-         'https://res.cloudinary.com/demo/image/upload/v1/first.png'
-      )
       act(() => {
          finishSignedImageUpload('avalunashop/first')
       })
@@ -101,10 +104,11 @@ describe('admin product form image list', () => {
          ).toHaveLength(1)
       })
 
-      register.mockResolvedValueOnce(
-         Response.json({
-            url: 'https://res.cloudinary.com/demo/image/upload/v1/second.png',
-         })
+      /* Re-stub rather than mockResolvedValueOnce: the next fetch may be a
+         sources probe, which would swallow the one-shot register response
+         and hand the first URL back again. */
+      stubSignedImageUpload(
+         'https://res.cloudinary.com/demo/image/upload/v1/second.png'
       )
       act(() => {
          finishSignedImageUpload('avalunashop/second')

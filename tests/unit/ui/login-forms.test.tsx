@@ -186,6 +186,8 @@ describe('storefront login form: phone step', () => {
 
       render(<StoreAuthForm />)
       await user().type(screen.getByPlaceholderText('+989123456789'), '123')
+      /* The warning waits for blur, so it does not shout mid-typing. */
+      await user().tab()
 
       expect(
          screen.getByText('شماره موبایل واردشده معتبر نیست.')

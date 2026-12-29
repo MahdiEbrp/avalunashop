@@ -159,6 +159,31 @@ async function staffScopeRefusal(
    return forbidden()
 }
 
+/**
+ * The seller-scope guard for a PATCH, applied only when the request
+ * actually moves a sensitive field — contact details, or the ban flag.
+ * Running it unconditionally refused ordinary edits (renaming the owner
+ * while the form resubmits their stored address) and shadowed the
+ * specific `RANK_TOO_HIGH` / `PRIMARY_OWNER_IMMUTABLE` contact refusals
+ * with a plain `FORBIDDEN`. It still earns its place after them: banning
+ * or unbanning a non-primary owner passes the lock-out rules when other
+ * owners remain, and scope is what stops an admin doing it. A
+ * customer-credential change carries its own rank gate in
+ * `prepareCustomerCredential`, so it is not repeated here.
+ */
+async function sensitiveScopeRefusal(input: {
+   actor: { id: string; roles: string[] }
+   userId: string
+   contactChanged: boolean
+   nextBanned: boolean | undefined
+   currentBanned: boolean
+}): Promise<Response | null> {
+   const banChanged =
+      input.nextBanned !== undefined && input.nextBanned !== input.currentBanned
+   if (!input.contactChanged && !banChanged) return null
+   return staffScopeRefusal(input.actor, input.userId)
+}
+
 export async function GET(req: Request, { params }: RouteContext) {
    const actor = await requirePermission(req, USERS, READ)
    if (!actor) return forbidden()
@@ -201,9 +226,6 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
 
       if (!existing)
          return getErrorResponse(HTTP_NOT_FOUND_STATUS, USER_NOT_FOUND)
-
-      const scopeRefusal = await staffScopeRefusal(actor, userId)
-      if (scopeRefusal) return scopeRefusal
 
       /* Banning an owner is the same lock-out as demoting them, so it passes
          through the same rules. */
@@ -249,6 +271,15 @@ async function PATCHImpl(req: Request, { params }: RouteContext) {
          const refusal = await checkContactChange(actor, userId)
          if (refusal) return refusal
       }
+
+      const scopeRefusal = await sensitiveScopeRefusal({
+         actor,
+         userId,
+         contactChanged,
+         nextBanned: data.isBanned,
+         currentBanned: before.isBanned,
+      })
+      if (scopeRefusal) return scopeRefusal
 
       const credential = await prepareCustomerCredential({
          actor,

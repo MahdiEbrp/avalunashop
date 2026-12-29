@@ -143,7 +143,7 @@ it('requires a successful dry run before applying imported mappings', async () =
    )
    expect(apply).toBeDisabled()
    await user().click(screen.getByRole('combobox', { name: 'شرکت حمل' }))
-   await user().click(await screen.findByRole('option', { name: 'Tipax' }))
+   await user().click(await screen.findByRole('option', { name: /Tipax/ }))
    expect(screen.getByLabelText('محتوای نگاشت')).toHaveValue('')
 })
 it.each(['malformed', 'carrier', 'http', 'network'])(

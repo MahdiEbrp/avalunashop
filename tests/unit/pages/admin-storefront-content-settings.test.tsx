@@ -20,18 +20,19 @@ vi.mock('next/navigation', () => ({
       throw new Error('NOT_FOUND')
    },
 }))
-it('renders the owner-only settings form with live category options', async () => {
+it('renders the owner-only settings form with the stored document', async () => {
    gate.actor = { id: 'owner', roles: ['owner'] }
    prismaMock.appSetting.findUnique.mockResolvedValue(null)
-   prismaMock.category.findMany.mockResolvedValue([
-      { id: 'cat-1', title: 'زیورآلات' },
-   ])
    const page = await StoreContentSettingsPage({})
    // The async server component returns the known two-child fragment shape.
-   expect(
+   // The form no longer takes live category options; it is seeded with the
+   // stored content document and the editable-page defaults.
+   const formProps =
       // eslint-disable-next-line unicorn/better-dom-traversing -- Inspect server element props without rendering its async layout.
-      page.props.children.props.children[1].props.categories
-   ).toEqual([{ id: 'cat-1', title: 'زیورآلات' }])
+      page.props.children.props.children[1].props
+   expect(formProps.initialDocument).toBeDefined()
+   expect(formProps.pageDefaults).toBeDefined()
+   expect(formProps.initialTab).toBeDefined()
 })
 it('selects the requested content tab without changing the document', async () => {
    gate.actor = { id: 'owner', roles: ['owner'] }

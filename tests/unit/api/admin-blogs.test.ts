@@ -130,12 +130,16 @@ describe('admin blog collection API', () => {
          expect.objectContaining({
             skip: 25,
             take: 25,
-            where: {
-               OR: [
-                  { title: { contains: 'shoe', mode: 'insensitive' } },
-                  { slug: { contains: 'shoe', mode: 'insensitive' } },
-               ],
-            },
+            where: expect.objectContaining({
+               AND: expect.arrayContaining([
+                  expect.objectContaining({
+                     OR: expect.arrayContaining([
+                        { title: { contains: 'shoe', mode: 'insensitive' } },
+                        { slug: { contains: 'shoe', mode: 'insensitive' } },
+                     ]),
+                  }),
+               ]),
+            }),
          })
       )
    })

@@ -31,6 +31,7 @@ const tx = {
    user: { create: vi.fn(), update: vi.fn() },
    address: { create: vi.fn() },
    auditLog: { create: vi.fn() },
+   storeSetting: { findUnique: vi.fn(), upsert: vi.fn() },
 }
 
 const BEFORE = {
@@ -274,7 +275,20 @@ describe('admin settings username login toggle', () => {
          usernameLoginEnabled: false,
          authBlockedMessage: 'بسته',
       })
-      prismaMock.$transaction.mockResolvedValue([0, 0])
+      /* GET batches its counts as an array transaction; PUT runs a
+         callback transaction that reads the previous row for the audit
+         diff, then upserts through tx. */
+      prismaMock.$transaction.mockImplementation((arg: unknown) =>
+         typeof arg === 'function'
+            ? (arg as (client: typeof tx) => Promise<unknown>)(tx)
+            : Promise.resolve([0, 0])
+      )
+      tx.storeSetting.findUnique.mockResolvedValue({
+         usernameLoginEnabled: false,
+      })
+      tx.storeSetting.upsert.mockResolvedValue({
+         usernameLoginEnabled: true,
+      })
       prismaMock.taxRate.count.mockResolvedValue(0)
       prismaMock.paymentProvider.count.mockResolvedValue(0)
       /* The settings gate reads the actor's roles through findUnique. */
@@ -290,7 +304,7 @@ describe('admin settings username login toggle', () => {
          json({ usernameLoginEnabled: true }, ADMIN)
       )
       expect(saved.status).toBe(200)
-      expect(prismaMock.storeSetting.upsert).toHaveBeenCalledWith(
+      expect(tx.storeSetting.upsert).toHaveBeenCalledWith(
          expect.objectContaining({
             update: { usernameLoginEnabled: true },
          })

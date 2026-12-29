@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { routerMock } from '../support/navigation'
+import { chooseRadixOption } from '../support/radix-select'
 
 let currentSearchParams = new URLSearchParams()
 
@@ -54,7 +55,9 @@ describe('BrandFilters', () => {
       await openFilters()
 
       await user().click(screen.getByRole('combobox', { name: 'محصولات' }))
-      await user().click(await screen.findByRole('option', { name: 'بدون محصول' }))
+      await user().click(
+         await screen.findByRole('option', { name: 'بدون محصول' })
+      )
 
       expect(routerMock.push).toHaveBeenCalledWith(
          '/admin/brands?products=without'
@@ -66,7 +69,9 @@ describe('BrandFilters', () => {
       render(<BrandFilters />)
 
       await user().click(screen.getByRole('combobox', { name: 'مرتب‌سازی' }))
-      await user().click(await screen.findByRole('option', { name: 'نام (الفبا)' }))
+      await user().click(
+         await screen.findByRole('option', { name: 'نام (الفبا)' })
+      )
 
       expect(routerMock.push).toHaveBeenCalledWith('/admin/brands')
    })
@@ -103,16 +108,17 @@ describe('BrandFilters', () => {
       render(<BrandFilters />)
       await openFilters()
 
-      expect(screen.getByRole('combobox', { name: 'محصولات' })).toHaveTextContent(
-         'همه'
-      )
-      expect(screen.getByRole('combobox', { name: 'مرتب‌سازی' })).toHaveTextContent(
-         'نام (الفبا)'
-      )
+      expect(
+         screen.getByRole('combobox', { name: 'محصولات' })
+      ).toHaveTextContent('همه')
+      expect(
+         screen.getByRole('combobox', { name: 'مرتب‌سازی' })
+      ).toHaveTextContent('نام (الفبا)')
 
-      await user().click(screen.getByRole('combobox', { name: 'مرتب‌سازی' }))
-      await user().click(
-         await screen.findByRole('option', { name: 'بیشترین محصول' })
+      await chooseRadixOption(
+         user(),
+         screen.getByRole('combobox', { name: 'مرتب‌سازی' }),
+         'بیش‌ترین محصول'
       )
 
       expect(routerMock.push).toHaveBeenCalledWith(
@@ -121,7 +127,9 @@ describe('BrandFilters', () => {
    })
 
    it('clears every field', async () => {
-      currentSearchParams = new URLSearchParams('q=نایک&products=with&sort=products')
+      currentSearchParams = new URLSearchParams(
+         'q=نایک&products=with&sort=products'
+      )
       render(<BrandFilters />)
 
       await user().click(screen.getByRole('button', { name: /پاک‌سازی/ }))
@@ -141,7 +149,9 @@ describe('BrandFilters', () => {
       ).not.toBeInTheDocument()
       unmount()
 
-      currentSearchParams = new URLSearchParams('q=نایک&products=with&sort=products')
+      currentSearchParams = new URLSearchParams(
+         'q=نایک&products=with&sort=products'
+      )
       render(<BrandFilters />)
 
       expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'true')

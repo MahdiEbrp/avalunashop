@@ -1076,8 +1076,12 @@ describe('admin detail pages', () => {
          await OrderPage({ params: Promise.resolve({ orderId: 'o1' }) })
       )
 
-      /* No filled brand-red track or check circles implying progress. */
-      expect(container.querySelector('.bg-digikala')).toBeNull()
+      /* No filled brand-red track or check circles implying progress.
+         Scoped to the stepper list: the invoice button elsewhere on the
+         page is legitimately brand-red. */
+      const stepper = container.querySelector('ol')
+      expect(stepper).not.toBeNull()
+      expect(stepper?.querySelector('.bg-digikala')).toBeNull()
       expect(
          screen.getByText('تهران، خیابان ولیعصر، پلاک ۱')
       ).toBeInTheDocument()

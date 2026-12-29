@@ -45,7 +45,9 @@ describe('banner server list', () => {
       expect(prismaMock.banner.findMany).toHaveBeenCalledWith(
          expect.objectContaining({
             where: expect.objectContaining({
-               label: { contains: 'sale', mode: 'insensitive' },
+               OR: expect.arrayContaining([
+                  { label: { contains: 'sale', mode: 'insensitive' } },
+               ]),
                isActive: true,
                /* «فعال» also carries the display-window predicate. */
                AND: expect.any(Array),

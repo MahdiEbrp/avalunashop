@@ -50,9 +50,25 @@ describe('wishlist API', () => {
                         discount: true,
                         stock: true,
                         isAvailable: true,
+                        /* Size/colour chips on the card, same shape as the
+                           catalogue card include. */
+                        optionValues: {
+                           select: {
+                              optionValue: {
+                                 select: {
+                                    value: true,
+                                    colorCode: true,
+                                    sortOrder: true,
+                                    option: {
+                                       select: { title: true, sortOrder: true },
+                                    },
+                                 },
+                              },
+                           },
+                        },
                      },
                   },
-                  brand: { select: { id: true, title: true } },
+                  brand: { select: { id: true, title: true, logo: true } },
                }),
             },
          },

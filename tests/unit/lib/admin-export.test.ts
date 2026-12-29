@@ -95,8 +95,10 @@ describe('shared admin export handler', () => {
          request('?q=hello&format=csv-semicolon&page=2')
       )
       expect(response.status).toBe(200)
-      expect(config.count).toHaveBeenCalledWith({ q: 'hello' })
-      expect(config.fetch).toHaveBeenCalledWith({ q: 'hello' }, 2)
+      /* The actor rides along so a section can scope rows to its owner. */
+      const actor = { id: 'owner-1', roles: ['owner'] }
+      expect(config.count).toHaveBeenCalledWith({ q: 'hello' }, actor)
+      expect(config.fetch).toHaveBeenCalledWith({ q: 'hello' }, 2, actor)
       expect(response.headers.get('X-Export-Truncated')).toBe('1')
       expect(response.headers.get('X-Total-Count')).toBe('3')
       expect(response.headers.get('X-Exported-Count')).toBe('2')

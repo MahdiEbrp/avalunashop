@@ -451,7 +451,7 @@ describe('PATCH /api/admin/orders/[orderId]/refund', () => {
       expect(failure.status).toBe(500)
    })
 
-   it('returns variant stock (not product stock) when completing a variant refund', async () => {
+   it('returns variant stock and its product mirror when completing a variant refund', async () => {
       prismaMock.order.findUnique.mockResolvedValue({
          id: 'o3',
          number: 44,
@@ -472,6 +472,7 @@ describe('PATCH /api/admin/orders/[orderId]/refund', () => {
          },
       })
       prismaMock.order.updateMany.mockResolvedValue({ count: 1 })
+      prismaMock.productVariant.updateMany.mockResolvedValue({ count: 1 })
       prismaMock.refund.update.mockResolvedValue({ id: 'r3' })
 
       const response = await adminRefundPATCH(
@@ -481,9 +482,15 @@ describe('PATCH /api/admin/orders/[orderId]/refund', () => {
 
       expect(response.status).toBe(200)
       /* The variant line restores VARIANT stock via updateMany (a since-deleted
-         variant cannot fail the refund)… */
+         variant cannot fail the refund) and, because a row was restored,
+         hands the same count back to the derived `Product.stock` mirror —
+         also via updateMany, never the throwing product-level update. */
       expect(prismaMock.productVariant.updateMany).toHaveBeenCalledWith({
          where: { id: 'v1' },
+         data: { stock: { increment: 2 } },
+      })
+      expect(prismaMock.product.updateMany).toHaveBeenCalledWith({
+         where: { id: 'p1' },
          data: { stock: { increment: 2 } },
       })
       /* …while the plain line keeps the product-level restore. */

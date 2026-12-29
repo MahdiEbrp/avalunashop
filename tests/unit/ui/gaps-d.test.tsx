@@ -560,6 +560,8 @@ describe('admin order page with a session', () => {
          },
       ])
       prismaMock.user.findMany.mockResolvedValue([{ id: 'u1', name: 'Ada' }])
+      /* Enough rows that page 2 survives the clamp to the last page. */
+      prismaMock.order.count.mockResolvedValue(30)
 
       const { default: OrdersPage } =
          await import('@/app/admin/(dashboard)/orders/page')
@@ -577,7 +579,13 @@ describe('admin order page with a session', () => {
          } as never)
       )
 
-      expect(prismaMock.order.findMany.mock.calls[0][0].skip).toBe(12)
+      /* The first findMany is the fully-refunded stats read; the list
+         query is the one carrying pagination. */
+      const listCall = prismaMock.order.findMany.mock.calls.find(
+         (call) => call[0].skip !== undefined
+      )
+      expect(listCall?.[0].skip).toBe(12)
+      expect(listCall?.[0].take).toBe(12)
    })
 })
 

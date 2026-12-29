@@ -1006,7 +1006,19 @@ describe('POST /api/orders', () => {
             shippingMethodName: 'پس‌کرایه',
          }),
       })
-      expect(prismaMock.notification.createMany).not.toHaveBeenCalled()
+      /* The order-created event writes the customer's in-app notification
+         in the same transaction, deduped so a retried checkout cannot
+         notify twice. The cart is left alone until payment settles. */
+      expect(prismaMock.notification.createMany).toHaveBeenCalledWith({
+         data: [
+            expect.objectContaining({
+               userId: 'user-1',
+               orderId: 'o1',
+               href: '/profile/orders/o1',
+            }),
+         ],
+         skipDuplicates: true,
+      })
       expect(prismaMock.cartItem.deleteMany).not.toHaveBeenCalled()
    })
 

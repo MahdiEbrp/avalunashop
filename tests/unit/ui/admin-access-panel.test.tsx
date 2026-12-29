@@ -40,11 +40,19 @@ describe('access panel', () => {
    it('shows every system role with what it grants', () => {
       render(<AccessPanel {...base} />)
 
-      for (const label of ['مالک', 'مدیر', 'فروش', 'کاتالوگ', 'پشتیبانی']) {
+      for (const label of [
+         'ادمین سایت (مالک)',
+         'مدیر سایت',
+         'فروشنده',
+         'سفارش‌گیر',
+         'محصول‌گذار',
+         'انباردار',
+         'پشتیبانی',
+      ]) {
          expect(screen.getByText(label)).toBeInTheDocument()
       }
-      /* The preview is the point: «پشتیبانی» says it is read-only. */
-      expect(screen.getByText(/فقط خواندن سفارش‌ها/)).toBeInTheDocument()
+      /* The preview is the point: «پشتیبانی» says what it may only read. */
+      expect(screen.getByText(/خواندن سفارش‌ها و کاربران/)).toBeInTheDocument()
    })
 
    it('starts from the roles the account already holds', () => {
@@ -54,18 +62,18 @@ describe('access panel', () => {
       expect(screen.getByLabelText(/مالک/)).not.toBeChecked()
    })
 
-   it('disables only a role above the viewer’s own rank', () => {
-      /* An `admin` may hand out `admin` here only because the route's
-         owner-only check refuses it anyway; what the checkbox must reflect is
-         rank, and equality is rank the actor already holds. `sales` (60) sits
-         below `admin` (80) and stays available. */
+   it('disables the sensitive roles for a viewer who is not the owner', () => {
+      /* An `admin` may hand out only the non-sensitive staff roles below
+         their rank: `owner`, `admin` and `seller` are site-level roles the
+         route refuses them anyway, so the checkboxes show the lock instead
+         of offering a save that cannot succeed. `sales` (60) sits below
+         `admin` (80) and stays available. */
       render(<AccessPanel {...base} actorRoleIds={['admin']} />)
 
       expect(screen.getByLabelText(/مالک/)).toBeDisabled()
-      expect(
-         screen.getByLabelText(/مدیرهمه‌چیز جز تنظیم/)
-      ).not.toBeDisabled()
-      expect(screen.getByLabelText(/فروش/)).not.toBeDisabled()
+      expect(screen.getByLabelText(/مدیر سایت/)).toBeDisabled()
+      expect(screen.getByLabelText(/فروشنده/)).toBeDisabled()
+      expect(screen.getByLabelText(/سفارش‌گیر/)).not.toBeDisabled()
    })
 
    it('lets an owner hand ownership to someone else', () => {
@@ -80,7 +88,7 @@ describe('access panel', () => {
       const user = userEvent.setup()
       render(<AccessPanel {...base} />)
 
-      await user.click(screen.getByLabelText(/فروش/))
+      await user.click(screen.getByLabelText(/سفارش‌گیر/))
       await user.type(screen.getByLabelText(/رمز خودتان/), 'my-password')
       await user.click(screen.getByRole('button', { name: 'ذخیرهٔ دسترسی' }))
 
@@ -112,7 +120,7 @@ describe('access panel', () => {
       const user = userEvent.setup()
       render(<AccessPanel {...base} />)
 
-      await user.click(screen.getByLabelText(/فروش/))
+      await user.click(screen.getByLabelText(/سفارش‌گیر/))
       await user.type(screen.getByLabelText(/رمز خودتان/), 'my-password')
       await user.click(screen.getByRole('button', { name: 'ذخیرهٔ دسترسی' }))
 
@@ -144,7 +152,9 @@ describe('access panel', () => {
    it('blocks saving your own file entirely', () => {
       render(<AccessPanel {...base} isSelf />)
 
-      expect(screen.getByRole('button', { name: 'ذخیرهٔ دسترسی' })).toBeDisabled()
+      expect(
+         screen.getByRole('button', { name: 'ذخیرهٔ دسترسی' })
+      ).toBeDisabled()
       expect(
          screen.getByText('دسترسی خودتان را از اینجا نمی‌توانید عوض کنید.')
       ).toBeInTheDocument()
@@ -153,7 +163,9 @@ describe('access panel', () => {
    it('untoggles a role that was already selected', async () => {
       /* Saving an empty set is a valid request — it removes every role — so the
          checkbox has to be able to say «none». */
-      const fetchMock = vi.fn(() => Promise.resolve(Response.json({ status: 'updated' })))
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(Response.json({ status: 'updated' }))
+      )
       vi.stubGlobal('fetch', fetchMock)
       const user = userEvent.setup()
       render(<AccessPanel {...base} />)
@@ -165,19 +177,27 @@ describe('access panel', () => {
       await waitFor(() => {
          expect(routerMock.refresh).toHaveBeenCalled()
       })
-      const [, init] = fetchMock.mock.calls[0] as unknown as [string, { body: string }]
+      const [, init] = fetchMock.mock.calls[0] as unknown as [
+         string,
+         { body: string },
+      ]
       expect(JSON.parse(init.body).roleIds).toEqual([])
    })
 
    it('says something on a network failure', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.reject(new Error('offline')))
+      )
       const user = userEvent.setup()
       render(<AccessPanel {...base} />)
 
-      await user.click(screen.getByLabelText(/فروش/))
+      await user.click(screen.getByLabelText(/سفارش‌گیر/))
       await user.click(screen.getByRole('button', { name: 'ذخیرهٔ دسترسی' }))
 
-      expect(await screen.findByText('ذخیرهٔ دسترسی انجام نشد.')).toBeInTheDocument()
+      expect(
+         await screen.findByText('ذخیرهٔ دسترسی انجام نشد.')
+      ).toBeInTheDocument()
    })
 
    it('translates every refusal code the route can send', async () => {
@@ -187,8 +207,14 @@ describe('access panel', () => {
          ['SELF_ROLE_CHANGE', 'دسترسی خودتان را از اینجا نمی‌توانید عوض کنید.'],
          ['PRIMARY_OWNER_IMMUTABLE', 'مالک اصلی نصب، قابل تغییر نیست.'],
          ['OWNER_ONLY', 'فقط مالک می‌تواند نقش بدهد یا بگیرد.'],
-         ['RANK_TOO_HIGH', 'هم‌رتبه یا بالاتر از نقش شماست و قابل واگذاری نیست.'],
-         ['REAUTH_PASSWORD_REQUIRED', 'این حساب رمز ندارد؛ اول از پیوند بازیابی رمز بسازید.'],
+         [
+            'RANK_TOO_HIGH',
+            'هم‌رتبه یا بالاتر از نقش شماست و قابل واگذاری نیست.',
+         ],
+         [
+            'REAUTH_PASSWORD_REQUIRED',
+            'این حساب رمز ندارد؛ اول از پیوند بازیابی رمز بسازید.',
+         ],
          ['REAUTH_FAILED', 'رمز شما درست نیست.'],
          ['ROLES_UNCHANGED', 'دسترسی همین است؛ چیزی تغییر نکرد.'],
          ['INVALID_ROLES', 'نقش انتخاب‌شده معتبر نیست.'],
@@ -197,12 +223,16 @@ describe('access panel', () => {
       for (const [code, message] of cases) {
          vi.stubGlobal(
             'fetch',
-            vi.fn(() => Promise.resolve(Response.json({ message: code }, { status: 403 })))
+            vi.fn(() =>
+               Promise.resolve(
+                  Response.json({ message: code }, { status: 403 })
+               )
+            )
          )
          const user = userEvent.setup()
          const { unmount } = render(<AccessPanel {...base} />)
 
-         await user.click(screen.getByLabelText(/فروش/))
+         await user.click(screen.getByLabelText(/سفارش‌گیر/))
          await user.click(screen.getByRole('button', { name: 'ذخیرهٔ دسترسی' }))
 
          expect(await screen.findByText(message)).toBeInTheDocument()
@@ -224,10 +254,12 @@ describe('access panel', () => {
       const user = userEvent.setup()
       render(<AccessPanel {...base} />)
 
-      await user.click(screen.getByLabelText(/فروش/))
+      await user.click(screen.getByLabelText(/سفارش‌گیر/))
       await user.click(screen.getByRole('button', { name: 'ذخیرهٔ دسترسی' }))
 
-      expect(await screen.findByText('ذخیرهٔ دسترسی انجام نشد.')).toBeInTheDocument()
+      expect(
+         await screen.findByText('ذخیرهٔ دسترسی انجام نشد.')
+      ).toBeInTheDocument()
    })
 
    it('still reports a refusal whose body is not JSON', async () => {
@@ -241,10 +273,12 @@ describe('access panel', () => {
       const user = userEvent.setup()
       render(<AccessPanel {...base} />)
 
-      await user.click(screen.getByLabelText(/فروش/))
+      await user.click(screen.getByLabelText(/سفارش‌گیر/))
       await user.click(screen.getByRole('button', { name: 'ذخیرهٔ دسترسی' }))
 
-      expect(await screen.findByText('ذخیرهٔ دسترسی انجام نشد.')).toBeInTheDocument()
+      expect(
+         await screen.findByText('ذخیرهٔ دسترسی انجام نشد.')
+      ).toBeInTheDocument()
    })
 
    it('ranks an unknown actor role at zero rather than NaN', () => {

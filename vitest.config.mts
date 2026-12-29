@@ -48,6 +48,20 @@ export default defineConfig({
                name: 'server',
                environment: 'node',
                include: ['tests/unit/**/*.test.ts'],
+               exclude: ['**/node_modules/**', 'tests/unit/scripts/**'],
+            },
+         },
+         {
+            extends: true,
+            test: {
+               /* PGlite boots a real PostgreSQL in beforeAll; on a loaded
+                  machine that alone can exceed the default 10s hook
+                  timeout and flake the whole file. */
+               name: 'scripts',
+               environment: 'node',
+               include: ['tests/unit/scripts/**/*.test.ts'],
+               testTimeout: 60_000,
+               hookTimeout: 60_000,
             },
          },
          {

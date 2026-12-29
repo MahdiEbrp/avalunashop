@@ -16,6 +16,7 @@ const t = (key: string) => key
 const base = {
    id: 'u1',
    name: 'سارا',
+   username: 'sara',
    email: 'sara@example.com',
    phone: '09121234567',
    isEmailVerified: true,
@@ -54,7 +55,11 @@ describe('identity card', () => {
 
       rerender(
          <IdentityCard
-            user={{ ...base, isEmailSubscribed: false, isPhoneSubscribed: false }}
+            user={{
+               ...base,
+               isEmailSubscribed: false,
+               isPhoneSubscribed: false,
+            }}
             t={t}
          />
       )
@@ -62,16 +67,23 @@ describe('identity card', () => {
    })
 
    it('falls back to a dash for each missing value', () => {
-      /* Four dashes, not one: a shared placeholder tells the reader which fact is
+      /* Five dashes, not one: a shared placeholder tells the reader which fact is
          missing, which is the whole point of showing them separately. */
       render(
          <IdentityCard
-            user={{ ...base, email: '', phone: '', birthday: '', referralCode: '' }}
+            user={{
+               ...base,
+               username: '',
+               email: '',
+               phone: '',
+               birthday: '',
+               referralCode: '',
+            }}
             t={t}
          />
       )
 
-      expect(screen.getAllByText('—')).toHaveLength(4)
+      expect(screen.getAllByText('—')).toHaveLength(5)
    })
 
    it('shows the referral code in a monospace, LTR run', () => {
