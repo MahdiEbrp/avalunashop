@@ -21,7 +21,10 @@ const WEIGHT_MAX_GRAMS = 1_000_000
 const PREPARATION_MAX_DAYS = 365
 const PACKAGED_WEIGHT_GRAMS = 'packagedWeightGrams' as const
 const DISCOUNT = 'discount' as const
-const COMMA_SEPARATOR = ',' as const
+/* Operators type keyword lists with the Persian comma «،» (and paste
+   semicolon- or newline-separated lists); counting only the English comma
+   made a five-keyword Persian list score as one keyword. */
+const KEYWORD_SEPARATOR = /[,،؛;\n\r]+/
 const ADMIN_PRODUCTS = 'adminProducts' as const
 
 /* Every message the wizard can surface is Persian and names the fix, never a
@@ -294,7 +297,7 @@ export function splitKeywords(raw?: string): string[] {
    return [
       ...new Set(
          raw
-            .split(COMMA_SEPARATOR)
+            .split(KEYWORD_SEPARATOR)
             .map((part) => part.trim())
             .filter(Boolean)
       ),
