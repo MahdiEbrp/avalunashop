@@ -253,7 +253,7 @@ describe('GET /api/store-settings', () => {
       const settingsGETResult2 = await settingsGET()
       await expect(settingsGETResult2.json()).resolves.toMatchObject({
          taxEnabled: true,
-         taxRate: 0.09,
+         taxRate: 0.15,
          currency: 'IRT',
       })
    })

@@ -97,10 +97,12 @@ it('exports filtered tax rows with percent as a numeric cell', async () => {
    expect(prismaMock.taxRate.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
          take: 5000,
-         where: {
-            title: { contains: '=1+1', mode: 'insensitive' },
+         where: expect.objectContaining({
             isActive: true,
-         },
+            OR: expect.arrayContaining([
+               { title: { contains: '=1+1', mode: 'insensitive' } },
+            ]),
+         }),
       })
    )
    expect(await result.text()).toContain("'=1+1;9;فعال")

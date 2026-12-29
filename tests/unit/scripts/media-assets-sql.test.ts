@@ -14,8 +14,11 @@ async function apply(db: PGlite) {
 describe('media asset schema SQL reference', () => {
    let db: PGlite
 
-   beforeEach(() => {
+   beforeEach(async () => {
       db = new PGlite()
+      /* deletedAt is a plain timestamp; without pinning the session zone
+         the round-trip shifts by the host offset (Asia/Tehran = +03:30). */
+      await db.query(`SET TIME ZONE 'UTC'`)
    })
 
    afterEach(async () => {

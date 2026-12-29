@@ -736,8 +736,11 @@ it('blocks advancing past an empty basic step', async () => {
 
    await nextStep('قیمت و شرایط')
 
-   expect(screen.getByRole('alert')).toHaveTextContent(
-      'اطلاعات روش ارسال معتبر نیست.'
+   /* Two alerts by design: the form's own error and the wizard's
+      incomplete-step notice. Scope to the form's message. */
+   expect(screen.getByText('اطلاعات روش ارسال معتبر نیست.')).toHaveAttribute(
+      'role',
+      'alert'
    )
    expect(screen.getByLabelText('کد یکتا (انگلیسی)')).toBeInTheDocument()
    expect(

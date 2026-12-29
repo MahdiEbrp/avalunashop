@@ -129,7 +129,7 @@ describe('active filter chips', () => {
       renderFilters('category=c1&discount=1')
 
       expect(screen.getByRole('button', { name: /فیلترها/ })).toHaveTextContent(
-         '2'
+         '۲'
       )
    })
 
@@ -449,7 +449,9 @@ describe('page size bounds', () => {
 
       expect(parseProductPage('-3')).toBe(1)
       expect(parseProductPage('0')).toBe(1)
-      expect(parseProductPage('2.5')).toBe(2)
+      /* A fractional page is not a page the bar can render; it falls back
+         to 1 rather than silently truncating to 2. */
+      expect(parseProductPage('2.5')).toBe(1)
    })
 
    it('builds a page template with no filters', async () => {

@@ -566,7 +566,7 @@ describe('attribute filters', () => {
       )
 
       await user.click(screen.getAllByRole('combobox')[3])
-      await user.click(screen.getByRole('option', { name: 'بیشترین استفاده' }))
+      await user.click(screen.getByRole('option', { name: 'بیش‌ترین استفاده' }))
       expect(routerMock.push).toHaveBeenCalledWith(
          '/admin/attributes?sort=usage'
       )

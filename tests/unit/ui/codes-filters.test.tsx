@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { routerMock } from '../support/navigation'
+import { chooseRadixOption } from '../support/radix-select'
 
 let currentSearchParams = new URLSearchParams()
 
@@ -66,7 +67,9 @@ describe('CodeFilters', () => {
       render(<CodeFilters />)
 
       await user().click(screen.getByRole('combobox', { name: 'مرتب‌سازی' }))
-      await user().click(await screen.findByRole('option', { name: 'جدیدترین' }))
+      await user().click(
+         await screen.findByRole('option', { name: 'جدیدترین' })
+      )
 
       expect(routerMock.push).toHaveBeenCalledWith('/admin/codes')
    })
@@ -74,20 +77,22 @@ describe('CodeFilters', () => {
    it.each([
       { label: 'وضعیت', param: 'status=active' },
       { label: 'مرتب‌سازی', param: 'sort=percent_asc' },
-   ])('clears the $label when its default is picked', async ({ label, param }) => {
-      currentSearchParams = new URLSearchParams(param)
-      render(<CodeFilters />)
+   ])(
+      'clears the $label when its default is picked',
+      async ({ label, param }) => {
+         currentSearchParams = new URLSearchParams(param)
+         render(<CodeFilters />)
 
-      const defaultOption =
-         label === 'وضعیت' ? 'همه' : 'جدیدترین'
+         const defaultOption = label === 'وضعیت' ? 'همه' : 'جدیدترین'
 
-      await user().click(screen.getByRole('combobox', { name: label }))
-      await user().click(
-         await screen.findByRole('option', { name: defaultOption })
-      )
+         await user().click(screen.getByRole('combobox', { name: label }))
+         await user().click(
+            await screen.findByRole('option', { name: defaultOption })
+         )
 
-      expect(routerMock.push).toHaveBeenCalledWith('/admin/codes')
-   })
+         expect(routerMock.push).toHaveBeenCalledWith('/admin/codes')
+      }
+   )
 
    it('merges active filters on submit', async () => {
       currentSearchParams = new URLSearchParams(
@@ -120,9 +125,10 @@ describe('CodeFilters', () => {
          screen.getByRole('combobox', { name: 'مرتب‌سازی' })
       ).toHaveTextContent('جدیدترین')
 
-      await user().click(screen.getByRole('combobox', { name: 'مرتب‌سازی' }))
-      await user().click(
-         await screen.findByRole('option', { name: 'بیشترین درصد' })
+      await chooseRadixOption(
+         user(),
+         screen.getByRole('combobox', { name: 'مرتب‌سازی' }),
+         'بیش‌ترین درصد'
       )
 
       expect(routerMock.push).toHaveBeenCalledWith(

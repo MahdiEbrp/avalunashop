@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event'
 import { widgetState, widgetStateSuccessAll } from '../../stubs/next-cloudinary'
 import { uploadMock } from '../../stubs/vercel-blob'
 import { last, present } from '../support/assert'
+import { chooseRadixOption } from '../support/radix-select'
 
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
@@ -1020,12 +1021,10 @@ describe('admin ProductForm', () => {
       })
       /* organization → specs (the definitions fetch eats the first 500) */
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
-      /* specs → variants → review */
+      /* specs → variants → review: the last «بعدی» lands on the review
+         step, whose footer is the save button itself. */
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
-      await user().click(
-         screen.getByRole('button', { name: /بازبینی و ذخیره/ })
-      )
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith(
@@ -1271,9 +1270,11 @@ describe('ImageUpload widgets', () => {
 
          await waitForUploader()
 
-         fireEvent.change(screen.getByLabelText('مقصد آپلود'), {
-            target: { value: 'cloudinary' },
-         })
+         await chooseRadixOption(
+            user(),
+            screen.getByRole('combobox', { name: 'مقصد آپلود' }),
+            'Cloudinary'
+         )
 
          /* The Blob file input is gone; the widget's button is what remains. */
          expect(document.querySelector('input[type="file"]')).toBeNull()

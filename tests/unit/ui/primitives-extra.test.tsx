@@ -34,6 +34,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { chooseRadixOption, openRadixOption } from '../support/radix-select'
+
 const noop = () => {
    /* noop */
 }
@@ -375,7 +377,7 @@ describe('popovers', () => {
 })
 
 describe('selects', () => {
-   it('selects a storefront option', () => {
+   it('selects a storefront option', async () => {
       render(
          <SelectUI.Select defaultValue="a">
             <SelectUI.SelectTrigger>
@@ -393,11 +395,19 @@ describe('selects', () => {
       )
 
       expect(screen.getByText('A')).toBeInTheDocument()
-      expect(screen.getByRole('combobox')).toHaveClass('bg-card')
-      return Promise.resolve()
+      /* The trigger sits on the muted surface, not a card. */
+      expect(screen.getByRole('combobox')).toHaveClass('bg-muted')
+
+      await chooseRadixOption(
+         userEvent.setup({ pointerEventsCheck: 0 }),
+         screen.getByRole('combobox'),
+         'B'
+      )
+
+      expect(screen.getByRole('combobox')).toHaveTextContent('B')
    })
 
-   it('opens the admin select', () => {
+   it('opens the admin select', async () => {
       render(
          <AdminSelect.Select defaultValue="a">
             <AdminSelect.SelectTrigger>
@@ -412,8 +422,15 @@ describe('selects', () => {
       )
 
       expect(screen.getByText('Admin A')).toBeInTheDocument()
-      expect(screen.getByRole('combobox')).toHaveClass('bg-card')
-      return Promise.resolve()
+      expect(screen.getByRole('combobox')).toHaveClass('bg-muted')
+
+      const option = await openRadixOption(
+         userEvent.setup({ pointerEventsCheck: 0 }),
+         screen.getByRole('combobox'),
+         'Admin A'
+      )
+
+      expect(option).toBeInTheDocument()
    })
 })
 

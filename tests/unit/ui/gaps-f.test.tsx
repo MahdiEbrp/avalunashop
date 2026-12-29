@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { routerMock } from '../support/navigation'
+import { chooseRadixOption } from '../support/radix-select'
 
 const searchParams = new URLSearchParams()
 
@@ -52,9 +53,10 @@ describe('admin order filters', () => {
       render(<OrderFilters />)
       await openFilters()
 
-      await user().click(screen.getByRole('combobox', { name: 'مرتب‌سازی' }))
-      await user().click(
-         await screen.findByRole('option', { name: 'بیشترین مبلغ' })
+      await chooseRadixOption(
+         user(),
+         screen.getByRole('combobox', { name: 'مرتب‌سازی' }),
+         'بیش‌ترین مبلغ'
       )
 
       expect(routerMock.push).toHaveBeenCalledWith(
@@ -166,9 +168,10 @@ describe('admin order filters', () => {
       render(<OrderFilters />)
       await openFilters()
 
-      await user().click(screen.getByRole('combobox', { name: 'مرتب‌سازی' }))
-      await user().click(
-         await screen.findByRole('option', { name: 'بیشترین مبلغ' })
+      await chooseRadixOption(
+         user(),
+         screen.getByRole('combobox', { name: 'مرتب‌سازی' }),
+         'بیش‌ترین مبلغ'
       )
 
       expect(routerMock.push).toHaveBeenCalledWith(
@@ -187,9 +190,10 @@ describe('admin order filters', () => {
          screen.getByRole('combobox', { name: 'وضعیت پرداخت' })
       ).toHaveTextContent('همه')
 
-      await user().click(screen.getByRole('combobox', { name: 'مرتب‌سازی' }))
-      await user().click(
-         await screen.findByRole('option', { name: 'کمترین مبلغ' })
+      await chooseRadixOption(
+         user(),
+         screen.getByRole('combobox', { name: 'مرتب‌سازی' }),
+         'کم‌ترین مبلغ'
       )
 
       expect(routerMock.push).toHaveBeenCalledWith(

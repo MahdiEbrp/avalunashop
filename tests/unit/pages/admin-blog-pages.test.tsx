@@ -4,6 +4,7 @@ import BlogsAdminPage from '@/app/admin/(dashboard)/blogs/page'
 import { render, screen } from '@testing-library/react'
 
 import { prismaMock } from '../support/db'
+import { openRadixOption, radixUser } from '../support/radix-select'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -91,8 +92,14 @@ describe('admin blog pages', () => {
       prismaMock.author.findMany.mockResolvedValue([author])
       render(await NewBlogPage())
       expect(screen.getByText('newPost')).toBeInTheDocument()
+      /* The author picker is a Radix select: its options only exist once
+         the listbox is open. */
       expect(
-         screen.getByRole('option', { name: 'نویسنده' })
+         await openRadixOption(
+            radixUser(),
+            screen.getByRole('combobox'),
+            'نویسنده'
+         )
       ).toBeInTheDocument()
       prismaMock.blog.findUnique.mockResolvedValue(post)
       const editPage = await EditBlogPage({
@@ -126,10 +133,12 @@ describe('admin blog pages', () => {
             data: { email: author.email, name: author.name, phone: null },
          })
       )
-      const option = screen.getByRole<HTMLOptionElement>('option', {
-         name: 'نویسنده',
-      })
-      expect(option.selected).toBe(true)
+      /* Preselected: the Radix trigger shows the bootstrapped author, and
+         the open listbox marks that option selected. */
+      const trigger = screen.getByRole('combobox')
+      expect(trigger).toHaveTextContent('نویسنده')
+      const option = await openRadixOption(radixUser(), trigger, 'نویسنده')
+      expect(option).toHaveAttribute('aria-selected', 'true')
    })
 
    it('not-found is used for an unknown article', async () => {

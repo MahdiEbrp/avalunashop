@@ -116,6 +116,8 @@ describe('sold counts', () => {
                         'Cancelled',
                         'RefundProcessing',
                         'RefundCompleted',
+                        'ReturnProcessing',
+                        'ReturnCompleted',
                         'Denied',
                      ],
                   },

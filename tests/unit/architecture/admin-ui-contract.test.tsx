@@ -119,8 +119,11 @@ describe('admin UI architecture contract', () => {
       expect(library).toContain('endpoint="/api/admin/media/export"')
       expect(library).toContain('filename="media-library.csv"')
       expect(library).toContain('params={exportParams}')
-      expect(library).toContain('unused: unused ? VALUE_1 : undefined')
-      expect(library).toContain("const VALUE_1 = '1'")
+      /* The export carries every active server-side filter: source, search,
+         folder, type, usage and the deleted-included toggle. */
+      expect(library).toContain("source: source === 'all' ? undefined : source")
+      expect(library).toContain('usage: usageFilter || undefined')
+      expect(library).toContain("deleted: showDeleted ? 'include' : undefined")
       expect(library).toContain(
          'String(BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE)'
       )

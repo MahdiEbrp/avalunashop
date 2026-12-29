@@ -254,9 +254,11 @@ describe('tax form', () => {
 
       await advance(user, 'قیمت و شرایط')
 
-      expect(screen.getByRole('alert')).toHaveTextContent(
-         'اطلاعات نرخ مالیات معتبر نیست.'
-      )
+      /* Two alerts by design: the form's own error and the wizard's
+         incomplete-step notice. Scope to the form's message. */
+      expect(
+         screen.getByText('اطلاعات نرخ مالیات معتبر نیست.')
+      ).toHaveAttribute('role', 'alert')
       expect(screen.getByLabelText('عنوان نرخ')).toBeInTheDocument()
       expect(screen.queryByLabelText('نرخ (درصد)')).not.toBeInTheDocument()
    })

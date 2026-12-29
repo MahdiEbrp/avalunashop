@@ -1,9 +1,10 @@
 import ProductsPage from '@/app/admin/(dashboard)/products/page'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 
 import { signInAsAdmin } from '../support/admin-actor'
 import { prismaMock } from '../support/db'
 import { stubLocation } from '../support/location'
+import { chooseRadixOption, radixUser } from '../support/radix-select'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -66,15 +67,24 @@ describe('admin products page query building', () => {
       )
 
       expect(filteredWhere()).toMatchObject({
+         /* Persian-aware search: the query is normalized (lowercased
+            variant) and variant SKUs are searched too. */
          OR: [
-            { title: { contains: 'Runner', mode: 'insensitive' } },
+            { title: { contains: 'runner', mode: 'insensitive' } },
             { id: { equals: 'Runner' } },
+            {
+               variants: {
+                  some: {
+                     OR: [{ sku: { contains: 'runner', mode: 'insensitive' } }],
+                  },
+               },
+            },
          ],
          categories: { some: { id: { in: ['c1'] } } },
          brandId: 'br1',
          isAvailable: true,
          discount: { gt: 0 },
-         stock: { lte: 5 },
+         stock: { gte: 1, lte: 5 },
       })
       expect(prismaMock.product.findMany).toHaveBeenCalledWith(
          expect.objectContaining({ skip: 25, take: 25 })
@@ -131,9 +141,11 @@ describe('admin products page query building', () => {
    })
 
    it('disables the next control on the last page', async () => {
-      prismaMock.product.count.mockResolvedValue(12)
+      /* 30 rows at 25 a page: page 2 is the last of two. (A single page
+         renders no pager at all.) */
+      prismaMock.product.count.mockResolvedValue(30)
 
-      render(await renderPage({ page: '1' }))
+      render(await renderPage({ page: '2' }))
 
       expect(
          screen.queryByRole('link', { name: 'بعدی' })
@@ -231,19 +243,32 @@ describe('products page segment tabs', () => {
       expect(screen.getByText('محصولی پیدا نشد')).toBeInTheDocument()
    })
 
-   it('counts the four fixed tallies for the tab labels', async () => {
+   it('counts the fixed tallies for the tab labels', async () => {
       await renderPage({})
 
       const whereArgs = prismaMock.product.count.mock.calls.map(
          (call) => call[0]?.where
       )
 
-      expect(whereArgs).toContainEqual({ isAvailable: true })
+      /* «فعال»/stock/discount tallies are scoped to published products: a
+         draft with isAvailable=true is not selling. */
+      expect(whereArgs).toContainEqual({
+         status: 'PUBLISHED',
+         isAvailable: true,
+      })
       /* `gte: 1` — «کم‌موجود» must not include sold-out products, or the tab
          count and the tab's own rows disagree. */
-      expect(whereArgs).toContainEqual({ stock: { gte: 1, lte: 5 } })
-      expect(whereArgs).toContainEqual({ stock: 0 })
-      expect(whereArgs).toContainEqual({ discount: { gt: 0 } })
+      expect(whereArgs).toContainEqual({
+         status: 'PUBLISHED',
+         stock: { gte: 1, lte: 5 },
+      })
+      expect(whereArgs).toContainEqual({ status: 'PUBLISHED', stock: 0 })
+      expect(whereArgs).toContainEqual({
+         status: 'PUBLISHED',
+         discount: { gt: 0 },
+      })
+      expect(whereArgs).toContainEqual({ status: 'DRAFT' })
+      expect(whereArgs).toContainEqual({ status: 'ARCHIVED' })
    })
 })
 
@@ -258,9 +283,10 @@ describe('products page pagination wiring', () => {
       expect(next).toHaveAttribute('href', expect.stringContaining('page=3'))
 
       /* The bar renders a picker and a count-labelled export. */
+      /* Radix select: the trigger shows the size, it has no DOM value. */
       expect(
          screen.getByRole('combobox', { name: 'تعداد در صفحه' })
-      ).toHaveValue('25')
+      ).toHaveTextContent('۲۵')
       /* Both the header and the bar offer the export; the bar's is the one
          that sits beside the range sentence. */
       expect(
@@ -296,7 +322,7 @@ describe('products page size picker', () => {
       const picker = screen.getByRole('combobox', {
          name: 'تعداد در صفحه',
       })
-      fireEvent.change(picker, { target: { value: '50' } })
+      await chooseRadixOption(radixUser(), picker, '۵۰')
 
       /* The size is in the URL so the server can see it; paging back to 1
          stops the user landing on an out-of-range page after a resize. */

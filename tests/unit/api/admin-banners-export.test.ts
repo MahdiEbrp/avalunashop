@@ -55,11 +55,23 @@ describe('banners export', () => {
          request('?q=حراج&status=active&page=4&format=csv-semicolon')
       )
       expect(response.status).toBe(200)
+      /* «فعال» is isActive plus the live display window, and the search
+         term expands to its Persian/Arabic spelling variants. */
       expect(prismaMock.banner.count).toHaveBeenCalledWith({
-         where: {
-            label: { contains: 'حراج', mode: 'insensitive' },
+         where: expect.objectContaining({
             isActive: true,
-         },
+            OR: expect.arrayContaining([
+               { label: { contains: 'حراج', mode: 'insensitive' } },
+            ]),
+            AND: expect.arrayContaining([
+               expect.objectContaining({
+                  OR: expect.arrayContaining([{ startsAt: null }]),
+               }),
+               expect.objectContaining({
+                  OR: expect.arrayContaining([{ endsAt: null }]),
+               }),
+            ]),
+         }),
       })
       expect(prismaMock.banner.findMany).toHaveBeenCalledWith(
          expect.objectContaining({

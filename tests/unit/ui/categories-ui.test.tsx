@@ -1080,7 +1080,7 @@ it('lets an existing category choose another parent directly from quick edit', a
 })
 
 describe('CategoryTable small-screen containment', () => {
-   it('sizes the sticky actions cell for six buttons and wraps them in cards', () => {
+   it('sizes the sticky actions cell for six buttons on one line, cards below', () => {
       const { container } = render(
          <CategoryTable
             tree={twoRoots()}
@@ -1096,7 +1096,7 @@ describe('CategoryTable small-screen containment', () => {
       const actionsCell = container.querySelector('tbody td:last-child')
       expect(actionsCell).toHaveClass('w-60', 'min-w-60')
       const actions = actionsCell?.firstElementChild
-      expect(actions).toHaveClass('flex', 'flex-wrap')
+      expect(actions).toHaveClass('flex', 'flex-nowrap')
       expect(actions).not.toHaveClass('shrink-0')
       for (const button of actions?.querySelectorAll('button, a') ?? []) {
          expect(button).toHaveClass('h-9', 'w-9')

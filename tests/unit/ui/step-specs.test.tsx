@@ -2,16 +2,11 @@ import { StepSpecs } from '@/app/admin/(dashboard)/products/[productId]/componen
 import { StepVariants } from '@/app/admin/(dashboard)/products/[productId]/components/steps/step-variants'
 import type { ProductFormValues } from '@/app/admin/(dashboard)/products/[productId]/components/wizard-schema'
 import { Form } from '@/components/admin/ui/form'
-import {
-   act,
-   fireEvent,
-   render,
-   screen,
-   waitFor,
-   within,
-} from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { type UseFormReturn, useForm } from 'react-hook-form'
+
+import { chooseRadixOption, openRadixOption } from '../support/radix-select'
 
 // The variant editor uses the shared media control, not a direct URL input.
 vi.mock('@/components/admin/shared/media-field', () => ({
@@ -351,16 +346,23 @@ describe('StepSpecs — attribute value editing', () => {
       await screen.findByText('تاریخ')
 
       /* 12 Dey 1404 is 2 January 2026. The form stores ISO; only the picker
-         speaks Jalali. */
-      fireEvent.change(screen.getByLabelText('سال'), {
-         target: { value: '1404' },
-      })
-      fireEvent.change(screen.getByLabelText('ماه'), {
-         target: { value: '10' },
-      })
-      fireEvent.change(screen.getByLabelText('روز'), {
-         target: { value: '12' },
-      })
+         speaks Jalali. The three parts are Radix selects showing Persian
+         digits, not native selects holding Latin values. */
+      await chooseRadixOption(
+         user(),
+         screen.getByRole('combobox', { name: 'سال' }),
+         '۱٬۴۰۴'
+      )
+      await chooseRadixOption(
+         user(),
+         screen.getByRole('combobox', { name: 'ماه' }),
+         'دی'
+      )
+      await chooseRadixOption(
+         user(),
+         screen.getByRole('combobox', { name: 'روز' }),
+         '۱۲'
+      )
 
       expect(probeOf('attributes')).toEqual([
          { definitionId: 'd-date', date: '2026-01-02' },
@@ -375,7 +377,15 @@ describe('StepSpecs — attribute value editing', () => {
       await screen.findByText('تاریخ')
 
       expect(screen.getByText(/۱۲ دی ۱۴۰۴/)).toBeInTheDocument()
-      expect(screen.getByLabelText('سال')).toHaveValue('1404')
+      expect(screen.getByRole('combobox', { name: 'سال' })).toHaveTextContent(
+         '۱٬۴۰۴'
+      )
+      expect(screen.getByRole('combobox', { name: 'ماه' })).toHaveTextContent(
+         'دی'
+      )
+      expect(screen.getByRole('combobox', { name: 'روز' })).toHaveTextContent(
+         '۱۲'
+      )
    })
 
    it('refuses a day the month does not have', async () => {
@@ -383,19 +393,28 @@ describe('StepSpecs — attribute value editing', () => {
       renderAll()
       await screen.findByText('تاریخ')
 
-      fireEvent.change(screen.getByLabelText('سال'), {
-         target: { value: '1404' },
-      })
-      fireEvent.change(screen.getByLabelText('ماه'), {
-         target: { value: '10' },
-      })
-      /* Dey has 30 days, so 31 must not commit. */
-      expect(screen.getByLabelText('روز')).toBeInTheDocument()
+      await chooseRadixOption(
+         user(),
+         screen.getByRole('combobox', { name: 'سال' }),
+         '۱٬۴۰۴'
+      )
+      await chooseRadixOption(
+         user(),
+         screen.getByRole('combobox', { name: 'ماه' }),
+         'دی'
+      )
 
-      const day = screen.getByLabelText('روز')
+      /* Dey has 30 days, so the day listbox must not offer 31 at all. */
+      const lastDay = await openRadixOption(
+         user(),
+         screen.getByRole('combobox', { name: 'روز' }),
+         '۳۰'
+      )
+
+      expect(lastDay).toBeInTheDocument()
       expect(
-         [...(day as HTMLSelectElement).options].map((o) => o.value)
-      ).not.toContain('31')
+         screen.queryByRole('option', { name: '۳۱' })
+      ).not.toBeInTheDocument()
    })
 
    it('replaces the single select choice', async () => {

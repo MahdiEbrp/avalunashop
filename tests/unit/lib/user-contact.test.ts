@@ -39,7 +39,9 @@ describe('contactSchema', () => {
          expect.arrayContaining([
             expect.objectContaining({
                path: ['email'],
-               message: expect.stringContaining('ایمیل یا شمارهٔ موبایل'),
+               message: expect.stringContaining(
+                  'ایمیل، شمارهٔ موبایل یا نام کاربری'
+               ),
             }),
          ])
       )

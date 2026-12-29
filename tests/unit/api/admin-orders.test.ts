@@ -64,7 +64,12 @@ describe('GET /api/admin/orders', () => {
       expect(args.skip).toBe(12)
       expect(args.orderBy).toEqual([{ payable: 'desc' }, { id: 'asc' }])
       expect(args.where).toMatchObject({
-         user: { name: { contains: 'علی', mode: 'insensitive' } },
+         user: {
+            OR: expect.arrayContaining([
+               { name: { contains: 'علی', mode: 'insensitive' } },
+               { phone: { contains: 'علی', mode: 'insensitive' } },
+            ]),
+         },
          number: 42,
          isPaid: true,
          payable: { gte: 10, lte: 900 },

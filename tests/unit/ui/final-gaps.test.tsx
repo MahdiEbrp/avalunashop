@@ -56,7 +56,6 @@ const pickOption = async (label: string, option: string) => {
    await actor.click(await screen.findByRole('option', { name: option }))
 }
 
-
 const product = {
    id: 'p1',
    title: 'Shoe',
@@ -252,6 +251,12 @@ describe('admin forms request failures', () => {
       render(<BrandForm initialData={null} />)
       await user().type(screen.getByPlaceholderText('نام برند'), 'Acme')
       await user().type(screen.getByPlaceholderText('توضیحات برند'), 'Shoes')
+      /* The create form is a wizard now: basic info, image, then review,
+         where the submit button lives. */
+      await user().click(screen.getByRole('button', { name: 'ادامه: تصویر' }))
+      await user().click(
+         screen.getByRole('button', { name: 'ادامه: بازبینی و ذخیره' })
+      )
       await user().click(screen.getByRole('button', { name: 'ایجاد برند' }))
 
       await waitFor(() => {
@@ -271,7 +276,9 @@ describe('admin forms request failures', () => {
 
       render(
          <CategoryForm
-            initialData={{ id: 'c1', title: 'Shoes', description: 'b1' } as never}
+            initialData={
+               { id: 'c1', title: 'Shoes', description: 'b1' } as never
+            }
          />
       )
 
@@ -309,20 +316,22 @@ describe('admin forms request failures', () => {
          <ProductForm
             categories={[{ id: 'c1', title: 'Shoes' }] as never}
             brands={[] as never}
-            initialData={{
-               id: 'p1',
-               title: 'Runner',
-               description: 'Fast',
-               price: 20,
-               discount: 0,
-               stock: 3,
-               images: [],
-               categories: [{ id: 'c1', title: 'Shoes' }],
-               categoryId: 'c1',
-               brandId: null,
-               isAvailable: true,
-               isFeatured: false,
-            } as never}
+            initialData={
+               {
+                  id: 'p1',
+                  title: 'Runner',
+                  description: 'Fast',
+                  price: 20,
+                  discount: 0,
+                  stock: 3,
+                  images: [],
+                  categories: [{ id: 'c1', title: 'Shoes' }],
+                  categoryId: 'c1',
+                  brandId: null,
+                  isAvailable: true,
+                  isFeatured: false,
+               } as never
+            }
          />
       )
 

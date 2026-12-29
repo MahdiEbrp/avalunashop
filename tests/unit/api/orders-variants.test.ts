@@ -93,7 +93,10 @@ describe('POST /api/orders — variant lines', () => {
 
       expect(response.status).toBe(201)
       /* Variant stock is the single source of truth: the conditional
-         decrement ran instead of the product-level one. */
+         decrement on the variant is what serialises concurrent checkouts.
+         The derived `Product.stock` mirror (sum of variant stock) is then
+         kept in step with a guarded decrement that can never block a sale
+         the variant already allowed. */
       expect(prismaMock.productVariant.updateMany).toHaveBeenCalledWith(
          expect.objectContaining({
             where: expect.objectContaining({
@@ -105,7 +108,10 @@ describe('POST /api/orders — variant lines', () => {
             data: { stock: { decrement: 2 } },
          })
       )
-      expect(prismaMock.product.updateMany).not.toHaveBeenCalled()
+      expect(prismaMock.product.updateMany).toHaveBeenCalledWith({
+         where: { id: 'p1', stock: { gte: 2 } },
+         data: { stock: { decrement: 2 } },
+      })
 
       const created = prismaMock.order.create.mock.calls[0][0] as {
          data: {
