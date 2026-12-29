@@ -4,6 +4,7 @@ import { AlertModal } from '@/components/admin/modals/alert-modal'
 import { AdminWizard } from '@/components/admin/shared/admin-wizard'
 import { MediaField } from '@/components/admin/shared/media-field'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { SeoMetaFields } from '@/components/admin/shared/seo-meta-fields'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import {
@@ -27,6 +28,10 @@ import type { Category } from '@/generated/prisma/client'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import type { CategoryNode } from '@/lib/category-tree'
 import { mediaUrlSchema } from '@/lib/media-url'
+import {
+   MAX_SEO_DESCRIPTION_LENGTH,
+   MAX_SEO_TITLE_LENGTH,
+} from '@/lib/product-seo'
 import {
    FETCH_CACHE_NO_STORE,
    MESSAGE_NAMESPACE,
@@ -79,6 +84,13 @@ const formSchema = z.object({
       .nullable()
       .optional(),
    image: mediaUrlSchema.nullable().optional(),
+   seoTitle: z.string().trim().max(MAX_SEO_TITLE_LENGTH).nullable().optional(),
+   seoDescription: z
+      .string()
+      .trim()
+      .max(MAX_SEO_DESCRIPTION_LENGTH)
+      .nullable()
+      .optional(),
    parentId: z.string().nullable().optional(),
    sortOrder: z.coerce.number().int().min(0).max(LIMIT_100000).default(0),
    isActive: z.boolean().default(true),
@@ -162,6 +174,8 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
               title: initialData.title,
               description: initialData.description,
               image: initialData.image ?? null,
+              seoTitle: initialData.seoTitle ?? '',
+              seoDescription: initialData.seoDescription ?? '',
               parentId: initialData.parentId ?? null,
               sortOrder: initialData.sortOrder,
               isActive: initialData.isActive,
@@ -170,6 +184,8 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
               title: '',
               description: '',
               image: null,
+              seoTitle: '',
+              seoDescription: '',
               parentId: null,
               sortOrder: 0,
               isActive: true,
@@ -411,6 +427,10 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                                        <FormMessage />
                                     </FormItem>
                                  )}
+                              />
+                              <SeoMetaFields
+                                 control={form.control}
+                                 disabled={loading}
                               />
                            </div>
                         ),

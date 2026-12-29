@@ -3,6 +3,7 @@ import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { mediaUrlSchema } from '@/lib/media-url'
 import prisma from '@/lib/prisma'
+import { catalogSeoFields } from '@/lib/product-seo'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
@@ -36,6 +37,7 @@ const brandSchema = z.object({
       .optional()
       .nullable(),
    logo: mediaUrlSchema.optional().nullable(),
+   ...catalogSeoFields,
 })
 
 export async function GET(req: Request) {
@@ -80,6 +82,8 @@ async function POSTImpl(req: Request) {
                   title: created.title,
                   description: created.description ?? null,
                   logo: created.logo ?? null,
+                  seoTitle: created.seoTitle ?? null,
+                  seoDescription: created.seoDescription ?? null,
                },
             },
          })

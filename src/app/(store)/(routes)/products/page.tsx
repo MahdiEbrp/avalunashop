@@ -573,13 +573,58 @@ export async function generateMetadata({
       toFilterValue(params.category)
    )
    const heading = listingHeading(categories, categoryId, t('title'))
+   if (heading.isCategory) {
+      const title = heading.seoTitle ?? heading.title
+      const description =
+         heading.seoDescription ??
+         heading.description ??
+         t('categoryDescription', { category: heading.title })
+      return {
+         title,
+         description,
+         openGraph: {
+            title,
+            description,
+            images: heading.image ? [heading.image] : undefined,
+         },
+      }
+   }
+   /* A single selected brand is a brand landing page; its SEO overrides
+      win over the generic listing copy, exactly like a category's. */
+   const brandSelection = parseBrandSelection(params.brand)
+   if (brandSelection.length === 1) {
+      const brands = await prisma.brand.findMany({
+         select: {
+            id: true,
+            title: true,
+            description: true,
+            logo: true,
+            seoTitle: true,
+            seoDescription: true,
+         },
+      })
+      const [brandId] = resolveBrandSelection(brandSelection, brands)
+      const brand = brands.find((row) => row.id === brandId)
+      if (brand) {
+         const title = brand.seoTitle?.trim() || brand.title
+         const description =
+            brand.seoDescription?.trim() ||
+            brand.description?.trim() ||
+            t('categoryDescription', { category: brand.title })
+         return {
+            title,
+            description,
+            openGraph: {
+               title,
+               description,
+               images: brand.logo ? [brand.logo] : undefined,
+            },
+         }
+      }
+   }
    return {
       title: heading.title,
-      description:
-         heading.description ??
-         (heading.isCategory
-            ? t('categoryDescription', { category: heading.title })
-            : t('description')),
+      description: heading.description ?? t('description'),
    }
 }
 

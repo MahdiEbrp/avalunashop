@@ -1,3 +1,4 @@
+import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
 import { searchVariants } from '@/lib/search'
 import {
@@ -11,6 +12,7 @@ import {
    scoreProductSeo,
    seoGrade,
 } from '@/lib/seo-score'
+import { unstable_cache } from 'next/cache'
 
 /**
  * Live SEO audit over the catalogue and content.
@@ -292,6 +294,8 @@ export async function getSeoAudit(): Promise<SeoAudit> {
          select: {
             id: true,
             title: true,
+            seoTitle: true,
+            seoDescription: true,
             description: true,
             image: true,
             isActive: true,
@@ -313,6 +317,8 @@ export async function getSeoAudit(): Promise<SeoAudit> {
          select: {
             id: true,
             title: true,
+            seoTitle: true,
+            seoDescription: true,
             description: true,
             logo: true,
             _count: { select: { products: true } },
@@ -354,6 +360,8 @@ export async function getSeoAudit(): Promise<SeoAudit> {
       ...categories.map((category) => {
          const scored = scoreCategorySeo({
             title: category.title,
+            seoTitle: category.seoTitle,
+            seoDescription: category.seoDescription,
             description: category.description,
             hasImage: Boolean(category.image),
             productCount: category._count.products,
@@ -369,6 +377,8 @@ export async function getSeoAudit(): Promise<SeoAudit> {
             grade: scored.grade,
             gradeLabel: scored.gradeLabel,
             issues: scored.checks.filter((check) => check.status !== 'pass'),
+            metaTitle: category.seoTitle,
+            metaDescription: category.seoDescription,
          }
       }),
       ...blogs.map((blog) => {
@@ -397,6 +407,8 @@ export async function getSeoAudit(): Promise<SeoAudit> {
       ...brands.map((brand) => {
          const scored = scoreBrandSeo({
             title: brand.title,
+            seoTitle: brand.seoTitle,
+            seoDescription: brand.seoDescription,
             description: brand.description,
             hasLogo: Boolean(brand.logo),
             productCount: brand._count.products,
@@ -411,8 +423,25 @@ export async function getSeoAudit(): Promise<SeoAudit> {
             grade: scored.grade,
             gradeLabel: scored.gradeLabel,
             issues: scored.checks.filter((check) => check.status !== 'pass'),
+            metaTitle: brand.seoTitle,
+            metaDescription: brand.seoDescription,
          }
       }),
    ]
    return buildSeoAudit(rows)
 }
+
+/**
+ * Critical-alert count for the sidebar badge. The full audit scans the
+ * catalogue, so it is cached for five minutes and invalidated with the
+ * catalog tag every catalog write already busts — the badge is a hint,
+ * never a reason to slow every admin page down.
+ */
+export const getSeoCriticalCount = unstable_cache(
+   async (): Promise<number> => {
+      const audit = await getSeoAudit()
+      return audit.alertCounts.critical
+   },
+   ['seo-critical-count'],
+   { revalidate: 300, tags: [CATALOG_TAG] }
+)

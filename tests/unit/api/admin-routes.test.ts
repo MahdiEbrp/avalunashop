@@ -258,6 +258,48 @@ describe('admin brands', () => {
       expect(revalidateTag).toHaveBeenCalledWith('catalog', { expire: 0 })
    })
 
+   it('POST stores trimmed SEO overrides, empty means null', async () => {
+      prismaMock.brand.create.mockResolvedValue({ id: 'br1' })
+
+      const response = await brandsPOST(
+         json(
+            { title: 'Acme', seoTitle: '  عنوان سئو  ', seoDescription: '' },
+            ADMIN
+         )
+      )
+
+      expect(response.status).toBe(201)
+      expect(prismaMock.brand.create).toHaveBeenCalledWith({
+         data: expect.objectContaining({
+            seoTitle: 'عنوان سئو',
+            seoDescription: null,
+         }),
+      })
+   })
+
+   it('PATCH stores SEO overrides on the brand', async () => {
+      prismaMock.brand.findUnique.mockResolvedValueOnce({
+         id: 'br1',
+         title: 'Acme',
+      })
+      prismaMock.brand.update.mockResolvedValueOnce({
+         id: 'br1',
+         title: 'Acme',
+         seoTitle: 'عنوان تازه',
+      })
+
+      const response = await brandPATCH(
+         json({ seoTitle: 'عنوان تازه' }, ADMIN),
+         call({ brandId: 'br1' })
+      )
+
+      expect(response.status).toBe(200)
+      expect(prismaMock.brand.update).toHaveBeenCalledWith({
+         where: { id: 'br1' },
+         data: { seoTitle: 'عنوان تازه' },
+      })
+   })
+
    it('POST answers 409 on duplicate brand and 500 on failure', async () => {
       prismaMock.brand.create.mockRejectedValueOnce({ code: 'P2002' })
       const brandsPOSTResult2 = await brandsPOST(json({ title: 'xx' }, ADMIN))
@@ -462,10 +504,48 @@ describe('admin categories', () => {
             title: 'Shoes',
             description: 'd',
             image: null,
+            seoTitle: null,
+            seoDescription: null,
             parentId: null,
             isActive: true,
             sortOrder: 0,
          },
+      })
+   })
+
+   it('POST and PATCH store SEO overrides on the category', async () => {
+      prismaMock.category.create.mockResolvedValue({ id: 'c1' })
+      const created = await categoriesPOST(
+         json(
+            { title: 'Shoes', seoTitle: 'خرید کفش', seoDescription: '  ' },
+            ADMIN
+         )
+      )
+      expect(created.status).toBe(201)
+      expect(prismaMock.category.create).toHaveBeenCalledWith({
+         data: expect.objectContaining({
+            seoTitle: 'خرید کفش',
+            seoDescription: null,
+         }),
+      })
+
+      prismaMock.category.findUnique.mockResolvedValueOnce({
+         id: 'c1',
+         title: 'Shoes',
+      })
+      prismaMock.category.update.mockResolvedValueOnce({
+         id: 'c1',
+         title: 'Shoes',
+         seoDescription: 'متای تازه',
+      })
+      const patched = await categoryPATCH(
+         json({ seoDescription: 'متای تازه' }, ADMIN),
+         call({ categoryId: 'c1' })
+      )
+      expect(patched.status).toBe(200)
+      expect(prismaMock.category.update).toHaveBeenCalledWith({
+         where: { id: 'c1' },
+         data: { seoDescription: 'متای تازه' },
       })
    })
 

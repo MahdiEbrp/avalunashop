@@ -8,6 +8,8 @@ export interface StorefrontCategory {
    title: string
    description?: string | null
    image?: string | null
+   seoTitle?: string | null
+   seoDescription?: string | null
    parentId: string | null
    sortOrder: number
    productCount: number
@@ -68,6 +70,9 @@ export function listingHeading(
       id: string
       title: string
       description?: string | null
+      image?: string | null
+      seoTitle?: string | null
+      seoDescription?: string | null
       parentId?: string | null
    }[],
    categoryId: string | undefined,
@@ -75,6 +80,10 @@ export function listingHeading(
 ): {
    title: string
    description: string | null
+   /** Search-result overrides; the visible heading never uses them. */
+   seoTitle: string | null
+   seoDescription: string | null
+   image: string | null
    isCategory: boolean
    ancestors: { id: string; title: string }[]
 } {
@@ -84,6 +93,9 @@ export function listingHeading(
       return {
          title: fallbackTitle,
          description: null,
+         seoTitle: null,
+         seoDescription: null,
+         image: null,
          isCategory: false,
          ancestors: [],
       }
@@ -102,6 +114,9 @@ export function listingHeading(
    return {
       title: category.title,
       description: description || null,
+      seoTitle: category.seoTitle?.trim() || null,
+      seoDescription: category.seoDescription?.trim() || null,
+      image: category.image ?? null,
       isCategory: true,
       ancestors,
    }

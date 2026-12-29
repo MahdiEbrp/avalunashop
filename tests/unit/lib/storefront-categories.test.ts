@@ -17,7 +17,7 @@ it('executes the production category SQL: unique subtree counts, active ancestry
    const db = new PGlite()
    try {
       await db.exec(`
-         CREATE TABLE "Category" ("id" text PRIMARY KEY, "title" text, "parentId" text, "sortOrder" integer, "isActive" boolean, "image" text, "description" text);
+         CREATE TABLE "Category" ("id" text PRIMARY KEY, "title" text, "parentId" text, "sortOrder" integer, "isActive" boolean, "image" text, "description" text, "seoTitle" text, "seoDescription" text);
          CREATE TABLE "Product" ("id" text PRIMARY KEY, "status" text);
          CREATE TABLE "_CategoryToProduct" ("A" text, "B" text);
          INSERT INTO "Category" ("id", "title", "parentId", "sortOrder", "isActive") VALUES
@@ -87,10 +87,10 @@ it('Samsung A15 linked only to Samsung is counted and found through both ancesto
    const db = new PGlite()
    try {
       await db.exec(`
-         CREATE TABLE "Category" ("id" text PRIMARY KEY, "title" text, "parentId" text, "sortOrder" integer, "isActive" boolean, "image" text, "description" text);
+         CREATE TABLE "Category" ("id" text PRIMARY KEY, "title" text, "parentId" text, "sortOrder" integer, "isActive" boolean, "image" text, "description" text, "seoTitle" text, "seoDescription" text);
          CREATE TABLE "Product" ("id" text PRIMARY KEY, "status" text);
          CREATE TABLE "_CategoryToProduct" ("A" text, "B" text);
-         INSERT INTO "Category" VALUES ('electronics','الکترونیک',null,0,true,null), ('mobile','موبایل','electronics',0,true,null), ('samsung','سامسونگ','mobile',0,true,null);
+         INSERT INTO "Category" VALUES ('electronics','الکترونیک',null,0,true,null,null,null,null), ('mobile','موبایل','electronics',0,true,null,null,null,null), ('samsung','سامسونگ','mobile',0,true,null,null,null,null);
          INSERT INTO "Product" VALUES ('Samsung A15','PUBLISHED');
          INSERT INTO "_CategoryToProduct" VALUES ('samsung','Samsung A15');
       `)
@@ -149,6 +149,9 @@ it('heads the listing with the exact selected category, keeping ancestors for th
          id: 'women-socks',
          title: 'جوراب زنانه',
          description: 'جوراب‌های زنانه در طرح‌های متنوع',
+         image: 'https://example.com/socks.jpg',
+         seoTitle: 'خرید جوراب زنانه',
+         seoDescription: 'متای جوراب زنانه',
          parentId: 'socks',
       },
    ]
@@ -156,6 +159,9 @@ it('heads the listing with the exact selected category, keeping ancestors for th
       {
          title: 'جوراب زنانه',
          description: 'جوراب‌های زنانه در طرح‌های متنوع',
+         seoTitle: 'خرید جوراب زنانه',
+         seoDescription: 'متای جوراب زنانه',
+         image: 'https://example.com/socks.jpg',
          isCategory: true,
          ancestors: [
             { id: 'fashion', title: 'مد و پوشاک' },
@@ -169,18 +175,27 @@ it('heads the listing with the exact selected category, keeping ancestors for th
    expect(listingHeading(categories, 'socks', 'فروشگاه اکسسوری')).toEqual({
       title: 'جوراب',
       description: null,
+      seoTitle: null,
+      seoDescription: null,
+      image: null,
       isCategory: true,
       ancestors: [{ id: 'fashion', title: 'مد و پوشاک' }],
    })
    expect(listingHeading(categories, undefined, 'فروشگاه اکسسوری')).toEqual({
       title: 'فروشگاه اکسسوری',
       description: null,
+      seoTitle: null,
+      seoDescription: null,
+      image: null,
       isCategory: false,
       ancestors: [],
    })
    expect(listingHeading(categories, 'missing', 'فروشگاه اکسسوری')).toEqual({
       title: 'فروشگاه اکسسوری',
       description: null,
+      seoTitle: null,
+      seoDescription: null,
+      image: null,
       isCategory: false,
       ancestors: [],
    })

@@ -29,7 +29,9 @@ describe('seo scoring', () => {
       const scores = [
          scoreProductSeo(perfectProduct),
          scoreCategorySeo({
-            title: 'جوراب',
+            title: 'جوراب زنانه',
+            seoTitle: 'خرید جوراب زنانه نخی با ارسال سریع',
+            seoDescription: 'ا'.repeat(140),
             description: 'ا'.repeat(250),
             hasImage: true,
             productCount: 5,
@@ -45,6 +47,8 @@ describe('seo scoring', () => {
          }),
          scoreBrandSeo({
             title: 'آوالونا',
+            seoTitle: 'محصولات برند آوالونا با ارسال سریع',
+            seoDescription: 'ا'.repeat(140),
             description: 'ا'.repeat(200),
             hasLogo: true,
             productCount: 5,
@@ -87,6 +91,37 @@ describe('seo scoring', () => {
       expect(isCleanSlug('Women Socks')).toBe(false)
       expect(isCleanSlug('جوراب')).toBe(false)
       expect(isCleanSlug('-socks-')).toBe(false)
+   })
+
+   it('category and brand meta checks mirror the product ones', () => {
+      const category = scoreCategorySeo({
+         title: 'جوراب زنانه',
+         description: 'ا'.repeat(250),
+         hasImage: true,
+         productCount: 5,
+         isActive: true,
+      })
+      expect(
+         category.checks.find((c) => c.id === 'meta-description')?.status
+      ).toBe('fail')
+      expect(category.checks.find((c) => c.id === 'meta-title')?.status).toBe(
+         'warn'
+      )
+      /* 100 - 20 (meta description) - 5 (half of meta title warn) */
+      expect(category.score).toBe(75)
+
+      const brand = scoreBrandSeo({
+         title: 'آوالونا',
+         seoTitle: 'محصولات برند آوالونا با ارسال سریع',
+         seoDescription: 'کوتاه',
+         description: 'ا'.repeat(200),
+         hasLogo: true,
+         productCount: 5,
+      })
+      expect(
+         brand.checks.find((c) => c.id === 'meta-description')?.status
+      ).toBe('warn')
+      expect(brand.score).toBe(90)
    })
 
    it('thin blog content fails', () => {
@@ -163,6 +198,28 @@ describe('seo audit aggregation', () => {
       ])
       expect(audit.rows[0].id).toBe('2')
       expect(audit.siteScore).toBe(60)
+   })
+
+   it('duplicate category meta titles are flagged critical', () => {
+      const audit = buildSeoAudit([
+         row('1', {
+            kind: 'category' as const,
+            title: 'دسته ۱',
+            editHref: '/admin/categories/1',
+            issues: [],
+         }),
+         row('2', {
+            kind: 'category' as const,
+            title: 'دسته ۲',
+            editHref: '/admin/categories/2',
+            issues: [],
+         }),
+      ])
+      const duplicate = audit.alerts.find(
+         (a) => a.checkId === 'duplicate-meta-title'
+      )
+      expect(duplicate?.count).toBe(2)
+      expect(duplicate?.severity).toBe('critical')
    })
 
    it('filter by kind and Persian-variant search', () => {

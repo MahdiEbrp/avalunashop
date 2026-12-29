@@ -3,6 +3,7 @@ import { withBrowserMutationReceipt } from '@/lib/browser-mutation-receipt'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { mediaUrlSchema } from '@/lib/media-url'
 import prisma from '@/lib/prisma'
+import { catalogSeoFields } from '@/lib/product-seo'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
@@ -39,11 +40,15 @@ function auditableBrand(row: {
    title?: string | null
    description?: string | null
    logo?: string | null
+   seoTitle?: string | null
+   seoDescription?: string | null
 }) {
    return {
       title: row.title ?? null,
       description: row.description ?? null,
       logo: row.logo ?? null,
+      seoTitle: row.seoTitle ?? null,
+      seoDescription: row.seoDescription ?? null,
    }
 }
 
@@ -61,6 +66,7 @@ const brandPatchSchema = z
          .nullable()
          .optional(),
       logo: mediaUrlSchema.nullable().optional(),
+      ...catalogSeoFields,
    })
    .refine((value) => Object.keys(value).length > 0, {
       message: AT_LEAST_ONE_FIELD_IS_REQUIRED,

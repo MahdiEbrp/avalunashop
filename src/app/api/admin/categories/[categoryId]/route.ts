@@ -4,6 +4,7 @@ import { CATALOG_TAG } from '@/lib/catalog'
 import { wouldCreateCycle } from '@/lib/category-cycle'
 import { mediaUrlSchema } from '@/lib/media-url'
 import prisma from '@/lib/prisma'
+import { catalogSeoFields } from '@/lib/product-seo'
 import { forbidden, requirePermission } from '@/lib/require-permission'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
@@ -43,6 +44,8 @@ function auditableCategory(row: {
    title?: string | null
    description?: string | null
    image?: string | null
+   seoTitle?: string | null
+   seoDescription?: string | null
    parentId?: string | null
    isActive?: boolean | null
    sortOrder?: number | null
@@ -51,6 +54,8 @@ function auditableCategory(row: {
       title: row.title ?? null,
       description: row.description ?? null,
       image: row.image ?? null,
+      seoTitle: row.seoTitle ?? null,
+      seoDescription: row.seoDescription ?? null,
       parentId: row.parentId ?? null,
       isActive: row.isActive ?? null,
       sortOrder: row.sortOrder ?? null,
@@ -71,6 +76,7 @@ const categoryPatchSchema = z
          .nullable()
          .optional(),
       image: mediaUrlSchema.nullable().optional(),
+      ...catalogSeoFields,
       parentId: z.string().trim().min(1).nullable().optional(),
       isActive: z.boolean().optional(),
       sortOrder: z.number().int().min(0).max(LIMIT_100000).optional(),
