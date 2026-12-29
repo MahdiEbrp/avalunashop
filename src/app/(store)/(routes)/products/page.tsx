@@ -37,6 +37,7 @@ import type {
    NumericValueRow,
 } from '@/lib/product-filters'
 import { VARIANT_CARD_INCLUDE, toProductSummary } from '@/lib/product-mapper'
+import { stripShopBrandSuffix } from '@/lib/product-seo'
 import { getRatingSummaries } from '@/lib/ratings'
 import { MESSAGE_NAMESPACE } from '@/lib/runtime-contracts'
 import { normalizeSearchInput, searchVariants } from '@/lib/search'
@@ -47,6 +48,7 @@ import {
    resolveStorefrontCategory,
    storefrontCategoryTree,
 } from '@/lib/storefront-category-tree'
+import { sortByDisplayedPrice } from '@/lib/variants'
 import {
    BadgeCheckIcon,
    ChevronLeftIcon,
@@ -387,17 +389,23 @@ async function loadNumericRows(
  */
 function parseListingParams(params: ProductsSearchParams) {
    const sort = toFilterValue(params.sort)
-   let orderBy:
-      | { price: 'asc' | 'desc' }
-      | ({ isFeatured: 'desc' } | { createdAt: 'desc' })[] = [
+   /* Price sorts cannot be a Prisma orderBy: the card shows the cheapest
+      available variant's final price after discount, while `Product.price`
+      is the undiscounted base — sorting by the column put a 210,000 card
+      before a 185,000 one. The page sorts by displayed price instead. */
+   let priceDirection: typeof SORT_ASCENDING | typeof SORT_DESCENDING | null =
+      null
+   if (sort === MOST_EXPENSIVE) priceDirection = SORT_DESCENDING
+   else if (sort === LEAST_EXPENSIVE) priceDirection = SORT_ASCENDING
+   const orderBy = [
       { isFeatured: SORT_DESCENDING },
       { createdAt: SORT_DESCENDING },
+      { id: SORT_ASCENDING },
    ]
-   if (sort === MOST_EXPENSIVE) orderBy = { price: SORT_DESCENDING }
-   else if (sort === LEAST_EXPENSIVE) orderBy = { price: SORT_ASCENDING }
    return {
       sort,
       orderBy,
+      priceDirection,
       isAvailable: toFilterValue(params.isAvailable),
       category: toFilterValue(params.category),
       brand:
@@ -574,7 +582,7 @@ export async function generateMetadata({
    )
    const heading = listingHeading(categories, categoryId, t('title'))
    if (heading.isCategory) {
-      const title = heading.seoTitle ?? heading.title
+      const title = stripShopBrandSuffix(heading.seoTitle ?? heading.title)
       const description =
          heading.seoDescription ??
          heading.description ??
@@ -606,7 +614,9 @@ export async function generateMetadata({
       const [brandId] = resolveBrandSelection(brandSelection, brands)
       const brand = brands.find((row) => row.id === brandId)
       if (brand) {
-         const title = brand.seoTitle?.trim() || brand.title
+         const title = stripShopBrandSuffix(
+            brand.seoTitle?.trim() || brand.title
+         )
          const description =
             brand.seoDescription?.trim() ||
             brand.description?.trim() ||
@@ -712,7 +722,7 @@ function ProductsHeader({
       { icon: ShieldCheckIcon, label: footerT('trustPayment') },
    ]
    return (
-      <header className="bg-hero-wash relative mt-4 overflow-hidden rounded-3xl border border-border px-5 py-6 shadow-card sm:px-8 sm:py-8">
+      <header className="bg-hero-wash relative mt-3 overflow-hidden rounded-3xl border border-border px-4 py-4 shadow-card sm:mt-4 sm:px-8 sm:py-8">
          <span
             aria-hidden="true"
             className="bg-dot-grid pointer-events-none absolute inset-y-0 end-0 w-1/2"
@@ -721,7 +731,7 @@ function ProductsHeader({
             aria-hidden="true"
             className="pointer-events-none absolute -bottom-10 end-6 h-44 w-44 -rotate-12 text-digikala/10 md:h-56 md:w-56"
          />
-         <div className="relative grid items-center gap-6 lg:grid-cols-2">
+         <div className="relative grid items-center gap-4 sm:gap-6 lg:grid-cols-2">
             <div>
                {heading.ancestors.length > 0 ? (
                   <Breadcrumb
@@ -771,25 +781,29 @@ function ProductsHeader({
                      count: totalProducts.toLocaleString(PERSIAN_REGION_LOCALE),
                   })}
                </p>
-               <ul className="mt-3 grid grid-cols-3 gap-2.5">
-                  {stats.map((stat) => (
-                     <li
-                        key={stat.label}
-                        className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-card/80 px-2 py-4 text-center shadow-card backdrop-blur"
-                     >
-                        <stat.icon
-                           className="h-5 w-5 text-digikala"
-                           aria-hidden="true"
-                        />
-                        <span className="text-lg font-black tabular-nums text-card-foreground md:text-xl">
-                           {stat.value.toLocaleString(PERSIAN_REGION_LOCALE)}
-                        </span>
-                        <span className="text-2xs font-semibold text-muted-foreground md:text-xs">
-                           {stat.label}
-                        </span>
-                     </li>
-                  ))}
-               </ul>
+               {/* Catalog-size stats only once they say something; on a
+                   five-product shop they advertise how small it is. */}
+               {totalProducts >= 24 ? (
+                  <ul className="mt-3 grid grid-cols-3 gap-2.5">
+                     {stats.map((stat) => (
+                        <li
+                           key={stat.label}
+                           className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-card/80 px-2 py-4 text-center shadow-card backdrop-blur"
+                        >
+                           <stat.icon
+                              className="h-5 w-5 text-digikala"
+                              aria-hidden="true"
+                           />
+                           <span className="text-lg font-black tabular-nums text-card-foreground md:text-xl">
+                              {stat.value.toLocaleString(PERSIAN_REGION_LOCALE)}
+                           </span>
+                           <span className="text-2xs font-semibold text-muted-foreground md:text-xs">
+                              {stat.label}
+                           </span>
+                        </li>
+                     ))}
+                  </ul>
+               ) : null}
             </div>
          </div>
       </header>
@@ -939,6 +953,109 @@ function rangeChipLabel(
    })
 }
 
+/**
+ * One page of a price-sorted listing. Every match's price slice is read,
+ * ordered by the displayed final price (cheapest available variant after
+ * discount), then only the page's full rows are loaded and re-ordered to
+ * match. The slice is four integers per variant, so this stays cheap at
+ * catalogue scale while pagination remains exact.
+ */
+async function loadPriceSortedPage(
+   where: ReturnType<typeof buildProductsWhere> & {
+      AND?: ReturnType<typeof buildAttributeFacetClauses>
+   },
+   direction: 'asc' | 'desc',
+   page: number
+) {
+   const rows = await prisma.product.findMany({
+      where,
+      select: {
+         id: true,
+         price: true,
+         discount: true,
+         stock: true,
+         isAvailable: true,
+         variants: {
+            select: {
+               price: true,
+               discount: true,
+               stock: true,
+               isAvailable: true,
+            },
+         },
+      },
+   })
+   const pageIds = sortByDisplayedPrice(rows, direction)
+      .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+      .map((row) => row.id)
+   if (pageIds.length === 0) return []
+   const products = await prisma.product.findMany({
+      where: { id: { in: pageIds } },
+      include: { brand: true, categories: true, ...VARIANT_CARD_INCLUDE },
+   })
+   const byId = new Map(products.map((product) => [product.id, product]))
+   return pageIds
+      .map((id) => byId.get(id))
+      .filter((product) => product !== undefined)
+}
+
+/** Empty listing state, with newest-product suggestions after a search. */
+function EmptyListing({
+   hasQuery,
+   hasActiveFilters,
+   suggestedSummaries,
+}: Readonly<{
+   hasQuery: boolean
+   hasActiveFilters: boolean
+   suggestedSummaries: ReturnType<typeof toProductSummary>[]
+}>) {
+   const t = useTranslations(MESSAGE_NAMESPACE.products)
+   return (
+      <div className="flex flex-col items-center rounded-3xl border border-dashed border-border bg-card px-6 py-14 text-center shadow-card">
+         <span className="flex h-16 w-16 items-center justify-center rounded-full bg-accent text-accent-foreground">
+            <PackageSearchIcon className="h-8 w-8" aria-hidden="true" />
+         </span>
+         <p className="mt-5 text-base font-bold text-card-foreground">
+            {hasQuery ? t('noQueryResults') : t('noCategoryProducts')}
+         </p>
+         <p className="mt-2 max-w-sm text-sm leading-7 text-muted-foreground">
+            {t('emptyHint')}
+         </p>
+         {hasActiveFilters ? (
+            <Link
+               href="/products"
+               className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+               {t('browseAll')}
+            </Link>
+         ) : null}
+         {suggestedSummaries.length > 0 ? (
+            <div className="mt-8 w-full text-start">
+               <p className="text-sm font-bold text-card-foreground">
+                  {t('suggestedTitle')}
+               </p>
+               <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  {suggestedSummaries.map((summary) => (
+                     <ProductCard key={summary.id} product={summary} />
+                  ))}
+               </div>
+            </div>
+         ) : null}
+      </div>
+   )
+}
+
+/** Newest products offered when a search matches nothing. */
+async function loadSuggestedSummaries() {
+   const products = await prisma.product.findMany({
+      where: { status: PUBLISHED_2, isAvailable: true },
+      orderBy: [{ createdAt: SORT_DESCENDING }, { id: SORT_ASCENDING }],
+      take: 4,
+      include: { brand: true, categories: true, ...VARIANT_CARD_INCLUDE },
+   })
+   return products.map((product) => toProductSummary(product))
+}
+
 export default async function Products({
    searchParams,
 }: Readonly<{
@@ -946,8 +1063,16 @@ export default async function Products({
 }>) {
    const params = (await searchParams) ?? {}
    const t = await getTranslations(MESSAGE_NAMESPACE.products)
-   const { sort, isAvailable, category, brand, query, requestedPage, orderBy } =
-      parseListingParams(params)
+   const {
+      sort,
+      isAvailable,
+      category,
+      brand,
+      query,
+      requestedPage,
+      orderBy,
+      priceDirection,
+   } = parseListingParams(params)
    const activeAttributes = parseAttributeFilters(params)
    const expandedFacets = parseExpandedFacets(
       toFilterValue(params[FACET_EXPANDED_PARAM])
@@ -1030,13 +1155,15 @@ export default async function Products({
    const totalPages = Math.max(1, Math.ceil(totalProducts / PAGE_SIZE))
    const page =
       totalProducts > 0 ? Math.min(requestedPage, totalPages) : requestedPage
-   const products = await prisma.product.findMany({
-      where,
-      orderBy,
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-      include: { brand: true, categories: true, ...VARIANT_CARD_INCLUDE },
-   })
+   const products = priceDirection
+      ? await loadPriceSortedPage(where, priceDirection, page)
+      : await prisma.product.findMany({
+           where,
+           orderBy,
+           skip: (page - 1) * PAGE_SIZE,
+           take: PAGE_SIZE,
+           include: { brand: true, categories: true, ...VARIANT_CARD_INCLUDE },
+        })
 
    const ratings = await getRatingSummaries(
       products.map((product) => product.id)
@@ -1044,6 +1171,9 @@ export default async function Products({
    const summaries = products.map((product) =>
       toProductSummary(product, ratings.get(product.id))
    )
+
+   const suggestedSummaries =
+      query && summaries.length === 0 ? await loadSuggestedSummaries() : []
 
    /* Attribute selections as a flat record (`attr.<key>` → values) so
       pagination links and the search form's hidden inputs preserve them. */
@@ -1318,32 +1448,15 @@ export default async function Products({
                      ))}
                   </div>
                ) : (
-                  <div className="flex flex-col items-center rounded-3xl border border-dashed border-border bg-card px-6 py-14 text-center shadow-card">
-                     <span className="flex h-16 w-16 items-center justify-center rounded-full bg-accent text-accent-foreground">
-                        <PackageSearchIcon
-                           className="h-8 w-8"
-                           aria-hidden="true"
-                        />
-                     </span>
-                     <p className="mt-5 text-base font-bold text-card-foreground">
-                        {query ||
+                  <EmptyListing
+                     hasQuery={Boolean(
+                        query ||
                         brand ||
                         Object.keys(activeAttributes).length > 0
-                           ? t('noQueryResults')
-                           : t('noCategoryProducts')}
-                     </p>
-                     <p className="mt-2 max-w-sm text-sm leading-7 text-muted-foreground">
-                        {t('emptyHint')}
-                     </p>
-                     {hasActiveFilters ? (
-                        <Link
-                           href="/products"
-                           className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-                        >
-                           {t('browseAll')}
-                        </Link>
-                     ) : null}
-                  </div>
+                     )}
+                     hasActiveFilters={hasActiveFilters}
+                     suggestedSummaries={suggestedSummaries}
+                  />
                )}
                <ProductsPagination
                   page={page}

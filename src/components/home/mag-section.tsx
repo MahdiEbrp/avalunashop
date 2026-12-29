@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { SectionHeader } from '@/components/ui/section-header'
+import { excerptOf } from '@/lib/excerpt'
 import {
    ARTICLE_FEATURED_SIZES,
    ARTICLE_STANDARD_SIZES,
@@ -170,7 +171,7 @@ export function MagSection({
                                  : 'line-clamp-2'
                            )}
                         >
-                           {article.description}
+                           {excerptOf(article.description)}
                         </span>
                      ) : null}
                      {(article.keywords ?? []).length > 0 ? (

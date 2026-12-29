@@ -43,7 +43,8 @@ export async function GET(req: Request) {
       // Trust edge-specific identity only when this deployment actually uses it.
       // Cloudflare origins must also block direct, non-Cloudflare ingress.
       const headers = new Headers(req.headers)
-      if (process.env.VERCEL !== VERCEL_ENABLED_ENV_VALUE) headers.delete(X_VERCEL_FORWARDED_FOR)
+      if (process.env.VERCEL !== VERCEL_ENABLED_ENV_VALUE)
+         headers.delete(X_VERCEL_FORWARDED_FOR)
       if (process.env.TRUST_CLOUDFLARE_PROXY !== TRUE)
          headers.delete(CF_CONNECTING_IP)
       const ip = clientIp(new Request(req.url, { headers }))
@@ -78,7 +79,7 @@ export async function GET(req: Request) {
          },
       ])
 
-      const products = await prisma.product.findMany({
+      const matched = await prisma.product.findMany({
          where: { status: PUBLISHED_2, isAvailable: true, OR: or },
          select: {
             id: true,
@@ -92,6 +93,24 @@ export async function GET(req: Request) {
          ],
          take: 8,
       })
+
+      /* No match is a dead end («مشاهده همه نتایج» led to an empty page):
+         fall back to the newest products, flagged so the UI labels them
+         as suggestions and hides the show-all row. */
+      const isFallback = matched.length === 0
+      const products = isFallback
+         ? await prisma.product.findMany({
+              where: { status: PUBLISHED_2, isAvailable: true },
+              select: {
+                 id: true,
+                 title: true,
+                 images: true,
+                 brand: { select: { title: true } },
+              },
+              orderBy: [{ createdAt: SORT_DESCENDING }, { id: 'asc' }],
+              take: 4,
+           })
+         : matched
 
       /* Distinct keyword-ish suggestions derived from the matched titles. */
       const suggestions = [
@@ -121,7 +140,8 @@ export async function GET(req: Request) {
                image: product.images[0] ?? null,
                brand: product.brand?.title ?? null,
             })),
-            suggestions,
+            suggestions: isFallback ? [] : suggestions,
+            isFallback,
          },
          {
             headers: RESPONSE_HEADERS,

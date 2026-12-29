@@ -99,6 +99,9 @@ function MobileBottomNavInner() {
                         key={item.id}
                         href="/cart"
                         className={cn(cls, 'relative')}
+                        aria-label={t('cartAria', {
+                           count: faCount.format(itemsCount),
+                        })}
                         aria-current={active ? CURRENT_PAGE_ARIA : undefined}
                      >
                         <span className="relative">

@@ -8,6 +8,7 @@ const CONTRACT_SHAPE = 'SHAPE' as const
 const CODE_DUPLICATE_COMBINATION = 'DUPLICATE_COMBINATION' as const
 const CODE_COMBINATION_LOCKED = 'COMBINATION_LOCKED' as const
 const CODE_LIMIT_EXCEEDED = 'LIMIT_EXCEEDED' as const
+const SORT_ASCENDING = 'asc' as const
 
 /**
  * Pure variant logic shared by the admin wizard, the admin API and the
@@ -266,6 +267,40 @@ export function resolveEffectiveSale(
       stock,
       isAvailable: base.isAvailable && anyAvailable,
    }
+}
+
+/**
+ * The final price a listing card displays for one product — cheapest
+ * available variant after discount, or the product's own discounted price.
+ * Price sorting must use this, never the raw `Product.price` column: that
+ * column is the undiscounted base and ignores variant overrides, so sorting
+ * by it put a 210,000 card before a 185,000 one.
+ */
+export function displayedFinalPrice(
+   base: SaleBase,
+   variants?: readonly VariantSaleSlice[] | null
+): number {
+   return resolveEffectiveSale(base, variants).finalPrice
+}
+
+/**
+ * Order products by displayed final price with a stable id tie-breaker, so
+ * equal prices never shuffle between pages.
+ */
+export function sortByDisplayedPrice<
+   T extends SaleBase & {
+      id: string
+      variants?: readonly VariantSaleSlice[] | null
+   },
+>(rows: readonly T[], direction: typeof SORT_ASCENDING | 'desc'): T[] {
+   const sign = direction === SORT_ASCENDING ? 1 : -1
+   return [...rows].toSorted((a, b) => {
+      const diff =
+         displayedFinalPrice(a, a.variants) - displayedFinalPrice(b, b.variants)
+      if (diff !== 0) return diff * sign
+      if (a.id === b.id) return 0
+      return a.id < b.id ? -1 : 1
+   })
 }
 
 /* ------------------------------------------------------------------ *

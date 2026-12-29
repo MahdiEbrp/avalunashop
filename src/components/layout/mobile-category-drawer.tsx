@@ -151,18 +151,24 @@ function DrawerCategoryTree({
                      </span>
                   </Link>
                </div>
-               {category.children && category.children.length > 0 ? (
-                  <details className="ms-3 border-s border-border ps-2">
-                     <summary className="min-h-10 cursor-pointer px-2 py-2 text-xs text-muted-foreground">
-                        {runtimeT('textLine108')}
-                        {category.title}
-                     </summary>
-                     <DrawerCategoryTree
-                        categories={category.children}
-                        onNavigate={onNavigate}
-                     />
-                  </details>
-               ) : null}
+               {(() => {
+                  const children = (category.children ?? []).filter(
+                     (child) => child.title.trim() && child.productCount > 0
+                  )
+                  if (children.length === 0) return null
+                  return (
+                     <details className="ms-3 border-s border-border ps-2">
+                        <summary className="min-h-10 cursor-pointer px-2 py-2 text-xs text-muted-foreground">
+                           {runtimeT('textLine108')}
+                           {category.title}
+                        </summary>
+                        <DrawerCategoryTree
+                           categories={children}
+                           onNavigate={onNavigate}
+                        />
+                     </details>
+                  )
+               })()}
             </li>
          ))}
       </ul>

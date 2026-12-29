@@ -46,14 +46,29 @@ describe('products suggest API', () => {
       )
    })
 
-   it('returns an empty payload when the query is uppercase-only latin and nothing matches', async () => {
-      prismaMock.product.findMany.mockResolvedValue([])
+   it('falls back to newest products when nothing matches', async () => {
+      prismaMock.product.findMany
+         .mockResolvedValueOnce([])
+         .mockResolvedValueOnce([
+            {
+               id: 'p9',
+               title: 'جوراب تازه',
+               images: ['/sock.png'],
+               brand: { title: 'آوالونا' },
+            },
+         ])
 
       const response = await GET(
          new Request('http://localhost/api/products/suggest?q=Sho')
       )
 
-      expect(await response.json()).toEqual({ products: [], suggestions: [] })
+      expect(await response.json()).toEqual({
+         products: [
+            { id: 'p9', title: 'جوراب تازه', image: '/sock.png', brand: 'آوالونا' },
+         ],
+         suggestions: [],
+         isFallback: true,
+      })
    })
 
    it('logs and returns an empty payload when the database fails', async () => {
@@ -96,7 +111,7 @@ describe('public autocomplete rate limit', () => {
       }
       expect(statuses.filter((status) => status === 200)).toHaveLength(60)
       expect(statuses.filter((status) => status === 429)).toHaveLength(11)
-      expect(prismaMock.product.findMany).toHaveBeenCalledTimes(60)
+      expect(prismaMock.product.findMany).toHaveBeenCalledTimes(120)
       const other = await GET(new Request('https://shop.test/api/products/suggest?q=shoe', { headers: { 'x-forwarded-for': 'another-client' } }))
       expect(other.status).toBe(200)
    })

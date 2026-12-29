@@ -66,7 +66,9 @@ function CartButtonInner({ className }: Readonly<{ className?: string }>) {
       >
          <Link
             href="/cart"
-            aria-label={t('cartAria', { count: data.itemsCount })}
+            aria-label={t('cartAria', {
+               count: faCount.format(data.itemsCount),
+            })}
             onFocus={openNow}
             onBlur={scheduleClose}
             className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition hover:bg-secondary"
